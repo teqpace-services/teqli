@@ -1,0 +1,33 @@
+{
+  "name": "@teqpace/teqli",
+  "version": "0.0.1",
+  "description": "Teqli web runtime: play .teq designs that come alive (physics + personality), in any web page. Phase 0 preview.",
+  "type": "module",
+  "main": "teqli.js",
+  "exports": {
+    ".": "./teqli.js",
+    "./teqli.wasm": "./teqli.wasm"
+  },
+  "files": [
+    "teqli.js",
+    "teqli.wasm",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "keywords": [
+    "teqli",
+    "teq",
+    "animation",
+    "motion",
+    "physics",
+    "design",
+    "wasm"
+  ],
+  "homepage": "https://teqli.teqpace.com",
+  "author": "Teqpace",
+  "license": "MIT OR Apache-2.0",
+  "publishConfig": {
+    "access": "public"
+  }
+}

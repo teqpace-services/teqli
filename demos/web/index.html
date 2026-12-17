@@ -28,7 +28,7 @@
     </aside>
   </main>
   <script type="module">
-    import { loadTeqli, runLoop, boardPoint, setupCanvas } from "./teqli.js";
+    import { loadTeqli, runLoop, boardPoint, setupCanvas } from "../../bindings/web/teqli.js";
 
     const teqli = await loadTeqli();
     const json = await (await fetch("../../examples/curious-blob.teq.json")).text();
