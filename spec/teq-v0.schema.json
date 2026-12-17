@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://teqli.teqpace.com/spec/teq-v0.schema.json",
+  "title": ".teq v0 document",
+  "description": "Phase 0 subset of the .teq format: one board, a flat list of nodes, inputs, and each node's behavior (personality, behaviors, rules). Single JSON file (*.teq.json). Licence: CC-BY-4.0.",
+  "type": "object",
+  "required": ["format", "formatVersion", "board"],
+  "properties": {
+    "format": { "const": "teq" },
+    "formatVersion": { "type": "string", "pattern": "^0\\.0\\.[0-9]+$" },
+    "name": { "type": "string" },
+    "board": { "$ref": "#/$defs/board" },
+    "inputs": { "type": "array", "items": { "$ref": "#/$defs/input" } },
+    "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "unit": { "type": "number", "minimum": 0, "maximum": 1 },
+    "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" },
+    "board": {
+      "type": "object",
+      "required": ["id", "width", "height"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "enum": ["app", "component", "animated", "graphic", "print"], "default": "animated" },
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "background": { "$ref": "#/$defs/color" }
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "enum": ["boolean", "number", "trigger"] },
+        "default": { "type": ["boolean", "number"] }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "type", "look"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "enum": ["rect", "ellipse", "text", "group", "path", "image", "frame", "instance", "teqon"] },
+        "name": { "type": "string" },
+        "look": { "$ref": "#/$defs/look" },
+        "behavior": { "$ref": "#/$defs/behaviorBlock" }
+      }
+    },
+    "look": {
+      "description": "x and y are the node's centre in board pixels, y down.",
+      "type": "object",
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "fill": { "$ref": "#/$defs/color" },
+        "cornerRadius": { "type": "number", "minimum": 0 },
+        "text": { "type": "string" },
+        "textColor": { "$ref": "#/$defs/color" },
+        "fontSize": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "behaviorBlock": {
+      "type": "object",
+      "properties": {
+        "personality": { "$ref": "#/$defs/personality" },
+        "behaviors": { "type": "array", "items": { "$ref": "#/$defs/behavior" } },
+        "bounds": {
+          "description": "Where the node's box must stay: the whole board, or a rectangle (top-left corner and size).",
+          "oneOf": [
+            { "const": "board" },
+            {
+              "type": "object",
+              "required": ["x", "y", "width", "height"],
+              "properties": {
+                "x": { "type": "number" }, "y": { "type": "number" },
+                "width": { "type": "number", "minimum": 0 }, "height": { "type": "number", "minimum": 0 }
+              }
+            }
+          ]
+        },
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" } }
+      }
+    },
+    "personality": {
+      "description": "A preset, with any sliders set on top of it. Sliders are 0-1.",
+      "type": "object",
+      "properties": {
+        "preset": { "enum": ["shy", "curious", "playful", "stubborn", "sleepy", "proud", "nervous"] },
+        "energy": { "$ref": "#/$defs/unit" },
+        "curiosity": { "$ref": "#/$defs/unit" },
+        "shyness": { "$ref": "#/$defs/unit" },
+        "playfulness": { "$ref": "#/$defs/unit" },
+        "calm": { "$ref": "#/$defs/unit" }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "Defaults to the type name." },
+        "enabled": { "type": "boolean", "default": true },
+        "type": { "enum": ["idle", "attention", "follow", "avoid", "squash"] },
+        "wander": { "type": "number", "minimum": 0, "description": "idle: drift in pixels (default from energy and calm)" },
+        "blink": { "type": "boolean", "default": true, "description": "idle: blink now and then" },
+        "radius": { "type": "number", "minimum": 0, "description": "attention: notice radius (default from curiosity); avoid: keep-away radius before the shyness scale (default 90)" },
+        "gap": { "type": "number", "minimum": 0, "description": "follow: distance kept from the pointer before the shyness scale (default 70)" },
+        "amount": { "type": "number", "minimum": 0, "description": "squash: strength (default 1)" }
+      }
+    },
+    "condition": {
+      "oneOf": [
+        { "type": "object", "required": ["input", "is"], "properties": { "input": { "$ref": "#/$defs/id" }, "is": { "type": ["boolean", "number"] } }, "additionalProperties": false },
+        { "type": "object", "required": ["state"], "properties": { "state": { "type": "string" } }, "additionalProperties": false },
+        { "type": "object", "required": ["press"], "properties": { "press": { "const": true } }, "additionalProperties": false }
+      ]
+    },
+    "rule": {
+      "description": "When an input or state condition holds, its actions apply for as long as it holds (emit and impulse fire once, when it starts holding). When on press, actions run once per press on the node.",
+      "type": "object",
+      "required": ["when", "then"],
+      "properties": {
+        "when": { "$ref": "#/$defs/condition" },
+        "if": { "type": "array", "items": { "$ref": "#/$defs/condition" } },
+        "then": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "object", "required": ["enable"], "properties": { "enable": { "type": "string" } }, "additionalProperties": false },
+              { "type": "object", "required": ["disable"], "properties": { "disable": { "type": "string" } }, "additionalProperties": false },
+              { "type": "object", "required": ["state"], "properties": { "state": { "type": "string" } }, "additionalProperties": false },
+              { "type": "object", "required": ["emit"], "properties": { "emit": { "type": "string" } }, "additionalProperties": false },
+              { "type": "object", "required": ["impulse"], "properties": { "impulse": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } }, "additionalProperties": false }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

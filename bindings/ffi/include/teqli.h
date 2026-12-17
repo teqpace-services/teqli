@@ -1,0 +1,69 @@
+/* Teqli runtime C API (Phase 0). MIT OR Apache-2.0.
+ *
+ * Strings in: UTF-8 pointer + byte length.
+ * Strings out: a call returns the length; teqli_text_ptr(scene) gives the bytes,
+ * valid until the next call on that scene.
+ */
+#ifndef TEQLI_H
+#define TEQLI_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct TeqliScene TeqliScene;
+
+/* Output layout: teqli_output_stride() floats per node, in document order. */
+enum {
+  TEQLI_OUT_X = 0,
+  TEQLI_OUT_Y = 1,
+  TEQLI_OUT_SCALE_X = 2,
+  TEQLI_OUT_SCALE_Y = 3,
+  TEQLI_OUT_ROTATION = 4, /* radians */
+  TEQLI_OUT_LOOK_X = 5,   /* -1..1, where the eyes look */
+  TEQLI_OUT_LOOK_Y = 6,
+  TEQLI_OUT_BLINK = 7,    /* 0 open .. 1 closed */
+  TEQLI_OUT_INTEREST = 8, /* 0..1 */
+  TEQLI_OUT_AWAKE = 9     /* 1 while moving */
+};
+
+size_t teqli_format_version(uint8_t *out, size_t cap);
+uint8_t *teqli_alloc(size_t len);
+void teqli_free(uint8_t *ptr, size_t len);
+
+/* Returns NULL on failure; read the reason with teqli_last_error_*. */
+TeqliScene *teqli_scene_load(const uint8_t *json, size_t len);
+const uint8_t *teqli_last_error_ptr(void);
+size_t teqli_last_error_len(void);
+void teqli_scene_free(TeqliScene *scene);
+
+/* Advance by dt seconds. Returns 1 while anything moves; 0 means the host can
+ * stop drawing until the pointer or an input changes. */
+uint32_t teqli_scene_step(TeqliScene *scene, float dt);
+void teqli_scene_advance_steps(TeqliScene *scene, uint32_t steps);
+
+void teqli_scene_set_pointer(TeqliScene *scene, float x, float y, uint32_t present);
+uint32_t teqli_scene_pointer_down(TeqliScene *scene, float x, float y);
+uint32_t teqli_scene_set_input(TeqliScene *scene, const uint8_t *id, size_t id_len, double value);
+
+uint32_t teqli_scene_node_count(TeqliScene *scene);
+int32_t teqli_scene_node_index(TeqliScene *scene, const uint8_t *id, size_t id_len);
+uint32_t teqli_output_stride(void);
+const float *teqli_scene_output(TeqliScene *scene);
+
+uint32_t teqli_scene_set_personality(TeqliScene *scene, uint32_t node, float energy, float curiosity,
+                                     float shyness, float playfulness, float calm);
+uint32_t teqli_scene_set_preset(TeqliScene *scene, uint32_t node, const uint8_t *name, size_t len);
+uint32_t teqli_scene_get_personality(TeqliScene *scene, uint32_t node, float *out5);
+
+size_t teqli_scene_next_event(TeqliScene *scene);
+size_t teqli_scene_node_state(TeqliScene *scene, uint32_t node);
+const uint8_t *teqli_text_ptr(TeqliScene *scene);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

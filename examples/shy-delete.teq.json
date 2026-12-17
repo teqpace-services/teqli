@@ -1,0 +1,39 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.1",
+  "name": "Shy Delete button",
+  "board": { "id": "b_modal", "type": "app", "width": 800, "height": 560, "background": "#F4F5F7" },
+  "inputs": [
+    { "id": "confirmed", "type": "boolean", "default": false }
+  ],
+  "nodes": [
+    {
+      "id": "n_modal",
+      "type": "rect",
+      "name": "Modal",
+      "look": { "x": 400, "y": 280, "width": 520, "height": 380, "fill": "#FFFFFF", "cornerRadius": 18 }
+    },
+    {
+      "id": "n_delete",
+      "type": "rect",
+      "name": "Delete button",
+      "look": {
+        "x": 560, "y": 420, "width": 120, "height": 44,
+        "fill": "#E5484D", "cornerRadius": 10,
+        "text": "Delete", "textColor": "#FFFFFF", "fontSize": 16
+      },
+      "behavior": {
+        "personality": { "preset": "shy" },
+        "behaviors": [
+          { "type": "avoid", "radius": 70 },
+          { "type": "squash", "amount": 0.8 }
+        ],
+        "bounds": { "x": 156, "y": 280, "width": 488, "height": 174 },
+        "rules": [
+          { "when": { "input": "confirmed", "is": true }, "then": [ { "disable": "avoid" }, { "state": "ready" } ] },
+          { "when": { "press": true }, "if": [ { "state": "ready" } ], "then": [ { "emit": "delete" } ] }
+        ]
+      }
+    }
+  ]
+}

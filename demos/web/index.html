@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teqli · Curious blob</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1><b>Teqli</b> · Curious blob</h1>
+    <p>Move your pointer near it. Sit still and it gets bored.</p>
+    <nav>
+      <a href="index.html" aria-current="page">Curious blob</a>
+      <a href="shy-delete.html">Shy Delete button</a>
+    </nav>
+  </header>
+  <main>
+    <div class="stage"><canvas id="stage" aria-label="A purple blob that watches and follows your pointer"></canvas></div>
+    <aside>
+      <h2>Personality</h2>
+      <div class="presets" id="presets"></div>
+      <div id="sliders"></div>
+      <label><input type="checkbox" id="reduce"> Reduce motion</label>
+      <h2>Engine</h2>
+      <div class="stats" id="stats">loading…</div>
+      <p class="note">Nothing here is keyframed. The blob is a spring with a personality; the Rust core works out every frame live (WebAssembly, 120 steps a second). File: <a href="../../examples/curious-blob.teq.json">curious-blob.teq.json</a></p>
+    </aside>
+  </main>
+  <script type="module">
+    import { loadTeqli, runLoop, boardPoint, setupCanvas } from "./teqli.js";
+
+    const teqli = await loadTeqli();
+    const json = await (await fetch("../../examples/curious-blob.teq.json")).text();
+    const scene = teqli.load(json);
+    const board = scene.doc.board;
+    const blobDef = scene.doc.nodes[0];
+    const blob = scene.nodeIndex(blobDef.id);
+    window.teqli = { scene };
+
+    const canvas = document.getElementById("stage");
+    let loop;
+    const ctx = setupCanvas(canvas, board, () => draw(loop?.stats));
+
+    // ---- pointer ---------------------------------------------------------
+    const move = (e) => { const [x, y] = boardPoint(canvas, board, e); scene.setPointer(x, y, true); loop.wake(); };
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerdown", move);
+    canvas.addEventListener("pointerleave", () => { scene.setPointer(0, 0, false); loop.wake(); });
+    canvas.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") { scene.setPointer(0, 0, false); loop.wake(); } });
+
+    // ---- personality controls -------------------------------------------
+    const SLIDERS = ["energy", "curiosity", "shyness", "playfulness", "calm"];
+    const PRESETS = ["shy", "curious", "playful", "stubborn", "sleepy", "proud", "nervous"];
+    const presetsEl = document.getElementById("presets");
+    const slidersEl = document.getElementById("sliders");
+    const inputs = {};
+    for (const k of SLIDERS) {
+      const label = document.createElement("label");
+      label.className = "slider";
+      label.innerHTML = `<span>${k[0].toUpperCase() + k.slice(1)}</span><input type="range" min="0" max="1" step="0.01"><output></output>`;
+      const input = label.querySelector("input");
+      input.addEventListener("input", () => {
+        const p = scene.personality(blob);
+        p[k] = +input.value;
+        scene.setPersonality(blob, p);
+        markPreset(null);
+        syncSliders();
+        loop.wake();
+      });
+      inputs[k] = label;
+      slidersEl.append(label);
+    }
+    for (const name of PRESETS) {
+      const b = document.createElement("button");
+      b.textContent = name[0].toUpperCase() + name.slice(1);
+      b.dataset.preset = name;
+      b.addEventListener("click", () => { scene.setPreset(blob, name); markPreset(name); syncSliders(); loop.wake(); });
+      presetsEl.append(b);
+    }
+    function markPreset(name) {
+      for (const b of presetsEl.children) b.setAttribute("aria-pressed", String(b.dataset.preset === name));
+    }
+    function syncSliders() {
+      const p = scene.personality(blob);
+      for (const k of SLIDERS) {
+        inputs[k].querySelector("input").value = p[k];
+        inputs[k].querySelector("output").textContent = p[k].toFixed(2);
+      }
+    }
+    markPreset(blobDef.behavior.personality.preset);
+    syncSliders();
+
+    const reduce = document.getElementById("reduce");
+    const mq = matchMedia("(prefers-reduced-motion: reduce)");
+    reduce.checked = mq.matches;
+    const applyReduce = () => { scene.setInput("reduceMotion", reduce.checked); loop?.wake(); };
+    reduce.addEventListener("change", applyReduce);
+
+    // ---- drawing ---------------------------------------------------------
+    const statsEl = document.getElementById("stats");
+    function draw(stats) {
+      const n = scene.node(blob);
+      const { width: W, height: H } = board;
+      ctx.fillStyle = board.background;
+      ctx.fillRect(0, 0, W, H);
+
+      // floor shadow
+      const rx = blobDef.look.width / 2, ry = blobDef.look.height / 2;
+      ctx.fillStyle = "rgba(60, 40, 140, 0.10)";
+      ctx.beginPath();
+      ctx.ellipse(n.x, Math.min(H - 12, n.y + ry * n.scaleY + 22), rx * 0.8 * n.scaleX, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(n.x, n.y);
+      ctx.rotate(n.rotation);
+      ctx.scale(n.scaleX, n.scaleY);
+
+      // body: a slightly wobbly blob
+      const g = ctx.createRadialGradient(-rx * 0.35, -ry * 0.45, 8, 0, 0, rx * 1.15);
+      g.addColorStop(0, "#A38BFF");
+      g.addColorStop(1, blobDef.look.fill);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      const t = performance.now() / 1000;
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const wob = 1 + 0.018 * Math.sin(a * 3 + t * 1.3) + 0.012 * Math.sin(a * 5 - t);
+        const x = Math.cos(a) * rx * wob, y = Math.sin(a) * ry * wob;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.fill();
+
+      // eyes
+      const eyeY = -ry * 0.12, eyeDx = rx * 0.34, eyeR = rx * 0.2;
+      for (const side of [-1, 1]) {
+        const ex = side * eyeDx + n.lookX * 6, ey = eyeY + n.lookY * 4;
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, eyeR, eyeR * (1 - 0.92 * n.blink), 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (n.blink < 0.6) {
+          ctx.fillStyle = "#1d1b29";
+          ctx.beginPath();
+          ctx.arc(ex + n.lookX * eyeR * 0.45, ey + n.lookY * eyeR * 0.45, eyeR * (0.48 + 0.12 * n.interest), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "white";
+          ctx.beginPath();
+          ctx.arc(ex + n.lookX * eyeR * 0.45 - eyeR * 0.18, ey + n.lookY * eyeR * 0.45 - eyeR * 0.2, eyeR * 0.13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // mouth: smiles more when interested
+      ctx.strokeStyle = "#1d1b29";
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      const smile = 4 + 10 * n.interest;
+      ctx.moveTo(-rx * 0.16 + n.lookX * 5, ry * 0.3);
+      ctx.quadraticCurveTo(n.lookX * 5, ry * 0.3 + smile, rx * 0.16 + n.lookX * 5, ry * 0.3);
+      ctx.stroke();
+      // cheeks
+      ctx.fillStyle = `rgba(255, 140, 190, ${0.25 + 0.35 * n.interest})`;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(side * rx * 0.55 + n.lookX * 4, ry * 0.18, rx * 0.11, ry * 0.07, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (stats) {
+        statsEl.textContent = `core step ${(stats.stepMs * 1000).toFixed(0)} µs/frame · interest ${n.interest.toFixed(2)}${stats.asleep ? " · asleep (0% CPU)" : ""}`;
+      }
+    }
+
+    loop = runLoop(scene, draw);
+    applyReduce();
+  </script>
+</body>
+</html>

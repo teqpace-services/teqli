@@ -1,0 +1,16 @@
+[package]
+name = "teqli-core"
+description = "Teqli core: the .teq document model and the physics + personality engine that makes designs come alive."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Same maths on every platform: libm's sin/cos give identical bits everywhere,
+# which the platform maths libraries do not promise.
+libm = "0.2"

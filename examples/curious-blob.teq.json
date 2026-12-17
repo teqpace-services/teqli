@@ -1,0 +1,25 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.1",
+  "name": "Curious blob",
+  "board": { "id": "b_blob", "type": "animated", "width": 800, "height": 560, "background": "#F6F3FF" },
+  "inputs": [],
+  "nodes": [
+    {
+      "id": "n_blob",
+      "type": "ellipse",
+      "name": "Blob",
+      "look": { "x": 400, "y": 300, "width": 150, "height": 140, "fill": "#7C5CFF" },
+      "behavior": {
+        "personality": { "preset": "curious" },
+        "behaviors": [
+          { "type": "idle" },
+          { "type": "attention" },
+          { "type": "follow", "gap": 110 },
+          { "type": "squash" }
+        ],
+        "bounds": "board"
+      }
+    }
+  ]
+}

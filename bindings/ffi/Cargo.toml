@@ -1,0 +1,16 @@
+[package]
+name = "teqli-ffi"
+description = "C ABI for teqli-core: used by the browser (WebAssembly) and Flutter (dart:ffi) runtimes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[lib]
+name = "teqli"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+teqli-core = { path = "../../core" }

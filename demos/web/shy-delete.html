@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teqli · Shy Delete button</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .stage input.confirm {
+      position: absolute;
+      left: calc(170 / 800 * 100%);
+      top: calc(222 / 560 * 100cqw * 560 / 800);
+      width: calc(460 / 800 * 100%);
+      height: calc(44 / 800 * 100cqw);
+      font: 600 calc(17 / 800 * 100cqw) ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.08em;
+      padding: 0 calc(14 / 800 * 100cqw);
+      border-radius: calc(10 / 800 * 100cqw);
+      border: 2px solid #dcd8ea;
+      outline: none;
+      color: var(--ink);
+    }
+    .stage input.confirm:focus { border-color: var(--accent); }
+    .stage input.confirm.ok { border-color: #2fb36d; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .stage.ready canvas { cursor: default; }
+    .stage.hot canvas { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><b>Teqli</b> · Shy Delete button</h1>
+    <p>Try to press Delete. Then type DELETE.</p>
+    <nav>
+      <a href="index.html">Curious blob</a>
+      <a href="shy-delete.html" aria-current="page">Shy Delete button</a>
+    </nav>
+  </header>
+  <main>
+    <div class="stage" id="stageBox">
+      <canvas id="stage" aria-hidden="true"></canvas>
+      <input class="confirm" id="confirm" placeholder="Type DELETE" autocomplete="off" spellcheck="false" aria-label="Type DELETE to confirm">
+      <button class="sr-only" id="srDelete" disabled>Delete</button>
+    </div>
+    <aside>
+      <h2>Personality</h2>
+      <div class="presets" id="presets"></div>
+      <label><input type="checkbox" id="reduce"> Reduce motion</label>
+      <h2>Engine</h2>
+      <div class="stats" id="stats">loading…</div>
+      <p class="note">The button has the <b>shy</b> personality and an <b>avoid</b> behavior that keeps it inside the dialog. The app sets one input, <code>confirmed</code>; a rule in the file turns avoid off and makes the button pressable. With reduce motion on it simply stays disabled until you type DELETE. File: <a href="../../examples/shy-delete.teq.json">shy-delete.teq.json</a></p>
+    </aside>
+  </main>
+  <script type="module">
+    import { loadTeqli, runLoop, boardPoint, setupCanvas } from "./teqli.js";
+
+    const teqli = await loadTeqli();
+    const json = await (await fetch("../../examples/shy-delete.teq.json")).text();
+    const scene = teqli.load(json);
+    const board = scene.doc.board;
+    const modalDef = scene.doc.nodes.find((n) => n.id === "n_modal");
+    const btnDef = scene.doc.nodes.find((n) => n.id === "n_delete");
+    const btn = scene.nodeIndex(btnDef.id);
+    window.teqli = { scene };
+
+    const box = document.getElementById("stageBox");
+    const canvas = document.getElementById("stage");
+    const confirmEl = document.getElementById("confirm");
+    const srDelete = document.getElementById("srDelete");
+    let loop;
+    const ctx = setupCanvas(canvas, board, () => draw(loop?.stats));
+
+    let confirmed = false;
+    let deletedAt = 0;
+    let ptr = null;
+
+    // ---- pointer: listen on the whole stage so the text field doesn't hide it
+    const toBoard = (e) => boardPoint(canvas, board, e);
+    box.addEventListener("pointermove", (e) => { ptr = toBoard(e); scene.setPointer(...ptr, true); loop.wake(); });
+    box.addEventListener("pointerleave", () => { ptr = null; scene.setPointer(0, 0, false); loop.wake(); });
+    box.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") { ptr = null; scene.setPointer(0, 0, false); loop.wake(); } });
+    canvas.addEventListener("pointerdown", (e) => {
+      const [x, y] = toBoard(e);
+      // A finger "arrives" on touch-down: let the button see it coming first.
+      scene.setPointer(x, y, true);
+      const events = scene.pointerDown(x, y);
+      if (events.includes("n_delete:delete")) doDelete();
+      loop.wake();
+    });
+
+    // ---- the app's side: one input -------------------------------------
+    const setConfirmed = () => {
+      confirmed = confirmEl.value.trim() === "DELETE";
+      confirmEl.classList.toggle("ok", confirmed);
+      srDelete.disabled = !confirmed;
+      scene.setInput("confirmed", confirmed);
+      loop.wake();
+    };
+    confirmEl.addEventListener("input", setConfirmed);
+    confirmEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && confirmed) doDelete(); });
+    srDelete.addEventListener("click", () => confirmed && doDelete());
+
+    function doDelete() {
+      deletedAt = performance.now();
+      confirmEl.style.visibility = "hidden";
+      loop.wake();
+      animateDeleted();
+      setTimeout(() => {
+        deletedAt = 0;
+        confirmEl.value = "";
+        confirmEl.style.visibility = "";
+        setConfirmed();
+      }, 2200);
+    }
+    function animateDeleted() {
+      draw(loop.stats);
+      if (deletedAt) requestAnimationFrame(animateDeleted);
+    }
+
+    // ---- personality + reduce motion ------------------------------------
+    const presetsEl = document.getElementById("presets");
+    for (const name of ["shy", "nervous", "playful", "sleepy", "stubborn"]) {
+      const b = document.createElement("button");
+      b.textContent = name[0].toUpperCase() + name.slice(1);
+      b.dataset.preset = name;
+      b.setAttribute("aria-pressed", String(name === "shy"));
+      b.addEventListener("click", () => {
+        scene.setPreset(btn, name);
+        for (const c of presetsEl.children) c.setAttribute("aria-pressed", String(c === b));
+        loop.wake();
+      });
+      presetsEl.append(b);
+    }
+    const reduce = document.getElementById("reduce");
+    reduce.checked = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const applyReduce = () => { scene.setInput("reduceMotion", reduce.checked); loop?.wake(); draw(loop?.stats); };
+    reduce.addEventListener("change", applyReduce);
+
+    // ---- drawing ---------------------------------------------------------
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    }
+    const statsEl = document.getElementById("stats");
+    function draw(stats) {
+      const { width: W, height: H } = board;
+      ctx.fillStyle = board.background;
+      ctx.fillRect(0, 0, W, H);
+
+      const m = modalDef.look;
+      const mx = m.x - m.width / 2, my = m.y - m.height / 2;
+      ctx.save();
+      ctx.shadowColor = "rgba(20, 16, 40, 0.12)";
+      ctx.shadowBlur = 40;
+      ctx.shadowOffsetY = 12;
+      ctx.fillStyle = m.fill;
+      roundRect(mx, my, m.width, m.height, m.cornerRadius);
+      ctx.fill();
+      ctx.restore();
+
+      if (deletedAt) {
+        ctx.fillStyle = "#1d1b29";
+        ctx.font = "600 24px ui-sans-serif, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Deleted.", m.x, m.y - 6);
+        ctx.fillStyle = "#6b6880";
+        ctx.font = "16px ui-sans-serif, system-ui, sans-serif";
+        ctx.fillText("(Not really. It's a demo.)", m.x, m.y + 24);
+        ctx.textAlign = "start";
+        return;
+      }
+
+      ctx.fillStyle = "#1d1b29";
+      ctx.font = "600 22px ui-sans-serif, system-ui, sans-serif";
+      ctx.fillText("Delete “launch-poster.teq”?", mx + 30, my + 56);
+      ctx.fillStyle = "#6b6880";
+      ctx.font = "15px ui-sans-serif, system-ui, sans-serif";
+      ctx.fillText("This can't be undone. Type DELETE to confirm.", mx + 30, my + 88);
+
+      // the shy button
+      const n = scene.node(btn);
+      const b = btnDef.look;
+      const disabled = reduce.checked && !confirmed;
+      ctx.save();
+      ctx.translate(n.x, n.y);
+      ctx.rotate(n.rotation);
+      ctx.scale(n.scaleX, n.scaleY);
+      ctx.shadowColor = "rgba(229, 72, 77, 0.35)";
+      ctx.shadowBlur = disabled ? 0 : 14;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = disabled ? "#d9d6e3" : b.fill;
+      roundRect(-b.width / 2, -b.height / 2, b.width, b.height, b.cornerRadius);
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.fillStyle = disabled ? "#8f8ba3" : b.textColor;
+      ctx.font = `600 ${b.fontSize}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(b.text, 0, 1);
+      ctx.restore();
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
+
+      const over = ptr && Math.abs(ptr[0] - n.x) < b.width / 2 && Math.abs(ptr[1] - n.y) < b.height / 2;
+      box.classList.toggle("hot", !!(over && confirmed));
+
+      if (stats) {
+        statsEl.textContent = `state ${scene.state(btn)} · core step ${(stats.stepMs * 1000).toFixed(0)} µs/frame${stats.asleep ? " · asleep (0% CPU)" : ""}`;
+      }
+    }
+
+    loop = runLoop(scene, draw);
+    applyReduce();
+  </script>
+</body>
+</html>

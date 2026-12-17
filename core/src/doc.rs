@@ -1,0 +1,289 @@
+//! The `.teq` v0 document: the data a designer saves.
+//!
+//! v0 is the Phase 0 subset: one board, a flat list of nodes, inputs, and each
+//! node's behavior block (personality, behaviors, rules). The full zip container
+//! described in `docs/05-teq-format.md` arrives in 0.1; v0 is a single JSON file
+//! (`*.teq.json`). The JSON Schema lives in `spec/teq-v0.schema.json`.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// The format version this core writes, and the newest it reads.
+pub const FORMAT_VERSION: &str = "0.0.1";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Document {
+    pub format: String,
+    pub format_version: String,
+    #[serde(default)]
+    pub name: String,
+    pub board: Board,
+    #[serde(default)]
+    pub inputs: Vec<InputDef>,
+    #[serde(default)]
+    pub nodes: Vec<Node>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Board {
+    pub id: String,
+    #[serde(rename = "type", default = "default_board_type")]
+    pub kind: String,
+    pub width: f32,
+    pub height: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<String>,
+}
+
+fn default_board_type() -> String {
+    "animated".into()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InputDef {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: InputKind,
+    #[serde(default)]
+    pub default: Value,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InputKind {
+    Boolean,
+    Number,
+    Trigger,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Node {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub name: String,
+    pub look: Look,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behavior: Option<BehaviorBlock>,
+}
+
+/// How a node looks. Positions are the node's centre, in board pixels, y down.
+/// The core only needs the geometry; colours and text are for whoever draws.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Look {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corner_radius: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_size: Option<f32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BehaviorBlock {
+    #[serde(default)]
+    pub personality: PersonalityDef,
+    #[serde(default)]
+    pub behaviors: Vec<Behavior>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<Bounds>,
+    #[serde(default)]
+    pub rules: Vec<Rule>,
+}
+
+/// A preset name, plus any sliders that override it. All sliders are 0–1.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonalityDef {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub energy: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curiosity: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shyness: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub playfulness: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calm: Option<f32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Bounds {
+    /// `"board"`: stay inside the board.
+    Named(String),
+    /// A rectangle in board pixels (top-left corner, size).
+    Rect {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+}
+
+/// A behavior: a reusable rule that drives the node. `id` defaults to the type
+/// name, so rules can say `{"disable": "avoid"}`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Behavior {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    #[serde(flatten)]
+    pub kind: BehaviorKind,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Behavior {
+    pub fn id(&self) -> &str {
+        self.id.as_deref().unwrap_or(self.kind.name())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum BehaviorKind {
+    /// Breathing, drifting and blinking from smooth noise; wanders when bored.
+    Idle {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wander: Option<f32>,
+        #[serde(default = "yes")]
+        blink: bool,
+    },
+    /// Notices the pointer within a radius: looks at it and leans toward or
+    /// away from it, depending on shyness. Loses interest if the pointer sits still.
+    Attention {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        radius: Option<f32>,
+    },
+    /// Moves toward the pointer, keeping a gap.
+    Follow {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gap: Option<f32>,
+    },
+    /// Keeps a distance from the pointer and stays inside its bounds.
+    Avoid {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        radius: Option<f32>,
+    },
+    /// Squash and stretch from speed and from hitting the bounds.
+    Squash {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        amount: Option<f32>,
+    },
+}
+
+impl BehaviorKind {
+    pub fn name(&self) -> &'static str {
+        match self {
+            BehaviorKind::Idle { .. } => "idle",
+            BehaviorKind::Attention { .. } => "attention",
+            BehaviorKind::Follow { .. } => "follow",
+            BehaviorKind::Avoid { .. } => "avoid",
+            BehaviorKind::Squash { .. } => "squash",
+        }
+    }
+}
+
+/// "When ___ then ___". A `when` on an input or state holds for as long as it
+/// is true (its actions apply while it holds); a `when` on `press` fires once
+/// per press on the node.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rule {
+    pub when: Condition,
+    #[serde(default, rename = "if", skip_serializing_if = "Vec::is_empty")]
+    pub only_if: Vec<Condition>,
+    pub then: Vec<Action>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Condition {
+    Input { input: String, is: Value },
+    State { state: String },
+    Press { press: bool },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Action {
+    Enable { enable: String },
+    Disable { disable: String },
+    State { state: String },
+    Emit { emit: String },
+    Impulse { impulse: [f32; 2] },
+}
+
+#[derive(Debug)]
+pub enum LoadError {
+    Json(serde_json::Error),
+    NotTeq(String),
+    TooNew(String),
+    Invalid(String),
+}
+
+impl std::fmt::Display for LoadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LoadError::Json(e) => write!(f, "not valid .teq JSON: {e}"),
+            LoadError::NotTeq(s) => write!(f, "\"format\" is \"{s}\", expected \"teq\""),
+            LoadError::TooNew(v) => write!(
+                f,
+                "file is format {v}, this runtime reads up to {FORMAT_VERSION}"
+            ),
+            LoadError::Invalid(s) => write!(f, "{s}"),
+        }
+    }
+}
+
+impl std::error::Error for LoadError {}
+
+impl Document {
+    pub fn from_json(text: &str) -> Result<Self, LoadError> {
+        let doc: Document = serde_json::from_str(text).map_err(LoadError::Json)?;
+        if doc.format != "teq" {
+            return Err(LoadError::NotTeq(doc.format));
+        }
+        // Runtimes read any older minor version; a newer major or minor is refused.
+        let parse = |v: &str| -> Option<(u32, u32)> {
+            let mut it = v.split('.');
+            Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
+        };
+        match (parse(&doc.format_version), parse(FORMAT_VERSION)) {
+            (Some(file), Some(ours)) if file <= ours => {}
+            _ => return Err(LoadError::TooNew(doc.format_version)),
+        }
+        let mut seen = std::collections::HashSet::new();
+        for n in &doc.nodes {
+            if !seen.insert(n.id.as_str()) {
+                return Err(LoadError::Invalid(format!(
+                    "duplicate node id \"{}\"",
+                    n.id
+                )));
+            }
+        }
+        Ok(doc)
+    }
+}

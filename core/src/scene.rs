@@ -1,0 +1,919 @@
+//! The live simulation: a loaded document, stepped at a fixed rate.
+//!
+//! States and behaviors change *targets*; springs handle the in-between.
+//! Every step is exactly `DT` long and all randomness is seeded from node ids,
+//! so the same file + the same inputs + the same steps give the same frames.
+
+use std::collections::{HashMap, VecDeque};
+
+use crate::doc::{
+    Action, Behavior, BehaviorKind, Bounds, Condition, Document, InputKind, LoadError, Rule,
+};
+use crate::noise::{noise1, seed_from, Rng};
+use crate::personality::{Personality, Tuning};
+
+/// Simulation step: 120 per second.
+pub const DT: f32 = 1.0 / 120.0;
+/// At most this many steps per `step()` call (0.1 s); a longer stall is dropped
+/// instead of fast-forwarded.
+const MAX_STEPS_PER_CALL: u32 = 12;
+
+/// Floats per node in [`Scene::output`].
+pub const OUT_STRIDE: usize = 10;
+/// Index of each value inside a node's output.
+pub mod out {
+    pub const X: usize = 0;
+    pub const Y: usize = 1;
+    pub const SCALE_X: usize = 2;
+    pub const SCALE_Y: usize = 3;
+    pub const ROTATION: usize = 4;
+    pub const LOOK_X: usize = 5;
+    pub const LOOK_Y: usize = 6;
+    pub const BLINK: usize = 7;
+    pub const INTEREST: usize = 8;
+    pub const AWAKE: usize = 9;
+}
+
+/// The built-in input every scene has.
+pub const REDUCE_MOTION: &str = "reduceMotion";
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Vec2 {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl Vec2 {
+    pub const ZERO: Vec2 = Vec2 { x: 0.0, y: 0.0 };
+    pub const fn new(x: f32, y: f32) -> Self {
+        Vec2 { x, y }
+    }
+    pub fn len(self) -> f32 {
+        libm::sqrtf(self.x * self.x + self.y * self.y)
+    }
+    pub fn dist(self, o: Vec2) -> f32 {
+        (self - o).len()
+    }
+    pub fn norm_or(self, fallback: Vec2) -> Vec2 {
+        let l = self.len();
+        if l > 1e-4 {
+            self * (1.0 / l)
+        } else {
+            fallback
+        }
+    }
+    pub fn lerp(self, o: Vec2, t: f32) -> Vec2 {
+        self + (o - self) * t
+    }
+}
+
+impl std::ops::Add for Vec2 {
+    type Output = Vec2;
+    fn add(self, o: Vec2) -> Vec2 {
+        Vec2::new(self.x + o.x, self.y + o.y)
+    }
+}
+impl std::ops::Sub for Vec2 {
+    type Output = Vec2;
+    fn sub(self, o: Vec2) -> Vec2 {
+        Vec2::new(self.x - o.x, self.y - o.y)
+    }
+}
+impl std::ops::Mul<f32> for Vec2 {
+    type Output = Vec2;
+    fn mul(self, s: f32) -> Vec2 {
+        Vec2::new(self.x * s, self.y * s)
+    }
+}
+impl std::ops::AddAssign for Vec2 {
+    fn add_assign(&mut self, o: Vec2) {
+        self.x += o.x;
+        self.y += o.y;
+    }
+}
+
+/// Where a node's centre may go.
+#[derive(Debug, Clone, Copy)]
+struct Area {
+    min: Vec2,
+    max: Vec2,
+}
+
+impl Area {
+    fn clamp(&self, p: Vec2) -> Vec2 {
+        Vec2::new(
+            p.x.clamp(self.min.x, self.max.x),
+            p.y.clamp(self.min.y, self.max.y),
+        )
+    }
+    fn center(&self) -> Vec2 {
+        (self.min + self.max) * 0.5
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Slot {
+    id: String,
+    kind: BehaviorKind,
+    base_enabled: bool,
+    enabled: bool,
+}
+
+/// What the rest of the scene tells a node each step.
+struct Ctx<'a> {
+    t: f32,
+    pointer: Vec2,
+    present: bool,
+    pointer_still: f32,
+    inputs: &'a HashMap<String, f64>,
+    reduce_motion: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct NodeSim {
+    pub id: String,
+    personality: Personality,
+    tuning: Tuning,
+    home: Vec2,
+    half: Vec2,
+    area: Option<Area>,
+    slots: Vec<Slot>,
+    rules: Vec<Rule>,
+    rule_held: Vec<bool>,
+    press_state: String,
+    state: String,
+    seed: u32,
+    rng: Rng,
+
+    pos: Vec2,
+    vel: Vec2,
+    target: Vec2,
+    seen: Vec2,
+    had_pointer: bool,
+    interest: f32,
+    dodge: Option<Vec2>,
+    since_safe: f32,
+    look: Vec2,
+    look_vel: Vec2,
+    squash: f32,
+    squash_vel: f32,
+    rot: f32,
+    rot_vel: f32,
+    blink_left: f32,
+    next_blink: f32,
+    awake: bool,
+}
+
+const BLINK_LEN: f32 = 0.14;
+
+impl NodeSim {
+    fn slot(&self, id: &str) -> Option<&Slot> {
+        self.slots.iter().find(|s| s.enabled && s.kind.name() == id)
+    }
+
+    fn on(&self, kind: &str) -> bool {
+        self.slot(kind).is_some()
+    }
+
+    fn holds(&self, c: &Condition, inputs: &HashMap<String, f64>) -> bool {
+        match c {
+            Condition::Input { input, is } => {
+                let v = inputs.get(input).copied().unwrap_or(0.0);
+                match is {
+                    serde_json::Value::Bool(b) => (v != 0.0) == *b,
+                    serde_json::Value::Number(n) => {
+                        n.as_f64().is_some_and(|n| (v - n).abs() < 1e-9)
+                    }
+                    _ => false,
+                }
+            }
+            Condition::State { state } => &self.state == state,
+            Condition::Press { .. } => false,
+        }
+    }
+
+    fn apply(
+        &mut self,
+        a: &Action,
+        edge: bool,
+        level_state: &mut Option<String>,
+        events: &mut VecDeque<String>,
+    ) {
+        match a {
+            Action::Enable { enable } => self.set_enabled(enable, true),
+            Action::Disable { disable } => self.set_enabled(disable, false),
+            Action::State { state } => *level_state = Some(state.clone()),
+            Action::Emit { emit } => {
+                if edge {
+                    events.push_back(format!("{}:{}", self.id, emit));
+                }
+            }
+            Action::Impulse { impulse } => {
+                if edge {
+                    self.vel += Vec2::new(impulse[0], impulse[1]);
+                }
+            }
+        }
+    }
+
+    fn set_enabled(&mut self, id: &str, on: bool) {
+        for s in self.slots.iter_mut().filter(|s| s.id == id) {
+            s.enabled = on;
+        }
+    }
+
+    /// Rules whose `when` is an input or a state: their actions apply while it holds.
+    fn run_level_rules(&mut self, inputs: &HashMap<String, f64>, events: &mut VecDeque<String>) {
+        for s in &mut self.slots {
+            s.enabled = s.base_enabled;
+        }
+        let mut level_state = None;
+        let rules = std::mem::take(&mut self.rules);
+        for (i, rule) in rules.iter().enumerate() {
+            if matches!(rule.when, Condition::Press { .. }) {
+                continue;
+            }
+            let now = self.holds(&rule.when, inputs)
+                && rule.only_if.iter().all(|c| self.holds(c, inputs));
+            let edge = now && !self.rule_held[i];
+            self.rule_held[i] = now;
+            if now {
+                for a in &rule.then {
+                    self.apply(a, edge, &mut level_state, events);
+                }
+            }
+        }
+        self.rules = rules;
+        self.state = level_state.unwrap_or_else(|| self.press_state.clone());
+    }
+
+    /// Rules whose `when` is a press on this node.
+    fn press(&mut self, inputs: &HashMap<String, f64>, events: &mut VecDeque<String>) {
+        let rules = std::mem::take(&mut self.rules);
+        for rule in &rules {
+            if !matches!(rule.when, Condition::Press { press: true }) {
+                continue;
+            }
+            if !rule.only_if.iter().all(|c| self.holds(c, inputs)) {
+                continue;
+            }
+            let mut st = None;
+            for a in &rule.then {
+                self.apply(a, true, &mut st, events);
+            }
+            if let Some(s) = st {
+                self.press_state = s.clone();
+                self.state = s;
+            }
+        }
+        self.rules = rules;
+        self.awake = true;
+    }
+
+    fn contains(&self, p: Vec2) -> bool {
+        (p.x - self.pos.x).abs() <= self.half.x && (p.y - self.pos.y).abs() <= self.half.y
+    }
+
+    /// Pick the nearest spot that is at least `r` from the pointer, inside the area.
+    fn find_escape(&self, p: Vec2, r: f32) -> Vec2 {
+        let area = self.area;
+        let clamp = |v: Vec2| area.map_or(v, |a| a.clamp(v));
+        let from = self.pos;
+        let score = |c: Vec2| {
+            // Don't run past the pointer to get there.
+            let seg = c - from;
+            let t = if seg.len() > 1e-3 {
+                (((p.x - from.x) * seg.x + (p.y - from.y) * seg.y)
+                    / (seg.x * seg.x + seg.y * seg.y))
+                    .clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let pass = p.dist(from + seg * t);
+            // (If the pointer is already close, any way out will do.)
+            let ahead = ((p.dist(from) - r * 0.55) / (r * 0.45)).clamp(0.0, 1.0);
+            let crossing = if pass < r * 0.6 && t > 0.0 {
+                (r * 0.6 - pass) * 2.0 * ahead
+            } else {
+                0.0
+            };
+            c.dist(p).min(r * 2.2) - 0.2 * c.dist(from) - 0.05 * c.dist(self.home) - crossing
+        };
+        let mut best = clamp(self.pos);
+        let mut best_score = score(best);
+        let consider = |c: Vec2, best: &mut Vec2, best_score: &mut f32| {
+            let c = clamp(c);
+            let s = score(c);
+            if s > *best_score {
+                *best = c;
+                *best_score = s;
+            }
+        };
+        for i in 0..24 {
+            let a = i as f32 * (core::f32::consts::TAU / 24.0);
+            let dir = Vec2::new(libm::cosf(a), libm::sinf(a));
+            for reach in [1.25, 2.4] {
+                consider(p + dir * (r * reach), &mut best, &mut best_score);
+            }
+        }
+        if let Some(a) = area {
+            for c in [
+                a.min,
+                a.max,
+                Vec2::new(a.min.x, a.max.y),
+                Vec2::new(a.max.x, a.min.y),
+                a.center(),
+            ] {
+                consider(c, &mut best, &mut best_score);
+            }
+        }
+        best
+    }
+
+    fn step(&mut self, ctx: &Ctx, events: &mut VecDeque<String>) {
+        self.run_level_rules(ctx.inputs, events);
+        if ctx.reduce_motion {
+            for s in &mut self.slots {
+                s.enabled = false;
+            }
+        }
+        let tn = self.tuning;
+        let p = self.personality;
+
+        // How the node perceives the pointer: shy and low-energy nodes notice late.
+        if ctx.present {
+            if self.had_pointer {
+                let a = 1.0 - libm::expf(-DT / tn.reaction_delay.max(1e-3));
+                self.seen = self.seen.lerp(ctx.pointer, a);
+            } else {
+                self.seen = ctx.pointer;
+            }
+        }
+        self.had_pointer = ctx.present;
+        let to_ptr = self.seen - self.pos;
+        let d = to_ptr.len();
+        let dir_to_ptr = to_ptr.norm_or(Vec2::new(0.0, -1.0));
+
+        // Interest: rises when the pointer is near and moving, fades when it sits still.
+        let attention_radius = match self.slot("attention").map(|s| &s.kind) {
+            Some(BehaviorKind::Attention { radius: Some(r) }) => *r,
+            _ => tn.attention_radius,
+        };
+        let attentive = self.on("attention") || self.on("follow");
+        let bored = ctx.pointer_still > tn.patience;
+        let want = if attentive && ctx.present && d < attention_radius && !bored {
+            1.0
+        } else {
+            0.0
+        };
+        let rate = if want > self.interest {
+            6.0 * (0.5 + p.energy)
+        } else {
+            1.5
+        };
+        self.interest =
+            (self.interest + (want - self.interest) * (rate * DT).min(1.0)).clamp(0.0, 1.0);
+
+        // Target: home, plus idle drift, plus attention / follow / avoid.
+        let mut target = self.home;
+        if let Some(Slot {
+            kind: BehaviorKind::Idle { wander, .. },
+            ..
+        }) = self.slot("idle")
+        {
+            let amp = wander.unwrap_or(tn.idle_amp)
+                * if attentive {
+                    1.0 + 2.0 * (1.0 - self.interest)
+                } else {
+                    1.0
+                };
+            let s = ctx.t * tn.idle_speed;
+            target += Vec2::new(
+                noise1(self.seed, s),
+                noise1(self.seed ^ 0x5bd1_e995, s * 0.9 + 17.0),
+            ) * amp;
+        }
+        if let (
+            true,
+            Some(Slot {
+                kind: BehaviorKind::Follow { gap },
+                ..
+            }),
+        ) = (ctx.present, self.slot("follow"))
+        {
+            let gap = gap.unwrap_or(70.0) * tn.gap_scale;
+            let desired = self.seen - dir_to_ptr * gap;
+            let strength = self.interest * (0.3 + 0.7 * tn.approach).clamp(0.05, 1.0);
+            target = target.lerp(desired, strength);
+        } else if ctx.present && self.on("attention") {
+            target += dir_to_ptr * (16.0 * tn.approach * self.interest);
+        }
+
+        let avoid_radius = match self.slot("avoid").map(|s| &s.kind) {
+            Some(BehaviorKind::Avoid { radius }) => Some(radius.unwrap_or(90.0) * tn.avoid_scale),
+            _ => None,
+        };
+        match (avoid_radius, ctx.present) {
+            (Some(r), true) => {
+                let threatened = self.home.dist(self.seen) < r || self.pos.dist(self.seen) < r;
+                if threatened {
+                    self.since_safe = 0.0;
+                } else {
+                    self.since_safe += DT;
+                }
+                if threatened || self.dodge.is_some() {
+                    if self.since_safe > tn.peek_delay {
+                        self.dodge = None; // peek back home
+                    } else {
+                        let stale = self.dodge.is_none_or(|s| s.dist(self.seen) < r * 0.9);
+                        if stale {
+                            self.dodge = Some(self.find_escape(self.seen, r));
+                        }
+                        target = self.dodge.unwrap_or(target);
+                    }
+                }
+            }
+            (Some(_), false) => {
+                self.since_safe += DT;
+                if self.since_safe > tn.peek_delay {
+                    self.dodge = None;
+                }
+                if let Some(s) = self.dodge {
+                    target = s;
+                }
+            }
+            (None, _) => {
+                self.dodge = None;
+                self.since_safe = 0.0;
+            }
+        }
+        if let Some(a) = self.area {
+            target = a.clamp(target);
+        }
+        self.target = target;
+
+        if ctx.reduce_motion {
+            self.pos = target;
+            self.vel = Vec2::ZERO;
+            self.squash = 0.0;
+            self.squash_vel = 0.0;
+            self.rot = 0.0;
+            self.rot_vel = 0.0;
+            self.look = Vec2::ZERO;
+            self.look_vel = Vec2::ZERO;
+            self.blink_left = 0.0;
+            self.awake = false;
+            return;
+        }
+
+        // Position spring (semi-implicit Euler: stable at this step size).
+        // Dodging uses a much snappier spring than settling: it has to beat a hand.
+        let (k, c) = if self.dodge.is_some() {
+            (tn.stiffness * 4.0, tn.damping * 2.0)
+        } else {
+            (tn.stiffness, tn.damping)
+        };
+        let acc = (target - self.pos) * k - self.vel * c;
+        self.vel += acc * DT;
+        let speed = self.vel.len();
+        if speed > 6000.0 {
+            self.vel = self.vel * (6000.0 / speed);
+        }
+        self.pos += self.vel * DT;
+
+        // Bounds: bounce off the edges and squash against them.
+        let squash_amount = match self.slot("squash").map(|s| &s.kind) {
+            Some(BehaviorKind::Squash { amount }) => Some(amount.unwrap_or(1.0)),
+            _ => None,
+        };
+        let (mut hit_x, mut hit_y) = (0.0f32, 0.0f32);
+        if let Some(a) = self.area {
+            if self.pos.x < a.min.x {
+                hit_x = -self.vel.x;
+                self.pos.x = a.min.x;
+                self.vel.x = hit_x.max(0.0) * tn.restitution;
+            } else if self.pos.x > a.max.x {
+                hit_x = self.vel.x;
+                self.pos.x = a.max.x;
+                self.vel.x = -hit_x.max(0.0) * tn.restitution;
+            }
+            if self.pos.y < a.min.y {
+                hit_y = -self.vel.y;
+                self.pos.y = a.min.y;
+                self.vel.y = hit_y.max(0.0) * tn.restitution;
+            } else if self.pos.y > a.max.y {
+                hit_y = self.vel.y;
+                self.pos.y = a.max.y;
+                self.vel.y = -hit_y.max(0.0) * tn.restitution;
+            }
+        }
+
+        // Squash and stretch: a jiggly spring, kicked by impacts.
+        if let Some(amount) = squash_amount {
+            self.squash_vel += (hit_y.max(0.0) - hit_x.max(0.0)) * 0.006 * amount;
+            let a = -tn.squash_stiffness * self.squash - tn.squash_damping * self.squash_vel;
+            self.squash_vel += a * DT;
+            self.squash = (self.squash + self.squash_vel * DT).clamp(-0.4, 0.4);
+        } else {
+            self.squash = 0.0;
+            self.squash_vel = 0.0;
+        }
+
+        // Lean into the motion.
+        let lean = if squash_amount.is_some() {
+            (self.vel.x * 0.0005 * (0.5 + p.playfulness)).clamp(-0.3, 0.3)
+        } else {
+            0.0
+        };
+        let rot_acc = (lean - self.rot) * 140.0 - self.rot_vel * 2.0 * 0.55 * libm::sqrtf(140.0);
+        self.rot_vel += rot_acc * DT;
+        self.rot += self.rot_vel * DT;
+
+        // Eyes: look at the pointer while interested, otherwise drift.
+        let look_target = if self.interest > 0.02 {
+            dir_to_ptr * ((d / 120.0).min(1.0) * self.interest)
+        } else if self.on("idle") {
+            let s = ctx.t * 0.35;
+            Vec2::new(
+                noise1(self.seed ^ 0xa1, s),
+                noise1(self.seed ^ 0xb2, s + 5.0) * 0.5,
+            ) * 0.6
+        } else {
+            Vec2::ZERO
+        };
+        let lk = 160.0 * (0.5 + p.energy);
+        let look_acc =
+            (look_target - self.look) * lk - self.look_vel * (2.0 * 0.75 * libm::sqrtf(lk));
+        self.look_vel += look_acc * DT;
+        self.look += self.look_vel * DT;
+
+        // Blinks and fidgets.
+        let idle_blink = matches!(
+            self.slot("idle").map(|s| &s.kind),
+            Some(BehaviorKind::Idle { blink: true, .. })
+        );
+        if self.blink_left > 0.0 {
+            self.blink_left -= DT;
+        } else if idle_blink && ctx.t >= self.next_blink {
+            self.blink_left = BLINK_LEN;
+            self.next_blink = ctx.t + tn.blink_gap * (0.4 + 1.2 * self.rng.next_f32());
+        }
+        if self.on("idle") && self.rng.next_f32() < tn.fidget_rate * DT {
+            let a = self.rng.next_f32() * core::f32::consts::TAU;
+            self.vel += Vec2::new(libm::cosf(a), libm::sinf(a)) * (60.0 + 160.0 * p.playfulness);
+            if squash_amount.is_some() {
+                self.squash_vel += (self.rng.next_f32() - 0.5) * 3.0 * p.playfulness;
+            }
+        }
+
+        let settling = self.vel.len() > 0.5
+            || (target - self.pos).len() > 0.3
+            || self.squash.abs() > 1e-3
+            || self.squash_vel.abs() > 1e-2
+            || self.rot.abs() > 1e-3
+            || self.rot_vel.abs() > 1e-2
+            || (look_target - self.look).len() > 1e-3
+            || self.look_vel.len() > 1e-2
+            || self.blink_left > 0.0
+            || (want - self.interest).abs() > 1e-3;
+        let waiting = self.on("idle")
+            || (attentive && ctx.present && ctx.pointer_still <= tn.patience + DT)
+            || self.dodge.is_some();
+        self.awake = settling || waiting;
+        if !self.awake {
+            // Settled: land exactly on the target so the frame is stable.
+            self.pos = target;
+            self.vel = Vec2::ZERO;
+        }
+    }
+
+    fn write(&self, o: &mut [f32]) {
+        let k = match self.slot("squash").map(|s| &s.kind) {
+            Some(BehaviorKind::Squash { amount }) => amount.unwrap_or(1.0) * 0.00012,
+            _ => 0.0,
+        };
+        let (vx, vy) = (
+            (self.vel.x * k).abs().min(0.25),
+            (self.vel.y * k).abs().min(0.25),
+        );
+        let blink = if self.blink_left > 0.0 {
+            let ph = 1.0 - self.blink_left / BLINK_LEN;
+            1.0 - (2.0 * ph - 1.0).abs()
+        } else {
+            0.0
+        };
+        o[out::X] = self.pos.x;
+        o[out::Y] = self.pos.y;
+        o[out::SCALE_X] = (1.0 + self.squash) * (1.0 + vx - 0.5 * vy);
+        o[out::SCALE_Y] = (1.0 - 0.9 * self.squash) * (1.0 + vy - 0.5 * vx);
+        o[out::ROTATION] = self.rot;
+        o[out::LOOK_X] = self.look.x;
+        o[out::LOOK_Y] = self.look.y;
+        o[out::BLINK] = blink;
+        o[out::INTEREST] = self.interest;
+        o[out::AWAKE] = if self.awake { 1.0 } else { 0.0 };
+    }
+}
+
+/// A loaded document, ready to step.
+pub struct Scene {
+    pub doc: Document,
+    nodes: Vec<NodeSim>,
+    inputs: HashMap<String, f64>,
+    triggers: Vec<String>,
+    pointer: Vec2,
+    last_pointer: Vec2,
+    present: bool,
+    pointer_still: f32,
+    steps: u64,
+    acc: f32,
+    events: VecDeque<String>,
+    out: Vec<f32>,
+    awake: bool,
+    dirty: bool,
+}
+
+impl Scene {
+    pub fn from_json(text: &str) -> Result<Scene, LoadError> {
+        Scene::new(Document::from_json(text)?)
+    }
+
+    pub fn new(doc: Document) -> Result<Scene, LoadError> {
+        let mut inputs = HashMap::new();
+        let mut triggers = Vec::new();
+        for i in &doc.inputs {
+            let v = match &i.default {
+                serde_json::Value::Bool(b) => *b as u8 as f64,
+                serde_json::Value::Number(n) => n.as_f64().unwrap_or(0.0),
+                _ => 0.0,
+            };
+            if i.kind == InputKind::Trigger {
+                triggers.push(i.id.clone());
+            }
+            inputs.insert(i.id.clone(), v);
+        }
+        inputs.entry(REDUCE_MOTION.into()).or_insert(0.0);
+
+        let mut nodes = Vec::with_capacity(doc.nodes.len());
+        for n in &doc.nodes {
+            let b = n.behavior.clone().unwrap_or_default();
+            let personality = Personality::from_def(&b.personality)
+                .map_err(|e| LoadError::Invalid(format!("node \"{}\": {e}", n.id)))?;
+            let half = Vec2::new(n.look.width.max(0.0) * 0.5, n.look.height.max(0.0) * 0.5);
+            let area = b.bounds.as_ref().map(|bounds| {
+                let (x, y, w, h) = match bounds {
+                    Bounds::Named(s) if s == "board" => {
+                        (0.0, 0.0, doc.board.width, doc.board.height)
+                    }
+                    Bounds::Named(s) => {
+                        return Err(LoadError::Invalid(format!(
+                            "node \"{}\": unknown bounds \"{s}\"",
+                            n.id
+                        )))
+                    }
+                    Bounds::Rect {
+                        x,
+                        y,
+                        width,
+                        height,
+                    } => (*x, *y, *width, *height),
+                };
+                let (cx, cy) = (x + w * 0.5, y + h * 0.5);
+                let (ix, iy) = ((w * 0.5 - half.x).max(0.0), (h * 0.5 - half.y).max(0.0));
+                Ok(Area {
+                    min: Vec2::new(cx - ix, cy - iy),
+                    max: Vec2::new(cx + ix, cy + iy),
+                })
+            });
+            let area = match area {
+                Some(r) => Some(r?),
+                None => None,
+            };
+            let slots = b
+                .behaviors
+                .iter()
+                .map(|bh: &Behavior| Slot {
+                    id: bh.id().to_string(),
+                    kind: bh.kind.clone(),
+                    base_enabled: bh.enabled,
+                    enabled: bh.enabled,
+                })
+                .collect();
+            let home = Vec2::new(n.look.x, n.look.y);
+            let seed = seed_from(&n.id);
+            let mut rng = Rng::new(seed);
+            let next_blink = 0.5 + 2.0 * rng.next_f32();
+            nodes.push(NodeSim {
+                id: n.id.clone(),
+                personality,
+                tuning: personality.tuning(),
+                home,
+                half,
+                area,
+                slots,
+                rule_held: vec![false; b.rules.len()],
+                rules: b.rules,
+                press_state: "idle".into(),
+                state: "idle".into(),
+                seed,
+                rng,
+                pos: home,
+                vel: Vec2::ZERO,
+                target: home,
+                seen: home,
+                had_pointer: false,
+                interest: 0.0,
+                dodge: None,
+                since_safe: 0.0,
+                look: Vec2::ZERO,
+                look_vel: Vec2::ZERO,
+                squash: 0.0,
+                squash_vel: 0.0,
+                rot: 0.0,
+                rot_vel: 0.0,
+                blink_left: 0.0,
+                next_blink,
+                awake: true,
+            });
+        }
+        let out = vec![0.0; nodes.len() * OUT_STRIDE];
+        let mut s = Scene {
+            doc,
+            nodes,
+            inputs,
+            triggers,
+            pointer: Vec2::ZERO,
+            last_pointer: Vec2::ZERO,
+            present: false,
+            pointer_still: 0.0,
+            steps: 0,
+            acc: 0.0,
+            events: VecDeque::new(),
+            out,
+            awake: true,
+            dirty: true,
+        };
+        s.write_output();
+        Ok(s)
+    }
+
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    pub fn node_index(&self, id: &str) -> Option<usize> {
+        self.nodes.iter().position(|n| n.id == id)
+    }
+
+    pub fn node_state(&self, index: usize) -> Option<&str> {
+        self.nodes.get(index).map(|n| n.state.as_str())
+    }
+
+    pub fn personality(&self, index: usize) -> Option<Personality> {
+        self.nodes.get(index).map(|n| n.personality)
+    }
+
+    pub fn set_personality(&mut self, index: usize, p: Personality) -> bool {
+        match self.nodes.get_mut(index) {
+            Some(n) => {
+                n.personality = p.clamped();
+                n.tuning = n.personality.tuning();
+                self.dirty = true;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Where the pointer (mouse or finger) is, in board pixels. `present` is
+    /// false when it leaves the board or the finger lifts.
+    pub fn set_pointer(&mut self, x: f32, y: f32, present: bool) {
+        let p = Vec2::new(x, y);
+        if p != self.pointer || present != self.present {
+            self.dirty = true;
+        }
+        self.pointer = p;
+        self.present = present;
+    }
+
+    /// A press (click or touch-down). Runs the `press` rules of every node
+    /// under the point, topmost first. Returns how many events are now waiting.
+    pub fn pointer_down(&mut self, x: f32, y: f32) -> usize {
+        self.set_pointer(x, y, true);
+        let p = Vec2::new(x, y);
+        let Scene {
+            nodes,
+            inputs,
+            events,
+            ..
+        } = self;
+        for n in nodes.iter_mut().rev() {
+            if n.contains(p) {
+                n.press(inputs, events);
+            }
+        }
+        self.dirty = true;
+        self.events.len()
+    }
+
+    /// Set an input by id. Booleans are 0 or 1. Returns false for an unknown id.
+    pub fn set_input(&mut self, id: &str, value: f64) -> bool {
+        match self.inputs.get_mut(id) {
+            Some(v) => {
+                if *v != value {
+                    *v = value;
+                    self.dirty = true;
+                }
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn input(&self, id: &str) -> Option<f64> {
+        self.inputs.get(id).copied()
+    }
+
+    pub fn next_event(&mut self) -> Option<String> {
+        self.events.pop_front()
+    }
+
+    /// Advance by `dt` seconds of wall time. Returns whether anything is still
+    /// moving; when it returns false the host can stop its frame loop until the
+    /// pointer or an input changes.
+    pub fn step(&mut self, dt: f32) -> bool {
+        let dt = if dt.is_finite() {
+            dt.clamp(0.0, 0.25)
+        } else {
+            0.0
+        };
+        self.acc += dt;
+        let mut n = 0;
+        while self.acc >= DT {
+            if n == MAX_STEPS_PER_CALL {
+                self.acc = 0.0;
+                break;
+            }
+            if self.awake || self.dirty {
+                self.substep();
+            } else {
+                self.steps += 1;
+            }
+            self.acc -= DT;
+            n += 1;
+        }
+        self.write_output();
+        self.awake || self.dirty
+    }
+
+    /// Run exactly `n` fixed steps (tests, video export, golden frames).
+    pub fn advance_steps(&mut self, n: u32) {
+        for _ in 0..n {
+            self.substep();
+        }
+        self.write_output();
+    }
+
+    fn substep(&mut self) {
+        let moved = self.pointer.dist(self.last_pointer) > 0.5;
+        self.last_pointer = self.pointer;
+        self.pointer_still = if moved || !self.present {
+            0.0
+        } else {
+            self.pointer_still + DT
+        };
+        let t = (self.steps % (120 * 60 * 60 * 24)) as f32 * DT;
+        let ctx = Ctx {
+            t,
+            pointer: self.pointer,
+            present: self.present,
+            pointer_still: self.pointer_still,
+            inputs: &self.inputs,
+            reduce_motion: self.inputs.get(REDUCE_MOTION).copied().unwrap_or(0.0) != 0.0,
+        };
+        let mut awake = false;
+        for n in &mut self.nodes {
+            n.step(&ctx, &mut self.events);
+            awake |= n.awake;
+        }
+        for id in &self.triggers {
+            if let Some(v) = self.inputs.get_mut(id) {
+                *v = 0.0;
+            }
+        }
+        self.awake = awake;
+        self.dirty = false;
+        self.steps += 1;
+    }
+
+    fn write_output(&mut self) {
+        for (i, n) in self.nodes.iter().enumerate() {
+            n.write(&mut self.out[i * OUT_STRIDE..(i + 1) * OUT_STRIDE]);
+        }
+    }
+
+    /// `OUT_STRIDE` floats per node, in document order (see [`out`]).
+    pub fn output(&self) -> &[f32] {
+        &self.out
+    }
+}
