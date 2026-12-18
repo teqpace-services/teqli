@@ -23,7 +23,7 @@ class TeqliDemoApp extends StatelessWidget {
       home: const DefaultTabController(
         length: 2,
         child: Scaffold(
-          appBar: TabBar(tabs: [Tab(text: 'Curious blob'), Tab(text: 'Shy Delete')]),
+          appBar: _DemoTabs(),
           body: SafeArea(
             top: false,
             child: TabBarView(
@@ -35,6 +35,20 @@ class TeqliDemoApp extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The tab bar, kept clear of the phone's status bar.
+class _DemoTabs extends StatelessWidget implements PreferredSizeWidget {
+  const _DemoTabs();
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kTextTabBarHeight);
+
+  @override
+  Widget build(BuildContext context) => const SafeArea(
+        bottom: false,
+        child: TabBar(tabs: [Tab(text: 'Curious blob'), Tab(text: 'Shy Delete')]),
+      );
 }
 
 /// Loads a scene from the app's assets (once).
@@ -332,7 +346,8 @@ class _DeletePageState extends State<_DeletePage> {
                     decoration: InputDecoration(
                       hintText: 'Type DELETE',
                       isDense: true,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 14 * k, vertical: 0),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 14 * k, vertical: 11 * k),
+                      constraints: BoxConstraints.tightFor(height: 44 * k),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10 * k),
                         borderSide: BorderSide(color: confirmed ? const Color(0xFF2FB36D) : const Color(0xFFDCD8EA), width: 2),

@@ -146,6 +146,8 @@ pub struct NodeSim {
     rng: Rng,
 
     pos: Vec2,
+    /// `pos` after following its parent.
+    drawn_at: Vec2,
     vel: Vec2,
     target: Vec2,
     seen: Vec2,
@@ -159,6 +161,8 @@ pub struct NodeSim {
     squash_vel: f32,
     rot: f32,
     rot_vel: f32,
+    /// Fixed rotation from the design, in radians.
+    tilt: f32,
     blink_left: f32,
     next_blink: f32,
     /// Where in the breath it is (0..1), and how much breathing shows (0 moving, 1 at rest).
@@ -178,7 +182,7 @@ impl NodeSim {
         self.slot(kind).is_some()
     }
 
-    fn holds(&self, c: &Condition, inputs: &HashMap<String, f64>) -> bool {
+    fn holds(&self, c: &Condition, inputs: &HashMap<String, f64>, hovered: bool) -> bool {
         match c {
             Condition::Input { input, is } => {
                 let v = inputs.get(input).copied().unwrap_or(0.0);
@@ -191,6 +195,7 @@ impl NodeSim {
                 }
             }
             Condition::State { state } => &self.state == state,
+            Condition::Hover { hover } => hovered == *hover,
             Condition::Press { .. } => false,
         }
     }
@@ -216,6 +221,11 @@ impl NodeSim {
                     self.vel += Vec2::new(impulse[0], impulse[1]);
                 }
             }
+            Action::Pop { pop } => {
+                if edge {
+                    self.squash_vel += 4.0 * pop.clamp(-3.0, 3.0);
+                }
+            }
         }
     }
 
@@ -226,7 +236,12 @@ impl NodeSim {
     }
 
     /// Rules whose `when` is an input or a state: their actions apply while it holds.
-    fn run_level_rules(&mut self, inputs: &HashMap<String, f64>, events: &mut VecDeque<String>) {
+    fn run_level_rules(
+        &mut self,
+        inputs: &HashMap<String, f64>,
+        hovered: bool,
+        events: &mut VecDeque<String>,
+    ) {
         for s in &mut self.slots {
             s.enabled = s.base_enabled;
         }
@@ -236,8 +251,8 @@ impl NodeSim {
             if matches!(rule.when, Condition::Press { .. }) {
                 continue;
             }
-            let now = self.holds(&rule.when, inputs)
-                && rule.only_if.iter().all(|c| self.holds(c, inputs));
+            let now = self.holds(&rule.when, inputs, hovered)
+                && rule.only_if.iter().all(|c| self.holds(c, inputs, hovered));
             let edge = now && !self.rule_held[i];
             self.rule_held[i] = now;
             if now {
@@ -257,7 +272,7 @@ impl NodeSim {
             if !matches!(rule.when, Condition::Press { press: true }) {
                 continue;
             }
-            if !rule.only_if.iter().all(|c| self.holds(c, inputs)) {
+            if !rule.only_if.iter().all(|c| self.holds(c, inputs, true)) {
                 continue;
             }
             let mut st = None;
@@ -273,8 +288,28 @@ impl NodeSim {
         self.awake = true;
     }
 
+    /// Is the point inside the node's box, where it is drawn right now?
     fn contains(&self, p: Vec2) -> bool {
-        (p.x - self.pos.x).abs() <= self.half.x && (p.y - self.pos.y).abs() <= self.half.y
+        let d = p - self.drawn_at;
+        let (sin, cos) = (libm::sinf(self.tilt), libm::cosf(self.tilt));
+        let (x, y) = (d.x * cos + d.y * sin, d.y * cos - d.x * sin);
+        x.abs() <= self.half.x && y.abs() <= self.half.y
+    }
+
+    /// A press lands at once, with no approach to notice. Run straight away, or
+    /// a tap shorter than one step would go unseen.
+    fn startle(&mut self, p: Vec2) {
+        let Some(BehaviorKind::Avoid { radius }) = self.slot("avoid").map(|s| &s.kind) else {
+            return;
+        };
+        let r = radius.unwrap_or(90.0) * self.tuning.avoid_scale;
+        if self.pos.dist(p) < r {
+            self.seen = p;
+            self.had_pointer = true;
+            self.since_safe = 0.0;
+            self.dodge = Some(self.find_escape(p, r));
+            self.awake = true;
+        }
     }
 
     /// Pick the nearest spot that is at least `r` from the pointer, inside the area.
@@ -334,7 +369,8 @@ impl NodeSim {
     }
 
     fn step(&mut self, ctx: &Ctx, events: &mut VecDeque<String>) {
-        self.run_level_rules(ctx.inputs, events);
+        let hovered = ctx.present && self.contains(ctx.pointer);
+        self.run_level_rules(ctx.inputs, hovered, events);
         if ctx.reduce_motion {
             for s in &mut self.slots {
                 s.enabled = false;
@@ -516,13 +552,10 @@ impl NodeSim {
         // Squash and stretch: a jiggly spring, kicked by impacts.
         if let Some(amount) = squash_amount {
             self.squash_vel += (hit_y.max(0.0) - hit_x.max(0.0)) * 0.006 * amount;
-            let a = -tn.squash_stiffness * self.squash - tn.squash_damping * self.squash_vel;
-            self.squash_vel += a * DT;
-            self.squash = (self.squash + self.squash_vel * DT).clamp(-0.4, 0.4);
-        } else {
-            self.squash = 0.0;
-            self.squash_vel = 0.0;
         }
+        let a = -tn.squash_stiffness * self.squash - tn.squash_damping * self.squash_vel;
+        self.squash_vel += a * DT;
+        self.squash = (self.squash + self.squash_vel * DT).clamp(-0.4, 0.4);
 
         // Lean into the motion.
         let lean = if squash_amount.is_some() {
@@ -630,7 +663,7 @@ impl NodeSim {
         };
         o[out::SCALE_X] = (1.0 + self.squash) * (1.0 + vx - 0.5 * vy) * (1.0 + 0.035 * breath);
         o[out::SCALE_Y] = (1.0 - 0.9 * self.squash) * (1.0 + vy - 0.5 * vx) * (1.0 + 0.06 * breath);
-        o[out::ROTATION] = self.rot;
+        o[out::ROTATION] = self.rot + self.tilt;
         o[out::LOOK_X] = self.look.x;
         o[out::LOOK_Y] = self.look.y;
         o[out::BLINK] = blink;
@@ -640,9 +673,19 @@ impl NodeSim {
 }
 
 /// A loaded document, ready to step.
+/// A `rig` with its parent looked up.
+struct Joint {
+    parent: usize,
+    look: f32,
+    blink: bool,
+}
+
 pub struct Scene {
     pub doc: Document,
     nodes: Vec<NodeSim>,
+    rigs: Vec<Option<Joint>>,
+    /// Node indexes with every parent before its parts.
+    order: Vec<usize>,
     inputs: HashMap<String, f64>,
     triggers: Vec<String>,
     pointer: Vec2,
@@ -742,6 +785,7 @@ impl Scene {
                 seed,
                 rng,
                 pos: home,
+                drawn_at: home,
                 vel: Vec2::ZERO,
                 target: home,
                 seen: home,
@@ -755,6 +799,7 @@ impl Scene {
                 squash_vel: 0.0,
                 rot: 0.0,
                 rot_vel: 0.0,
+                tilt: n.look.rotation.unwrap_or(0.0).to_radians(),
                 blink_left: 0.0,
                 next_blink,
                 breath_phase: 0.0,
@@ -762,10 +807,39 @@ impl Scene {
                 awake: true,
             });
         }
+        let index = |id: &str| doc.nodes.iter().position(|n| n.id == id);
+        let rigs: Vec<Option<Joint>> = doc
+            .nodes
+            .iter()
+            .map(|n| {
+                n.rig.as_ref().and_then(|r| {
+                    index(&r.parent).map(|parent| Joint {
+                        parent,
+                        look: r.look,
+                        blink: r.blink,
+                    })
+                })
+            })
+            .collect();
+        let depth = |mut i: usize| {
+            let mut d = 0;
+            while let Some(r) = &rigs[i] {
+                i = r.parent;
+                d += 1;
+                if d > rigs.len() {
+                    break;
+                }
+            }
+            d
+        };
+        let mut order: Vec<usize> = (0..nodes.len()).collect();
+        order.sort_by_key(|&i| depth(i));
         let out = vec![0.0; nodes.len() * OUT_STRIDE];
         let mut s = Scene {
             doc,
             nodes,
+            rigs,
+            order,
             inputs,
             triggers,
             pointer: Vec2::ZERO,
@@ -837,6 +911,7 @@ impl Scene {
             if n.contains(p) {
                 n.press(inputs, events);
             }
+            n.startle(p);
         }
         self.dirty = true;
         self.events.len()
@@ -933,8 +1008,38 @@ impl Scene {
     }
 
     fn write_output(&mut self) {
-        for (i, n) in self.nodes.iter().enumerate() {
-            n.write(&mut self.out[i * OUT_STRIDE..(i + 1) * OUT_STRIDE]);
+        for k in 0..self.order.len() {
+            let i = self.order[k];
+            let at = i * OUT_STRIDE;
+            self.nodes[i].write(&mut self.out[at..at + OUT_STRIDE]);
+            if let Some(rig) = &self.rigs[i] {
+                // Parents come first in `order`, so this one is already placed.
+                let p: [f32; OUT_STRIDE] =
+                    std::array::from_fn(|j| self.out[rig.parent * OUT_STRIDE + j]);
+                let parent = &self.nodes[rig.parent];
+                let turn = p[out::ROTATION] - parent.tilt;
+                let (sin, cos) = (libm::sinf(turn), libm::cosf(turn));
+                let local = Vec2::new(self.out[at + out::X], self.out[at + out::Y]) - parent.home
+                    + Vec2::new(p[out::LOOK_X], p[out::LOOK_Y]) * rig.look;
+                let (x, y) = (local.x * p[out::SCALE_X], local.y * p[out::SCALE_Y]);
+                let o = &mut self.out[at..at + OUT_STRIDE];
+                o[out::X] = p[out::X] + x * cos - y * sin;
+                o[out::Y] = p[out::Y] + x * sin + y * cos;
+                o[out::SCALE_X] *= p[out::SCALE_X];
+                o[out::SCALE_Y] *= p[out::SCALE_Y];
+                o[out::ROTATION] += turn;
+                if rig.blink {
+                    o[out::SCALE_Y] *= 1.0 - 0.92 * p[out::BLINK];
+                }
+                // Parts of parts (a pupil in an eye) see through to the body.
+                if !self.nodes[i].on("attention") && !self.nodes[i].on("follow") {
+                    o[out::LOOK_X] = p[out::LOOK_X];
+                    o[out::LOOK_Y] = p[out::LOOK_Y];
+                }
+                o[out::AWAKE] = o[out::AWAKE].max(p[out::AWAKE]);
+            }
+            let here = Vec2::new(self.out[at + out::X], self.out[at + out::Y]);
+            self.nodes[i].drawn_at = here;
         }
     }
 

@@ -208,6 +208,77 @@ mod tests {
     }
 
     #[test]
+    fn a_tap_shorter_than_a_frame_still_startles() {
+        let mut s = Scene::from_json(DELETE).unwrap();
+        let b = s.node_index("n_delete").unwrap();
+        let home = pos(&s, b);
+        assert_eq!(s.pointer_down(home.x, home.y), 0);
+        s.set_pointer(home.x, home.y, false); // lifted before any step ran
+        s.advance_steps(30);
+        assert!(pos(&s, b).dist(home) > 60.0, "it should jump away");
+        s.advance_steps(600);
+        assert!(pos(&s, b).dist(home) < 0.5, "and come back");
+    }
+
+    const RIG: &str = r##"{"format":"teq","formatVersion":"0.0.2",
+      "board":{"id":"b","width":400,"height":400},
+      "nodes":[
+        {"id":"pupil","type":"ellipse","rig":{"parent":"eye","look":10},"look":{"x":180,"y":180,"width":10,"height":10}},
+        {"id":"eye","type":"ellipse","rig":{"parent":"body","blink":true},"look":{"x":180,"y":180,"width":30,"height":30}},
+        {"id":"body","type":"ellipse","look":{"x":200,"y":200,"width":120,"height":120},
+         "behavior":{"personality":{"preset":"curious"},
+           "behaviors":[{"type":"attention"},{"type":"follow","gap":80}],
+           "rules":[{"when":{"press":true},"then":[{"pop":1},{"emit":"boop"}]},
+                    {"when":{"hover":true},"then":[{"state":"hot"}]}]}}]}"##;
+
+    #[test]
+    fn parts_follow_their_parent_and_pupils_look() {
+        let mut s = Scene::from_json(RIG).unwrap();
+        assert_eq!(
+            pos(&s, 1),
+            Vec2::new(180.0, 180.0),
+            "at rest, parts sit where drawn"
+        );
+        for i in 0..240 {
+            s.set_pointer(380.0 + (i % 2) as f32, 200.0, true);
+            s.advance_steps(1);
+        }
+        let (body, eye, pupil) = (pos(&s, 2), pos(&s, 1), pos(&s, 0));
+        assert!(body.x > 210.0);
+        assert!(
+            (eye - body).dist(Vec2::new(-20.0, -20.0)) < 3.0,
+            "{eye:?} {body:?}"
+        );
+        assert!(pupil.x > eye.x + 5.0, "pupil looks toward the pointer");
+    }
+
+    #[test]
+    fn press_pops_and_hover_sets_state() {
+        let mut s = Scene::from_json(RIG).unwrap();
+        assert_eq!(s.pointer_down(200.0, 200.0), 1);
+        assert_eq!(s.next_event().as_deref(), Some("body:boop"));
+        s.advance_steps(1);
+        assert_eq!(s.node_state(2), Some("hot"));
+        let mut widest = 0.0f32;
+        for _ in 0..60 {
+            s.advance_steps(1);
+            widest = widest.max(s.output()[2 * OUT_STRIDE + out::SCALE_X]);
+        }
+        assert!(widest > 1.08, "visible squash: {widest}");
+        s.set_pointer(0.0, 0.0, false);
+        s.advance_steps(2);
+        assert_eq!(s.node_state(2), Some("idle"));
+    }
+
+    #[test]
+    fn bad_rigs_are_refused() {
+        let missing = RIG.replace("\"parent\":\"body\"", "\"parent\":\"nobody\"");
+        assert!(Scene::from_json(&missing).is_err());
+        let looped = RIG.replace("\"parent\":\"body\"", "\"parent\":\"pupil\"");
+        assert!(Scene::from_json(&looped).is_err());
+    }
+
+    #[test]
     fn confirmed_stops_dodging_and_press_emits() {
         let mut s = Scene::from_json(DELETE).unwrap();
         let b = s.node_index("n_delete").unwrap();

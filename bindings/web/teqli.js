@@ -61,6 +61,11 @@ export class TeqliScene {
   /** A press at (x, y). Returns the events it caused, e.g. ["n_delete:delete"]. */
   pointerDown(x, y) {
     this.t.x.teqli_scene_pointer_down(this.h, x, y);
+    return this.events();
+  }
+
+  /** Take the events waiting since the last call (rules can emit between presses). */
+  events() {
     const events = [];
     for (;;) {
       const n = this.t.x.teqli_scene_next_event(this.h);

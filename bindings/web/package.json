@@ -1,15 +1,25 @@
 {
   "name": "@teqpace/teqli",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Teqli web runtime: play .teq designs that come alive (physics + personality), in any web page. Phase 0 preview.",
   "type": "module",
   "main": "teqli.js",
   "exports": {
-    ".": "./teqli.js",
+    ".": {
+      "types": "./teqli.d.ts",
+      "default": "./teqli.js"
+    },
+    "./player": {
+      "types": "./player.d.ts",
+      "default": "./player.js"
+    },
     "./teqli.wasm": "./teqli.wasm"
   },
   "files": [
     "teqli.js",
+    "teqli.d.ts",
+    "player.js",
+    "player.d.ts",
     "teqli.wasm",
     "README.md",
     "LICENSE-MIT",
@@ -34,5 +44,6 @@
     "type": "git",
     "url": "git+https://github.com/teqpace-services/teqli.git",
     "directory": "bindings/web"
-  }
+  },
+  "types": "teqli.d.ts"
 }

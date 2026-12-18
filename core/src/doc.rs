@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// The format version this core writes, and the newest it reads.
-pub const FORMAT_VERSION: &str = "0.0.1";
+pub const FORMAT_VERSION: &str = "0.0.2";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -68,8 +68,24 @@ pub struct Node {
     #[serde(default)]
     pub name: String,
     pub look: Look,
+    /// Attached to another node: moves, turns and squashes with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rig: Option<Rig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub behavior: Option<BehaviorBlock>,
+}
+
+/// How a part is joined to its parent. `look` and `blink` make eyes: the part
+/// shifts toward whatever the parent is looking at, and closes when it blinks.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rig {
+    pub parent: String,
+    /// Pixels the part shifts when the parent looks all the way to one side.
+    #[serde(default)]
+    pub look: f32,
+    #[serde(default)]
+    pub blink: bool,
 }
 
 /// How a node looks. Positions are the node's centre, in board pixels, y down.
@@ -81,8 +97,17 @@ pub struct Look {
     pub y: f32,
     pub width: f32,
     pub height: f32,
+    /// Degrees, clockwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke_width: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub corner_radius: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -91,6 +116,8 @@ pub struct Look {
     pub text_color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_size: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_weight: Option<f32>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -227,19 +254,44 @@ pub struct Rule {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Condition {
-    Input { input: String, is: Value },
-    State { state: String },
-    Press { press: bool },
+    Input {
+        input: String,
+        is: Value,
+    },
+    State {
+        state: String,
+    },
+    Press {
+        press: bool,
+    },
+    /// The pointer is over the node.
+    Hover {
+        hover: bool,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Action {
-    Enable { enable: String },
-    Disable { disable: String },
-    State { state: String },
-    Emit { emit: String },
-    Impulse { impulse: [f32; 2] },
+    Enable {
+        enable: String,
+    },
+    Disable {
+        disable: String,
+    },
+    State {
+        state: String,
+    },
+    Emit {
+        emit: String,
+    },
+    Impulse {
+        impulse: [f32; 2],
+    },
+    /// A quick squash that springs back. 1 is a firm press; negative stretches.
+    Pop {
+        pop: f32,
+    },
 }
 
 #[derive(Debug)]
@@ -286,6 +338,29 @@ impl Document {
             if !seen.insert(n.id.as_str()) {
                 return Err(LoadError::Invalid(format!(
                     "duplicate node id \"{}\"",
+                    n.id
+                )));
+            }
+        }
+        for n in &doc.nodes {
+            // Follow the parents up; a chain longer than the node list is a loop.
+            let mut at = n;
+            for _ in 0..=doc.nodes.len() {
+                let Some(rig) = &at.rig else { break };
+                at = doc
+                    .nodes
+                    .iter()
+                    .find(|p| p.id == rig.parent)
+                    .ok_or_else(|| {
+                        LoadError::Invalid(format!(
+                            "node \"{}\" is attached to \"{}\", which doesn't exist",
+                            at.id, rig.parent
+                        ))
+                    })?;
+            }
+            if at.rig.is_some() {
+                return Err(LoadError::Invalid(format!(
+                    "node \"{}\" is attached to itself through its parents",
                     n.id
                 )));
             }

@@ -39,6 +39,12 @@ behavior block. The zip container, pages, components, timelines and state graphs
 
 Board pixels, origin top-left, y down. A node's `look.x` / `look.y` is its **centre** (its home: where it rests).
 
+## Attached parts
+
+`"rig": {"parent": "n_body"}` joins a node to another: it keeps its place on the parent while the parent
+moves, turns and squashes. Two extras make faces: `look` (pixels it shifts toward whatever the parent looks
+at, for pupils) and `blink: true` (closes when the parent blinks, for eyes). Parts can have parts.
+
 ## Behaviors
 
 | Type | What it does | Settings |
@@ -66,9 +72,10 @@ written next to it override single values. Presets: `shy`, `curious`, `playful`,
 - `when` on an **input** (`{"input": "confirmed", "is": true}`) or a **state** (`{"state": "ready"}`):
   actions apply for as long as it holds. When it stops holding, behaviors and state go back to how they were.
   `emit` and `impulse` fire once, when it starts holding.
+- `when` on **hover** (`{"hover": true}`): applies while the pointer is over the node.
 - `when` on **press** (`{"press": true}`): actions run once per press on the node.
 - Actions: `enable`, `disable` (a behavior id), `state`, `emit` (an event name sent to the app as
-  `nodeId:name`), `impulse` (`[vx, vy]` px/s).
+  `nodeId:name`), `impulse` (`[vx, vy]` px/s), `pop` (a quick squash that springs back; 1 is a firm press).
 
 ## Inputs
 

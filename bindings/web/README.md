@@ -2,7 +2,24 @@
 
 Web runtime for [Teqli](https://teqli.teqpace.com), the open-source design tool where designs come alive.
 This is a **Phase 0 preview**: it loads `.teq` v0 files and runs their physics and personality live,
-from a ~250 KB WebAssembly build of the Rust core. You draw; it tells you where everything is.
+from a ~250 KB WebAssembly build of the Rust core. 
+
+## The quick way
+
+```html
+<script type="module" src="https://teqli.teqpace.com/bindings/web/player.js"></script>
+<teqli-player src="button.teq.json"></teqli-player>
+```
+
+It draws the design, runs it, sleeps when nothing moves and respects reduced motion.
+
+```js
+const el = document.querySelector("teqli-player");
+el.setInput("confirmed", true);
+el.addEventListener("teqli", (e) => console.log(e.detail.node, e.detail.event));
+```
+
+## Drawing it yourself
 
 ```js
 import { loadTeqli, runLoop } from "@teqpace/teqli";
