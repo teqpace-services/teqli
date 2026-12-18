@@ -47,6 +47,7 @@ Board pixels, origin top-left, y down. A node's `look.x` / `look.y` is its **cen
 | `attention` | Notices the pointer within a radius, looks at it, leans toward it (or away if shy). Loses interest if the pointer sits still | `radius` |
 | `follow` | Moves toward the pointer, keeping a gap | `gap` |
 | `avoid` | Keeps away from the pointer, stays inside `bounds`, comes back once it leaves | `radius` |
+| `breathe` | Slowly swells and settles while at rest, faster with more energy; stops while moving or hiding. Keeps the node awake, so the app draws every frame | `amount` |
 | `squash` | Squash and stretch from speed and from hitting the bounds | `amount` |
 
 Every behavior has an `id` (defaults to its type) and `enabled` (default `true`).

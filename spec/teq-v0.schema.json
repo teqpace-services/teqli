@@ -104,12 +104,12 @@
       "properties": {
         "id": { "$ref": "#/$defs/id", "description": "Defaults to the type name." },
         "enabled": { "type": "boolean", "default": true },
-        "type": { "enum": ["idle", "attention", "follow", "avoid", "squash"] },
+        "type": { "enum": ["idle", "attention", "follow", "avoid", "breathe", "squash"] },
         "wander": { "type": "number", "minimum": 0, "description": "idle: drift in pixels (default from energy and calm)" },
         "blink": { "type": "boolean", "default": true, "description": "idle: blink now and then" },
         "radius": { "type": "number", "minimum": 0, "description": "attention: notice radius (default from curiosity); avoid: keep-away radius before the shyness scale (default 90)" },
         "gap": { "type": "number", "minimum": 0, "description": "follow: distance kept from the pointer before the shyness scale (default 70)" },
-        "amount": { "type": "number", "minimum": 0, "description": "squash: strength (default 1)" }
+        "amount": { "type": "number", "minimum": 0, "description": "breathe, squash: strength (default 1)" }
       }
     },
     "condition": {

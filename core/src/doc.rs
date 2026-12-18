@@ -187,6 +187,11 @@ pub enum BehaviorKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         radius: Option<f32>,
     },
+    /// Slowly swells and settles while at rest; fades out while moving.
+    Breathe {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        amount: Option<f32>,
+    },
     /// Squash and stretch from speed and from hitting the bounds.
     Squash {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -201,6 +206,7 @@ impl BehaviorKind {
             BehaviorKind::Attention { .. } => "attention",
             BehaviorKind::Follow { .. } => "follow",
             BehaviorKind::Avoid { .. } => "avoid",
+            BehaviorKind::Breathe { .. } => "breathe",
             BehaviorKind::Squash { .. } => "squash",
         }
     }

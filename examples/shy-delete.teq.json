@@ -26,6 +26,7 @@
         "personality": { "preset": "shy" },
         "behaviors": [
           { "type": "avoid", "radius": 70 },
+          { "type": "breathe" },
           { "type": "squash", "amount": 0.8 }
         ],
         "bounds": { "x": 156, "y": 280, "width": 488, "height": 174 },

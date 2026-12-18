@@ -161,6 +161,9 @@ pub struct NodeSim {
     rot_vel: f32,
     blink_left: f32,
     next_blink: f32,
+    /// Where in the breath it is (0..1), and how much breathing shows (0 moving, 1 at rest).
+    breath_phase: f32,
+    breath: f32,
     awake: bool,
 }
 
@@ -462,6 +465,8 @@ impl NodeSim {
             self.look = Vec2::ZERO;
             self.look_vel = Vec2::ZERO;
             self.blink_left = 0.0;
+            self.breath = 0.0;
+            self.breath_phase = 0.0;
             self.awake = false;
             return;
         }
@@ -566,6 +571,17 @@ impl NodeSim {
             }
         }
 
+        // Breathing: only at rest. It stops quickly when startled, returns gently.
+        if self.on("breathe") {
+            let resting = self.dodge.is_none() && self.vel.len() < 20.0;
+            let (goal, rate) = if resting { (1.0, 2.0) } else { (0.0, 10.0) };
+            self.breath += (goal - self.breath) * rate * DT;
+            self.breath_phase = (self.breath_phase + tn.breath_rate * DT) % 1.0;
+        } else {
+            self.breath = 0.0;
+            self.breath_phase = 0.0;
+        }
+
         let settling = self.vel.len() > 0.5
             || (target - self.pos).len() > 0.3
             || self.squash.abs() > 1e-3
@@ -577,6 +593,7 @@ impl NodeSim {
             || self.blink_left > 0.0
             || (want - self.interest).abs() > 1e-3;
         let waiting = self.on("idle")
+            || self.on("breathe")
             || (attentive && ctx.present && ctx.pointer_still <= tn.patience + DT)
             || self.dodge.is_some();
         self.awake = settling || waiting;
@@ -604,8 +621,15 @@ impl NodeSim {
         };
         o[out::X] = self.pos.x;
         o[out::Y] = self.pos.y;
-        o[out::SCALE_X] = (1.0 + self.squash) * (1.0 + vx - 0.5 * vy);
-        o[out::SCALE_Y] = (1.0 - 0.9 * self.squash) * (1.0 + vy - 0.5 * vx);
+        let breath = match self.slot("breathe").map(|s| &s.kind) {
+            Some(BehaviorKind::Breathe { amount }) => {
+                let swell = 0.5 - 0.5 * libm::cosf(self.breath_phase * core::f32::consts::TAU);
+                amount.unwrap_or(1.0) * self.breath * swell
+            }
+            _ => 0.0,
+        };
+        o[out::SCALE_X] = (1.0 + self.squash) * (1.0 + vx - 0.5 * vy) * (1.0 + 0.035 * breath);
+        o[out::SCALE_Y] = (1.0 - 0.9 * self.squash) * (1.0 + vy - 0.5 * vx) * (1.0 + 0.06 * breath);
         o[out::ROTATION] = self.rot;
         o[out::LOOK_X] = self.look.x;
         o[out::LOOK_Y] = self.look.y;
@@ -733,6 +757,8 @@ impl Scene {
                 rot_vel: 0.0,
                 blink_left: 0.0,
                 next_blink,
+                breath_phase: 0.0,
+                breath: 0.0,
                 awake: true,
             });
         }

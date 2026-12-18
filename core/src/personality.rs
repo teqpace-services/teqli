@@ -118,6 +118,7 @@ impl Personality {
             restitution: lerp(0.1, 0.55, playfulness),
             fidget_rate: playfulness * playfulness * 0.5 * lerp(1.0, 0.3, calm),
             blink_gap: lerp(5.5, 2.2, energy),
+            breath_rate: lerp(0.16, 0.6, energy) * lerp(1.15, 0.85, calm),
         }
     }
 }
@@ -149,6 +150,8 @@ pub struct Tuning {
     pub fidget_rate: f32,
     /// Average seconds between blinks.
     pub blink_gap: f32,
+    /// Breaths per second at rest.
+    pub breath_rate: f32,
 }
 
 pub(crate) fn lerp(a: f32, b: f32, t: f32) -> f32 {

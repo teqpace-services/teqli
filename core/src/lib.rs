@@ -142,11 +142,49 @@ mod tests {
             }
         }
         assert!(caught < 120, "pointer was on the button {caught}/600 steps");
-        // Pointer leaves: it peeks back home and goes to sleep.
+        // Pointer leaves: it peeks back home.
         s.set_pointer(0.0, 0.0, false);
         s.advance_steps(600);
         assert!(pos(&s, b).dist(home) < 0.5);
+    }
+
+    #[test]
+    fn sleeps_when_settled_without_breathing() {
+        let still = DELETE.replace("{ \"type\": \"breathe\" },", "");
+        assert_ne!(still, DELETE);
+        let mut s = Scene::from_json(&still).unwrap();
+        s.advance_steps(600);
         assert!(!s.step(1.0 / 60.0), "should be asleep when settled");
+    }
+
+    #[test]
+    fn breathes_at_rest_and_holds_its_breath_when_startled() {
+        let mut s = Scene::from_json(DELETE).unwrap();
+        let b = s.node_index("n_delete").unwrap();
+        let home = pos(&s, b);
+        s.advance_steps(240);
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for _ in 0..600 {
+            s.advance_steps(1);
+            let h = s.output()[b * OUT_STRIDE + out::SCALE_Y];
+            lo = lo.min(h);
+            hi = hi.max(h);
+        }
+        assert!(lo < 1.005 && hi > 1.05, "one full breath: {lo}..{hi}");
+        assert!(pos(&s, b).dist(home) < 0.5, "breathing does not move it");
+        assert!(s.step(1.0 / 60.0), "breathing keeps it awake");
+
+        s.set_pointer(home.x, home.y, true);
+        s.advance_steps(180);
+        for _ in 0..600 {
+            s.advance_steps(1);
+            let h = s.output()[b * OUT_STRIDE + out::SCALE_Y];
+            assert!((h - 1.0).abs() < 0.01, "still breathing while hiding: {h}");
+        }
+
+        s.set_input(REDUCE_MOTION, 1.0);
+        s.advance_steps(10);
+        assert_eq!(s.output()[b * OUT_STRIDE + out::SCALE_Y], 1.0);
     }
 
     #[test]
@@ -162,7 +200,11 @@ mod tests {
         s.set_pointer(p.x - 40.0, p.y - 20.0, true);
         s.advance_steps(120);
         let ptr = Vec2::new(p.x - 40.0, p.y - 20.0);
-        assert!(pos(&s, b).dist(ptr) > 90.0, "still cornered at {:?}", pos(&s, b));
+        assert!(
+            pos(&s, b).dist(ptr) > 90.0,
+            "still cornered at {:?}",
+            pos(&s, b)
+        );
     }
 
     #[test]
