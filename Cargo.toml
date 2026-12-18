@@ -6,7 +6,7 @@ members = ["core", "bindings/ffi"]
 version = "0.0.1"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/teqpace/teqli"
+repository = "https://github.com/teqpace-services/teqli"
 homepage = "https://teqli.teqpace.com"
 authors = ["Teqpace"]
 

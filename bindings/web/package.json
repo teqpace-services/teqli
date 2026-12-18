@@ -29,5 +29,10 @@
   "license": "MIT OR Apache-2.0",
   "publishConfig": {
     "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/teqpace-services/teqli.git",
+    "directory": "bindings/web"
   }
 }
