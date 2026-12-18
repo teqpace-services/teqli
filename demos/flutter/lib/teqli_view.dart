@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'teqli.dart';
+import 'teqli_paint.dart';
 
 typedef TeqliPaint = void Function(Canvas canvas, TeqliScene scene);
 
@@ -42,13 +43,15 @@ class TeqliView extends StatefulWidget {
   const TeqliView({
     super.key,
     required this.scene,
-    required this.paint,
+    this.paint = paintTeq,
     this.onEvent,
     this.controller,
     this.stats,
   });
 
   final TeqliScene scene;
+
+  /// Draws the scene. By default the document's own shapes and text.
   final TeqliPaint paint;
   final void Function(String event)? onEvent;
   final TeqliController? controller;
@@ -95,6 +98,9 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
       ..start();
     final awake = widget.scene.step(dt.clamp(0.0, 0.1));
     _watch.stop();
+    for (final ev in widget.scene.events()) {
+      widget.onEvent?.call(ev);
+    }
     widget.stats?._frame(_watch.elapsedMicroseconds.toDouble(), dt);
     _repaint.value++;
     if (!awake) {

@@ -1,0 +1,46 @@
+:root {
+  --navy: #011b33;
+  --red: #bc2229;
+  --ink: #10273d;
+  --muted: #566879;
+  --line: #d5dde4;
+  --panel: #ffffff;
+  --field: #f0f3f6;
+  --stage: #e3e9ee;
+  --focus: #1769c2;
+  font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.4; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+.btn {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 6px;
+  padding: 5px 10px; min-height: 30px; white-space: nowrap;
+}
+.btn:hover:not(:disabled) { background: var(--field); }
+.btn.on, .btn.on:hover:not(:disabled) { background: var(--navy); border-color: var(--navy); color: #fff; }
+.btn.icon { padding: 5px; min-width: 30px; display: inline-grid; place-items: center; }
+.btn svg { width: 18px; height: 18px; display: block; }
+
+.section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.section h2 { font-size: 13px; font-weight: 650; margin: 0 0 10px; }
+.hint { color: var(--muted); margin: 0; }
+.hint + *, * + .hint { margin-top: 8px; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row + .row, .grid2 + .row { margin-top: 8px; }
+.row.wrap { flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.field { display: flex; align-items: center; gap: 6px; background: var(--field); border-radius: 6px; padding: 0 8px; min-height: 30px; min-width: 0; }
+.field > span { color: var(--muted); white-space: nowrap; }
+.field input, .field select { flex: 1; min-width: 0; width: 100%; border: 0; background: none; padding: 5px 0; font-variant-numeric: tabular-nums; }
+.field:focus-within { outline: 2px solid var(--focus); outline-offset: -1px; }
+.field input:focus, .field select:focus { outline: none; }
+textarea { width: 100%; border: 0; background: var(--field); border-radius: 6px; padding: 8px; resize: vertical; }
+input[type="range"] { accent-color: var(--navy); width: 100%; }
+input[type="checkbox"] { accent-color: var(--navy); width: 15px; height: 15px; margin: 0; }

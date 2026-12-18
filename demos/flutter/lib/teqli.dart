@@ -158,6 +158,11 @@ class TeqliScene {
   /// A press (touch-down) at (x, y). Returns the events it caused.
   List<String> pointerDown(double x, double y) {
     _t._pointerDown(_h, x, y);
+    return events();
+  }
+
+  /// Take the events waiting since the last call (rules can emit between presses).
+  List<String> events() {
     final events = <String>[];
     for (;;) {
       final n = _t._nextEvent(_h);

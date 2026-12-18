@@ -35,7 +35,23 @@ void main() {
     scene.dispose();
   }, skip: hasLib ? false : 'set TEQLI_LIB to the host build of libteqli');
 
-  testWidgets('both demos build and run', (tester) async {
+  test('a file saved by the editor plays', () {
+    final scene = Teqli.instance.load(File('assets/button-and-mascot.teq.json').readAsStringSync());
+    int named(String name) => scene.nodes.indexWhere((n) => n['name'] == name);
+    final button = named('Rectangle 1'), body = named('Ellipse 1');
+    final home = scene.node(body);
+    for (var i = 0; i < 60; i++) {
+      scene.setPointer(700.0 + i, home.y);
+      scene.step(1 / 60);
+    }
+    expect(scene.node(body).x, greaterThan(home.x + 15));
+    expect(scene.node(named('Left pupil')).x, greaterThan(scene.node(named('Left eye')).x + 2));
+    final b = scene.node(button);
+    expect(scene.pointerDown(b.x, b.y), [endsWith(':pressed')]);
+    scene.dispose();
+  }, skip: hasLib ? false : 'set TEQLI_LIB to the host build of libteqli');
+
+  testWidgets('the demos build and run', (tester) async {
     await tester.pumpWidget(const TeqliDemoApp());
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump(const Duration(milliseconds: 100));
@@ -44,6 +60,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.byType(TeqliView), findsOneWidget);
+    await tester.tap(find.text('From editor'));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Shy Delete'));
     for (var i = 0; i < 20 && find.byType(TextField).evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));

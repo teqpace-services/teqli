@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Teqli: design that comes alive</title>
-  <meta name="description" content="An open-source design tool whose elements move and react with physics and personality. Try the first two demos.">
+  <meta name="description" content="An open-source design tool whose elements move and react with physics and personality. Try the editor and the demos.">
   <link rel="stylesheet" href="demos/web/style.css">
   <style>
     .home { max-width: 860px; margin: 0 auto; padding: 64px 24px; }
     .home h1 { font-size: clamp(34px, 6vw, 54px); line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 16px; }
     .home h1 b { color: var(--accent); }
     .home > p { font-size: 18px; line-height: 1.55; color: var(--muted); max-width: 60ch; }
+    .home .go { display: inline-block; padding: 12px 22px; border-radius: 10px; background: #BC2229; color: white; font-weight: 650; text-decoration: none; }
+    .home video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; border: 1px solid var(--line); margin-top: 28px; }
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 36px 0; }
     .cards a { display: block; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: white; color: inherit; text-decoration: none; }
     .cards a:hover, .cards a:focus-visible { border-color: var(--accent); }
@@ -21,7 +23,9 @@
 <body>
   <div class="home">
     <h1><b>Teqli</b><br>Design that comes alive.</h1>
-    <p>An open-source design tool, in early development, where every element can move and react as if it has a mind of its own. The editor isn't here yet. These two demos show the engine.</p>
+    <p>An open-source design tool, in early development, where every element can move and react as if it has a mind of its own. The first version of the editor runs in your browser: draw something, give it a personality, press Play.</p>
+    <p><a class="go" href="editor/">Open the editor</a></p>
+    <video src="media/teqli-demo.mp4" poster="media/teqli-demo.jpg" controls muted playsinline preload="metadata" aria-label="20-second demo: a Delete button that dodges the pointer until DELETE is typed, then a mascot made in the editor that follows the pointer"></video>
     <div class="cards">
       <a href="demos/web/shy-delete.html"><h2>Shy Delete button</h2><p>It won't let you press it until you really mean it.</p></a>
       <a href="demos/web/index.html"><h2>Curious blob</h2><p>It watches you, follows you and gets bored. Change its personality live.</p></a>

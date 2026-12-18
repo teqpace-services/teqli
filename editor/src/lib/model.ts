@@ -1,0 +1,298 @@
+// The document, and every change that can be made to it without a screen.
+// Field names match spec/teq-v0.schema.json.
+
+export interface Look {
+  x: number; y: number; width: number; height: number;
+  rotation?: number; opacity?: number;
+  fill?: string; stroke?: string; strokeWidth?: number; cornerRadius?: number;
+  text?: string; textColor?: string; fontSize?: number; fontWeight?: number;
+}
+export type NodeType = "rect" | "ellipse" | "text";
+export type BehaviorType = "idle" | "breathe" | "attention" | "follow" | "avoid" | "squash";
+export interface Behavior {
+  type: BehaviorType; id?: string; enabled?: boolean;
+  wander?: number; blink?: boolean; radius?: number; gap?: number; amount?: number;
+}
+export interface Sliders { energy: number; curiosity: number; shyness: number; playfulness: number; calm: number }
+export type Personality = { preset?: string } & Partial<Sliders>;
+export interface Rect { x: number; y: number; width: number; height: number }
+export type Condition =
+  | { input: string; is: boolean | number } | { state: string } | { press: true } | { hover: boolean };
+export type Action =
+  | { enable: string } | { disable: string } | { state: string } | { emit: string }
+  | { impulse: [number, number] } | { pop: number };
+export interface Rule { when: Condition; if?: Condition[]; then: Action[] }
+export interface BehaviorBlock {
+  personality?: Personality; behaviors?: Behavior[]; bounds?: "board" | Rect; rules?: Rule[];
+}
+export interface TeqNode {
+  id: string; type: NodeType; name?: string; look: Look;
+  rig?: { parent: string; look?: number; blink?: boolean };
+  behavior?: BehaviorBlock;
+}
+export interface Input { id: string; type: "boolean" | "number" | "trigger"; default?: boolean | number }
+export interface Doc {
+  format: "teq"; formatVersion: string; name?: string;
+  board: { id: string; type?: string; width: number; height: number; background?: string };
+  inputs?: Input[]; nodes?: TeqNode[];
+}
+
+export const FORMAT_VERSION = "0.0.2";
+
+/** The presets in core/src/personality.rs, so sliders can show them before anything runs. */
+export const PRESETS: Record<string, Sliders> = {
+  shy: { energy: 0.45, curiosity: 0.6, shyness: 0.9, playfulness: 0.3, calm: 0.5 },
+  curious: { energy: 0.6, curiosity: 0.9, shyness: 0.15, playfulness: 0.5, calm: 0.5 },
+  playful: { energy: 0.8, curiosity: 0.7, shyness: 0.1, playfulness: 0.95, calm: 0.25 },
+  stubborn: { energy: 0.3, curiosity: 0.2, shyness: 0.3, playfulness: 0.1, calm: 0.9 },
+  sleepy: { energy: 0.1, curiosity: 0.3, shyness: 0.3, playfulness: 0.2, calm: 0.95 },
+  proud: { energy: 0.5, curiosity: 0.4, shyness: 0, playfulness: 0.2, calm: 0.8 },
+  nervous: { energy: 0.9, curiosity: 0.6, shyness: 0.8, playfulness: 0.6, calm: 0.1 },
+};
+const DEFAULT_SLIDERS: Sliders = { energy: 0.5, curiosity: 0.5, shyness: 0.3, playfulness: 0.4, calm: 0.5 };
+
+export function sliders(p?: Personality): Sliders {
+  const { preset, ...own } = p ?? {};
+  return { ...DEFAULT_SLIDERS, ...(preset ? PRESETS[preset] : {}), ...own };
+}
+
+export const uid = (prefix = "n") =>
+  `${prefix}_${Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join("")}`;
+
+export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+export function blankDoc(width = 800, height = 560, type = "animated"): Doc {
+  return {
+    format: "teq", formatVersion: FORMAT_VERSION, name: "Untitled",
+    board: { id: uid("b"), type, width, height, background: "#FFFFFF" },
+    inputs: [], nodes: [],
+  };
+}
+
+const NAMES: Record<NodeType, string> = { rect: "Rectangle", ellipse: "Ellipse", text: "Text" };
+
+export function createNode(doc: Doc, type: NodeType, box: Rect): TeqNode {
+  const n = (doc.nodes ?? []).filter((x) => x.type === type).length + 1;
+  const look: Look = {
+    x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2),
+    width: Math.round(box.width), height: Math.round(box.height),
+  };
+  if (type === "text") Object.assign(look, { text: "Text", textColor: "#011B33", fontSize: 24, fontWeight: 600 });
+  else look.fill = type === "rect" ? "#BC2229" : "#2E7D5B";
+  if (type === "rect") look.cornerRadius = 12;
+  return { id: uid(), type, name: `${NAMES[type]} ${n}`, look };
+}
+
+export const find = (doc: Doc, id?: string) => doc.nodes?.find((n) => n.id === id);
+
+/** These nodes and everything attached to them, in document order. */
+export function withParts(doc: Doc, ids: string[]): TeqNode[] {
+  const set = new Set(ids);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const n of doc.nodes ?? []) {
+      if (n.rig && set.has(n.rig.parent) && !set.has(n.id)) { set.add(n.id); grew = true; }
+    }
+  }
+  return (doc.nodes ?? []).filter((n) => set.has(n.id));
+}
+
+export function moveNodes(doc: Doc, ids: string[], dx: number, dy: number) {
+  for (const n of withParts(doc, ids)) { n.look.x += dx; n.look.y += dy; }
+}
+
+export function removeNodes(doc: Doc, ids: string[]) {
+  const gone = new Set(withParts(doc, ids).map((n) => n.id));
+  doc.nodes = (doc.nodes ?? []).filter((n) => !gone.has(n.id));
+}
+
+/** Copy nodes (with parts) under new ids. A part copied without its parent stays on the original. */
+export function copyNodes(source: TeqNode[], offset: number): TeqNode[] {
+  const ids = new Map(source.map((n) => [n.id, uid()]));
+  return clone(source).map((n) => {
+    n.id = ids.get(n.id)!;
+    n.look.x += offset; n.look.y += offset;
+    if (n.rig) n.rig.parent = ids.get(n.rig.parent) ?? n.rig.parent;
+    return n;
+  });
+}
+
+/** Nodes this one may be attached to: anything that isn't itself or one of its own parts. */
+export function possibleParents(doc: Doc, id: string): TeqNode[] {
+  const own = new Set(withParts(doc, [id]).map((n) => n.id));
+  return (doc.nodes ?? []).filter((n) => !own.has(n.id));
+}
+
+/** Move nodes one place up or down the stack, or all the way. */
+export function reorder(doc: Doc, ids: string[], to: "up" | "down" | "top" | "bottom") {
+  const nodes = doc.nodes ?? [];
+  const on = (n?: TeqNode) => !!n && ids.includes(n.id);
+  if (to === "top" || to === "bottom") {
+    const picked = nodes.filter(on), rest = nodes.filter((n) => !on(n));
+    doc.nodes = to === "top" ? [...rest, ...picked] : [...picked, ...rest];
+    return;
+  }
+  const step = to === "up" ? 1 : -1;
+  for (let i = to === "up" ? nodes.length - 2 : 1; i >= 0 && i < nodes.length; i -= step) {
+    if (on(nodes[i]) && !on(nodes[i + step])) [nodes[i], nodes[i + step]] = [nodes[i + step], nodes[i]];
+  }
+}
+
+/** White or navy, whichever reads better on this colour. */
+export function readableOn(fill?: string): string {
+  if (!fill) return "#011B33";
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(fill.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? "#011B33" : "#FFFFFF";
+}
+
+const rad = (deg = 0) => (deg * Math.PI) / 180;
+
+/** The upright box around a node, allowing for its rotation. */
+export function boxOf(n: TeqNode): Rect {
+  const { x, y, width: w, height: h, rotation } = n.look;
+  const c = Math.abs(Math.cos(rad(rotation))), s = Math.abs(Math.sin(rad(rotation)));
+  const width = w * c + h * s, height = w * s + h * c;
+  return { x: x - width / 2, y: y - height / 2, width, height };
+}
+
+export function union(boxes: Rect[]): Rect | null {
+  if (!boxes.length) return null;
+  const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y));
+  return {
+    x, y,
+    width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
+    height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
+  };
+}
+
+/**
+ * Resize by dragging a handle. `hx`, `hy` are -1, 0 or 1: which side it is on.
+ * (dx, dy) is how far the pointer moved. The opposite side stays where it was.
+ */
+export function resized(from: Look, hx: number, hy: number, dx: number, dy: number, keepRatio: boolean): Partial<Look> {
+  const a = rad(from.rotation), c = Math.cos(a), s = Math.sin(a);
+  const lx = dx * c + dy * s, ly = dy * c - dx * s; // the drag, in the node's own directions
+  let w = Math.max(1, from.width + hx * lx), h = Math.max(1, from.height + hy * ly);
+  if (keepRatio && from.width && from.height) {
+    const k = hx && hy ? Math.max(w / from.width, h / from.height) : hx ? w / from.width : h / from.height;
+    w = Math.max(1, from.width * k); h = Math.max(1, from.height * k);
+  }
+  w = Math.round(w); h = Math.round(h);
+  const ox = (hx * (w - from.width)) / 2, oy = (hy * (h - from.height)) / 2;
+  return { width: w, height: h, x: from.x + ox * c - oy * s, y: from.y + ox * s + oy * c };
+}
+
+/** Nudge a moving box so its edges or centre line up with others. */
+export function snap(box: Rect, others: Rect[], reach: number) {
+  const axis = (p: "x" | "y", size: "width" | "height") => {
+    const mine = [box[p], box[p] + box[size] / 2, box[p] + box[size]];
+    let best: { by: number; at: number } | null = null;
+    for (const o of others) for (const at of [o[p], o[p] + o[size] / 2, o[p] + o[size]]) for (const m of mine) {
+      const by = at - m;
+      if (Math.abs(by) <= reach && (!best || Math.abs(by) < Math.abs(best.by))) best = { by, at };
+    }
+    return best;
+  };
+  const x = axis("x", "width"), y = axis("y", "height");
+  return { dx: x?.by ?? 0, dy: y?.by ?? 0, guideX: x?.at ?? null, guideY: y?.at ?? null };
+}
+
+export type Align = "left" | "center" | "right" | "top" | "middle" | "bottom";
+
+/** Line nodes up with each other, or with the board when there is only one. */
+export function align(doc: Doc, ids: string[], how: Align) {
+  const picked = ids.map((id) => find(doc, id)).filter((n): n is TeqNode => !!n);
+  const area = picked.length > 1 ? union(picked.map(boxOf))! : { x: 0, y: 0, width: doc.board.width, height: doc.board.height };
+  // Work out every move first: moving a parent also moves its parts.
+  const moves = picked.map((n) => {
+    const b = boxOf(n);
+    const to: Record<Align, [number, number]> = {
+      left: [area.x - b.x, 0], right: [area.x + area.width - b.x - b.width, 0],
+      center: [area.x + (area.width - b.width) / 2 - b.x, 0],
+      top: [0, area.y - b.y], bottom: [0, area.y + area.height - b.y - b.height],
+      middle: [0, area.y + (area.height - b.height) / 2 - b.y],
+    };
+    return { n, d: to[how] };
+  });
+  for (const { n, d } of moves) {
+    if (n.rig && ids.some((id) => id !== n.id && withParts(doc, [id]).includes(n))) continue;
+    moveNodes(doc, [n.id], d[0], d[1]);
+  }
+}
+
+/** Two eyes with pupils, sized for a body and attached to it. */
+export function makeFace(body: TeqNode): TeqNode[] {
+  const { x, y, width: w, height: h } = body.look;
+  const size = Math.round(Math.min(w * 0.24, h * 0.36));
+  const eyes: TeqNode[] = [], pupils: TeqNode[] = [];
+  for (const [side, name] of [[-1, "Left"], [1, "Right"]] as const) {
+    const at = { x: Math.round(x + side * w * 0.17), y: Math.round(y - h * 0.1) };
+    const eye: TeqNode = {
+      id: uid(), type: "ellipse", name: `${name} eye`, rig: { parent: body.id, look: Math.round(size * 0.12), blink: true },
+      look: { ...at, width: size, height: Math.round(size * 1.1), fill: "#FFFFFF" },
+    };
+    eyes.push(eye);
+    pupils.push({
+      id: uid(), type: "ellipse", name: `${name} pupil`, rig: { parent: eye.id, look: Math.round(size * 0.22) },
+      look: { ...at, width: Math.round(size * 0.46), height: Math.round(size * 0.5), fill: "#011B33" },
+    });
+  }
+  return [...eyes, ...pupils];
+}
+
+export interface Recipe { id: string; name: string; about: string; block: () => BehaviorBlock }
+
+/** One-click starting points for the Behave panel. */
+export const RECIPES: Recipe[] = [
+  {
+    id: "bouncy", name: "Bouncy button", about: "Breathes, and squashes when pressed",
+    block: () => ({
+      personality: { preset: "playful" }, behaviors: [{ type: "breathe" }, { type: "squash" }],
+      rules: [{ when: { press: true }, then: [{ pop: 1 }, { emit: "pressed" }] }],
+    }),
+  },
+  {
+    id: "curious", name: "Curious character", about: "Watches and follows the pointer",
+    block: () => ({
+      personality: { preset: "curious" }, bounds: "board",
+      behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }, { type: "follow" }, { type: "squash" }],
+      rules: [{ when: { press: true }, then: [{ pop: 1 }] }],
+    }),
+  },
+  {
+    id: "shy", name: "Shy", about: "Runs away from the pointer",
+    block: () => ({
+      personality: { preset: "shy" }, bounds: "board",
+      behaviors: [{ type: "breathe" }, { type: "avoid" }, { type: "squash" }],
+    }),
+  },
+  {
+    id: "calm", name: "Just breathing", about: "Quietly alive, stays put",
+    block: () => ({ personality: { preset: "sleepy" }, behaviors: [{ type: "breathe" }] }),
+  },
+];
+
+/** Rename an input everywhere it's used. Returns false if the name is taken or empty. */
+export function renameInput(doc: Doc, from: string, to: string): boolean {
+  if (from === to) return true;
+  if (!to || to === "reduceMotion" || doc.inputs?.some((i) => i.id === to)) return false;
+  const input = doc.inputs?.find((i) => i.id === from);
+  if (!input) return false;
+  input.id = to;
+  for (const n of doc.nodes ?? []) for (const r of n.behavior?.rules ?? []) {
+    for (const c of [r.when, ...(r.if ?? [])]) if ("input" in c && c.input === from) c.input = to;
+  }
+  return true;
+}
+
+/** Remove an input and the rules that can no longer run without it. */
+export function removeInput(doc: Doc, id: string) {
+  doc.inputs = (doc.inputs ?? []).filter((i) => i.id !== id);
+  const uses = (c: Condition) => "input" in c && c.input === id;
+  for (const n of doc.nodes ?? []) {
+    if (n.behavior?.rules) n.behavior.rules = n.behavior.rules.filter((r) => !uses(r.when) && !r.if?.some(uses));
+  }
+}

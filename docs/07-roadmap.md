@@ -11,28 +11,37 @@ Estimates assume 1–2 engineers. Each phase has a gate; don't start the next ph
 - [x] Personality sliders mapped to behavior settings
 - [x] WASM browser demo: blob mascot that follows the cursor, with sliders
 - [x] Shy Delete button demo (web)
-- [ ] Flutter test app on a low-end Android phone (target 60 fps, under 5% CPU when settled). App built and tested on the host; phone measurement still to do
-- [ ] 20-second demo clip
+- [ ] Flutter test app on a low-end Android phone (target 60 fps, under 5% CPU when settled). App runs and reacts to touch on an Android emulator set up like a cheap Infinix; real phone measurement still to do
+- [x] 20-second demo clip: [site/media/teqli-demo.mp4](../site/media/teqli-demo.mp4)
 
 **Gate:** 5+ designers try the demo and say it feels alive; the phone runs it smoothly.
+
+**Gate status (18 Dec 2026): still open.** Phase 1 was started anyway, by decision. Still needed: reactions from 5+ designers, and a run on a real cheap phone. If either goes badly, change the behavior model before building much more editor.
 
 ## Phase 1 · Teqli 0.1 (months 2–5)
 
 **Goal:** a designer can build living UI pieces and ship them.
 
-- [ ] Desktop editor (Tauri) for Mac, Windows, Linux + same build on the web
-- [ ] Design mode: shapes, pen and node editing, booleans, gradients, text (with correct diacritics), images, SVG import
+- [x] Web editor, first version: [editor/](../editor/)
+- [ ] Desktop editor (Tauri) for Mac, Windows, Linux, from the same build
+- [x] Design mode basics: rectangles, ellipses, text, select, move, snap, resize, turn, align, layers, undo, copy and paste
+- [ ] Design mode, the rest: pen and node editing, booleans, gradients, shaped text with correct diacritics and fonts, images, SVG import
 - [ ] Frames, groups, auto-layout, constraints, components with variants
 - [ ] App screen, Component and Animated asset board types
 - [ ] Animate mode: timeline, keyframes, easing
-- [ ] Behave mode: rigs, behaviors, personality presets, state graph, When/Then builder, inputs
+- [x] Behave mode basics: attached parts, one-click eyes, behaviors, personality presets and sliders, When/Then builder, inputs, live Play
+- [ ] Behave mode, the rest: state graph, bones and richer rigs, looks that change with state
 - [ ] Teqons panel with live recolour
-- [ ] Runtimes: `@teqli/web`, Flutter `teqli`
-- [ ] Exports: `.teq`, PNG, JPG, SVG, PDF
+- [x] Runtimes draw any v0 file: web `<teqli-player>`, Flutter `TeqliView`
+- [ ] Runtimes published: npm `@teqpace/teqli`, pub.dev `teqli`
+- [x] Exports: `.teq`, PNG, SVG
+- [ ] Exports: JPG, PDF
 - [ ] CLI: validate, build, render
 - [ ] 10 example files; docs site at teqli.teqpace.com
 
 **Gate:** the ten-minute test passes ([02-product-spec.md](02-product-spec.md)); public 0.1 release.
+
+**Gate status:** a script does the ten-minute test without the Teqon step (`pnpm e2e` in `editor/`), and the file it exports also plays in the Flutter app on an emulator. A real designer still has to do it.
 
 ## Phase 2 · Teqli 0.2 (months 6–8)
 

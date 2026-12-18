@@ -1,0 +1,189 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.2",
+  "name": "Button and mascot",
+  "board": {
+    "id": "b_3fgtq",
+    "type": "animated",
+    "width": 800,
+    "height": 560,
+    "background": "#FFFFFF"
+  },
+  "inputs": [
+    {
+      "id": "happy",
+      "type": "boolean",
+      "default": false
+    }
+  ],
+  "nodes": [
+    {
+      "id": "n_9m0li",
+      "type": "rect",
+      "name": "Rectangle 1",
+      "look": {
+        "x": 170,
+        "y": 450,
+        "width": 180,
+        "height": 60,
+        "fill": "#BC2229",
+        "cornerRadius": 12,
+        "text": "Say hi",
+        "textColor": "#FFFFFF",
+        "fontWeight": 600
+      },
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "breathe"
+          },
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 1
+              },
+              {
+                "emit": "pressed"
+              }
+            ]
+          },
+          {
+            "when": {
+              "input": "happy",
+              "is": true
+            },
+            "then": [
+              {
+                "pop": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "n_fxpgg",
+      "type": "ellipse",
+      "name": "Ellipse 1",
+      "look": {
+        "x": 430,
+        "y": 245,
+        "width": 180,
+        "height": 170,
+        "fill": "#2E7D5B"
+      },
+      "behavior": {
+        "personality": {
+          "preset": "curious"
+        },
+        "bounds": "board",
+        "behaviors": [
+          {
+            "type": "idle"
+          },
+          {
+            "type": "breathe"
+          },
+          {
+            "type": "attention"
+          },
+          {
+            "type": "follow"
+          },
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "n_3uvbi",
+      "type": "ellipse",
+      "name": "Left eye",
+      "rig": {
+        "parent": "n_fxpgg",
+        "look": 5,
+        "blink": true
+      },
+      "look": {
+        "x": 399,
+        "y": 228,
+        "width": 43,
+        "height": 47,
+        "fill": "#FFFFFF"
+      }
+    },
+    {
+      "id": "n_jvc2l",
+      "type": "ellipse",
+      "name": "Right eye",
+      "rig": {
+        "parent": "n_fxpgg",
+        "look": 5,
+        "blink": true
+      },
+      "look": {
+        "x": 461,
+        "y": 228,
+        "width": 43,
+        "height": 47,
+        "fill": "#FFFFFF"
+      }
+    },
+    {
+      "id": "n_fqxeo",
+      "type": "ellipse",
+      "name": "Left pupil",
+      "rig": {
+        "parent": "n_3uvbi",
+        "look": 9
+      },
+      "look": {
+        "x": 399,
+        "y": 228,
+        "width": 20,
+        "height": 22,
+        "fill": "#011B33"
+      }
+    },
+    {
+      "id": "n_iypw3",
+      "type": "ellipse",
+      "name": "Right pupil",
+      "rig": {
+        "parent": "n_jvc2l",
+        "look": 9
+      },
+      "look": {
+        "x": 461,
+        "y": 228,
+        "width": 20,
+        "height": 22,
+        "fill": "#011B33"
+      }
+    }
+  ]
+}

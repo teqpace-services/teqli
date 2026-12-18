@@ -123,4 +123,4 @@ Details: [docs/10-risks-and-decisions.md](docs/10-risks-and-decisions.md)
 - [x] Run it in the browser via WASM: a blob that follows the cursor, with a personality slider: [demos/web/](demos/web/)
 - [ ] Run the same core in Flutter on a low-end Android phone (app built: [demos/flutter/](demos/flutter/); not yet measured on a low-end phone)
 - [x] Build the shy Delete button demo ([docs/11-demos.md](docs/11-demos.md)), web and Flutter
-- [ ] Record a 20-second clip; it becomes the README hero and the first social post
+- [x] Record a 20-second clip; it becomes the README hero and the first social post: [site/media/](site/media/) (not posted yet)

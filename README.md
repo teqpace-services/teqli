@@ -2,16 +2,18 @@
 
 **Design that comes alive.**
 
+[![A Delete button that runs from the pointer until you type DELETE, then a mascot in the Teqli editor](site/media/teqli-demo.gif)](https://teqli.teqpace.com)
+
 Teqli is an open-source, all-in-one design tool by [Teqpace](https://teqpace.com). You design app screens, graphics and print work on one canvas, and every element can move and react like it has a mind of its own. The same file plays live in Flutter, web, Android and iOS apps, or exports to PNG, SVG and print-ready PDF.
 
 - **Think of it as:** Figma's components and layout + Canva's templates + CorelDraw's vectors and print + a short list of Photoshop's image tools + Rive-style live motion, in one engine.
 - **File format:** `.teq`
-- **Icons:** [Teqons](../teqons) built in (982 duotone icons, recolourable and animatable)
-- **License:** fully open source (runtimes MIT OR Apache-2.0, editor MPL-2.0, spec CC-BY-4.0, examples CC0). The code in this repo today is MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)).
+- **Icons:** Teqons, planned to be built in (982 duotone icons, recolourable and animatable)
+- **License:** fully open source (runtimes MIT OR Apache-2.0, editor MPL-2.0, spec CC-BY-4.0, examples CC0). Everything outside `editor/` is MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)).
 - **Website (for now):** teqli.teqpace.com
 - **Formerly:** Moteq (renamed 17 Dec 2026 when the scope grew from a motion tool into a full design tool)
 
-**Status:** Phase 0 (prove the feel). The physics + personality core works in the browser and in Flutter.
+**Status:** Phase 1, early. The engine runs in the browser and in Flutter, and a first version of the [editor](editor/) draws shapes and text, makes them react, and exports files both can play. Much of the design tool described above is still to come: see the [roadmap](docs/07-roadmap.md).
 
 ## Try it
 
@@ -35,14 +37,18 @@ TEQLI_LIB=$PWD/../../target/release/libteqli.dylib flutter test
 
 Core tests: `cargo test`. A pointer chasing the shy button: `cargo run -p teqli-core --example chase`.
 
-## Repo layout (Phase 0)
+The editor: `cd editor && pnpm install && pnpm dev` ([more](editor/README.md)).
+
+## Repo layout
 
 | Path | What |
 |---|---|
 | [core/](core/) | `teqli-core` (Rust): `.teq` v0 document model, springs, behaviors, personality |
 | [bindings/ffi/](bindings/ffi/) | One plain C ABI ([teqli.h](bindings/ffi/include/teqli.h)) used by WebAssembly and Flutter |
+| [bindings/web/](bindings/web/) | `@teqpace/teqli`: web runtime and the `<teqli-player>` element |
+| [editor/](editor/) | The editor, Svelte + TypeScript (MPL-2.0) |
 | [spec/](spec/) | `.teq` v0 JSON Schema and notes (CC-BY-4.0) |
-| [examples/](examples/) | `curious-blob.teq.json`, `shy-delete.teq.json` (CC0) |
+| [examples/](examples/) | `.teq.json` files, including one made in the editor (CC0) |
 | [demos/web/](demos/web/) | Browser demos, no build tools: the `.wasm` is loaded directly |
 | [demos/flutter/](demos/flutter/) | Flutter test app through `dart:ffi`, with an fps / µs-per-frame readout |
 

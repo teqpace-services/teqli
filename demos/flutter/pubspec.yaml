@@ -21,3 +21,4 @@ flutter:
   assets:
     - assets/curious-blob.teq.json
     - assets/shy-delete.teq.json
+    - assets/button-and-mascot.teq.json

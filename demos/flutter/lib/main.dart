@@ -1,5 +1,5 @@
 // Teqli Phase 0 test app: the same Rust core as the web demos, running in
-// Flutter through dart:ffi. Two demos plus a performance readout.
+// Flutter through dart:ffi. Three demos plus a performance readout.
 
 import 'dart:math' as math;
 
@@ -21,14 +21,14 @@ class TeqliDemoApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: const Color(0xFF7C5CFF), useMaterial3: true),
       home: const DefaultTabController(
-        length: 2,
+        length: 3,
         child: Scaffold(
           appBar: _DemoTabs(),
           body: SafeArea(
             top: false,
             child: TabBarView(
               physics: NeverScrollableScrollPhysics(),
-              children: [BlobDemo(), ShyDeleteDemo()],
+              children: [BlobDemo(), ShyDeleteDemo(), FileDemo()],
             ),
           ),
         ),
@@ -47,7 +47,7 @@ class _DemoTabs extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) => const SafeArea(
         bottom: false,
-        child: TabBar(tabs: [Tab(text: 'Curious blob'), Tab(text: 'Shy Delete')]),
+        child: TabBar(tabs: [Tab(text: 'Curious blob'), Tab(text: 'Shy Delete'), Tab(text: 'From editor')]),
       );
 }
 
@@ -429,4 +429,40 @@ void paintDelete(Canvas canvas, TeqliScene scene, {required bool deleted, requir
       disabled ? const Color(0xFF8F8BA3) : hexColor(def['textColor'] as String?),
       weight: FontWeight.w600, center: true);
   canvas.restore();
+}
+
+// ---------------------------------------------------------------------------
+// A file saved by the editor, played as it is
+
+class FileDemo extends StatefulWidget {
+  const FileDemo({super.key});
+
+  @override
+  State<FileDemo> createState() => _FileDemoState();
+}
+
+class _FileDemoState extends State<FileDemo> {
+  final stats = TeqliStats();
+  final events = ValueNotifier<String>('none yet');
+
+  @override
+  Widget build(BuildContext context) => SceneLoader(
+        asset: 'assets/button-and-mascot.teq.json',
+        builder: (scene) {
+          scene.setInput('reduceMotion', MediaQuery.disableAnimationsOf(context));
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: TeqliView(scene: scene, stats: stats, onEvent: (e) => events.value = e),
+              ),
+              const SizedBox(height: 10),
+              StatsLine(stats: stats),
+              const SizedBox(height: 10),
+              ValueListenableBuilder(valueListenable: events, builder: (_, e, _) => Text('Last event: $e')),
+            ],
+          );
+        },
+      );
 }
