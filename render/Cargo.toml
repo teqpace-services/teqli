@@ -1,0 +1,19 @@
+[package]
+name = "teqli-render"
+description = "Turns a Teqli design's SVG into PNG, JPG and PDF files."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# usvg is shared by both, so these two have to move together.
+resvg = { version = "0.45", default-features = false, features = ["text", "raster-images"] }
+svg2pdf = { version = "0.13", default-features = false, features = ["image", "text"] }
+jpeg-encoder = { version = "0.7", default-features = false, features = ["std"] }

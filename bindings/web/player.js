@@ -32,15 +32,20 @@ export function assetUrl(doc, id) {
 let serial = 0;
 const newId = () => `tq${++serial}`;
 
-/** One outline element for a node: the shape that is filled, stroked or clipped to. */
-export function outlineSvg(node, attrs) {
+/** One outline element for a node, around (ox, oy): the shape that is filled, stroked or clipped to. */
+export function outlineSvg(node, attrs, ox = 0, oy = 0) {
   const k = node.look;
   const w = Math.max(0, num(k.width)), h = Math.max(0, num(k.height));
-  if (node.type === "ellipse") return `<ellipse rx="${w / 2}" ry="${h / 2}" ${attrs}/>`;
-  if (node.type === "path") return `<path d="${pathData(k.path)}"${k.evenOdd ? ' fill-rule="evenodd" clip-rule="evenodd"' : ""} ${attrs}/>`;
+  if (node.type === "ellipse") return `<ellipse cx="${ox}" cy="${oy}" rx="${w / 2}" ry="${h / 2}" ${attrs}/>`;
+  if (node.type === "path") return `<path d="${ox || oy ? shifted(pathData(k.path), ox, oy) : pathData(k.path)}"${k.evenOdd ? ' fill-rule="evenodd" clip-rule="evenodd"' : ""} ${attrs}/>`;
   const r = Math.min(Math.max(0, num(k.cornerRadius)), w / 2, h / 2);
-  return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${r}" ${attrs}/>`;
+  return `<rect x="${ox - w / 2}" y="${oy - h / 2}" width="${w}" height="${h}" rx="${r}" ${attrs}/>`;
 }
+const shifted = (d, ox, oy) =>
+  d.replace(/([MLC])([^MLCZ]*)/g, (_, c, args) => {
+    let i = 0;
+    return c + (args.match(/-?[\d.]+(?:[eE][-+]?\d+)?/g) ?? []).map((v) => num(+v + (i++ % 2 ? oy : ox))).join(" ");
+  });
 
 /** Where the whole picture goes, before its shape cuts it. `focus` says which part a crop keeps. */
 function imageBox(k, asset) {
@@ -68,13 +73,18 @@ function gradientFill(node) {
     const marks = stops.map((s) => `<stop offset="${s.at}" stop-color="${s.color.slice(0, 7)}" stop-opacity="${alpha(s.color)}"/>`).join("");
     const at = (Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))) / 2;
     const x = num(Math.cos(a) * at), y = num(Math.sin(a) * at);
+    // The PDF maker loses see-through gradients at negative coordinates, so those are drawn around (w, h).
+    const [ox, oy] = stops.some((s) => alpha(s.color) < 1) ? [w, h] : [0, 0];
     const defs = g.type === "radial"
-      ? `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="scale(${w / 2 || 1} ${h / 2 || 1})">${marks}</radialGradient>`
-      : `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${-x}" y1="${-y}" x2="${x}" y2="${y}">${marks}</linearGradient>`;
-    return { defs, paint: `url(#${id})`, body: "" };
+      ? `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${ox} ${oy}) scale(${w / 2 || 1} ${h / 2 || 1})">${marks}</radialGradient>`
+      : `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${ox - x}" y1="${oy - y}" x2="${ox + x}" y2="${oy + y}">${marks}</linearGradient>`;
+    return ox || oy
+      ? { defs, paint: "none", body: `<g transform="translate(${-ox} ${-oy})">${outlineSvg(node, `fill="url(#${id})"`, ox, oy)}</g>` }
+      : { defs, paint: `url(#${id})`, body: "" };
   }
   const SLICES = 120, r = Math.hypot(w, h) / 2 + 1, step = (2 * Math.PI) / SLICES;
-  let slices = "";
+  // Something under the middle, where the slices are too thin to cover it.
+  let slices = stops.every((s) => alpha(s.color) === 1) ? `<circle r="${num(Math.min(w, h) / 30)}" fill="${mixStops(stops, 0.5)}"/>` : "";
   for (let i = 0; i < SLICES; i++) {
     const from = a + i * step, to = from + step * (i < SLICES - 1 ? 1.6 : 1); // overlap, or hairlines show through
     slices += `<path d="M0 0L${num(Math.cos(from) * r)} ${num(Math.sin(from) * r)}L${num(Math.cos(to) * r)} ${num(Math.sin(to) * r)}Z" fill="${mixStops(stops, (i + 0.5) / SLICES)}"/>`;

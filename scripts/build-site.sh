@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/build-web.sh
+scripts/build-render.sh
 rm -rf _site
 (cd editor && pnpm install --frozen-lockfile && pnpm build)
 mkdir -p _site/demos _site/bindings/web _site/examples

@@ -1,5 +1,7 @@
 /target/
 bindings/web/teqli.wasm
+bindings/render/render.wasm
+cli/lib/
 bindings/flutter/android/src/main/jniLibs/
 demos/flutter/assets/
 .DS_Store

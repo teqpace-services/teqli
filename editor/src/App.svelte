@@ -5,7 +5,7 @@
   import BehavePanel from "./lib/BehavePanel.svelte";
   import DesignPanel from "./lib/DesignPanel.svelte";
   import { editor, type Tool } from "./lib/editor.svelte";
-  import { embedCode, openFile, savePng, saveSvg, saveTeq } from "./lib/files";
+  import { embedCode, openFile, savePdf, savePicture, saveSvg, saveTeq } from "./lib/files";
   import Icon from "./lib/Icon.svelte";
   import InsertPanel from "./lib/InsertPanel.svelte";
   import Layers from "./lib/Layers.svelte";
@@ -154,8 +154,10 @@
       <summary class="btn">Export</summary>
       <div class="menu">
         <button onclick={() => run(() => saveTeq(editor.doc))}>.teq file, live</button>
-        <button onclick={() => run(() => savePng(editor.doc))}>PNG picture, 2×</button>
+        <button onclick={() => run(() => savePicture(editor.doc, "png"))}>PNG picture, 2×</button>
+        <button onclick={() => run(() => savePicture(editor.doc, "jpg"))}>JPG picture, 2×</button>
         <button onclick={() => run(() => saveSvg(editor.doc))}>SVG picture</button>
+        <button onclick={() => run(() => savePdf(editor.doc))}>PDF</button>
         <hr />
         <button onclick={() => run(() => navigator.clipboard.writeText(embedCode(editor.doc)), "Copied. Put the .teq file next to your page.")}>Copy web page code</button>
       </div>

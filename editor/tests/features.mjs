@@ -9,7 +9,7 @@ import { chromium } from "playwright-core";
 
 const root = new URL("../..", import.meta.url).pathname;
 const shots = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), "teqli-"));
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".ttf": "font/ttf" };
 const server = createServer((req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));
   try {
@@ -141,6 +141,8 @@ try {
       return readFileSync(join(shots, file));
     };
     await save("PNG picture", "shapes.png"); await save("SVG picture", "shapes.svg");
+    assert.equal((await save("JPG picture", "shapes.jpg")).readUInt16BE(0), 0xffd8);
+    assert.match((await save("PDF", "shapes.pdf")).toString("latin1"), /^%PDF/);
     return JSON.parse((await save(".teq file, live", "shapes.teq.json")).toString());
   };
   const out = await pictures();
