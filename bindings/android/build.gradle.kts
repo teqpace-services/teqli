@@ -12,6 +12,8 @@ version = "0.0.1"
 android {
     namespace = "com.teqpace.teqli"
     compileSdk = 36
+    // Or the phone covers the tests with a warning that they were made for old phones.
+    testOptions { targetSdk = 36 }
     defaultConfig {
         minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
