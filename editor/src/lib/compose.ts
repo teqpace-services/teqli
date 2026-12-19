@@ -17,6 +17,7 @@ export type Measure = (text: string, look: Look) => number;
 let measure: Measure = (text, look) => text.length * (look.fontSize ?? 16) * 0.55;
 /** The editor measures with a canvas; tests and scripts use the estimate. */
 export const setMeasure = (f: Measure) => { measure = f; };
+export const widthOf = (text: string, look: Partial<Look>) => measure(text, look as Look);
 export const lineGap = (look: Look) => (look.fontSize ?? 16) * (look.lineHeight ?? 1.25);
 
 /** Break text to a width. A word wider than the box gets a line to itself. */

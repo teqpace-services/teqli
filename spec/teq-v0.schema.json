@@ -23,6 +23,22 @@
     "board": {
       "$ref": "#/$defs/board"
     },
+    "madeFrom": {
+      "type": "object",
+      "description": "Editor only, ignored by players: the template a design came from and the words it was last laid out with.",
+      "required": [
+        "template",
+        "words"
+      ],
+      "properties": {
+        "template": {
+          "type": "string"
+        },
+        "words": {
+          "type": "object"
+        }
+      }
+    },
     "inputs": {
       "type": "array",
       "items": {

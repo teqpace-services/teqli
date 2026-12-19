@@ -82,6 +82,8 @@ export interface Doc {
   format: "teq"; formatVersion: string; name?: string;
   board: { id: string; type?: string; width: number; height: number; background?: string; tokens?: Record<string, string> };
   tokens?: Token[];
+  /** The template it came from and the words it was last laid out with, so it can be laid out again for another size. */
+  madeFrom?: { template: string; words: import("./templates").Words };
   inputs?: Input[]; timelines?: Timeline[]; assets?: Record<string, Asset>; fonts?: Font[]; nodes?: TeqNode[];
 }
 

@@ -53,6 +53,7 @@ export function strip(source) {
   }
   for (const id of Object.keys(doc.assets ?? {})) if (!used.has(id)) delete doc.assets[id];
   // Only dark values are still needed: the light ones are already in the looks.
+  delete doc.madeFrom;
   doc.tokens = (doc.tokens ?? []).filter((t) => t.dark !== undefined);
   const live = new Set(doc.tokens.map((t) => t.id));
   for (const o of [doc.board, ...(doc.nodes ?? [])]) if (o.tokens) {

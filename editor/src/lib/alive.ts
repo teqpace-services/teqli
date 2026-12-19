@@ -1,0 +1,111 @@
+// One click, and a layer moves. Each of these is made of the same behaviors,
+// rules and timelines that the Pro panels edit, so nothing here is a dead end.
+import { type BehaviorBlock, type Doc, type Ease, find, type Key, type Property, type TeqNode } from "./model";
+
+type Beats = Partial<Record<Property, [number, number, Ease?][]>>;
+interface Move { name: string; seconds: number; loop?: boolean; auto?: boolean; beats: Beats; hidden?: boolean }
+export interface Alive {
+  id: string; name: string; about: string; group: "Comes in" | "At rest" | "Around people" | "For icons";
+  /** Icons it was made for. */
+  icons?: RegExp;
+  behavior?: () => BehaviorBlock; move?: Move;
+  /** The app input that starts it, besides a press. */
+  when?: string;
+  /** Pressing changes to this look, and pressing again changes back. */
+  turns?: { fill?: string; scale?: number; says: [string, string] };
+}
+
+const arrive = (beats: Beats, seconds = 0.7): Move => ({ name: "arrive", seconds, auto: true, beats });
+const press = (name: string, seconds: number, beats: Beats): Move => ({ name, seconds, beats });
+const rest = (name: string, seconds: number, beats: Beats): Move => ({ name, seconds, loop: true, auto: true, beats });
+const alive = (amount?: number): BehaviorBlock => ({ personality: { preset: "playful" }, behaviors: [{ type: "breathe", ...(amount ? { amount } : {}) }, { type: "squash" }] });
+
+export const ALIVE: Alive[] = [
+  { id: "bounce-in", name: "Bounce in", about: "Pops up when the design starts", group: "Comes in", move: arrive({ scale: [[0, 0, "back"], [0.6, 1]], opacity: [[0, 0, "out"], [0.2, 1]] }) },
+  { id: "slide-up", name: "Slide up", about: "Rises into its place", group: "Comes in", move: arrive({ y: [[0, 90, "out"], [0.7, 0]], opacity: [[0, 0, "out"], [0.5, 1]] }) },
+  { id: "slide-in", name: "Slide in", about: "Arrives from the left", group: "Comes in", move: arrive({ x: [[0, -160, "out"], [0.7, 0]], opacity: [[0, 0, "out"], [0.4, 1]] }) },
+  { id: "fade-in", name: "Fade in", about: "Appears quietly", group: "Comes in", move: arrive({ opacity: [[0, 0, "inOut"], [0.9, 1]] }, 0.9) },
+  { id: "drop", name: "Drop", about: "Falls and settles", group: "Comes in", move: arrive({ y: [[0, -260, "in"], [0.35, 0, "out"], [0.5, -34, "in"], [0.65, 0]], scaleY: [[0, 1], [0.34, 1], [0.4, 0.82], [0.5, 1.05], [0.68, 1]], opacity: [[0, 0], [0.12, 1]] }, 0.8) },
+
+  { id: "breathing", name: "Breathing", about: "Quietly alive, stays put", group: "At rest", behavior: () => ({ personality: { preset: "sleepy" }, behaviors: [{ type: "breathe" }] }) },
+  { id: "floating", name: "Floating", about: "Drifts up and down", group: "At rest", move: rest("float", 4, { y: [[0, 0], [2, -14], [4, 0]], rotation: [[0, -1.5], [2, 1.5], [4, -1.5]] }) },
+  { id: "swaying", name: "Swaying", about: "Leans from side to side", group: "At rest", move: rest("sway", 3.2, { rotation: [[0, -5], [1.6, 5], [3.2, -5]] }) },
+  { id: "pulsing", name: "Pulsing", about: "Asks to be pressed", group: "At rest", move: rest("pulse", 1.6, { scale: [[0, 1], [0.25, 1.08], [0.6, 1], [1.6, 1]] }) },
+  { id: "turning", name: "Turning", about: "Goes round and round", group: "At rest", move: rest("turn", 9, { rotation: [[0, 0, "linear"], [9, 360]] }) },
+
+  { id: "playful", name: "Playful", about: "Watches and follows the pointer", group: "Around people", behavior: () => ({ personality: { preset: "playful" }, bounds: "board", behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }, { type: "follow" }, { type: "squash" }], rules: [{ when: { press: true }, then: [{ pop: 1 }] }] }) },
+  { id: "shy", name: "Shy", about: "Runs away from the pointer", group: "Around people", behavior: () => ({ personality: { preset: "shy" }, bounds: "board", behaviors: [{ type: "breathe" }, { type: "avoid" }, { type: "squash" }] }) },
+  { id: "bouncy", name: "Bouncy button", about: "Breathes, and squashes when pressed", group: "Around people", behavior: () => ({ ...alive(), rules: [{ when: { press: true }, then: [{ pop: 1 }, { emit: "pressed" }] }] }) },
+  { id: "curious", name: "Curious", about: "Leans toward you but stays near", group: "Around people", behavior: () => ({ personality: { preset: "curious" }, behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }] }) },
+
+  { id: "icon-ring", name: "Bell rings", about: "Rings when something new comes", group: "For icons", icons: /bell|alarm|phone|call|megaphone/, when: "news", behavior: () => alive(0.5), move: press("ringing", 1.1, { rotation: [[0, 0], [0.12, 18], [0.3, -15], [0.48, 11], [0.66, -8], [0.86, 4], [1.1, 0]] }) },
+  { id: "icon-like", name: "Heart pops", about: "Fills with colour when liked", group: "For icons", icons: /heart|^like|thumb/, behavior: () => alive(0.5), move: press("pop", 0.5, { scale: [[0, 1, "out"], [0.12, 0.8, "back"], [0.5, 1]] }), turns: { fill: "#E0314B", says: ["liked", "unliked"] } },
+  { id: "icon-star", name: "Star spins", about: "Turns gold when saved", group: "For icons", icons: /star|medal|trophy|crown|badge/, behavior: () => alive(0.5), move: press("spin", 0.7, { rotation: [[0, 0, "out"], [0.6, 360]], scale: [[0, 1], [0.2, 1.25], [0.6, 1]] }), turns: { fill: "#E9A400", says: ["saved", "unsaved"] } },
+  { id: "icon-bin", name: "Bin shakes", about: "Shakes its head before deleting", group: "For icons", icons: /trash|delete|eraser|bang|warn|error/, behavior: () => alive(0.4), move: press("shake", 0.5, { x: [[0, 0], [0.08, -8], [0.18, 8], [0.28, -6], [0.38, 4], [0.5, 0]] }) },
+  { id: "icon-send", name: "Plane flies", about: "Leaves, then comes back", group: "For icons", icons: /send|airplane|rocket|arrow-ne|share/, behavior: () => alive(0.4), move: press("fly", 1.1, { x: [[0, 0, "in"], [0.45, 130, "hold"], [0.5, -70, "out"], [1.1, 0]], y: [[0, 0, "in"], [0.45, -130, "hold"], [0.5, 70, "out"], [1.1, 0]], opacity: [[0, 1], [0.3, 1], [0.45, 0, "hold"], [0.5, 0], [0.9, 1]] }) },
+  { id: "icon-sync", name: "Arrows turn", about: "Turns while the app is working", group: "For icons", icons: /refresh|repeat|sync|settings|rotate|loop|recycle|steering/, when: "working", behavior: () => alive(0.4), move: press("turn", 0.9, { rotation: [[0, 0, "inOut"], [0.9, 360]] }) },
+  { id: "icon-cart", name: "Cart nudges", about: "Hops when something is added", group: "For icons", icons: /cart|bag|basket|box|gift|store/, when: "added", behavior: () => alive(0.5), move: press("hop", 0.7, { y: [[0, 0, "out"], [0.2, -22, "in"], [0.42, 0, "out"], [0.54, -6, "in"], [0.66, 0]], rotation: [[0, 0], [0.2, -8], [0.42, 0]] }) },
+  { id: "icon-tick", name: "Tick lands", about: "Stamps down when done", group: "For icons", icons: /check|tick|verified|shield|task/, when: "done", behavior: () => alive(0.4), move: press("stamp", 0.55, { scale: [[0, 1.7, "in"], [0.22, 0.86, "out"], [0.36, 1.06], [0.55, 1]], opacity: [[0, 0.2], [0.2, 1]] }) },
+  { id: "icon-mail", name: "Letter arrives", about: "Drops in with a wobble", group: "For icons", icons: /mail|message|inbox|chat|reply/, when: "news", behavior: () => alive(0.5), move: press("arrive", 0.9, { y: [[0, -60, "in"], [0.25, 0, "out"], [0.4, -10, "in"], [0.52, 0]], rotation: [[0, -10], [0.25, 6], [0.45, -4], [0.65, 2], [0.85, 0]] }) },
+  { id: "icon-eye", name: "Eye blinks", about: "Closes for a moment", group: "For icons", icons: /eye|glasses|face/, behavior: () => ({ personality: { preset: "curious" }, behaviors: [{ type: "idle" }, { type: "attention" }, { type: "squash" }] }), move: press("blink", 0.4, { scaleY: [[0, 1], [0.12, 0.08], [0.18, 0.08], [0.36, 1]] }) },
+  { id: "icon-lock", name: "Lock jumps", about: "Shows that it is open now", group: "For icons", icons: /lock|key|password|fingerprint/, behavior: () => alive(0.4), move: press("click", 0.5, { y: [[0, 0], [0.12, -14], [0.3, 4], [0.5, 0]], scaleY: [[0, 1], [0.12, 1.12], [0.3, 0.9], [0.5, 1]] }), turns: { fill: "#1F8A5B", says: ["unlocked", "locked"] } },
+  { id: "icon-search", name: "Glass looks around", about: "Circles when pressed", group: "For icons", icons: /search|magnif|compass|location|map|pin/, behavior: () => alive(0.4), move: press("look", 1, { x: [[0, 0], [0.2, 10], [0.45, 0], [0.7, -10], [1, 0]], y: [[0, 0], [0.2, -6], [0.45, -12], [0.7, -6], [1, 0]], rotation: [[0, 0], [0.45, 10], [1, 0]] }) },
+  { id: "icon-play", name: "Play pushes", about: "Nudges forward, ready to go", group: "For icons", icons: /play|forward|next|right|video/, behavior: () => alive(0.7), move: press("go", 0.45, { x: [[0, 0, "out"], [0.14, 14, "back"], [0.45, 0]], scaleX: [[0, 1], [0.14, 1.12], [0.45, 1]] }) },
+  { id: "icon-music", name: "Note dances", about: "Keeps time while music plays", group: "For icons", icons: /music|vinyl|headphone|radio|speaker|podcast|mic/, move: rest("dance", 1, { rotation: [[0, -8], [0.5, 8], [1, -8]], y: [[0, 0, "out"], [0.25, -8, "in"], [0.5, 0, "out"], [0.75, -8, "in"], [1, 0]] }) },
+  { id: "icon-sun", name: "Sun shines", about: "Turns slowly, all day", group: "For icons", icons: /sun|snowflake|sparkle|flower|wheel|planet/, move: rest("shine", 14, { rotation: [[0, 0, "linear"], [14, 360]], scale: [[0, 1], [3.5, 1.06], [7, 1], [10.5, 1.06], [14, 1]] }) },
+  { id: "icon-fire", name: "Flame flickers", about: "Never quite still", group: "For icons", icons: /fire|flash|bolt|lightning|torch|bulb/, move: rest("flicker", 1.1, { scaleY: [[0, 1], [0.18, 1.1], [0.36, 0.97], [0.6, 1.07], [0.82, 0.95], [1.1, 1]], scaleX: [[0, 1], [0.18, 0.95], [0.36, 1.03], [0.6, 0.97], [0.82, 1.04], [1.1, 1]] }) },
+  { id: "icon-cloud", name: "Cloud drifts", about: "Wanders a little each way", group: "For icons", icons: /cloud|wind|boat|ship|wave|balloon/, move: rest("drift", 6, { x: [[0, 0], [1.5, 12], [3, 0], [4.5, -12], [6, 0]], y: [[0, 0], [3, -5], [6, 0]] }) },
+  { id: "icon-clock", name: "Clock ticks", about: "Jumps once a second", group: "For icons", icons: /clock|timer|watch|hourglass|history/, move: rest("tick", 2, { rotation: [[0, -4, "back"], [0.12, 4, "hold"], [1, 4, "back"], [1.12, -4, "hold"], [2, -4]] }) },
+  { id: "icon-user", name: "Person waves", about: "Says hello when the pointer comes", group: "For icons", icons: /user|person|people|account|hand|emoji|handshake/, behavior: () => ({ personality: { preset: "curious" }, behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }, { type: "squash" }] }), move: press("wave", 0.8, { rotation: [[0, 0], [0.15, 12], [0.35, -10], [0.55, 8], [0.8, 0]] }) },
+  { id: "icon-down", name: "Arrow drops in", about: "Falls as the file arrives", group: "For icons", icons: /download|arrow-down|save|import/, when: "done", behavior: () => alive(0.4), move: press("fall", 0.8, { y: [[0, 0, "in"], [0.25, 40, "hold"], [0.28, -40, "out"], [0.8, 0]], opacity: [[0, 1], [0.25, 0, "hold"], [0.28, 0], [0.55, 1]] }) },
+];
+
+/** The presets made for an icon first, then the rest of them. */
+export const iconPresets = (name: string) => {
+  const all = ALIVE.filter((a) => a.group === "For icons"), fits = all.filter((a) => a.icons!.test(name));
+  return { fits, rest: all.filter((a) => !fits.includes(a)) };
+};
+
+/** Take away everything that makes a layer move. */
+export function still(doc: Doc, id: string) {
+  const n = find(doc, id);
+  if (!n) return;
+  const used = new Set((n.tracks ?? []).map((t) => t.timeline));
+  delete n.behavior; delete n.tracks; delete n.states;
+  // Timelines nothing else is on go too.
+  const left = new Set((doc.nodes ?? []).flatMap((o) => (o.tracks ?? []).map((t) => t.timeline)));
+  doc.timelines = (doc.timelines ?? []).filter((t) => !used.has(t.id) || left.has(t.id));
+}
+
+/** Bring a layer to life with one of the presets. Distances suit the layer's size. `nth` staggers several arriving together. */
+export function enliven(doc: Doc, id: string, preset: Alive, nth = 0) {
+  still(doc, id);
+  const n: TeqNode | undefined = find(doc, id);
+  if (!n) return;
+  if (preset.behavior) n.behavior = preset.behavior();
+  const m = preset.move;
+  if (!m) return;
+  const taken = new Set((doc.timelines ?? []).map((t) => t.id)), wait = m.auto && !m.loop ? nth * 0.12 : 0;
+  let name = m.name;
+  for (let i = 2; taken.has(name); i++) name = `${m.name} ${i}`;
+  doc.timelines = [...(doc.timelines ?? []), { id: name, duration: +(m.seconds + wait).toFixed(2), ...(m.loop ? { loop: true } : {}), ...(m.auto ? { autoplay: true } : {}) }];
+  const size = Math.min(2.5, Math.max(0.4, Math.min(n.look.width, n.look.height) / 110));
+  n.tracks = Object.entries(m.beats).map(([property, keys]) => ({
+    timeline: name, property: property as Property,
+    keys: [...(wait ? [{ t: 0, v: keys![0][1], ease: "hold" as Ease }] : []), ...keys!.map(([t, v, ease]): Key => ({ t: +(t + wait).toFixed(2), v: property === "x" || property === "y" ? Math.round(v * size) : v, ...(ease ? { ease } : {}) }))],
+  }));
+  if (m.auto) return;
+
+  const b = (n.behavior ??= {}), rules = (b.rules = [...(b.rules ?? [])]);
+  if (preset.turns) {
+    const { says, ...look } = preset.turns;
+    n.states = { on: { ...look, duration: 0.15 } };
+    rules.push({ when: { press: true }, if: [{ state: "idle" }], then: [{ state: "on" }, { play: name }, { emit: says[0] }] });
+    rules.push({ when: { press: true }, if: [{ state: "on" }], then: [{ state: "idle" }, { pop: 0.6 }, { emit: says[1] }] });
+  } else rules.push({ when: { press: true }, then: [{ play: name }, { pop: 0.6 }, { emit: "pressed" }] });
+  if (preset.when) {
+    const inputs = doc.inputs ?? [], had = inputs.find((i) => i.id === preset.when);
+    if (!had) doc.inputs = [...inputs, { id: preset.when, type: "trigger" }];
+    rules.push({ when: { input: preset.when, is: true }, then: [{ play: name }] });
+  }
+}

@@ -10,11 +10,14 @@ import {
   type Property, removeNodes, reorder, type TeqNode, uid, union, withParts,
 } from "./model";
 import { combine, type Combine, fromBoard, outlineOf, recentre, type ShapeKind, simplify, toBoard } from "./paths";
+import { refit } from "./refit";
 import { store } from "./store";
 import { importSvg } from "./svg-import";
+import { type Size, SIZES } from "./templates";
 import { DEFAULT_COLOURS, type IconOptions, iconSvg, isPicture, makeIcon } from "./teqons";
 
 export type Tool = "select" | "rect" | "ellipse" | "text" | "frame" | "pen" | ShapeKind;
+export const SIMPLE_TOOLS: Tool[] = ["select", "rect", "ellipse", "line", "text"];
 if (typeof document !== "undefined") {
   const pen = document.createElement("canvas").getContext("2d")!;
   setMeasure((text, k) => {
@@ -23,13 +26,18 @@ if (typeof document !== "undefined") {
   });
 }
 const SAVED = "teqli.editor.doc";
+const MODE = "teqli.mode";
 const CLIP = "teqli.editor.clipboard";
 
 class Editor {
   doc = $state<Doc>(blankDoc());
   selection = $state<string[]>([]);
   tool = $state<Tool>("select");
-  panel = $state<"design" | "behave" | "insert">("design");
+  panel = $state<"design" | "behave" | "insert" | "brand">("design");
+  /** Fewer tools and plainer words, over the very same file. */
+  simple = $state(typeof localStorage !== "undefined" && localStorage.getItem(MODE) === "simple");
+  /** The template gallery is open. */
+  choosing = $state(false);
   /** The group or frame being worked inside: clicks pick its contents. */
   inside = $state("");
   /** The path whose points are being edited. */
@@ -159,6 +167,12 @@ class Editor {
     this.doc = doc;
     // Text was measured with whatever fonts were here before these ones.
     if (doc.fonts?.length) loadFonts(clone(doc));
+  }
+
+  setSimple(on: boolean) {
+    this.simple = on;
+    if (on) { this.animate(false); this.points = ""; if (!SIMPLE_TOOLS.includes(this.tool)) this.tool = "select"; }
+    try { localStorage.setItem(MODE, on ? "simple" : "pro"); } catch { /* it just won't be remembered */ }
   }
 
   say(text: string) {
@@ -552,6 +566,21 @@ class Editor {
       }
     }, `nudge key ${this.time}`);
   }
+
+  /** Lay the design out again for another size. */
+  async refit(size: Size) {
+    const was = pack(this.doc);
+    try {
+      const doc = await refit(clone(this.doc), size);
+      if (pack(this.doc) !== was) return;
+      this.change((d) => { Object.assign(d, { board: doc.board, nodes: doc.nodes, madeFrom: doc.madeFrom }); if (!doc.madeFrom) delete d.madeFrom; });
+      this.selection = [];
+      this.refitted++;
+      this.say(`Laid out again for: ${SIZES[size][0]}.`);
+    } catch { this.say("That couldn't be laid out again. Check your connection."); }
+  }
+  /** Goes up when the board changed size, so the stage can show all of it. */
+  refitted = $state(0);
 
   // ---- view -----------------------------------------------------------------
 

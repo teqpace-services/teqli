@@ -279,9 +279,40 @@ try {
   assert.equal(named(d, "Ellipse 1").look.fill, "#00AA55", "what follows a shared colour changes with it");
   await page.locator(`[data-id="${named(d, "Ellipse 1").id}"] ellipse[fill="#112233"]`).waitFor({ state: "attached" });
   await shot("7-shared");
+
+  // ---- simple mode: template, words, brand, life, another size
+  await page.getByRole("radio", { name: "Simple" }).click();
+  await page.locator("summary").first().click(); await button("New from a template…").click();
+  await page.getByRole("dialog", { name: "Templates" }).waitFor();
+  await page.waitForTimeout(900); await shot("8-templates");
+  await page.getByLabel("Search templates").fill("wedding");
+  await page.getByRole("button", { name: /^Wedding invitation/ }).click();
+  await page.getByText("Tobi and Ife").first().waitFor();
+  assert.equal(await page.getByRole("complementary").count(), 1, "no layers list in Simple");
+  await shot("9-simple");
+  await page.getByText("Tobi and Ife").first().click();
+  await page.locator("#node-text").fill("Ngozi and Sam");
+  await tab("Alive"); await page.getByRole("button", { name: /^Bounce in/ }).click();
+  d = await saved();
+  const title = d.nodes.find((n) => n.look.text === "Ngozi and Sam");
+  assert.ok(title.tracks.length && d.timelines[0].autoplay);
+  await page.keyboard.press("Escape");
+  await tab("Brand"); await page.getByLabel("Main hex code").fill("#5B2A86"); await page.keyboard.press("Tab");
+  await button("Put my brand on this design").click();
+  d = await saved();
+  assert.equal(d.nodes.find((n) => n.id === title.id).look.textColor, "#5B2A86");
+  await tab("Design"); await page.getByLabel("Fit the design to").selectOption("story");
+  d = await saved();
+  assert.deepEqual([d.board.width, d.board.height], [1080, 1920]);
+  await shot("10-story");
+  await button("Play").click(); await page.waitForTimeout(1200); await shot("11-story-live");
+  await button("Back to editing").click();
+  await page.getByRole("radio", { name: "Pro" }).click();
+  assert.equal((await saved()).nodes.length, d.nodes.length, "switching modes changes nothing");
+
   assert.equal(await page.title(), "Teqli editor");
   assert.deepEqual(errors, [], "errors on the page");
-  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks and shared values");
+  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values and simple mode");
 } catch (e) {
   failed = true;
   await page.screenshot({ path: join(shots, "failed.png") }).catch(() => {});

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AliveList from "./AliveList.svelte";
   import ConditionSelect from "./ConditionSelect.svelte";
   import { editor } from "./editor.svelte";
   import Icon from "./Icon.svelte";
@@ -99,6 +100,7 @@
       <button class="recipe" onclick={() => edit((b) => Object.assign(b, r.block()))}><b>{r.name}</b><span>{r.about}</span></button>
     {/each}
   </section>
+  <AliveList node={n} />
 {:else if n && b}
   <section class="section">
     <h2>Personality</h2>

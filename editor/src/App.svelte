@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import blob from "../../examples/mascot.teq.json?raw";
   import shy from "../../examples/shy-delete.teq.json?raw";
   import BehavePanel from "./lib/BehavePanel.svelte";
+  import BrandPanel from "./lib/BrandPanel.svelte";
   import DesignPanel from "./lib/DesignPanel.svelte";
-  import { editor, type Tool } from "./lib/editor.svelte";
+  import Templates from "./lib/Templates.svelte";
+  import AlivePanel from "./lib/AlivePanel.svelte";
+  import { editor, SIMPLE_TOOLS, type Tool } from "./lib/editor.svelte";
   import { desktop, embedCode, exportTeq, openFile, savePdf, savePicture, saveSvg, saveTeq, workingOn } from "./lib/files";
   import Icon from "./lib/Icon.svelte";
   import InsertPanel from "./lib/InsertPanel.svelte";
@@ -22,6 +25,7 @@
     ["select", "Select", "V"], ["frame", "Frame", "F"], ["rect", "Rectangle", "R"], ["ellipse", "Ellipse", "O"], ["pen", "Pen", "P"],
     ["line", "Line", "L"], ["arrow", "Arrow", "⇧L"], ["polygon", "Polygon", "Y"], ["star", "Star", "S"], ["text", "Text", "T"],
   ];
+  const tools = $derived(editor.simple ? TOOLS.filter(([t]) => SIMPLE_TOOLS.includes(t)) : TOOLS);
   const keys: Record<string, Tool> = { v: "select", r: "rect", o: "ellipse", t: "text", f: "frame", p: "pen", l: "line", y: "polygon", s: "star" };
 
   onMount(async () => {
@@ -37,6 +41,8 @@
     if (!editor.doc.nodes?.length && !kept) await load(blob);
     addEventListener("pagehide", editor.flush);
   });
+
+  $effect(() => { if (editor.refitted) untrack(() => stage?.fit()); });
 
   async function load(json: string | null | undefined, path = "") {
     closeMenus();
@@ -75,6 +81,7 @@
     if (cmd && k === "o") return act(() => run(open));
     if (cmd && k === "enter") return act(() => (editor.playing = !editor.playing));
     if (k === "escape") {
+      if (editor.choosing) return void (editor.choosing = false);
       if (menu?.open || exportMenu?.open) return closeMenus();
       if (editor.playing) return void (editor.playing = false);
       if (inField) return el.blur();
@@ -84,7 +91,7 @@
       if (editor.inside && editor.leave()) return;
       return editor.select([]);
     }
-    if (inField || editor.playing) return;
+    if (inField || editor.playing || editor.choosing) return;
     if (cmd) {
       if (k === "z") return act(e.shiftKey ? editor.redo : editor.undo);
       if (k === "y") return act(editor.redo);
@@ -98,14 +105,14 @@
     }
     if (k === "enter" && stage?.drawing()) return act(() => stage?.endPen());
     if (k === "delete" || k === "backspace") return act(() => stage?.deletePoint() || editor.remove());
-    if (k === "a" && e.shiftKey) return act(() => editor.addLayout());
-    if (k === "l" && e.shiftKey) return void (editor.tool = "arrow");
+    if (k === "a" && e.shiftKey && !editor.simple) return act(() => editor.addLayout());
+    if (k === "l" && e.shiftKey && !editor.simple) return void (editor.tool = "arrow");
     const far = e.shiftKey ? 10 : 1;
     const arrows: Record<string, [number, number]> = { arrowleft: [-far, 0], arrowright: [far, 0], arrowup: [0, -far], arrowdown: [0, far] };
     if (arrows[k] && !el.closest("input")) return act(() => editor.nudge(...arrows[k]));
     if (k === "]") return editor.order("up");
     if (k === "[") return editor.order("down");
-    if (keys[k] && !e.altKey) { editor.tool = keys[k]; editor.points = ""; }
+    if (keys[k] && !e.altKey && tools.some(([t]) => t === keys[k])) { editor.tool = keys[k]; editor.points = ""; }
   }
 
   // Copying layers also marks the system clipboard, so pasting knows which was copied last.
@@ -133,12 +140,13 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} onpointerdown={(e) => { if (!(e.target as Element).closest("details")) closeMenus(); }} />
 
-<div class="app" class:animating={editor.animating && !editor.playing}>
+<div class="app" class:simple={editor.simple} class:animating={editor.animating && !editor.playing}>
   <header>
     <details bind:this={menu}>
       <summary class="btn"><b>teqli</b></summary>
       <div class="menu">
         <button onclick={() => load(JSON.stringify(blankDoc()))}>New</button>
+        <button onclick={() => { closeMenus(); editor.playing = false; editor.choosing = true; }}>New from a template…</button>
         <button onclick={() => run(open)}>Open…</button>
         <button onclick={save}>Save .teq file</button>
         {#if desktop}<button onclick={() => run(() => saveTeq(editor.doc, true))}>Save as…</button>{/if}
@@ -154,7 +162,7 @@
     <input class="title" aria-label="Design name" value={editor.doc.name ?? ""} onchange={(e) => { const name = e.currentTarget.value.trim() || "Untitled"; editor.change((d) => { d.name = name; }); }} />
 
     <div class="tools" role="toolbar" aria-label="Tools">
-      {#each TOOLS as [tool, name, key]}
+      {#each tools as [tool, name, key]}
         <button class="btn icon" class:on={editor.tool === tool} aria-pressed={editor.tool === tool} aria-label={name} title="{name} ({key})" disabled={editor.playing} onclick={() => (editor.tool = tool)}><Icon name={tool} /></button>
       {/each}
       <span class="gap"></span>
@@ -162,7 +170,10 @@
       <button class="btn icon" aria-label="Redo" title="Redo" disabled={!editor.canRedo || editor.playing} onclick={editor.redo}><Icon name="redo" /></button>
     </div>
 
-    <button class="btn" class:on={editor.animating} aria-pressed={editor.animating} disabled={editor.playing} onclick={() => editor.animate(!editor.animating)}>Animate</button>
+    <div class="mode" role="radiogroup" aria-label="How much to show">
+      {#each [["Simple", true], ["Pro", false]] as const as [name, on]}<button role="radio" aria-checked={editor.simple === on} disabled={editor.playing} onclick={() => editor.setSimple(on)}>{name}</button>{/each}
+    </div>
+    {#if !editor.simple}<button class="btn" class:on={editor.animating} aria-pressed={editor.animating} disabled={editor.playing} onclick={() => editor.animate(!editor.animating)}>Animate</button>{/if}
     <button class="btn play" class:stop={editor.playing} onclick={() => (editor.playing = !editor.playing)}>{editor.playing ? "Back to editing" : "Play"}</button>
     <details class="right" bind:this={exportMenu}>
       <summary class="btn">Export</summary>
@@ -178,7 +189,7 @@
     </details>
   </header>
 
-  {#if !editor.playing}<aside class="layers"><Layers /></aside>{/if}
+  {#if !editor.playing && !editor.simple}<aside class="layers"><Layers /></aside>{/if}
 
   <main class:full={editor.playing}>
     {#if editor.playing}
@@ -197,19 +208,24 @@
   {#if !editor.playing}
     <aside class="panel">
       <div class="tabs" role="tablist">
-        {#each [["design", "Design"], ["behave", "Behave"], ["insert", "Insert"]] as const as [id, name]}
+        {#each [["design", "Design"], ["behave", editor.simple ? "Alive" : "Behave"], ["insert", "Insert"], ["brand", "Brand"]] as const as [id, name]}
           <button role="tab" aria-selected={editor.panel === id} onclick={() => (editor.panel = id)}>{name}</button>
         {/each}
       </div>
-      {#if editor.panel === "design"}<DesignPanel />{:else if editor.panel === "behave"}<BehavePanel />{:else}<InsertPanel />{/if}
+      {#if editor.panel === "design"}<DesignPanel />{:else if editor.panel === "behave"}{#if editor.simple}<AlivePanel />{:else}<BehavePanel />{/if}{:else if editor.panel === "insert"}<InsertPanel />{:else}<BrandPanel />{/if}
     </aside>
-    {#if editor.animating}<div class="dock"><TimelineDock bind:this={dock} /></div>{/if}
+    {#if editor.animating && !editor.simple}<div class="dock"><TimelineDock bind:this={dock} /></div>{/if}
   {/if}
+  {#if editor.choosing}<Templates use={async (doc) => { editor.choosing = false; await load(JSON.stringify(doc)); }} />{/if}
 </div>
 
 <style>
   .app { height: 100%; display: grid; grid-template: 48px minmax(0, 1fr) / 210px minmax(0, 1fr) 296px; }
   .app.animating { grid-template-rows: 48px minmax(0, 1fr) 260px; }
+  .app.simple { grid-template-columns: minmax(0, 1fr) 296px; }
+  .mode { display: flex; border: 1px solid rgb(255 255 255 / 0.35); border-radius: 6px; overflow: hidden; }
+  .mode button { border: 0; background: none; color: #fff; padding: 4px 10px; }
+  .mode [aria-checked="true"] { background: #fff; color: var(--navy); font-weight: 600; }
   .dock { grid-column: 1 / -1; min-width: 0; }
   header { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--navy); z-index: 5; }
   header .btn { background: transparent; border-color: transparent; color: #fff; }
@@ -245,6 +261,7 @@
   .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
   @media (max-width: 860px) {
     .app { grid-template: 48px minmax(0, 1fr) 42vh / minmax(0, 1fr); }
+    .app.simple { grid-template-columns: minmax(0, 1fr); }
     .layers { display: none; }
     .app.animating { grid-template-rows: 48px minmax(0, 1fr) 26vh 34vh; }
     .tools { overflow-x: auto; }

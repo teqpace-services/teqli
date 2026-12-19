@@ -9,6 +9,7 @@
   import { type Align, find, type Gradient, holderOf, holds, type Layout, type Look, moveNodes, type Pin, type PinTo, possibleParents, readableOn, withParts } from "./model";
   import { readFont } from "./media";
   import { pickFiles } from "./files";
+  import { type Size, SIZES } from "./templates";
   import { STYLES } from "./teqons";
   import NumberField from "./NumberField.svelte";
 
@@ -97,7 +98,19 @@
   </section>
 {/if}
 
+{#if editor.simple && editor.selected.length}
+  <section class="section">
+    <div class="row wrap">
+      <button class="btn" onclick={() => editor.order("up")}>Forward</button>
+      <button class="btn" onclick={() => editor.order("down")}>Back</button>
+      <button class="btn" onclick={editor.duplicate}>Copy</button>
+      <button class="btn" onclick={editor.remove}>Delete</button>
+    </div>
+  </section>
+{/if}
+
 {#if n}
+  {#if !editor.simple}
   <section class="section">
     <h2>Position and size</h2>
     <div class="grid2">
@@ -109,8 +122,9 @@
       {#if n.type === "rect" || n.type === "frame" || n.type === "image"}<NumberField label="Corner" name="Corner radius" min={0} value={n.look.cornerRadius ?? 0} set={(cornerRadius) => set({ cornerRadius })} />{/if}
     </div>
   </section>
+  {/if}
 
-  {#if !part}
+  {#if !part && !editor.simple}
   <section class="section">
     <div class="row wrap">
       <button class="btn" title="Group (⌘G)" onclick={() => editor.group("group")}>Group</button>
@@ -125,7 +139,7 @@
   </section>
   {/if}
 
-  {#if n.component}
+  {#if editor.simple}{:else if n.component}
     <section class="section">
       <h2>Main component</h2>
       <div class="grid2">
@@ -153,7 +167,7 @@
     </section>
   {/if}
 
-  {#if n.type === "frame" && !inst}
+  {#if n.type === "frame" && !inst && !editor.simple}
     <section class="section">
       <h2>Frame</h2>
       <label class="row"><input type="checkbox" checked={n.clip ?? false} onchange={(e) => { const clip = e.currentTarget.checked; own((x) => { if (clip) x.clip = true; else delete x.clip; }); }} /> Hide what goes outside it</label>
@@ -176,7 +190,7 @@
     </section>
   {/if}
 
-  {#if holder?.type === "frame" && !part}
+  {#if holder?.type === "frame" && !part && !editor.simple}
     <section class="section">
       <h2>In {holder.name}</h2>
       {#if holder.layout}
@@ -244,9 +258,9 @@
           <option value="+">Add a font file…</option>
         </select></label>
         <label class="field"><select aria-label="Text side" value={n.look.align ?? "center"} onchange={(e) => set({ align: e.currentTarget.value === "center" ? undefined : (e.currentTarget.value as "left") })}><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
-        <NumberField label="Line" name="Line height" min={0.5} max={5} step={0.05} value={n.look.lineHeight ?? 1.25} set={(v) => set({ lineHeight: v === 1.25 ? undefined : v })} />
+        {#if !editor.simple}<NumberField label="Line" name="Line height" min={0.5} max={5} step={0.05} value={n.look.lineHeight ?? 1.25} set={(v) => set({ lineHeight: v === 1.25 ? undefined : v })} />
         <label class="row check"><input type="checkbox" checked={n.look.wrap ?? false} onchange={(e) => set({ wrap: e.currentTarget.checked || undefined })} /> New line at edge</label>
-        <NumberField label="Spacing" name="Letter spacing" step={0.5} value={n.look.letterSpacing ?? 0} set={(v) => set({ letterSpacing: v || undefined })} />
+        <NumberField label="Spacing" name="Letter spacing" step={0.5} value={n.look.letterSpacing ?? 0} set={(v) => set({ letterSpacing: v || undefined })} />{/if}
       </div>
       {#if n.type === "text"}
         {#if n.look.textPath}<div class="row gap"><button class="btn" onclick={() => set({ textPath: undefined })}>Take it off the path</button></div>
@@ -255,7 +269,7 @@
     {/if}
   </section>
   {/if}
-{:else if editor.selected.length > 1}
+{:else if editor.selected.length > 1 && !editor.simple}
   <section class="section">
     <div class="row wrap">
       <button class="btn" title="Group (⌘G)" onclick={() => editor.group("group")}>Group</button>
@@ -312,10 +326,10 @@
       <span class="num">{Math.round((look.opacity ?? 1) * 100)}%</span>
     </label>
   </section>
-  {#if n?.type !== "group"}<EffectsSection {look} colours={editor.selected.some((s) => s.type === "image")} />{/if}
+  {#if n?.type !== "group" && !editor.simple}<EffectsSection {look} colours={editor.selected.some((s) => s.type === "image")} />{/if}
 {/if}
 
-{#if n && !holder && !part}
+{#if n && !holder && !part && !editor.simple}
   <section class="section">
     <h2>Attached to</h2>
     <label class="field">
@@ -356,9 +370,21 @@
         </select>
       </label>
     </div>
+    <label class="field gap"><span>Fit the design to</span>
+      <select aria-label="Fit the design to" value="" onchange={(e) => { const to = e.currentTarget.value as Size; e.currentTarget.value = ""; editor.refit(to); }}>
+        <option value="" disabled>Another size…</option>
+        {#each Object.entries(SIZES) as [id, [name, w, h]]}<option value={id}>{name}, {w} × {h}</option>{/each}
+      </select></label>
     <div class="gap"><ColorField label="Background" prop="background" value={editor.doc.board.background ?? "#FFFFFF"} set={(background) => board({ background })} /></div>
   </section>
-  <TokensSection />
+  {#if !editor.simple}<TokensSection />
+  {:else if editor.doc.tokens?.some((t) => t.type === "color")}
+    <section class="section">
+      <h2>Colours of this design</h2>
+      {#each editor.doc.tokens as t, i (t.id)}{#if t.type === "color"}<ColorField label={t.name ?? t.id} value={String(t.value)} set={(v) => editor.change((d) => { d.tokens![i].value = v!; }, `token ${t.id}`)} />{/if}{/each}
+      <p class="hint">Change one and everything that uses it follows.</p>
+    </section>
+  {/if}
   <section class="section"><p class="hint">Select something to change it.</p></section>
 {/if}
 
