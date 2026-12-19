@@ -1,9 +1,9 @@
 <script lang="ts">
   import { editor } from "./editor.svelte";
-  import type { Condition } from "./model";
+  import type { Condition, Mood } from "./model";
 
-  interface Props { value: Condition; label: string; press?: boolean; set: (c: Condition) => void }
-  let { value, label, press = false, set }: Props = $props();
+  interface Props { value: Condition; label: string; press?: boolean; moods?: Mood[]; set: (c: Condition) => void }
+  let { value, label, press = false, moods = [], set }: Props = $props();
 
   // Each choice is the condition itself as JSON. State and number choices then
   // have a field for the part that can't be listed.
@@ -16,6 +16,7 @@
       else if (i.type === "trigger") list.push([`${i.id} fires`, { input: i.id, is: true }]);
       else list.push([`${i.id} is on`, { input: i.id, is: true }], [`${i.id} is off`, { input: i.id, is: false }]);
     }
+    for (const mood of moods) list.push([`it gets ${mood}`, { mood }]);
     list.push(["its state is…", { state: "" }]);
     return list;
   });

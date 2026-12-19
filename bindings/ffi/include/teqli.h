@@ -62,6 +62,8 @@ uint32_t teqli_scene_set_personality(TeqliScene *scene, uint32_t node, float ene
                                      float shyness, float playfulness, float calm);
 uint32_t teqli_scene_set_preset(TeqliScene *scene, uint32_t node, const uint8_t *name, size_t len);
 uint32_t teqli_scene_get_personality(TeqliScene *scene, uint32_t node, float *out5);
+/* How excited, bored and tired the node is, 0 to 1 each. */
+uint32_t teqli_scene_get_mood(TeqliScene *scene, uint32_t node, float *out3);
 
 /* Timelines, by id. Each returns 0 if there is no such timeline. */
 uint32_t teqli_scene_play(TeqliScene *scene, const uint8_t *id, size_t len);

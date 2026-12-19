@@ -65,7 +65,9 @@ impl Renderer {
 
     /// The same picture as plain SVG: text, shapes and clips all become paths.
     pub fn outline(&self, svg: &str) -> Result<String, String> {
-        Ok(self.read(svg)?.to_string(&resvg::usvg::WriteOptions::default()))
+        Ok(self
+            .read(svg)?
+            .to_string(&resvg::usvg::WriteOptions::default()))
     }
 
     /// A PDF/X file for a print shop. `svg` is the whole sheet, in points: see `print::sheet`.

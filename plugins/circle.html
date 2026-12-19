@@ -1,0 +1,27 @@
+<meta name="teqli-plugin" content="Repeat in a circle">
+<p id="about"></p>
+<label>Copies<br><input id="count" type="number" min="2" max="60" value="8"></label>
+<label>Distance from the middle<br><input id="far" type="number" min="1" value="120"></label>
+<label><input id="turn" type="checkbox" checked> Turn each one to face out</label>
+<button class="main" id="go">Make the circle</button>
+<script>
+  const $ = (id) => document.getElementById(id);
+  async function look() {
+    const n = (await teqli.selection()).length;
+    $("about").textContent = n === 1 ? "Copies the layer you picked, in a ring around where it is." : "Pick one shape or text first.";
+    $("go").disabled = n !== 1;
+  }
+  teqli.on("select", look);
+  look();
+  $("go").onclick = async () => {
+    const [layer] = await teqli.selection(), count = Math.min(60, Math.max(2, +$("count").value || 8)), far = +$("far").value || 120;
+    try {
+      await teqli.add(Array.from({ length: count }, (_, i) => {
+        const a = (i / count) * Math.PI * 2 - Math.PI / 2;
+        const turn = $("turn").checked ? (i / count) * 360 : 0;
+        return { type: layer.type, name: `${layer.name ?? "Copy"} ${i + 1}`, look: { ...layer.look, x: layer.look.x + Math.cos(a) * far, y: layer.look.y + Math.sin(a) * far, rotation: (layer.look.rotation ?? 0) + turn } };
+      }));
+      await teqli.remove(layer.id);
+    } catch (e) { teqli.say(e.message); }
+  };
+</script>

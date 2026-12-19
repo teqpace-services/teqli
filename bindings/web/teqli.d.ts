@@ -28,6 +28,8 @@ export class TeqliScene {
   node(i: number): LiveNode;
   state(i: number): string;
   personality(i: number): Personality;
+  /** How excited, bored and tired a layer is, 0 to 1 each. */
+  mood(i: number): { excited: number; bored: number; tired: number };
   setPersonality(i: number, p: Personality): void;
   setPreset(i: number, name: string): boolean;
   free(): void;

@@ -40,13 +40,16 @@ export interface Sliders { energy: number; curiosity: number; shyness: number; p
 export type Personality = { preset?: string } & Partial<Sliders>;
 export interface Rect { x: number; y: number; width: number; height: number }
 export type Condition =
-  | { input: string; is: boolean | number } | { state: string } | { press: true } | { hover: boolean };
+  | { input: string; is: boolean | number } | { state: string } | { press: true } | { hover: boolean } | { mood: Mood };
+export type Mood = "excited" | "bored" | "tired";
 export type Action =
   | { enable: string } | { disable: string } | { state: string } | { emit: string }
   | { impulse: [number, number] } | { pop: number } | { play: string } | { stop: string };
 export interface Rule { when: Condition; if?: Condition[]; then: Action[] }
 export interface BehaviorBlock {
   personality?: Personality; behaviors?: Behavior[]; bounds?: "board" | Rect; rules?: Rule[];
+  /** How strongly each mood can take hold, 0 to 1. */
+  moods?: Partial<Record<Mood, number>>;
 }
 export interface TeqNode {
   id: string; type: NodeType; name?: string; look: Look;
@@ -54,6 +57,8 @@ export interface TeqNode {
   behavior?: BehaviorBlock;
   states?: Record<string, StateLook>; tracks?: Track[];
   clip?: boolean; layout?: Layout; pin?: Pin; component?: Component; instance?: Instance;
+  /** On a main component: the library it came from, and which edition. */
+  from?: { library: string; made: number };
   /** The node whose outline cuts this one. */
   mask?: string;
   /** Which token a look property follows, by property name. `gap` is the auto-layout gap. */
@@ -89,12 +94,14 @@ export interface Doc {
     print?: { width: number; bleed?: number } };
   inks?: Ink[];
   tokens?: Token[];
+  /** The library this design is the source of. */
+  library?: string;
   /** The template it came from and the words it was last laid out with, so it can be laid out again for another size. */
   madeFrom?: { template: string; words: import("./templates").Words };
   inputs?: Input[]; timelines?: Timeline[]; assets?: Record<string, Asset>; fonts?: Font[]; nodes?: TeqNode[];
 }
 
-export const FORMAT_VERSION = "0.0.4";
+export const FORMAT_VERSION = "0.0.5";
 
 /** The presets in core/src/personality.rs, so sliders can show them before anything runs. */
 export const PRESETS: Record<string, Sliders> = {
@@ -172,7 +179,7 @@ export function copyNodes(source: TeqNode[], offset: number): TeqNode[] {
   const ids = new Map(source.map((n) => [n.id, uid()]));
   return clone(source).map((n) => {
     // A copy of a main component is an instance of it.
-    if (n.component) { n.instance = { of: n.id }; delete n.component; }
+    if (n.component) { n.instance = { of: n.id }; delete n.component; delete n.from; }
     n.id = ids.get(n.id)!;
     n.look.x += offset; n.look.y += offset;
     if (n.rig) n.rig.parent = ids.get(n.rig.parent) ?? n.rig.parent;

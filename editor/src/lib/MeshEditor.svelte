@@ -26,7 +26,7 @@
 </script>
 
 <div class="pad" style="aspect-ratio:{Math.min(2.4, Math.max(0.8, node.look.width / node.look.height))};background-image:url(data:{asset?.type};base64,{asset?.data})">
-  {#each points as p, j}<button class="dot" class:on={j === i} aria-label="Colour {j + 1}, drag to move" style="left:{p.x * 100}%;top:{p.y * 100}%;background:{p.color}" onpointerdown={(e) => drag(e, j)} onfocus={() => (at = j)} onkeydown={(e) => keys(e, j)}></button>{/each}
+  {#each points as p, j}<button class="dot" class:on={j === i} aria-label="Colour {j + 1}, drag to move" style="left:{p.x * 100}%;top:{p.y * 100}%;background:{/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : "#000"}" onpointerdown={(e) => drag(e, j)} onfocus={() => (at = j)} onkeydown={(e) => keys(e, j)}></button>{/each}
 </div>
 <ColorField label="Colour {i + 1}" value={points[i].color} set={(color) => color && set(i, { color: color.slice(0, 7) })} />
 <div class="row"><button class="btn" disabled={points.length >= 12} onclick={() => { put([...points, { x: 0.5, y: 0.3, color: points[i].color }]); at = points.length; }}>Add colour</button>

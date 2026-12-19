@@ -7,8 +7,9 @@
 use std::collections::{HashMap, VecDeque};
 
 use crate::doc::{
-    Action, Behavior, BehaviorKind, Bounds, Condition, Document, InputKind, LoadError, Rule,
+    Action, Behavior, BehaviorKind, Bounds, Condition, Document, InputKind, LoadError, Moods, Rule,
 };
+use crate::mood::Mood;
 use crate::motion::{Curve, Playhead, Pose, StateLook};
 use crate::noise::{noise1, seed_from, Rng};
 use crate::personality::{Personality, Tuning};
@@ -136,6 +137,7 @@ struct Outbox {
 /// What the rest of the scene tells a node each step.
 struct Ctx<'a> {
     t: f32,
+    step: u64,
     pointer: Vec2,
     present: bool,
     pointer_still: f32,
@@ -146,8 +148,14 @@ struct Ctx<'a> {
 #[derive(Debug, Clone)]
 pub struct NodeSim {
     pub id: String,
+    /// As designed, and as its mood has it.
+    nature: Personality,
     personality: Personality,
     tuning: Tuning,
+    moods: Option<Moods>,
+    mood: Mood,
+    /// Keeps idle drift from jumping when its speed changes.
+    drift: f32,
     home: Vec2,
     half: Vec2,
     area: Option<Area>,
@@ -219,6 +227,7 @@ impl NodeSim {
             }
             Condition::State { state } => &self.state == state,
             Condition::Hover { hover } => hovered == *hover,
+            Condition::Mood { mood } => self.mood.holds(*mood),
             Condition::Press { .. } => false,
         }
     }
@@ -322,6 +331,16 @@ impl NodeSim {
         }
         self.rules = rules;
         self.awake = true;
+        if let Some(can) = &self.moods {
+            self.mood.press(can);
+        }
+    }
+
+    fn set_personality(&mut self, p: Personality, t: f32) {
+        self.personality = p;
+        let was = self.tuning.idle_speed;
+        self.tuning = p.tuning();
+        self.drift += t * (was - self.tuning.idle_speed);
     }
 
     /// Move toward the look of the current state. Returns whether it's still changing.
@@ -455,6 +474,17 @@ impl NodeSim {
                 s.enabled = false;
             }
         }
+        let mut brewing = false;
+        if let Some(can) = self.moods {
+            let near = self.tuning.attention_radius;
+            let noticed =
+                ctx.present && ctx.pointer_still < 0.4 && self.pos.dist(ctx.pointer) < near;
+            brewing = self.mood.step(&can, noticed, DT);
+            // A tenth of a second is soon enough to feel it.
+            if ctx.step.is_multiple_of(12) {
+                self.set_personality(self.mood.colour(self.nature, &can), ctx.t);
+            }
+        }
         let tn = self.tuning;
         let p = self.personality;
 
@@ -505,7 +535,7 @@ impl NodeSim {
                 } else {
                     1.0
                 };
-            let s = ctx.t * tn.idle_speed;
+            let s = ctx.t * tn.idle_speed + self.drift;
             target += Vec2::new(
                 noise1(self.seed, s),
                 noise1(self.seed ^ 0x5bd1_e995, s * 0.9 + 17.0),
@@ -708,7 +738,7 @@ impl NodeSim {
             || self.on("breathe")
             || (attentive && ctx.present && ctx.pointer_still <= tn.patience + DT)
             || self.dodge.is_some();
-        self.awake = settling || waiting;
+        self.awake = settling || waiting || brewing;
         if !self.awake {
             // Settled: land exactly on the target so the frame is stable.
             self.pos = target;
@@ -950,8 +980,12 @@ impl Scene {
                 .collect::<Result<Vec<_>, _>>()?;
             nodes.push(NodeSim {
                 id: n.id.clone(),
+                nature: personality,
                 personality,
                 tuning: personality.tuning(),
+                moods: b.moods,
+                mood: Mood::default(),
+                drift: 0.0,
                 home,
                 half,
                 area,
@@ -1090,14 +1124,28 @@ impl Scene {
     }
 
     pub fn personality(&self, index: usize) -> Option<Personality> {
+        self.nodes.get(index).map(|n| n.nature)
+    }
+
+    /// The personality as it is now, with its mood.
+    pub fn tuned(&self, index: usize) -> Option<Personality> {
         self.nodes.get(index).map(|n| n.personality)
     }
 
+    pub fn mood(&self, index: usize) -> Option<Mood> {
+        self.nodes.get(index).map(|n| n.mood)
+    }
+
     pub fn set_personality(&mut self, index: usize, p: Personality) -> bool {
+        let t = self.time();
         match self.nodes.get_mut(index) {
             Some(n) => {
-                n.personality = p.clamped();
-                n.tuning = n.personality.tuning();
+                n.nature = p.clamped();
+                let now = match &n.moods {
+                    Some(can) => n.mood.colour(n.nature, can),
+                    None => n.nature,
+                };
+                n.set_personality(now, t);
                 self.dirty = true;
                 true
             }
@@ -1232,6 +1280,10 @@ impl Scene {
         self.write_output();
     }
 
+    fn time(&self) -> f32 {
+        (self.steps % (120 * 60 * 60 * 24)) as f32 * DT
+    }
+
     fn substep(&mut self) {
         let moved = self.pointer.dist(self.last_pointer) > 0.5;
         self.last_pointer = self.pointer;
@@ -1240,9 +1292,10 @@ impl Scene {
         } else {
             self.pointer_still + DT
         };
-        let t = (self.steps % (120 * 60 * 60 * 24)) as f32 * DT;
+        let t = self.time();
         let ctx = Ctx {
             t,
+            step: self.steps,
             pointer: self.pointer,
             present: self.present,
             pointer_still: self.pointer_still,

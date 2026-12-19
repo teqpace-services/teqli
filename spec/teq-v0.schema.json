@@ -764,6 +764,34 @@
               "description": "The dark colour, then the light one."
             }
           }
+        },
+        "mesh": {
+          "type": "object",
+          "description": "Only in the editor: the colours a picture layer was painted from, with places from 0 to 1.",
+          "properties": {
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "x",
+                  "y",
+                  "color"
+                ],
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "color": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -817,6 +845,28 @@
           "items": {
             "$ref": "#/$defs/rule"
           }
+        },
+        "moods": {
+          "type": "object",
+          "description": "How strongly each mood can take hold, 0 (never) to 1. Attention and presses excite, being left alone bores, and much excitement tires. While they last they nudge the personality.",
+          "properties": {
+            "excited": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "bored": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "tired": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -956,6 +1006,23 @@
           "properties": {
             "hover": {
               "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "mood"
+          ],
+          "properties": {
+            "mood": {
+              "enum": [
+                "excited",
+                "bored",
+                "tired"
+              ],
+              "description": "It has been in this mood for a while."
             }
           },
           "additionalProperties": false

@@ -225,6 +225,21 @@ pub unsafe extern "C" fn teqli_scene_get_personality(
     }
 }
 
+/// Write how excited, bored and tired the node is (0 to 1 each) into `out[0..3]`. Returns 0 for a bad index.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_get_mood(h: *mut Handle, node: u32, out: *mut f32) -> u32 {
+    match (handle(h), out.is_null()) {
+        (Some(h), false) => match h.scene.mood(node as usize) {
+            Some(m) => {
+                slice::from_raw_parts_mut(out, 3).copy_from_slice(&[m.excited, m.bored, m.tired]);
+                1
+            }
+            None => 0,
+        },
+        _ => 0,
+    }
+}
+
 /// Pop the next event ("nodeId:event") into the scene's text buffer.
 /// Returns its length, or 0 when there are none.
 #[no_mangle]

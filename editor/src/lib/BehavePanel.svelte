@@ -4,7 +4,7 @@
   import { editor } from "./editor.svelte";
   import Icon from "./Icon.svelte";
   import {
-    type Action, type Behavior, type BehaviorBlock, type BehaviorType, find, type Input, PRESETS, RECIPES,
+    type Action, type Behavior, type BehaviorBlock, type BehaviorType, find, type Input, type Mood, PRESETS, RECIPES,
     removeInput, renameInput, type Rule, sliders, type Sliders,
   } from "./model";
   import { instanceOf } from "./compose";
@@ -44,6 +44,8 @@
     return a;
   };
   const b = $derived(n?.behavior);
+  const MOODS: [Mood, string, string][] = [["excited", "Excited", "Attention and presses wind it up."], ["bored", "Bored", "Left alone for half a minute, it slows down."], ["tired", "Tired", "Too much excitement wears it out, until it has rested."]];
+  const moods = $derived(MOODS.map(([m]) => m).filter((m) => b?.moods?.[m]));
   const traits = $derived(sliders(b?.personality));
   const ids = $derived((b?.behaviors ?? []).map((x) => x.id ?? x.type));
 
@@ -118,6 +120,22 @@
     {/each}
   </section>
 
+  {#if !editor.simple || b.moods}
+    <section class="section">
+      <h2>Moods</h2>
+      <p class="hint">These come and go with what happens to it, and change how it moves while they last.</p>
+      {#each MOODS as [key, name, about]}
+        {@const v = b.moods?.[key] ?? 0}
+        <label class="row trait" title={about}><span class="name">{name}</span>
+          <input type="range" min="0" max="1" step="0.05" aria-label="Can get {key}" value={v}
+            oninput={(e) => { const to = +e.currentTarget.value; edit((b) => { const { [key]: _, ...rest } = b.moods ?? {}; b.moods = to ? { ...rest, [key]: to } : rest; if (!Object.keys(b.moods).length) delete b.moods; }, `mood ${key}`); }} />
+          <span class="num">{v ? v.toFixed(2) : "off"}</span>
+        </label>
+        <p class="hint">{about}</p>
+      {/each}
+    </section>
+  {/if}
+
   <section class="section">
     <h2>Behaviors</h2>
     {#each KINDS as k (k.type)}
@@ -165,12 +183,12 @@
     {#each b.rules ?? [] as r, i}
       <div class="rule">
         <div class="row">
-          <div class="wide"><ConditionSelect label="When" press value={r.when} set={(c) => rule(i, (r) => { r.when = c; })} /></div>
+          <div class="wide"><ConditionSelect label="When" press {moods} value={r.when} set={(c) => rule(i, (r) => { r.when = c; })} /></div>
           <button class="btn icon" aria-label="Remove this reaction" title="Remove this reaction" onclick={() => edit((b) => { b.rules!.splice(i, 1); })}><Icon name="trash" /></button>
         </div>
         {#each r.if ?? [] as c, j}
           <div class="row">
-            <div class="wide"><ConditionSelect label="and" value={c} set={(c) => rule(i, (r) => { r.if![j] = c; })} /></div>
+            <div class="wide"><ConditionSelect label="and" {moods} value={c} set={(c) => rule(i, (r) => { r.if![j] = c; })} /></div>
             <button class="btn icon" aria-label="Remove this condition" onclick={() => rule(i, (r) => { r.if!.splice(j, 1); if (!r.if!.length) delete r.if; })}><Icon name="trash" /></button>
           </div>
         {/each}

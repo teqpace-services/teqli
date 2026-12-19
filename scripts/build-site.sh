@@ -8,9 +8,10 @@ rm -rf _site
 (cd editor && pnpm install --frozen-lockfile && pnpm build)
 mkdir -p _site/demos _site/bindings/web _site/examples
 cp site/index.html site/site.css _site/
-cp -R site/media _site/
+cp -R site/media site/play _site/
 cp -R editor/dist _site/editor
 cp -R demos/web _site/demos/
 cp bindings/web/*.js bindings/web/teqli.wasm _site/bindings/web/
+mkdir -p _site/bindings/render && cp -R bindings/render/fonts _site/bindings/render/
 cp examples/*.teq.json _site/examples/
 node site/build.mjs

@@ -1,0 +1,16 @@
+<meta name="teqli-plugin" content="Fill with sample names">
+<p>Puts made-up names, places or prices in the text layers you picked.</p>
+<label>What<br><select id="what"><option value="names">Names</option><option value="places">Places</option><option value="prices">Prices</option></select></label>
+<button class="main" id="go">Fill them</button>
+<script>
+  const WORDS = {
+    names: ["Ada Obi", "Tunde Bello", "Zainab Musa", "Chidi Eze", "Funke Ade", "Emeka Nwosu", "Amina Yusuf", "Kofi Mensah", "Ngozi Okafor", "Sade Balogun"],
+    places: ["Lagos", "Abuja", "Ibadan", "Accra", "Enugu", "Kano", "Port Harcourt", "Nairobi", "Jos", "Benin City"],
+    prices: ["₦2,500", "₦4,000", "₦12,900", "₦750", "₦18,000", "₦6,200", "₦3,300", "₦25,000", "₦9,500", "₦1,200"],
+  };
+  document.getElementById("go").onclick = async () => {
+    const texts = (await teqli.selection()).filter((n) => n.look.text !== undefined), words = WORDS[document.getElementById("what").value], from = Math.floor(Math.random() * words.length);
+    if (!texts.length) return teqli.say("Pick some text layers first.");
+    for (const [i, n] of texts.entries()) await teqli.change(n.id, { text: words[(from + i) % words.length] });
+  };
+</script>

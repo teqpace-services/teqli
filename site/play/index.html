@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>A living design · Teqli</title>
+  <meta name="description" content="A design made with Teqli, sent to you as a link.">
+  <style>
+    @font-face { font-family: Inter; font-weight: 400; src: url(../bindings/render/fonts/Inter-400.ttf); }
+    @font-face { font-family: Inter; font-weight: 500; src: url(../bindings/render/fonts/Inter-500.ttf); }
+    @font-face { font-family: Inter; font-weight: 600; src: url(../bindings/render/fonts/Inter-600.ttf); }
+    @font-face { font-family: Inter; font-weight: 700; src: url(../bindings/render/fonts/Inter-700.ttf); }
+    @font-face { font-family: Inter; font-weight: 900; src: url(../bindings/render/fonts/Inter-900.ttf); }
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #e4e8ef; color: #011b33; font: 15px/1.5 Inter, system-ui, sans-serif; }
+    main { container-type: size; display: grid; place-items: center; margin: 24px; }
+    teqli-player { display: block; box-shadow: 0 10px 40px rgb(1 27 51 / 0.18); width: min(100cqw, 100cqh * var(--shape, 1)); aspect-ratio: var(--shape, 1); }
+    footer { display: flex; gap: 8px 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 20px; background: #011b33; color: #fff; }
+    a { color: #fff; }
+    .go { background: #bc2229; border-radius: 6px; padding: 8px 14px; text-decoration: none; font-weight: 600; }
+    p { max-width: 34em; text-align: center; }
+  </style>
+</head>
+<body>
+  <main id="main"><p id="note" role="status">Opening the design…</p></main>
+  <footer><span id="name">Made with <a href="../">Teqli</a></span><a class="go" id="edit" href="../editor/">Open a copy in the editor</a></footer>
+  <script type="module">
+    import "../bindings/web/player.js";
+    const note = document.getElementById("note");
+    async function show() {
+      const text = location.hash.slice(1);
+      document.querySelector("teqli-player")?.remove();
+      if (!text) return void (note.textContent = "This page shows a design from a link made in Teqli, under Export, Share a link.");
+      try {
+        const bytes = Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+        const doc = JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text());
+        const player = document.createElement("teqli-player");
+        player.style.setProperty("--shape", String(+doc.board.width / +doc.board.height || 1));
+        document.getElementById("main").append(player);
+        await player.load(doc);
+        note.textContent = "";
+        if (doc.name) { document.title = `${doc.name} · Teqli`; document.getElementById("name").replaceChildren(`${doc.name}. Made with `, Object.assign(document.createElement("a"), { href: "../", textContent: "Teqli" })); }
+        document.getElementById("edit").href = `../editor/#${text}`;
+      } catch {
+        document.querySelector("teqli-player")?.remove();
+        note.textContent = "This link is damaged. It may have been cut short when it was sent. Ask for it again, or for the .teq file.";
+      }
+    }
+    addEventListener("hashchange", show);
+    show();
+  </script>
+</body>
+</html>

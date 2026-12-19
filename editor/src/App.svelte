@@ -17,6 +17,11 @@
   import { blankDoc, holderOf } from "./lib/model";
   import { isLottie, readLottie } from "./lib/lottie-in";
   import MergeDialog from "./lib/MergeDialog.svelte";
+  import PluginBox from "./lib/PluginBox.svelte";
+  import PluginsDialog from "./lib/PluginsDialog.svelte";
+  import type { Plugin } from "./lib/plugins";
+  import { unpack } from "./lib/share";
+  import ShareDialog from "./lib/ShareDialog.svelte";
   import PrintDialog from "./lib/PrintDialog.svelte";
   import Play from "./lib/Play.svelte";
   import Stage from "./lib/Stage.svelte";
@@ -25,7 +30,8 @@
   let stage = $state<Stage>();
   let dock = $state<TimelineDock>();
   let menu = $state<HTMLDetailsElement>();
-  let dialog = $state<"" | "video" | "print" | "merge" | "code">("");
+  let dialog = $state<"" | "video" | "print" | "merge" | "code" | "share" | "plugins">("");
+  let plugin = $state.raw<Plugin | null>(null);
   let exportMenu = $state<HTMLDetailsElement>();
   const TOOLS: [Tool, string, string][] = [
     ["select", "Select", "V"], ["frame", "Frame", "F"], ["rect", "Rectangle", "R"], ["ellipse", "Ellipse", "O"], ["pen", "Pen", "P"],
@@ -43,6 +49,13 @@
       const file = await fetch(`../examples/${example}.teq.json`).then((r) => (r.ok ? r.text() : ""), () => "");
       if (file) { await load(file); if (kept) editor.say("Undo brings back the design you were working on."); }
       else editor.say("That example couldn't be loaded.");
+    }
+    const given = location.hash.slice(1);
+    if (given.length > 40) {
+      history.replaceState(null, "", location.pathname);
+      const file = await unpack(given).catch(() => "");
+      if (file) { await load(file); if (kept) editor.say("Opened your copy. Undo brings back the design you were working on."); }
+      else editor.say("That link is damaged. It may have been cut short.");
     }
     if (!editor.doc.nodes?.length && !kept) await load(blob);
     addEventListener("pagehide", editor.flush);
@@ -166,6 +179,7 @@
         <button onclick={() => run(async () => { const [f] = await pickFiles(".lottie,.json"); if (f) await openLottie(new Uint8Array(await f.arrayBuffer())); })}>Open a Lottie file…</button>
         <button onclick={save}>Save .teq file</button>
         {#if desktop}<button onclick={() => run(() => saveTeq(editor.doc, true))}>Save as…</button>{/if}
+        {#if !editor.simple}<button onclick={() => { closeMenus(); editor.playing = false; dialog = "plugins"; }}>Plugins…</button>{/if}
         <hr />
         <button onclick={() => load(blob)}>Example: mascot</button>
         <button onclick={() => load(shy)}>Example: shy Delete button</button>
@@ -194,6 +208,8 @@
     <details class="right" bind:this={exportMenu}>
       <summary class="btn">Export</summary>
       <div class="menu">
+        <button onclick={() => { closeMenus(); dialog = "share"; }}>Share a link…</button>
+        <hr />
         <button onclick={() => run(() => exportTeq(editor.doc))}>.teq file, live</button>
         <button onclick={() => run(() => savePicture(editor.doc, "png"))}>PNG picture, 2×</button>
         <button onclick={() => run(() => savePicture(editor.doc, "jpg"))}>JPG picture, 2×</button>
@@ -235,7 +251,8 @@
     </aside>
     {#if editor.animating && !editor.simple}<div class="dock"><TimelineDock bind:this={dock} /></div>{/if}
   {/if}
-  {#if dialog === "video"}<VideoDialog close={() => (dialog = "")} />{:else if dialog === "print"}<PrintDialog close={() => (dialog = "")} />{:else if dialog === "merge"}<MergeDialog close={() => (dialog = "")} />{:else if dialog === "code"}<CodeDialog close={() => (dialog = "")} />{/if}
+  {#if dialog === "video"}<VideoDialog close={() => (dialog = "")} />{:else if dialog === "print"}<PrintDialog close={() => (dialog = "")} />{:else if dialog === "merge"}<MergeDialog close={() => (dialog = "")} />{:else if dialog === "share"}<ShareDialog close={() => (dialog = "")} />{:else if dialog === "plugins"}<PluginsDialog close={() => (dialog = "")} run={(p) => { dialog = ""; plugin = p; }} />{:else if dialog === "code"}<CodeDialog close={() => (dialog = "")} />{/if}
+  {#if plugin && !editor.playing}{#key plugin}<PluginBox {plugin} close={() => (plugin = null)} />{/key}{/if}
   {#if editor.choosing}<Templates use={async (doc) => { editor.choosing = false; await load(JSON.stringify(doc)); }} />{/if}
 </div>
 

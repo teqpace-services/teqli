@@ -13,7 +13,7 @@ use serde_json::Value;
 use crate::motion::{StateLook, TimelineDef, Track};
 
 /// The format version this core writes, and the newest it reads.
-pub const FORMAT_VERSION: &str = "0.0.4";
+pub const FORMAT_VERSION: &str = "0.0.5";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -150,8 +150,32 @@ pub struct BehaviorBlock {
     pub behaviors: Vec<Behavior>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bounds: Option<Bounds>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moods: Option<Moods>,
     #[serde(default)]
     pub rules: Vec<Rule>,
+}
+
+/// How strongly each mood can take hold, 0 (never) to 1. Attention and presses excite,
+/// being left alone bores, and a lot of excitement tires. Moods nudge the personality
+/// while they last, so the node seems to remember.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Moods {
+    #[serde(default)]
+    pub excited: f32,
+    #[serde(default)]
+    pub bored: f32,
+    #[serde(default)]
+    pub tired: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MoodName {
+    Excited,
+    Bored,
+    Tired,
 }
 
 /// A preset name, plus any sliders that override it. All sliders are 0–1.
@@ -284,6 +308,10 @@ pub enum Condition {
     },
     Press {
         press: bool,
+    },
+    /// The node has been in a mood for a while.
+    Mood {
+        mood: MoodName,
     },
     /// The pointer is over the node.
     Hover {

@@ -130,6 +130,14 @@ export class TeqliScene {
     return { energy, curiosity, shyness, playfulness, calm };
   }
 
+  mood(i) {
+    const p = this.t.x.teqli_alloc(12);
+    this.t.x.teqli_scene_get_mood(this.h, i, p);
+    const [excited, bored, tired] = new Float32Array(this.t.x.memory.buffer, p, 3);
+    this.t.x.teqli_free(p, 12);
+    return { excited, bored, tired };
+  }
+
   setPersonality(i, { energy, curiosity, shyness, playfulness, calm }) {
     this.t.x.teqli_scene_set_personality(this.h, i, energy, curiosity, shyness, playfulness, calm);
   }

@@ -406,9 +406,70 @@ try {
   await tab("Design"); await button("Cut out plain background").click();
   await page.getByText("Background taken away").waitFor();
 
+  // ---- moods
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  await page.locator(`[data-id="${ends[0].id}"]`).first().click(); await tab("Behave");
+  if (await page.getByText("Bring it to life").isVisible()) await page.locator(".recipe").first().click();
+  await page.getByLabel("Can get bored").fill("1");
+  await button("Add reaction").click();
+  await page.getByLabel("When", { exact: true }).last().selectOption({ label: "it gets bored" });
+  assert.ok((await saved()).nodes.some((n) => n.behavior?.moods?.bored === 1 && n.behavior.rules.some((r) => r.when.mood === "bored")));
+  await shot("18-moods");
+
+  // ---- plugins: they run in a box and only get what they may have
+  const runPlugin = async (name) => { await page.locator("summary", { hasText: "teqli" }).click(); await button("Plugins…").click(); await button(`Run ${name}`).click(); return page.frameLocator(`iframe[title="${name}"]`); };
+  const sly = join(shots, "sly.html");
+  writeFileSync(sly, `<meta name="teqli-plugin" content="Sly"><p id="out"></p><script>(async () => { const r = [];
+    try { parent.document.title = "taken"; r.push("page"); } catch { r.push("no page"); }
+    try { localStorage.length; r.push("storage"); } catch { r.push("no storage"); }
+    try { await fetch("https://example.com/"); r.push("network"); } catch { r.push("no network"); }
+    try { await teqli.add({ type: "image", look: {} }); r.push("image"); } catch { r.push("no image"); }
+    try { await teqli.add({ type: "rect", look: { x: "a" } }); r.push("bad"); } catch { r.push("no bad"); }
+    document.getElementById("out").textContent = r.join(", "); })()</script>`);
+  await page.locator("summary", { hasText: "teqli" }).click(); await button("Plugins…").click();
+  const [plug] = await Promise.all([page.waitForEvent("filechooser"), button("Add a plugin file…").click()]);
+  await plug.setFiles(sly); await button("Run Sly").click();
+  await page.frameLocator('iframe[title="Sly"]').getByText("no page, no storage, no network, no image, no bad").waitFor({ timeout: 5000 });
+  for (let i = errors.length; i--; ) if (/Content Security Policy|example\.com/.test(errors[i])) errors.splice(i, 1); // the one above, refused on purpose
+  await page.locator(".box").getByRole("button", { name: "Close" }).click();
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await drawn("o", 600, 220);
+  const ring = await runPlugin("Repeat in a circle");
+  const had = (await saved()).nodes.length;
+  await ring.getByRole("button", { name: "Make the circle" }).click();
+  await page.waitForTimeout(300);
+  assert.equal((await saved()).nodes.length, had + 7, "eight copies in place of one");
+  await shot("19-plugin");
+  await page.locator(".box").getByRole("button", { name: "Close" }).click();
+
+  // ---- a library for other designs
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  await drawn("r", 600, 380); await tab("Design"); await button("Make component").click(); await tab("Insert");
+  await button("Use these in other designs").click();
+  await page.getByText(/^Saved "/).waitFor();
+  const lib = (await saved()).library;
+  await page.locator("summary", { hasText: "teqli" }).click(); await button("New").first().click();
+  await page.getByText("Nothing here yet").waitFor(); await tab("Insert");
+  await page.locator(".lib summary").click(); await page.locator(".lib .wide").first().click();
+  d = await saved();
+  assert.ok(d.nodes[0].component && d.nodes[0].from.library === lib);
+  await page.locator(".lib .wide").first().click();
+  assert.ok((await saved()).nodes.some((n) => n.instance), "the second one is a copy of the first");
+  await shot("20-library");
+
+  // ---- a link with the design in it
+  await exportItem("Share a link…");
+  const link = await page.getByLabel("Link", { exact: true }).inputValue().then(async (v) => { for (let i = 0; !v && i < 20; i++) { await page.waitForTimeout(50); v = await page.getByLabel("Link", { exact: true }).inputValue(); } return v; });
+  assert.match(link, /^https:\/\/teqli\.teqpace\.com\/play\/#[\w-]{40,}$/);
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.locator("summary", { hasText: "teqli" }).click(); await button("New").first().click();
+  await page.getByText("Nothing here yet").waitFor();
+  await page.goto(`${page.url().split("#")[0]}#${link.split("#")[1]}`); await page.reload();
+  await page.getByText("Opened your copy").waitFor();
+  assert.equal((await saved()).nodes.length, 4);
+
   assert.equal(await page.title(), "Teqli editor");
   assert.deepEqual(errors, [], "errors on the page");
-  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code, print, lists, Lottie, soft colours, blends and cut-outs");
+  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code, print, lists, Lottie, soft colours, blends, cut-outs, moods, plugins, libraries and links");
 } catch (e) {
   failed = true;
   await page.screenshot({ path: join(shots, "failed.png") }).catch(() => {});

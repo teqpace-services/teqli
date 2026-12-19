@@ -17,12 +17,14 @@
 //! ```
 
 pub mod doc;
+pub mod mood;
 pub mod motion;
 pub mod noise;
 pub mod personality;
 pub mod scene;
 
 pub use doc::{Document, LoadError, FORMAT_VERSION};
+pub use mood::Mood;
 pub use personality::{Personality, Tuning, PRESETS};
 pub use scene::{out, Scene, Vec2, DT, OUT_STRIDE, REDUCE_MOTION};
 
@@ -487,5 +489,71 @@ mod tests {
         s.set_personality(0, Personality::preset("sleepy").unwrap());
         assert_eq!(s.personality(0), Personality::preset("sleepy"));
         assert!(!s.set_personality(9, Personality::default()));
+    }
+
+    #[test]
+    fn moods_come_and_go() {
+        let json = BLOB.replacen(
+            "\"personality\"",
+            "\"moods\":{\"excited\":1,\"bored\":1,\"tired\":1},\"personality\"",
+            1,
+        );
+        let mut s = Scene::from_json(&json).unwrap();
+        let start = s.tuned(0).unwrap();
+        // Left alone for half a minute.
+        s.advance_steps(120 * 35);
+        let m = s.mood(0).unwrap();
+        assert!(m.bored > 0.9 && m.excited == 0.0, "{m:?}");
+        assert!(s.tuned(0).unwrap().energy < start.energy - 0.2);
+        // Company.
+        let p = pos(&s, 0);
+        for i in 0..240 {
+            s.set_pointer(p.x + 60.0 + (i % 20) as f32, p.y, true);
+            s.advance_steps(2);
+        }
+        for _ in 0..3 {
+            let p = pos(&s, 0);
+            s.pointer_down(p.x, p.y);
+            s.advance_steps(10);
+        }
+        let m = s.mood(0).unwrap();
+        assert!(m.excited > 0.6 && m.bored < 0.1, "{m:?}");
+        assert!(s.tuned(0).unwrap().energy > start.energy + 0.2);
+        assert_eq!(s.personality(0), Some(start), "the design's own is kept");
+        // It wears off.
+        s.set_pointer(0.0, 0.0, false);
+        s.advance_steps(120 * 25);
+        assert!(s.mood(0).unwrap().excited < 0.1);
+    }
+
+    #[test]
+    fn a_rule_can_wait_for_a_mood() {
+        let json = r##"{"format":"teq","formatVersion":"0.0.5","board":{"id":"b","width":100,"height":100},
+          "nodes":[{"id":"a","type":"rect","look":{"x":50,"y":50,"width":10,"height":10},
+            "states":{"asleep":{"opacity":0.5}},
+            "behavior":{"moods":{"bored":1},"rules":[{"when":{"mood":"bored"},"then":[{"state":"asleep"},{"emit":"nodded-off"}]}]}}]}"##;
+        let mut s = Scene::from_json(json).unwrap();
+        s.advance_steps(120 * 10);
+        assert_eq!(s.node_state(0), Some("idle"));
+        // Its frame loop must keep running until then, though nothing moves.
+        let mut left = 60 * 30;
+        while s.step(1.0 / 60.0) && left > 0 {
+            left -= 1;
+        }
+        assert_eq!(s.node_state(0), Some("asleep"));
+        assert_eq!(s.next_event().as_deref(), Some("a:nodded-off"));
+        assert!(
+            Scene::from_json(&json.replace("\"mood\":\"bored\"", "\"mood\":\"hangry\"")).is_err()
+        );
+    }
+
+    #[test]
+    fn changing_personality_does_not_jump() {
+        let mut s = Scene::from_json(BLOB).unwrap();
+        s.advance_steps(120 * 600);
+        let was = pos(&s, 0);
+        s.set_personality(0, Personality::preset("nervous").unwrap());
+        s.advance_steps(1);
+        assert!(pos(&s, 0).dist(was) < 1.0);
     }
 }
