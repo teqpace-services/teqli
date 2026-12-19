@@ -451,7 +451,7 @@ class _FileDemoState extends State<FileDemo> {
     'saved-message': 'show', 'notification-bell': 'unread', 'shy-delete': 'confirmed', 'button-and-mascot': 'happy',
   };
   static const files = [
-    'button-and-mascot', 'toggle-switch', 'like-button', 'notification-bell', 'saved-message', 'profile-card',
+    'button-and-mascot', 'effects', 'toggle-switch', 'like-button', 'notification-bell', 'saved-message', 'profile-card',
     'button-set', 'loading-dots', 'living-gradient', 'mascot', 'cat', 'curious-blob', 'shy-delete',
   ];
   late final on = <String>{'notification-bell'};

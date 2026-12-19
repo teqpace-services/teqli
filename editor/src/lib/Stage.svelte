@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { clippers, livePaint, liveTransform, outlineSvg, restTransform, shapeSvg } from "../../../bindings/web/player.js";
+  import { blendStyle, clippers, livePaint, liveTransform, masks, outlineSvg, restTransform, shapeSvg, themed } from "../../../bindings/web/player.js";
   import { instanceOf, outermost, putIn, resizeTo, rotateTo, setLook, settle, snapshot } from "./compose";
   import { editor } from "./editor.svelte";
   import { boxOf, clone, createNode, find, holderOf, holds, partsOf, type Rect, resized, snap, type TeqNode, uid, union, withParts } from "./model";
@@ -41,7 +41,9 @@
     for (let p: TeqNode | undefined = n, d = 0; p && d < 50; p = find(editor.doc, p.rig?.parent), d++) o *= p.look.opacity ?? 1;
     return o;
   };
-  const clipFrames = $derived(nodes.flatMap((n, i) => (n.clip ? [i] : [])));
+  const hidden = $derived(masks(nodes));
+  const clipFrames = $derived(nodes.flatMap((n, i) => (n.clip || hidden.has(n.id) ? [i] : [])));
+  const shown = $derived(editor.dark ? themed(editor.doc, "dark") : editor.doc);
   const points = $derived.by(() => { const n = find(editor.doc, editor.points); return n?.look.path ? { n, subs: parse(n.look.path) } : null; });
 
   let fitted = "";
@@ -468,7 +470,7 @@
 >
   <svg width="100%" height="100%" role="group" aria-label="Canvas">
     <g transform="translate({editor.pan.x} {editor.pan.y}) scale({editor.zoom})">
-      <rect class="paper" width={board.width} height={board.height} fill={board.background ?? "#ffffff"} />
+      <rect class="paper" width={board.width} height={board.height} fill={shown.board.background ?? "#ffffff"} />
       <defs>
         {#each clipFrames as i (nodes[i].id)}
           {@const around = clippers(nodes, i).at(-1)}
@@ -478,11 +480,11 @@
       {#each nodes as n, i (n.id)}
         {@const clip = clipFrames.length ? clippers(nodes, i).at(-1) : undefined}
         {#if n.type !== "group"}
-          <g clip-path={clip === undefined ? undefined : `url(#clip${clip})`}>
+          <g style={blendStyle(n.look).slice(8, -1) || undefined} clip-path={clip === undefined ? undefined : `url(#clip${clip})`}>
             <g data-id={n.id} transform={place(n, i)} opacity={alpha(n, i)}>
               {#if n.type !== "path"}<rect x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} fill="transparent" />
               {:else if n.look.stroke}<path d={n.look.path} fill="none" stroke="transparent" stroke-width={Math.max(n.look.strokeWidth ?? 1, 12 / editor.zoom)} />{/if}
-              {@html shapeSvg(n, editor.doc, live?.[i] ? livePaint(live[i]) : undefined)}
+              {#if !hidden.has(n.id)}{@html shapeSvg(shown.nodes![i], shown, live?.[i] && !editor.dark ? livePaint(live[i]) : undefined)}{/if}
             </g>
           </g>
         {/if}

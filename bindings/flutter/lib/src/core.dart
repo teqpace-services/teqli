@@ -117,11 +117,36 @@ class Teqli {
   String _read(Pointer<Uint8> p, int len) => len == 0 ? '' : utf8.decode(p.asTypedList(len));
 
   /// Load a .teq v0 document. Throws [FormatException] with the core's reason.
-  TeqliScene load(String json) {
+  /// With [dark], the design's dark colours are used where it has them.
+  TeqliScene load(String json, {bool dark = false}) {
+    Map<String, dynamic>? doc;
+    if (dark && json.contains('"tokens"')) {
+      final read = jsonDecode(json);
+      if (read is Map<String, dynamic>) json = jsonEncode(doc = _darkened(read));
+    }
     final h = _withString(json, _load);
     if (h == nullptr) throw FormatException(_read(_errPtr(), _errLen()));
-    return TeqliScene._(this, h, jsonDecode(json) as Map<String, dynamic>);
+    return TeqliScene._(this, h, doc ?? jsonDecode(json) as Map<String, dynamic>);
   }
+}
+
+Map<String, dynamic> _darkened(Map<String, dynamic> doc) {
+  final values = {
+    for (final t in ((doc['tokens'] as List?) ?? const []).whereType<Map>()) t['id']: t['dark'] ?? t['value'],
+  };
+  void put(Object? to, Object? from) {
+    if (to is! Map || from is! Map) return;
+    from.forEach((k, id) {
+      if (values.containsKey(id)) to[k] = values[id];
+    });
+  }
+
+  final board = doc['board'];
+  if (board is Map) put(board, board['tokens']);
+  for (final n in ((doc['nodes'] as List?) ?? const []).whereType<Map>()) {
+    put(n['look'], n['tokens']);
+  }
+  return doc;
 }
 
 /// One node's live values, as the core computed them this frame.

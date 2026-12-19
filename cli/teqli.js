@@ -47,14 +47,21 @@ export function strip(source) {
     delete k.wrap;
     if (n.type === "image") delete k.icon; // how the editor made the picture
     if (n.type !== "path") delete k.path;
-    if (!k.text) for (const x of ["text", "lines", "fontSize", "fontWeight", "font", "align", "lineHeight"]) delete k[x];
+    if (!k.text) for (const x of ["text", "lines", "fontSize", "fontWeight", "font", "align", "lineHeight", "textStroke", "textStrokeWidth", "letterSpacing", "curve", "textPath"]) delete k[x];
     if (k.image) used.add(k.image);
     if (k.icon) k.icon = { name: k.icon.name, box: k.icon.box, layers: k.icon.layers };
   }
   for (const id of Object.keys(doc.assets ?? {})) if (!used.has(id)) delete doc.assets[id];
+  // Only dark values are still needed: the light ones are already in the looks.
+  doc.tokens = (doc.tokens ?? []).filter((t) => t.dark !== undefined);
+  const live = new Set(doc.tokens.map((t) => t.id));
+  for (const o of [doc.board, ...(doc.nodes ?? [])]) if (o.tokens) {
+    o.tokens = Object.fromEntries(Object.entries(o.tokens).filter(([, id]) => live.has(id)));
+    if (!Object.keys(o.tokens).length) delete o.tokens;
+  }
   const fonts = new Set((doc.nodes ?? []).map((n) => n.look.font));
   if (doc.fonts) doc.fonts = doc.fonts.filter((f) => fonts.has(f.family));
-  for (const k of ["assets", "fonts", "timelines", "inputs"]) if (doc[k] && !Object.keys(doc[k]).length) delete doc[k];
+  for (const k of ["assets", "fonts", "timelines", "inputs", "tokens"]) if (doc[k] && !Object.keys(doc[k]).length) delete doc[k];
   return doc;
 }
 

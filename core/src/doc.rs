@@ -13,7 +13,7 @@ use serde_json::Value;
 use crate::motion::{StateLook, TimelineDef, Track};
 
 /// The format version this core writes, and the newest it reads.
-pub const FORMAT_VERSION: &str = "0.0.3";
+pub const FORMAT_VERSION: &str = "0.0.4";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -105,6 +105,45 @@
           }
         }
       }
+    },
+    "tokens": {
+      "type": "array",
+      "description": "Named values shared across the design. Looks hold the light value; players swap in dark ones.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "value"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "color",
+              "number"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "dark": {
+            "type": [
+              "string",
+              "number"
+            ]
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -152,6 +191,13 @@
         },
         "background": {
           "$ref": "#/$defs/color"
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Which token each look property follows, by property name. The value is also written in the look."
         }
       }
     },
@@ -284,6 +330,17 @@
         "instance": {
           "description": "Editor only: which main component this is a copy of, and what it changes.",
           "type": "object"
+        },
+        "mask": {
+          "type": "string",
+          "description": "Id of the node whose outline cuts this one. A node used as a mask isn't drawn itself."
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Which token each look property follows, by property name. The value is also written in the look."
         }
       }
     },
@@ -505,6 +562,142 @@
         "imageZoom": {
           "type": "number",
           "minimum": 1
+        },
+        "shadow": {
+          "type": "object",
+          "required": [
+            "x",
+            "y",
+            "blur",
+            "color"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "blur": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 200
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            }
+          },
+          "description": "Drawn behind the node, around everything in it. blur is a Gaussian's standard deviation in pixels."
+        },
+        "blur": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200,
+          "description": "Softens the node itself. A Gaussian's standard deviation in pixels."
+        },
+        "blend": {
+          "enum": [
+            "normal",
+            "multiply",
+            "screen",
+            "overlay",
+            "darken",
+            "lighten",
+            "color-dodge",
+            "color-burn",
+            "hard-light",
+            "soft-light",
+            "difference",
+            "exclusion",
+            "hue",
+            "saturation",
+            "color",
+            "luminosity"
+          ],
+          "description": "How it mixes with what is behind it, as in CSS mix-blend-mode."
+        },
+        "dash": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "maxItems": 8,
+          "description": "Lengths of the outline's dashes and gaps, in pixels."
+        },
+        "textStroke": {
+          "$ref": "#/$defs/color"
+        },
+        "textStrokeWidth": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far the text's outline reaches outside the letters. 1 if left out."
+        },
+        "letterSpacing": {
+          "type": "number",
+          "description": "Pixels added after each letter."
+        },
+        "curve": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "description": "Bends text along an arc as long as the box is wide, turning this many degrees. Positive arches up."
+        },
+        "textPath": {
+          "type": "string",
+          "pattern": "^[MLCZ0-9eE ,.+-]*$",
+          "description": "An outline the text runs along, instead of curve. Same form as path."
+        },
+        "adjust": {
+          "type": "object",
+          "description": "Colour changes that leave the picture itself alone. Applied in this order.",
+          "properties": {
+            "exposure": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1,
+              "description": "Stops"
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1,
+              "description": "Adds half of this to every channel"
+            },
+            "contrast": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1,
+              "description": "Below 0 towards grey, above 0 up to three times"
+            },
+            "warmth": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1,
+              "description": "Red up and blue down by a fifth of this"
+            },
+            "saturation": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1,
+              "description": "-1 is grey"
+            },
+            "hue": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180,
+              "description": "Degrees"
+            },
+            "duotone": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/color"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "The dark colour, then the light one."
+            }
+          }
         }
       }
     },

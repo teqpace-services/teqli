@@ -4,7 +4,8 @@ import {
   boxOf, clone, copyNodes, type Doc, find, holderOf, holds, type Layout, type Look, moveNodes, partsOf, type Pin, type Rect,
   type TeqNode, uid, union, withParts,
 } from "./model";
-import { scale } from "./paths";
+import { curvePath } from "../../../bindings/web/player.js";
+import { bounds, scale } from "./paths";
 
 const rad = (deg = 0) => (deg * Math.PI) / 180;
 const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
@@ -35,11 +36,16 @@ export function breakLines(text: string, look: Look): string[] {
 function fitText(n: TeqNode) {
   const k = n.look;
   if (!k.text) { delete k.lines; return; }
+  if (k.textPath && n.type === "text") {
+    delete k.lines;
+    const b = bounds(k.textPath);
+    return resizeFrom(n, Math.max(1, b.width), Math.max(1, b.height), 0, 0);
+  }
   if (!k.wrap) {
     delete k.lines;
     if (n.type !== "text") return;
     const lines = k.text.split("\n");
-    resizeFrom(n, Math.max(1, Math.ceil(Math.max(...lines.map((l) => measure(l, k))))), Math.ceil(lines.length * lineGap(k)), k.align === "left" ? -1 : k.align === "right" ? 1 : 0, -1);
+    resizeFrom(n, Math.max(1, Math.ceil(Math.max(...lines.map((l) => measure(l, k))))), Math.ceil(lines.length * lineGap(k)) + Math.ceil(curvePath({ ...k, width: Math.max(...lines.map((l) => measure(l, k))) })?.bend ?? 0), k.align === "left" ? -1 : k.align === "right" ? 1 : 0, -1);
     return;
   }
   const lines = breakLines(k.text, k);
@@ -100,6 +106,7 @@ export function resizeTo(doc: Doc, from: TeqNode[], to: Partial<Pick<Look, "x" |
   const sx = k.width / (was.look.width || 1), sy = k.height / (was.look.height || 1);
   Object.assign(now.look, { x: r2(k.x), y: r2(k.y), width: k.width, height: k.height });
   if (was.look.path) now.look.path = scale(was.look.path, sx, sy);
+  if (was.look.textPath) now.look.textPath = scale(was.look.textPath, sx, sy);
   for (const child of from.filter((n) => n.rig?.parent === was.id)) {
     const own = [child, ...withParts({ nodes: from } as Doc, [child.id]).filter((n) => n !== child)];
     const [x, y] = toLocal(was.look, child.look.x, child.look.y);
@@ -200,8 +207,30 @@ function hugGroup(doc: Doc, g: TeqNode) {
   for (const [k, v] of Object.entries(to) as [keyof typeof to, number][]) if (!near(g.look[k], v)) g.look[k] = v;
 }
 
+/** Put each token's value into the looks that follow it. */
+export function applyTokens(doc: Doc) {
+  if (!doc.tokens) return;
+  const values = new Map(doc.tokens.map((t) => [t.id, t.value]));
+  const put = (to: Record<string, any>, from: Record<string, string>) => {
+    for (const [k, id] of Object.entries(from)) {
+      if (!values.has(id)) delete from[k];
+      else if (to[k] !== values.get(id)) to[k] = values.get(id);
+    }
+  };
+  if (doc.board.tokens) put(doc.board, doc.board.tokens);
+  for (const n of doc.nodes ?? []) {
+    if (!n.tokens) continue;
+    const { gap, ...look } = n.tokens;
+    put(n.look as unknown as Record<string, any>, look);
+    for (const k of Object.keys(n.tokens)) if (k !== "gap" && !(k in look)) delete n.tokens[k];
+    if (gap && n.layout && values.has(gap)) n.layout.gap = Number(values.get(gap));
+    if (!Object.keys(n.tokens).length) delete n.tokens;
+  }
+}
+
 /** Bring everything that is worked out up to date. Run after every change. */
 export function settle(doc: Doc) {
+  applyTokens(doc);
   syncInstances(doc);
   for (const n of doc.nodes ?? []) fitText(n);
   const depth = (n: TeqNode) => { let d = 0; for (let p = holderOf(doc, n); p && d < 99; p = holderOf(doc, p)) d++; return d; };
@@ -293,6 +322,7 @@ export function setLook(doc: Doc, ids: string[], patch: Partial<Look>) {
     if (!n) continue;
     const write = (to: Record<string, unknown>) => { for (const [k, v] of Object.entries(patch)) v === undefined ? delete to[k] : (to[k] = v); };
     write(n.look as unknown as Record<string, unknown>);
+    for (const k of Object.keys(patch)) if (n.tokens?.[k]) delete n.tokens[k]; // a value of its own from here on
     const inst = instanceOf(doc, n);
     if (!inst) continue;
     const own = ((inst.instance!.overrides ??= {})[originalId(inst, id)] ??= {}) as Record<string, unknown>;
@@ -340,6 +370,7 @@ export function detach(doc: Doc, id: string) {
   const ids = new Map(withParts(doc, [id]).filter((n) => n.id !== id).map((n) => [n.id, uid()]));
   for (const n of doc.nodes!) {
     if (n.rig) n.rig.parent = ids.get(n.rig.parent) ?? n.rig.parent;
+    if (n.mask) n.mask = ids.get(n.mask) ?? n.mask;
     n.id = ids.get(n.id) ?? n.id;
   }
   delete inst.instance;
@@ -362,7 +393,7 @@ export function syncInstances(doc: Doc) {
   for (const n of todo) if (find(doc, n.id) === n) sync(n, []);
 }
 
-const FROM_MAIN = ["type", "behavior", "states", "tracks", "clip", "layout"] as const;
+const FROM_MAIN = ["type", "behavior", "states", "tracks", "clip", "layout", "tokens", "mask"] as const;
 
 function bake(doc: Doc, inst: TeqNode, main: TeqNode) {
   const source = withParts(doc, [main.id]).filter((n) => n !== main);
@@ -371,12 +402,15 @@ function bake(doc: Doc, inst: TeqNode, main: TeqNode) {
     for (const [k, v] of Object.entries(overrides[id] ?? {})) v === null ? delete (to as any)[k] : ((to as any)[k] = clone(v));
     return to;
   };
+  const untie = (n: TeqNode, id: string) => { for (const k of Object.keys(overrides[id] ?? {})) if (n.tokens?.[k]) delete n.tokens[k]; };
   const name = (id: string) => (id === main.id ? inst.id : `${inst.id}.${id}`);
   const { x, y, rotation } = inst.look;
   const parts = clone(source).map((n) => {
     n.look.x += x - main.look.x; n.look.y += y - main.look.y;
     if (n.rig) n.rig.parent = name(n.rig.parent);
     own(n.look, n.id);
+    untie(n, n.id);
+    if (n.mask && source.some((p) => p.id === n.mask)) n.mask = name(n.mask);
     n.id = name(n.id);
     delete n.instance;
     delete n.component;
@@ -384,6 +418,7 @@ function bake(doc: Doc, inst: TeqNode, main: TeqNode) {
   });
   const top: TeqNode = { ...inst, look: { ...clone(main.look), x, y } };
   for (const k of FROM_MAIN) { delete top[k]; if (main[k] !== undefined) (top as any)[k] = clone(main[k]); }
+  untie(top, main.id);
 
   const mine = new Set(withParts(doc, [inst.id]).map((n) => n.id));
   const kept = doc.nodes!.filter((n) => n.id === inst.id || !mine.has(n.id));

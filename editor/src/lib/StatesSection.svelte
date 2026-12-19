@@ -23,16 +23,17 @@
   function set(patch: Partial<StateLook>) {
     const name = open;
     editor.change((d) => {
-      const node = find(d, n.id)!, s = ((node.states ??= {})[name] ??= {}) as Record<string, unknown>;
+      const node = find(d, n.id)!, s = { ...node.states?.[name] } as Record<string, unknown>;
       for (const [k, v] of Object.entries(patch)) v === undefined ? delete s[k] : (s[k] = v);
-      if (!Object.keys(s).length) delete node.states[name];
+      const { [name]: _, ...rest } = node.states ?? {};
+      node.states = Object.keys(s).length ? { ...node.states, [name]: s as StateLook } : rest;
       if (!Object.keys(node.states).length) delete node.states;
     }, `state ${name} ${Object.keys(patch)}`);
   }
   function add() {
     let name = "active";
     for (let i = 2; names.includes(name); i++) name = `state ${i}`;
-    editor.change((d) => { (find(d, n.id)!.states ??= {})[name] = { scale: 1.1 }; });
+    editor.change((d) => { const node = find(d, n.id)!; node.states = { ...node.states, [name]: { scale: 1.1 } }; });
     editor.stateShown = name;
   }
   function rename(to: string) {

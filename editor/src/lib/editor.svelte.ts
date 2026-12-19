@@ -41,6 +41,8 @@ class Editor {
   /** A state look being shown on the canvas while it's edited. */
   stateShown = $state("");
   playing = $state(false);
+  /** Show the design with its dark colours. */
+  dark = $state(false);
   zoom = $state(1);
   pan = $state({ x: 0, y: 0 });
   message = $state("");
@@ -202,6 +204,51 @@ class Editor {
   set(patch: Partial<Look>, ids = this.selection) {
     this.change((d) => setLook(d, ids, patch), `look ${ids} ` + ("text" in patch ? "text" : Object.keys(patch).join()));
     if ("fill" in patch || "stroke" in patch) this.#repaintIcons(ids);
+  }
+
+  /** The shared value a property follows, on the selection or, with none, on the board. */
+  following(prop: string) {
+    return (this.selection.length ? this.selected[0]?.tokens : this.doc.board.tokens)?.[prop];
+  }
+  follow(prop: string, token: string) {
+    const ids = this.selection;
+    this.change((d) => {
+      for (const to of ids.length ? ids.map((id) => find(d, id)!) : [d.board]) {
+        const { [prop]: _, ...rest } = to.tokens ?? {};
+        to.tokens = token ? { ...rest, [prop]: token } : rest;
+        if (prop === "fill" && token && "look" in to) delete to.look.gradient;
+      }
+    });
+    this.#repaintIcons(ids);
+  }
+
+  /** Cut the other selected layers to the outline of the one in front. */
+  mask() {
+    const picked = outermost(this.doc, this.selection), top = picked.at(-1);
+    if (picked.length < 2 || picked.some((n) => this.locked(n.id))) return;
+    if (!top || !["rect", "ellipse", "path", "text", "frame"].includes(top.type)) return this.say("Put a shape or some text in front. It becomes the cut-out.");
+    let id = "";
+    this.change((d) => {
+      id = wrap(d, picked.map((n) => n.id), "group");
+      find(d, id)!.name = "Masked";
+      for (const n of picked.slice(0, -1)) find(d, n.id)!.mask = top.id;
+    });
+    this.select([id]);
+  }
+  unmask() {
+    const ids = new Set(withParts(this.doc, this.selection).map((n) => n.id));
+    this.change((d) => { for (const n of d.nodes!) if (n.mask && (ids.has(n.id) || ids.has(n.mask))) delete n.mask; });
+  }
+  /** Run the selected text along the selected shape's outline. */
+  textOnPath() {
+    const text = this.selected.find((n) => n.type === "text"), line = this.selected.find((n) => n !== text), d = line && outlineOf(line.type, line.look);
+    if (!text || !line || !d || this.locked(text.id)) return this.say("Select some text and one shape.");
+    this.change((doc) => {
+      const { path, ...box } = fromBoard(toBoard(line.look, d)), t = find(doc, text.id)!;
+      Object.assign(t.look, box, { textPath: path });
+      for (const k of ["curve", "wrap", "lines", "rotation"] as const) delete t.look[k];
+    });
+    this.select([text.id]);
   }
 
   /** True, with a message, when a node's own place or parts come from a main component. */

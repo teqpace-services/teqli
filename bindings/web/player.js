@@ -42,6 +42,7 @@ export function outlineSvg(node, attrs, ox = 0, oy = 0) {
   const w = Math.max(0, num(k.width)), h = Math.max(0, num(k.height));
   if (node.type === "ellipse") return `<ellipse cx="${ox}" cy="${oy}" rx="${w / 2}" ry="${h / 2}" ${attrs}/>`;
   if (node.type === "path") return `<path d="${ox || oy ? shifted(pathData(k.path), ox, oy) : pathData(k.path)}"${k.evenOdd ? ' fill-rule="evenodd" clip-rule="evenodd"' : ""} ${attrs}/>`;
+  if (node.type === "text") return textSvg(k, "#000", attrs);
   const r = Math.min(Math.max(0, num(k.cornerRadius)), w / 2, h / 2);
   return `<rect x="${ox - w / 2}" y="${oy - h / 2}" width="${w}" height="${h}" rx="${r}" ${attrs}/>`;
 }
@@ -95,6 +96,7 @@ function gradientFill(node) {
   }
   return { defs: `<clipPath id="${id}">${outlineSvg(node, "")}</clipPath>`, paint: "none", body: `<g clip-path="url(#${id})">${slices}</g>` };
 }
+const dashes = (k) => (Array.isArray(k.dash) && k.dash.some((v) => num(v) > 0) ? ` stroke-dasharray="${k.dash.slice(0, 8).map((v) => Math.max(0, num(v))).join(" ")}"` : "");
 const alpha = (c) => (c.length === 9 ? num(parseInt(c.slice(7), 16) / 255) : 1);
 const hex2 = (v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0");
 function mixStops(stops, t) {
@@ -106,6 +108,113 @@ function mixStops(stops, t) {
   return "#" + [0, 1, 2, 3].map((j) => hex2(ch(a.color, j) + (ch(b.color, j) - ch(a.color, j)) * k)).join("");
 }
 
+// ---- effects ------------------------------------------------------------------
+
+export const BLENDS = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity"];
+/** A node's blend mode as a style attribute, or "". It goes on the outermost element drawn for the node. */
+export const blendStyle = (k) => (BLENDS.includes(k.blend) && k.blend !== "normal" ? ` style="mix-blend-mode:${k.blend}"` : "");
+
+/**
+ * Picture adjustments as one 4 x 5 colour matrix, rows for R, G, B and A, or null when there are none.
+ * Every player works it out the same way: exposure and brightness, contrast, warmth, saturation, hue, then two-colour.
+ */
+export function adjustMatrix(a) {
+  if (!a || typeof a !== "object") return null;
+  const v = (key, lo = -1, hi = 1) => Math.min(hi, Math.max(lo, num(a[key])));
+  let m = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
+  const then = (n) => {
+    const out = [];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
+      let t = c === 4 ? n[r * 5 + 4] : 0;
+      for (let i = 0; i < 4; i++) t += n[r * 5 + i] * m[i * 5 + c];
+      out.push(t);
+    }
+    m = out;
+  };
+  const gain = (r, g, b, o = 0) => then([r, 0, 0, 0, o, 0, g, 0, 0, o, 0, 0, b, 0, o, 0, 0, 0, 1, 0]);
+  if (v("exposure")) { const k = 2 ** v("exposure"); gain(k, k, k); }
+  if (v("brightness")) gain(1, 1, 1, v("brightness") * 0.5);
+  if (v("contrast")) { const k = v("contrast") < 0 ? 1 + v("contrast") : 1 + v("contrast") * 2; gain(k, k, k, (1 - k) / 2); }
+  if (v("warmth")) gain(1 + v("warmth") * 0.2, 1, 1 - v("warmth") * 0.2);
+  const spin = (c, s, k) => then([
+    0.213 + c * 0.787 * k - s * 0.213, 0.715 - c * 0.715 * k - s * 0.715, 0.072 - c * 0.072 * k + s * 0.928, 0, 0,
+    0.213 - c * 0.213 * k + s * 0.143, 0.715 + c * 0.285 * k + s * 0.14, 0.072 - c * 0.072 * k - s * 0.283, 0, 0,
+    0.213 - c * 0.213 * k - s * 0.787, 0.715 - c * 0.715 * k + s * 0.715, 0.072 + c * 0.928 * k + s * 0.072, 0, 0,
+    0, 0, 0, 1, 0,
+  ]);
+  if (v("saturation")) spin(1, 0, 1 + v("saturation"));
+  if (v("hue", -180, 180)) { const t = (v("hue", -180, 180) * Math.PI) / 180; spin(Math.cos(t), Math.sin(t), 1); }
+  if (Array.isArray(a.duotone)) {
+    const [dark, light] = a.duotone.map((c, i) => rgb(color(c, i ? "#FFFFFF" : "#000000")));
+    if (dark && light) then([0, 1, 2].flatMap((i) => [...[0.213, 0.715, 0.072].map((l) => l * (light[i] - dark[i])), 0, dark[i]]).concat([0, 0, 0, 1, 0]));
+  }
+  return m.every((x, i) => Math.abs(x - (i % 6 === 0 ? 1 : 0)) < 1e-6) ? null : m.map((x) => num(x));
+}
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+
+/** Wrap drawn markup in the node's shadow, blur and colour adjustments. */
+function withEffects(k, out) {
+  const blur = Math.min(200, Math.max(0, num(k.blur))), sh = k.shadow && typeof k.shadow === "object" ? k.shadow : null;
+  const matrix = adjustMatrix(k.adjust);
+  if (!out || (!blur && !sh && !matrix)) return out;
+  const spread = Math.min(200, Math.max(0, num(sh?.blur))), x = num(sh?.x), y = num(sh?.y), c = color(sh?.color, "#00000066");
+  const room = blur * 3 + spread * 3 + Math.abs(x) + Math.abs(y) + num(k.strokeWidth) * 2 + num(k.textStrokeWidth) * 2 + (k.text ? num(k.fontSize, 16) * 2 : 0) + 8;
+  const w = num(k.width) + room * 2, h = num(k.height) + room * 2, id = newId();
+  let f = "", from = "SourceGraphic";
+  if (matrix) { f += `<feColorMatrix in="${from}" type="matrix" values="${matrix.join(" ")}" result="a"/>`; from = "a"; }
+  if (blur) { f += `<feGaussianBlur in="${from}" stdDeviation="${blur}" result="b"/>`; from = "b"; }
+  if (sh) f += `<feGaussianBlur in="${from}" stdDeviation="${spread}"/><feOffset dx="${x}" dy="${y}" result="o"/><feFlood flood-color="${c.slice(0, 7)}" flood-opacity="${alpha(c)}"/><feComposite in2="o" operator="in" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="${from}"/></feMerge>`;
+  return `<filter id="${id}" filterUnits="userSpaceOnUse" x="${num(-w / 2)}" y="${num(-h / 2)}" width="${num(w)}" height="${num(h)}" color-interpolation-filters="sRGB">${f}</filter><g filter="url(#${id})">${out}</g>`;
+}
+
+// ---- text ----------------------------------------------------------------------
+
+const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E900}-\u{1E95F}]/u;
+/** Whether a line runs right to left: what its first letter says. */
+export const isRtl = (t) => { const c = String(t).match(/\p{L}/u)?.[0]; return !!c && RTL.test(c); };
+// An isolate keeps punctuation on the right side of such a line without moving the line.
+const line = (t) => (isRtl(t) ? `\u2067${esc(t)}\u2069` : esc(t));
+
+/**
+ * The line text bent by `curve` sits on: an arc as long as the box is wide. `curve` is how many degrees it
+ * turns; positive arches up. Returns the outline and how tall the bend is.
+ */
+export function curvePath(k) {
+  const deg = Math.min(360, Math.max(-360, num(k.curve)));
+  if (!deg) return null;
+  const w = Math.max(1, num(k.width)), size = Math.max(1, num(k.fontSize, 16)), turn = (Math.abs(deg) * Math.PI) / 180;
+  const r = w / turn, up = deg > 0 ? 1 : -1, bend = r * (1 - Math.cos(Math.min(turn, Math.PI * 2) / 2));
+  const cy = size * 0.35 - (up * bend) / 2 + up * r;
+  const half = Math.min(Math.PI, turn / 2 + (size * 2) / r), steps = Math.max(2, Math.ceil((half * 2) / (Math.PI / 4)));
+  const at = (t) => [Math.sin(t) * r, cy - up * Math.cos(t) * r], slope = (t) => [Math.cos(t) * r, up * Math.sin(t) * r];
+  const step = (half * 2) / steps, reach = (4 / 3) * Math.tan(step / 4);
+  let d = `M${at(-half).map((v) => num(v)).join(" ")}`;
+  for (let i = 0; i < steps; i++) {
+    const a = -half + i * step, b = a + step, [ax, ay] = at(a), [bx, by] = at(b), [sx, sy] = slope(a), [ex, ey] = slope(b);
+    d += `C${[ax + sx * reach, ay + sy * reach, bx - ex * reach, by - ey * reach, bx, by].map((v) => num(v)).join(" ")}`;
+  }
+  return { d, bend };
+}
+
+function textSvg(k, fill, attrs = "") {
+  const w = num(k.width), size = Math.max(1, num(k.fontSize, 16)), gap = size * num(k.lineHeight, 1.25);
+  const lines = Array.isArray(k.lines) && k.lines.length ? k.lines : String(k.text ?? "").split("\n");
+  const side = oneOf(k.align, ["center", "left", "right"]);
+  const x = side === "left" ? -w / 2 : side === "right" ? w / 2 : 0;
+  const anchor = { left: "start", center: "middle", right: "end" }[side];
+  const pen = color(k.textStroke, ""), width = num(k.textStrokeWidth, 1);
+  const look = `font-family="${fontStack(k.text, family(k.font))}" font-size="${size}" font-weight="${num(k.fontWeight, 400)}" fill="${fill}"${num(k.letterSpacing) ? ` letter-spacing="${num(k.letterSpacing)}"` : ""}${pen && width > 0 ? ` stroke="${pen}" stroke-width="${num(width * 2)}" stroke-linejoin="round" paint-order="stroke"` : ""} ${attrs}`;
+  const on = pathData(k.textPath) || curvePath(k)?.d;
+  if (on) {
+    const id = newId(), at = { left: "0%", center: "50%", right: "100%" }[pathData(k.textPath) ? side : "center"];
+    return `<defs><path id="${id}" d="${on}"/></defs><text text-anchor="${pathData(k.textPath) ? anchor : "middle"}" ${look}><textPath href="#${id}" startOffset="${at}">${line(lines.join(" "))}</textPath></text>`;
+  }
+  const spans = lines
+    .map((t, i) => `<tspan x="${x}" y="${num((i - (lines.length - 1) / 2) * gap + size * 0.35)}">${line(t)}</tspan>`)
+    .join("");
+  return `<text text-anchor="${anchor}" ${look}>${spans}</text>`;
+}
+
 /**
  * SVG markup for one node, drawn around (0, 0). `doc` is needed for images.
  * `paint` replaces the node's own fill, stroke and text colours.
@@ -115,7 +224,7 @@ export function shapeSvg(node, doc, paint) {
   const w = Math.max(0, num(k.width)), h = Math.max(0, num(k.height));
   const fill = paint?.fill ?? color(k.fill, "none"), stroke = paint?.stroke ?? color(k.stroke, "none");
   const caps = ` stroke-linecap="${oneOf(k.cap, ["butt", "round", "square"])}" stroke-linejoin="${oneOf(k.join, ["miter", "round", "bevel"])}"`;
-  const pen = stroke !== "none" && num(k.strokeWidth) > 0 ? ` stroke="${stroke}" stroke-width="${num(k.strokeWidth)}"${caps}` : "";
+  const pen = stroke !== "none" && num(k.strokeWidth) > 0 ? ` stroke="${stroke}" stroke-width="${num(k.strokeWidth)}"${caps}${dashes(k)}` : "";
   let out = "";
   if (["rect", "ellipse", "path", "frame"].includes(node.type)) {
     const g = k.gradient && typeof k.gradient === "object" ? gradientFill(node) : null;
@@ -146,18 +255,9 @@ export function shapeSvg(node, doc, paint) {
     out += "</g>";
   }
   if (k.text) {
-    const size = Math.max(1, num(k.fontSize, 16)), gap = size * num(k.lineHeight, 1.25);
-    const lines = Array.isArray(k.lines) && k.lines.length ? k.lines : String(k.text).split("\n");
-    const side = oneOf(k.align, ["center", "left", "right"]);
-    const x = side === "left" ? -w / 2 : side === "right" ? w / 2 : 0;
-    const anchor = { left: "start", center: "middle", right: "end" }[side];
-    const spans = lines
-      .map((t, i) => `<tspan x="${x}" y="${num((i - (lines.length - 1) / 2) * gap + size * 0.35)}">${esc(t)}</tspan>`)
-      .join("");
-    const own = family(k.font);
-    out += `<text text-anchor="${anchor}" font-family="${fontStack(k.text, own)}" font-size="${size}" font-weight="${num(k.fontWeight, 400)}" fill="${paint?.text ?? color(k.textColor, DEFAULT_TEXT)}">${spans}</text>`;
+    out += textSvg(k, paint?.text ?? color(k.textColor, DEFAULT_TEXT));
   }
-  return out;
+  return withEffects(k, out);
 }
 
 /** The transform for a node at rest, as designed. */
@@ -171,30 +271,34 @@ export function liveTransform(v) {
   return `translate(${num(v.x)} ${num(v.y)}) rotate(${num((v.rotation * 180) / Math.PI)}) scale(${num(v.scaleX)} ${num(v.scaleY)})`;
 }
 
-/** Indexes of the frames that clip node i, outermost first. */
+/** Indexes of what cuts node i, outermost first: frames it is in, and masks on it or on what it is in. */
 export function clippers(nodes, i) {
   const at = new Map(nodes.map((n, j) => [n.id, j])), out = [];
-  for (let j = at.get(nodes[i].rig?.parent), d = 0; j !== undefined && d <= nodes.length; j = at.get(nodes[j].rig?.parent), d++) {
-    if (nodes[j].clip) out.unshift(j);
+  for (let j = i, d = 0; j !== undefined && d <= nodes.length; j = at.get(nodes[j].rig?.parent), d++) {
+    if (j !== i && nodes[j].clip) out.unshift(j);
+    const mask = at.get(nodes[j].mask);
+    if (mask !== undefined && mask !== i) out.unshift(mask);
   }
-  return out;
+  return [...new Set(out)];
 }
+/** Ids of the nodes used as masks. They cut other nodes and aren't drawn themselves. */
+export const masks = (nodes) => new Set(nodes.map((n) => n.mask).filter((id) => typeof id === "string"));
 
 /**
  * Markup for every node, with clipping. `place(i)` gives { transform, opacity, paint }.
  * Elements carry data-n (the node) and data-c (a clip that follows a node).
  */
 function nodesSvg(doc, place, attrs = () => "") {
-  const nodes = doc.nodes ?? [];
+  const nodes = doc.nodes ?? [], hidden = masks(nodes);
   return nodes
     .map((n, i) => {
-      const p = place(i);
-      let out = `<g data-n="${i}" transform="${p.transform}" opacity="${p.opacity}"${attrs(n)}>${shapeSvg(n, doc, p.paint)}</g>`;
+      const p = place(i), blend = blendStyle(n.look);
+      let out = `<g data-n="${i}" transform="${p.transform}" opacity="${p.opacity}"${attrs(n)}>${hidden.has(n.id) ? "" : shapeSvg(n, doc, p.paint)}</g>`;
       for (const j of clippers(nodes, i).reverse()) {
         const id = newId();
         out = `<clipPath id="${id}">${outlineSvg(nodes[j], `data-c="${j}" transform="${place(j).transform}"`)}</clipPath><g clip-path="url(#${id})">${out}</g>`;
       }
-      return out;
+      return blend ? `<g${blend}>${out}</g>` : out;
     })
     .join("");
 }
@@ -209,6 +313,22 @@ function restOpacity(nodes, node) {
 const rgba = ([r, g, b, a]) => "#" + [r, g, b, a].map((v) => hex2(v * 255)).join("");
 /** Live colours as the text shapeSvg wants. */
 export const livePaint = (v) => ({ fill: rgba(v.fill), stroke: rgba(v.stroke), text: rgba(v.textColor) });
+
+/**
+ * The document with its tokens put in: `theme` is "light" or "dark". A token without a dark value stays as it is.
+ * Files are saved with their light values already in place, so this only matters for dark.
+ */
+export function themed(doc, theme) {
+  if (!Array.isArray(doc?.tokens) || theme !== "dark") return doc;
+  const values = new Map(doc.tokens.map((t) => [t.id, t.dark ?? t.value]));
+  const put = (to, from) => {
+    if (!from) return to;
+    const out = { ...to };
+    for (const [k, id] of Object.entries(from)) if (values.has(id)) out[k] = values.get(id);
+    return out;
+  };
+  return { ...doc, board: put(doc.board, doc.board?.tokens), nodes: (doc.nodes ?? []).map((n) => (n.tokens ? { ...n, look: put(n.look, n.tokens) } : n)) };
+}
 
 const fontFaces = (doc) =>
   (doc.fonts ?? [])
@@ -251,7 +371,7 @@ let engine;
 const Base = typeof HTMLElement === "undefined" ? class {} : HTMLElement;
 
 export class TeqliPlayer extends Base {
-  static observedAttributes = ["src"];
+  static observedAttributes = ["src", "theme"];
 
   #scene = null;
   #groups = [];
@@ -264,6 +384,8 @@ export class TeqliPlayer extends Base {
   #loadId = 0;
   #seen;
   #motion;
+  #dark;
+  #source = null;
   #svg;
 
   constructor() {
@@ -290,6 +412,8 @@ export class TeqliPlayer extends Base {
   connectedCallback() {
     this.#motion = matchMedia("(prefers-reduced-motion: reduce)");
     this.#motion.addEventListener("change", this.#applyMotion);
+    this.#dark = matchMedia("(prefers-color-scheme: dark)");
+    this.#dark.addEventListener("change", this.#applyTheme);
     this.#seen = new IntersectionObserver(([e]) => {
       this.#visible = e.isIntersecting;
       this.wake();
@@ -300,12 +424,14 @@ export class TeqliPlayer extends Base {
 
   disconnectedCallback() {
     this.#motion.removeEventListener("change", this.#applyMotion);
+    this.#dark.removeEventListener("change", this.#applyTheme);
     this.#seen.disconnect();
     cancelAnimationFrame(this.#raf);
     this.#raf = 0;
   }
 
-  async attributeChangedCallback(name, _old, src) {
+  async attributeChangedCallback(name, old, src) {
+    if (name === "theme" && old !== src) return this.#applyTheme();
     if (name !== "src" || !src) return;
     try {
       const res = await fetch(src);
@@ -326,6 +452,9 @@ export class TeqliPlayer extends Base {
   /** Show a document (JSON text or an object). Throws with the core's reason if it's not valid. */
   async load(doc) {
     const id = ++this.#loadId;
+    if (typeof doc === "string" && doc.includes('"tokens"')) try { doc = JSON.parse(doc); } catch { /* the core says what is wrong */ }
+    this.#source = doc?.tokens ? doc : null;
+    if (this.#source) doc = themed(doc, this.theme);
     const json = typeof doc === "string" ? doc : JSON.stringify(doc);
     const teqli = await (engine ??= loadTeqli());
     if (id !== this.#loadId) return; // a newer document took over
@@ -353,6 +482,13 @@ export class TeqliPlayer extends Base {
     this.wake();
     this.dispatchEvent(new CustomEvent("load"));
   }
+
+  /** "light" or "dark". Follows the device unless the `theme` attribute says which. */
+  get theme() {
+    const t = this.getAttribute("theme");
+    return t === "light" || t === "dark" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  #applyTheme = () => { if (this.#source) this.load(this.#source).catch((e) => console.error("teqli-player:", e)); };
 
   /** Set an app input. Values set before the document loads are kept for it. */
   setInput(id, value) {

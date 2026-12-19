@@ -17,4 +17,5 @@ They are [CC0](https://creativecommons.org/publicdomain/zero/1.0/): use them for
 | `cat` | Ears and a tail that swing as it moves |
 | `curious-blob` | The smallest file that feels alive |
 | `loading-dots` | A timeline that repeats by itself |
+| `effects` | Shadows, blends, masks, bent text, picture colours, and dark colours for dark phones |
 | `living-gradient` | Soft shapes that drift and lean toward you |

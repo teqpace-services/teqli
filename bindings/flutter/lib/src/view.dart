@@ -72,7 +72,8 @@ class TeqliView extends StatefulWidget {
     this.controller,
     this.stats,
     this.inputs = const {},
-  }) : asset = null;
+  })  : asset = null,
+        dark = null;
 
   /// Play a `.teq.json` file from the app's assets.
   const TeqliView.asset(
@@ -83,10 +84,14 @@ class TeqliView extends StatefulWidget {
     this.controller,
     this.stats,
     this.inputs = const {},
+    this.dark,
   }) : scene = null;
 
   final TeqliScene? scene;
   final String? asset;
+
+  /// Use the design's dark colours. Follows the phone when left out.
+  final bool? dark;
 
   /// Draws the scene. By default the document's own shapes and text.
   final TeqliPaint paint;
@@ -112,6 +117,7 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
   Object? _error;
   bool _reduceMotion = false;
   bool _opened = false;
+  bool _dark = false;
 
   bool get _owned => widget.scene == null;
   double get _w => (_scene!.board['width'] as num).toDouble();
@@ -127,7 +133,10 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (!_opened) {
+    final dark = widget.dark ?? (MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark);
+    final turned = dark != _dark && widget.asset != null && _scene?.doc['tokens'] != null;
+    _dark = dark;
+    if (!_opened || turned) {
       _opened = true;
       _open();
     } else if (_scene != null) {
@@ -140,7 +149,8 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
     super.didUpdateWidget(old);
     if (old.controller != widget.controller && old.controller?._state == this) old.controller!._state = null;
     widget.controller?._state = this;
-    if (old.scene != widget.scene || old.asset != widget.asset) {
+    _dark = widget.dark ?? _dark;
+    if (old.scene != widget.scene || old.asset != widget.asset || old.dark != widget.dark) {
       if (old.scene == null) _scene?.dispose();
       _scene = null;
       _open();
@@ -159,7 +169,10 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
     try {
       final text = await DefaultAssetBundle.of(context).loadString(asset);
       if (!mounted || asset != widget.asset) return;
-      setState(() => _use(Teqli.instance.load(text)));
+      setState(() {
+        if (_owned) _scene?.dispose();
+        _use(Teqli.instance.load(text, dark: _dark));
+      });
     } catch (e, stack) {
       if (!mounted || asset != widget.asset) return;
       setState(() => _error = e);

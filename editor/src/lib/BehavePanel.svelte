@@ -205,11 +205,11 @@
         {/each}
         <div class="row">
           <button class="btn" onclick={() => rule(i, (r) => { r.then.push({ pop: 1 }); })}>Add action</button>
-          <button class="btn" onclick={() => rule(i, (r) => { (r.if ??= []).push({ hover: true }); })}>Add condition</button>
+          <button class="btn" onclick={() => rule(i, (r) => { r.if = [...(r.if ?? []), { hover: true }]; })}>Add condition</button>
         </div>
       </div>
     {/each}
-    <button class="btn" onclick={() => edit((b) => { (b.rules ??= []).push({ when: { press: true }, then: [{ pop: 1 }] }); })}>Add reaction</button>
+    <button class="btn" onclick={() => edit((b) => { b.rules = [...(b.rules ?? []), { when: { press: true }, then: [{ pop: 1 }] }]; })}>Add reaction</button>
   </section>
 
   <StatesSection {n} />

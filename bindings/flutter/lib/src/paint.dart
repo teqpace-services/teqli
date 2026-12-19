@@ -25,15 +25,21 @@ class _Drawing {
   final paths = <String, Path>{};
   late final List<List<int>> clippers;
 
+  /// Nodes used as masks. They cut others and aren't drawn themselves.
+  late final Set<Object?> masks;
+
   _Drawing(List<Map<String, dynamic>> nodes) {
     final at = {for (var i = 0; i < nodes.length; i++) nodes[i]['id']: i};
     int? parent(int i) => at[(nodes[i]['rig'] as Map?)?['parent']];
+    masks = {for (final n in nodes) if (n['mask'] is String) n['mask']};
     clippers = [
       for (var i = 0; i < nodes.length; i++)
-        [
-          for (int? j = parent(i), d = 0; j != null && d! <= nodes.length; j = parent(j), d++)
-            if (nodes[j]['clip'] == true) j,
-        ].reversed.toList(),
+        {
+          for (int? j = i, d = 0; j != null && d! <= nodes.length; j = parent(j), d++) ...[
+            if (j != i && nodes[j]['clip'] == true) j,
+            if (at[nodes[j]['mask']] case final int m when m != i) m,
+          ],
+        }.toList().reversed.toList(),
     ];
   }
 
@@ -112,18 +118,116 @@ void paintTeq(Canvas canvas, TeqliScene scene) {
   final live = [for (var i = 0; i < nodes.length; i++) scene.node(i)];
   for (var i = 0; i < nodes.length; i++) {
     final v = live[i];
-    if (v.opacity <= 0 || nodes[i]['type'] == 'group') continue;
+    if (v.opacity <= 0 || nodes[i]['type'] == 'group' || drawing.masks.contains(nodes[i]['id'])) continue;
+    final look = nodes[i]['look'] as Map<String, dynamic>;
+    final blend = _blends[look['blend']];
+    final letters = [for (final j in drawing.clippers[i]) if (nodes[j]['type'] == 'text') j];
     canvas.save();
     for (final j in drawing.clippers[i]) {
-      canvas.clipPath(_shape(nodes[j], drawing).transform(_matrix(live[j])));
+      if (!letters.contains(j)) canvas.clipPath(_shape(nodes[j], drawing).transform(_matrix(live[j])));
     }
+    final layer = v.opacity < 1 || blend != null || letters.isNotEmpty;
+    if (layer) {
+      canvas.saveLayer(null, Paint()
+        ..color = Color.fromRGBO(0, 0, 0, v.opacity)
+        ..blendMode = blend ?? BlendMode.srcOver);
+    }
+    canvas.save();
     canvas.transform(_matrix(v));
-    final faded = v.opacity < 1;
-    if (faded) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, v.opacity));
-    _paintNode(canvas, nodes[i], v, drawing);
-    if (faded) canvas.restore();
+    _withEffects(canvas, look, () => _paintNode(canvas, nodes[i], v, drawing));
+    canvas.restore();
+    // Letters have no outline to clip to, so what is outside them is taken away instead.
+    for (final j in letters) {
+      canvas.saveLayer(null, Paint()..blendMode = BlendMode.dstIn);
+      canvas.transform(_matrix(live[j]));
+      final l = nodes[j]['look'] as Map<String, dynamic>;
+      _paintText(canvas, l, _box(l), const Color(0xFF000000), drawing);
+      canvas.restore();
+    }
+    if (layer) canvas.restore();
     canvas.restore();
   }
+}
+
+const _blends = {
+  'multiply': BlendMode.multiply, 'screen': BlendMode.screen, 'overlay': BlendMode.overlay, //
+  'darken': BlendMode.darken, 'lighten': BlendMode.lighten, 'color-dodge': BlendMode.colorDodge,
+  'color-burn': BlendMode.colorBurn, 'hard-light': BlendMode.hardLight, 'soft-light': BlendMode.softLight,
+  'difference': BlendMode.difference, 'exclusion': BlendMode.exclusion, 'hue': BlendMode.hue,
+  'saturation': BlendMode.saturation, 'color': BlendMode.color, 'luminosity': BlendMode.luminosity,
+};
+
+/// Draw with the node's shadow, blur and colour adjustments.
+void _withEffects(Canvas canvas, Map<String, dynamic> look, VoidCallback draw) {
+  final blur = _n(look['blur']).clamp(0.0, 200.0);
+  final shadow = look['shadow'];
+  final matrix = adjustMatrix(look['adjust']);
+  void body() {
+    if (blur == 0 && matrix == null) return draw();
+    canvas.saveLayer(null, Paint()
+      ..imageFilter = blur > 0 ? ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.decal) : null
+      ..colorFilter = matrix == null ? null : ColorFilter.matrix(matrix));
+    draw();
+    canvas.restore();
+  }
+
+  if (shadow is Map) {
+    final s = _n(shadow['blur']).clamp(0.0, 200.0);
+    canvas.saveLayer(null, Paint()
+      ..imageFilter = s > 0 ? ui.ImageFilter.blur(sigmaX: s, sigmaY: s, tileMode: TileMode.decal) : null
+      ..colorFilter = ColorFilter.mode(hexColor(shadow['color'] as String?, const Color(0x66000000)), BlendMode.srcIn));
+    canvas.translate(_n(shadow['x']), _n(shadow['y']));
+    body();
+    canvas.restore();
+  }
+  body();
+}
+
+/// Picture adjustments as one 4 x 5 colour matrix (offsets out of 255), or null when there are none.
+/// Works them out the way `adjustMatrix` in bindings/web/player.js does.
+List<double>? adjustMatrix(Object? a) {
+  if (a is! Map) return null;
+  double v(String key, [double far = 1]) => _n(a[key]).clamp(-far, far);
+  var m = <double>[1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
+  final none = [...m];
+  void then(List<double> n) {
+    m = [
+      for (var r = 0; r < 4; r++)
+        for (var c = 0; c < 5; c++)
+          [for (var i = 0; i < 4; i++) n[r * 5 + i] * m[i * 5 + c]].fold(c == 4 ? n[r * 5 + 4] : 0.0, (a, b) => a + b),
+    ];
+  }
+
+  void gain(double r, double g, double b, [double o = 0]) => then([r, 0, 0, 0, o, 0, g, 0, 0, o, 0, 0, b, 0, o, 0, 0, 0, 1, 0]);
+  void spin(double c, double s, double k) => then([
+        0.213 + c * 0.787 * k - s * 0.213, 0.715 - c * 0.715 * k - s * 0.715, 0.072 - c * 0.072 * k + s * 0.928, 0, 0, //
+        0.213 - c * 0.213 * k + s * 0.143, 0.715 + c * 0.285 * k + s * 0.14, 0.072 - c * 0.072 * k - s * 0.283, 0, 0,
+        0.213 - c * 0.213 * k - s * 0.787, 0.715 - c * 0.715 * k + s * 0.715, 0.072 + c * 0.928 * k + s * 0.072, 0, 0,
+        0, 0, 0, 1, 0,
+      ]);
+  if (v('exposure') != 0) {
+    final k = math.pow(2, v('exposure')).toDouble();
+    gain(k, k, k);
+  }
+  if (v('brightness') != 0) gain(1, 1, 1, v('brightness') * 0.5);
+  if (v('contrast') != 0) {
+    final c = v('contrast'), k = c < 0 ? 1 + c : 1 + c * 2;
+    gain(k, k, k, (1 - k) / 2);
+  }
+  if (v('warmth') != 0) gain(1 + v('warmth') * 0.2, 1, 1 - v('warmth') * 0.2);
+  if (v('saturation') != 0) spin(1, 0, 1 + v('saturation'));
+  if (v('hue', 180) != 0) {
+    final t = v('hue', 180) * math.pi / 180;
+    spin(math.cos(t), math.sin(t), 1);
+  }
+  final two = a['duotone'];
+  if (two is List && two.length == 2) {
+    final d = hexColor('${two[0]}'), l = hexColor('${two[1]}', const Color(0xFFFFFFFF));
+    List<double> row(double dark, double light) => [0.213 * (light - dark), 0.715 * (light - dark), 0.072 * (light - dark), 0, dark];
+    then([...row(d.r, l.r), ...row(d.g, l.g), ...row(d.b, l.b), 0, 0, 0, 1, 0]);
+  }
+  if ([for (var i = 0; i < 20; i++) (m[i] - none[i]).abs()].every((x) => x < 1e-6)) return null;
+  return [for (var i = 0; i < 20; i++) i % 5 == 4 ? m[i] * 255 : m[i]];
 }
 
 Float64List _matrix(TeqliNode v) {
@@ -176,6 +280,25 @@ Shader? _gradient(Map<String, dynamic> look) {
   }
 }
 
+/// The outline cut into the look's dashes.
+Path _dashed(Path path, Map<String, dynamic> look) {
+  final raw = look['dash'];
+  if (raw is! List || raw.isEmpty) return path;
+  final dash = [for (final d in raw.take(8)) math.max(0.0, _n(d))];
+  if (dash.reduce((a, b) => a + b) < 0.5) return path;
+  final out = Path();
+  for (final m in path.computeMetrics()) {
+    var at = 0.0;
+    for (var i = 0; at < m.length; i++) {
+      final size = dash[i % dash.length];
+      // A dash of no length still draws its round or square ends.
+      if (i.isEven) out.addPath(m.extractPath(at, at + math.max(size, 0.01)), Offset.zero);
+      at += size;
+    }
+  }
+  return out;
+}
+
 void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing drawing) {
   final look = node['look'] as Map<String, dynamic>;
   final type = node['type'];
@@ -185,7 +308,7 @@ void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing 
     final width = _n(look['strokeWidth']);
     if (width <= 0 || v.stroke.a == 0) return;
     canvas.drawPath(
-      path,
+      _dashed(path, look),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = width
@@ -226,7 +349,7 @@ void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing 
     case 'teqon':
       _paintIcon(canvas, look['icon'], rect, v, drawing);
   }
-  _paintText(canvas, look, rect, v.textColor);
+  _paintText(canvas, look, rect, v.textColor, drawing);
 }
 
 /// Where the whole picture goes, before its shape cuts it. `focus` says which part a crop keeps.
@@ -301,7 +424,25 @@ void _paintIcon(Canvas canvas, Object? icon, Rect rect, TeqliNode v, _Drawing dr
   canvas.restore();
 }
 
-void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color) {
+/// The line bent text sits on. Matches `curvePath` in bindings/web/player.js.
+Path? _curve(Map<String, dynamic> look, double size) {
+  final deg = _n(look['curve']).clamp(-360.0, 360.0);
+  if (deg == 0) return null;
+  final w = math.max(1.0, _n(look['width'])), turn = deg.abs() * math.pi / 180, r = w / turn, up = deg > 0 ? 1 : -1;
+  final bend = r * (1 - math.cos(math.min(turn, math.pi * 2) / 2));
+  final cy = size * 0.35 - up * bend / 2 + up * r;
+  final half = math.min(math.pi - 0.0001, turn / 2 + size * 2 / r);
+  return Path()..addArc(Rect.fromCircle(center: Offset(0, cy), radius: r), -up * math.pi / 2 - up * half, up * half * 2);
+}
+
+final _letter = RegExp(r'\p{L}', unicode: true);
+final _rtl = RegExp('[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
+
+/// Right to left when the first letter is.
+TextDirection _directionOf(String text) =>
+    _rtl.hasMatch(_letter.firstMatch(text)?[0] ?? '') ? TextDirection.rtl : TextDirection.ltr;
+
+void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color, _Drawing drawing) {
   final text = look['text'];
   if (text is! String || text.isEmpty || color.a == 0) return;
   final broken = look['lines'];
@@ -309,26 +450,74 @@ void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color
   final size = math.max(1.0, _n(look['fontSize'], 16));
   final gap = size * _n(look['lineHeight'], 1.25);
   final weight = (_n(look['fontWeight'], 400) / 100).round().clamp(1, 9);
-  for (var i = 0; i < lines.length; i++) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: lines[i],
-        style: TextStyle(
-          fontFamily: look['font'] as String?,
-          fontSize: size,
-          fontWeight: FontWeight.values[weight - 1],
-          color: color,
+  final edge = look['textStroke'] is String ? _n(look['textStrokeWidth'], 1) : 0.0;
+  final passes = [
+    if (edge > 0)
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = edge * 2
+        ..strokeJoin = StrokeJoin.round
+        ..color = hexColor(look['textStroke'] as String?),
+    Paint()..color = color,
+  ];
+
+  TextPainter layout(String text, Paint paint) => TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: look['font'] as String?,
+            fontSize: size,
+            fontWeight: FontWeight.values[weight - 1],
+            letterSpacing: _n(look['letterSpacing']),
+            foreground: paint,
+          ),
         ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final x = switch (look['align']) {
-      'left' => rect.left,
-      'right' => rect.right - painter.width,
-      _ => -painter.width / 2,
-    };
-    final baseline = (i - (lines.length - 1) / 2) * gap + size * 0.35;
-    painter.paint(canvas, Offset(x, baseline - painter.computeDistanceToActualBaseline(TextBaseline.alphabetic)));
-    painter.dispose();
+        textDirection: _directionOf(text),
+      )..layout();
+
+  final along = look['textPath'];
+  final path = along is String && along.isNotEmpty ? drawing.outline(along) : _curve(look, size);
+  if (path != null) {
+    final metrics = path.computeMetrics().toList();
+    if (metrics.isEmpty) return;
+    final m = metrics.first, all = lines.join(' ');
+    for (final paint in passes) {
+      final whole = layout(all, paint), base = whole.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+      final start = switch (along is String ? look['align'] : null) {
+        'left' => 0.0,
+        'right' => m.length - whole.width,
+        _ => (m.length - whole.width) / 2,
+      };
+      // Each letter is placed by where it falls in the whole line, so kerning and direction are kept.
+      var at = 0;
+      for (final g in all.characters) {
+        final boxes = whole.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at += g.length));
+        if (boxes.isEmpty || g == ' ') continue;
+        final mid = (boxes.first.left + boxes.first.right) / 2, where = m.getTangentForOffset(start + mid);
+        if (where == null || start + mid < 0 || start + mid > m.length) continue;
+        final one = layout(g, paint);
+        canvas.save();
+        canvas.translate(where.position.dx, where.position.dy);
+        canvas.rotate(-where.angle);
+        one.paint(canvas, Offset(-one.width / 2, -base));
+        canvas.restore();
+        one.dispose();
+      }
+      whole.dispose();
+    }
+    return;
+  }
+  for (final paint in passes) {
+    for (var i = 0; i < lines.length; i++) {
+      final painter = layout(lines[i], paint);
+      final x = switch (look['align']) {
+        'left' => rect.left,
+        'right' => rect.right - painter.width,
+        _ => -painter.width / 2,
+      };
+      final baseline = (i - (lines.length - 1) / 2) * gap + size * 0.35;
+      painter.paint(canvas, Offset(x, baseline - painter.computeDistanceToActualBaseline(TextBaseline.alphabetic)));
+      painter.dispose();
+    }
   }
 }

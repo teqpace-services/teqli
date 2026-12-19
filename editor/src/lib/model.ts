@@ -11,7 +11,14 @@ export interface Look {
   path?: string; evenOdd?: boolean; cap?: "butt" | "round" | "square"; join?: "miter" | "round" | "bevel";
   image?: string; fit?: "cover" | "contain" | "fill"; focus?: [number, number]; imageZoom?: number; flipX?: boolean; flipY?: boolean;
   icon?: Icon;
+  shadow?: { x: number; y: number; blur: number; color: string }; blur?: number; blend?: string; dash?: number[];
+  textStroke?: string; textStrokeWidth?: number; letterSpacing?: number; curve?: number; textPath?: string;
+  adjust?: Adjust;
 }
+/** Each from -1 to 1, 0 being unchanged; hue in degrees. `duotone` is the dark colour, then the light one. */
+export interface Adjust { exposure?: number; brightness?: number; contrast?: number; warmth?: number; saturation?: number; hue?: number; duotone?: [string, string] }
+/** A named value. `dark` is used when the app or page is dark. */
+export interface Token { id: string; name: string; type: "color" | "number"; value: string | number; dark?: string | number }
 export interface Gradient { type: "linear" | "radial" | "angular"; angle?: number; stops: { at: number; color: string }[] }
 export interface IconLayer {
   path: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; evenOdd?: boolean;
@@ -45,6 +52,10 @@ export interface TeqNode {
   behavior?: BehaviorBlock;
   states?: Record<string, StateLook>; tracks?: Track[];
   clip?: boolean; layout?: Layout; pin?: Pin; component?: Component; instance?: Instance;
+  /** The node whose outline cuts this one. */
+  mask?: string;
+  /** Which token a look property follows, by property name. `gap` is the auto-layout gap. */
+  tokens?: Record<string, string>;
 }
 export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "hold" | [number, number, number, number];
 export interface StateLook {
@@ -69,11 +80,12 @@ export interface Font { family: string; weight?: number; type?: string; data: st
 export interface Input { id: string; type: "boolean" | "number" | "trigger"; default?: boolean | number }
 export interface Doc {
   format: "teq"; formatVersion: string; name?: string;
-  board: { id: string; type?: string; width: number; height: number; background?: string };
+  board: { id: string; type?: string; width: number; height: number; background?: string; tokens?: Record<string, string> };
+  tokens?: Token[];
   inputs?: Input[]; timelines?: Timeline[]; assets?: Record<string, Asset>; fonts?: Font[]; nodes?: TeqNode[];
 }
 
-export const FORMAT_VERSION = "0.0.3";
+export const FORMAT_VERSION = "0.0.4";
 
 /** The presets in core/src/personality.rs, so sliders can show them before anything runs. */
 export const PRESETS: Record<string, Sliders> = {
@@ -143,6 +155,7 @@ export function moveNodes(doc: Doc, ids: string[], dx: number, dy: number) {
 export function removeNodes(doc: Doc, ids: string[]) {
   const gone = new Set(withParts(doc, ids).map((n) => n.id));
   doc.nodes = (doc.nodes ?? []).filter((n) => !gone.has(n.id));
+  for (const n of doc.nodes) if (n.mask && gone.has(n.mask)) delete n.mask;
 }
 
 /** Copy nodes (with parts) under new ids. A part copied without its parent stays on the original. */
@@ -154,6 +167,7 @@ export function copyNodes(source: TeqNode[], offset: number): TeqNode[] {
     n.id = ids.get(n.id)!;
     n.look.x += offset; n.look.y += offset;
     if (n.rig) n.rig.parent = ids.get(n.rig.parent) ?? n.rig.parent;
+    if (n.mask) n.mask = ids.get(n.mask) ?? n.mask;
     return n;
   });
 }

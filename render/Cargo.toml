@@ -15,5 +15,5 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # usvg is shared by both, so these two have to move together.
 resvg = { version = "0.45", default-features = false, features = ["text", "raster-images"] }
-svg2pdf = { version = "0.13", default-features = false, features = ["image", "text"] }
+svg2pdf = { version = "0.13", default-features = false, features = ["image", "text", "filters"] }
 jpeg-encoder = { version = "0.7", default-features = false, features = ["std"] }

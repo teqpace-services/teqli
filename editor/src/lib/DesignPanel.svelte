@@ -1,9 +1,12 @@
 <script lang="ts">
   import ColorField from "./ColorField.svelte";
+  import EffectsSection from "./EffectsSection.svelte";
+  import TokensSection from "./TokensSection.svelte";
+  import { contrast } from "./looks";
   import { editor } from "./editor.svelte";
   import Icon from "./Icon.svelte";
   import { instanceOf, mainOf, resizeTo, rotateTo, snapshot, variantsOf } from "./compose";
-  import { type Align, find, type Gradient, holderOf, holds, type Layout, type Look, moveNodes, type Pin, type PinTo, possibleParents, readableOn } from "./model";
+  import { type Align, find, type Gradient, holderOf, holds, type Layout, type Look, moveNodes, type Pin, type PinTo, possibleParents, readableOn, withParts } from "./model";
   import { readFont } from "./media";
   import { pickFiles } from "./files";
   import { STYLES } from "./teqons";
@@ -41,6 +44,20 @@
   const stop = (i: number, patch: Partial<Gradient["stops"][0]>) => gradient({ stops: n!.look.gradient!.stops.map((s, j) => ({ ...s, ...(i === j ? patch : {}) })) });
   const PINS: [PinTo, string, string][] = [["start", "Left", "Top"], ["center", "Centre", "Middle"], ["end", "Right", "Bottom"], ["both", "Left and right", "Top and bottom"], ["scale", "Scales", "Scales"]];
   const drawn = $derived(!!n && ["rect", "ellipse", "path", "frame"].includes(n.type));
+
+  const dashOf = (k: Look) => (!k.dash ? "" : k.dash[0] === 0 ? "dots" : "dashes");
+  /** How well one layer's text reads on what it sits on: its own fill, else its frame, else the board. */
+  const readable = $derived.by(() => {
+    const k = n?.look;
+    if (!n || !k?.text || k.gradient || k.textStroke) return null;
+    let back = n.type === "text" ? undefined : k.fill;
+    for (let p = holder; !back && p; p = holderOf(editor.doc, p)) { if (p.look.gradient) return null; back = p.look.fill; }
+    back ??= editor.doc.board.background ?? "#FFFFFF";
+    // Something else lies behind loose text: no telling what it is read against.
+    if (n.type === "text" && editor.doc.nodes!.some((o) => o !== n && !holds(o) && o.id !== n.id && o.type !== "text" && Math.abs(o.look.x - k.x) < (o.look.width + k.width) / 2 && Math.abs(o.look.y - k.y) < (o.look.height + k.height) / 2)) return null;
+    const ratio = contrast(k.textColor ?? "#1D1B29", back), need = (k.fontSize ?? 16) >= 24 || ((k.fontSize ?? 16) >= 18.6 && (k.fontWeight ?? 400) >= 700) ? 3 : 4.5;
+    return { ratio, need, ok: ratio >= need };
+  });
 
   async function addFont() {
     try {
@@ -102,6 +119,7 @@
       {#if !n.component && !n.instance}<button class="btn" onclick={() => editor.makeComponent()}>Make component</button>{/if}
       {#if !n.layout && !n.instance}<button class="btn" title="Auto-layout (⇧A)" onclick={() => editor.addLayout()}>Auto-layout</button>{/if}
       {#if n.type === "path" || n.type === "rect" || n.type === "ellipse"}<button class="btn" onclick={() => editor.editPoints(n.id)}>Edit points</button>{/if}
+      {#if withParts(editor.doc, [n.id]).some((p) => p.mask) || editor.doc.nodes?.some((p) => p.mask === n.id)}<button class="btn" onclick={() => editor.unmask()}>Remove mask</button>{/if}
       {#if n.type === "path"}<button class="btn" onclick={() => editor.simplify()}>Simplify</button>{/if}
     </div>
   </section>
@@ -228,7 +246,12 @@
         <label class="field"><select aria-label="Text side" value={n.look.align ?? "center"} onchange={(e) => set({ align: e.currentTarget.value === "center" ? undefined : (e.currentTarget.value as "left") })}><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
         <NumberField label="Line" name="Line height" min={0.5} max={5} step={0.05} value={n.look.lineHeight ?? 1.25} set={(v) => set({ lineHeight: v === 1.25 ? undefined : v })} />
         <label class="row check"><input type="checkbox" checked={n.look.wrap ?? false} onchange={(e) => set({ wrap: e.currentTarget.checked || undefined })} /> New line at edge</label>
+        <NumberField label="Spacing" name="Letter spacing" step={0.5} value={n.look.letterSpacing ?? 0} set={(v) => set({ letterSpacing: v || undefined })} />
       </div>
+      {#if n.type === "text"}
+        {#if n.look.textPath}<div class="row gap"><button class="btn" onclick={() => set({ textPath: undefined })}>Take it off the path</button></div>
+        {:else if !n.look.wrap}<label class="row gap"><span class="name">Curve</span><input type="range" min="-360" max="360" step="5" aria-label="Curve" value={n.look.curve ?? 0} oninput={(e) => set({ curve: +e.currentTarget.value || undefined })} ondblclick={() => set({ curve: undefined })} /><span class="num">{n.look.curve ?? 0}°</span></label>{/if}
+      {/if}
     {/if}
   </section>
   {/if}
@@ -244,6 +267,10 @@
       <button class="btn" title="Cut the others out of the one at the back" onclick={() => editor.combine("subtract")}>Subtract</button>
       <button class="btn" onclick={() => editor.combine("intersect")}>Intersect</button>
       <button class="btn" title="Keep only where they don't overlap" onclick={() => editor.combine("exclude")}>Exclude</button>
+    </div>
+    <div class="row wrap gap">
+      <button class="btn" title="Show the layers only inside the one in front" onclick={() => editor.mask()}>Mask with front</button>
+      {#if editor.selected.length === 2 && editor.selected.filter((s) => s.type === "text").length === 1}<button class="btn" onclick={() => editor.textOnPath()}>Text along shape</button>{/if}
     </div>
   </section>
 {/if}
@@ -266,21 +293,26 @@
         {/each}
         <div class="row"><button class="btn" onclick={() => gradient({ stops: [...g.stops, { at: 1, color: g.stops.at(-1)!.color }] })}>Add colour</button><button class="btn" onclick={() => set({ gradient: undefined, fill: look.fill ?? g.stops[0].color.slice(0, 7) })}>Plain colour</button></div>
       {:else}
-        {#if !(n?.type === "image" && !look.icon)}<ColorField label={look.icon ? "Main" : "Fill"} optional={!look.icon} value={look.fill} set={(fill) => set({ fill })} />{/if}
+        {#if !(n?.type === "image" && !look.icon)}<ColorField label={look.icon ? "Main" : "Fill"} prop="fill" optional={!look.icon} value={look.fill} set={(fill) => set({ fill })} />{/if}
         {#if drawn}<div class="row"><button class="btn" onclick={() => set({ gradient: { type: "linear", angle: 90, stops: [{ at: 0, color: look.fill ?? "#BC2229" }, { at: 1, color: "#011B33" }] } })}>Use a gradient</button></div>{/if}
       {/if}
-      {#if look.icon}<ColorField label="Accent" value={look.stroke} set={(stroke) => set({ stroke })} />
-      {:else}<ColorField label="Outline" optional value={look.stroke} set={(stroke) => set({ stroke, strokeWidth: stroke ? look.strokeWidth || 2 : undefined })} />
+      {#if look.icon}<ColorField label="Accent" prop="stroke" value={look.stroke} set={(stroke) => set({ stroke })} />
+      {:else}<ColorField label="Outline" prop="stroke" optional value={look.stroke} set={(stroke) => set({ stroke, strokeWidth: stroke ? look.strokeWidth || 2 : undefined })} />
       {#if look.stroke}<div class="row"><NumberField label="Outline width" min={0} value={look.strokeWidth ?? 0} set={(strokeWidth) => set({ strokeWidth })} />
-        {#if n?.type === "path"}<label class="field"><select aria-label="Line ends" value={look.cap ?? "butt"} onchange={(e) => set({ cap: e.currentTarget.value as "round", join: e.currentTarget.value === "round" ? "round" : undefined })}><option value="butt">Flat ends</option><option value="round">Round ends</option><option value="square">Square ends</option></select></label>{/if}</div>{/if}
+        {#if n?.type === "path"}<label class="field"><select aria-label="Line ends" value={look.cap ?? "butt"} onchange={(e) => set({ cap: e.currentTarget.value as "round", join: e.currentTarget.value === "round" ? "round" : undefined })}><option value="butt">Flat ends</option><option value="round">Round ends</option><option value="square">Square ends</option></select></label>{/if}</div>
+        <label class="field gap"><select aria-label="Line style" value={dashOf(look)} onchange={(e) => { const w = look.strokeWidth || 2, v = e.currentTarget.value; set(v === "dots" ? { dash: [0, w * 2], cap: "round" } : { dash: v === "dashes" ? [w * 3, w * 2] : undefined, ...(look.cap === "round" && look.dash?.[0] === 0 ? { cap: undefined } : {}) }); }}><option value="">Solid line</option><option value="dashes">Dashes</option><option value="dots">Dots</option></select></label>{/if}
       {/if}
     {/if}
-    {#if look.text}<ColorField label="Text" value={look.textColor ?? "#1D1B29"} set={(textColor) => set({ textColor })} />{/if}
+    {#if look.text}<ColorField label="Text" prop="textColor" value={look.textColor ?? "#1D1B29"} set={(textColor) => set({ textColor })} />
+      {#if readable}<p class="hint" class:poor={!readable.ok}>{readable.ok ? "Easy to read" : "Hard to read"}: contrast {readable.ratio.toFixed(1)} to 1{readable.ok ? "" : `, aim for ${readable.need} or more`}.</p>{/if}
+      <ColorField label="Letter edge" optional value={look.textStroke} set={(textStroke) => set({ textStroke, textStrokeWidth: textStroke ? look.textStrokeWidth ?? 2 : undefined })} />
+      {#if look.textStroke}<div class="row"><NumberField label="Edge width" min={0} max={100} value={look.textStrokeWidth ?? 1} set={(textStrokeWidth) => set({ textStrokeWidth })} /></div>{/if}{/if}
     <label class="row"><span class="name">Opacity</span>
       <input type="range" min="0" max="1" step="0.01" aria-label="Opacity" value={look.opacity ?? 1} oninput={(e) => set({ opacity: +e.currentTarget.value })} />
       <span class="num">{Math.round((look.opacity ?? 1) * 100)}%</span>
     </label>
   </section>
+  {#if n?.type !== "group"}<EffectsSection {look} colours={editor.selected.some((s) => s.type === "image")} />{/if}
 {/if}
 
 {#if n && !holder && !part}
@@ -324,14 +356,16 @@
         </select>
       </label>
     </div>
-    <div class="gap"><ColorField label="Background" value={editor.doc.board.background ?? "#FFFFFF"} set={(background) => board({ background })} /></div>
+    <div class="gap"><ColorField label="Background" prop="background" value={editor.doc.board.background ?? "#FFFFFF"} set={(background) => board({ background })} /></div>
   </section>
+  <TokensSection />
   <section class="section"><p class="hint">Select something to change it.</p></section>
 {/if}
 
 <style>
   .aligns { justify-content: space-between; gap: 4px; }
   .gap { margin-top: 8px; }
+  .poor { color: var(--red); }
   .name { width: 74px; flex: none; }
   .num { width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
   .check { margin: 0; gap: 6px; white-space: nowrap; }
