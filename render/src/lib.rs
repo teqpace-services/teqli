@@ -63,6 +63,11 @@ impl Renderer {
         Tree::from_str(svg, &options).map_err(|e| e.to_string())
     }
 
+    /// The same picture as plain SVG: text, shapes and clips all become paths.
+    pub fn outline(&self, svg: &str) -> Result<String, String> {
+        Ok(self.read(svg)?.to_string(&resvg::usvg::WriteOptions::default()))
+    }
+
     /// A PDF/X file for a print shop. `svg` is the whole sheet, in points: see `print::sheet`.
     /// Also says at how many dots per inch, if it had to become one picture.
     pub fn print(
@@ -293,6 +298,26 @@ pub mod abi {
         };
         h.out = out;
         code
+    }
+
+    /// An SVG as plain paths, as SVG again. Returns 1 if it worked; otherwise the result is why not.
+    ///
+    /// # Safety
+    /// `h` must be live and `ptr` must point to `len` readable bytes.
+    #[no_mangle]
+    pub unsafe extern "C" fn teqli_render_outline(
+        h: *mut Handle,
+        ptr: *const u8,
+        len: usize,
+    ) -> u32 {
+        let h = &mut *h;
+        let text = std::str::from_utf8(std::slice::from_raw_parts(ptr, len));
+        let result = text
+            .map_err(|e| e.to_string())
+            .and_then(|t| h.renderer.outline(t));
+        let ok = result.is_ok() as u32;
+        h.out = result.unwrap_or_else(|e| e).into_bytes();
+        ok
     }
 
     /// For colours as RGB bytes: the inks, 0 to 100, and how those look on a screen, as 7 bytes each.

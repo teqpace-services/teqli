@@ -91,7 +91,7 @@ export function checkPrint(doc) {
     if (num(k.opacity, 1) === 0) continue;
     if (n.type === "image") {
       const a = doc.assets?.[k.image];
-      if (a?.width > 0 && a?.height > 0 && a.type !== "image/svg+xml") {
+      if (a?.width > 0 && a?.height > 0 && a.type !== "image/svg+xml" && !k.mesh) {
         const cover = k.fit !== "contain", s = (cover ? Math.max : Math.min)(k.width / a.width, k.height / a.height) * (cover ? Math.max(1, num(k.imageZoom, 1)) : 1);
         // Big things are looked at from further away, so they need fewer dots.
         const dots = Math.round(25.4 / (s * mm)), need = Math.max(w, h) * mm > 900 ? 100 : 200;

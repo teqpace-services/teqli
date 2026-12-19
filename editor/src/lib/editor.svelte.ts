@@ -6,10 +6,13 @@ import {
 } from "./compose";
 import { pictureOf, readImage } from "./media";
 import {
-  align, type Align, type Asset, blankDoc, boxOf, clone, copyNodes, type Doc, find, type Font, FORMAT_VERSION, holderOf, holds, type Look, makeFace, moveNodes,
+  align, type Align, type Asset, blankDoc, boxOf, clone, copyNodes, type Doc, find, type Font, FORMAT_VERSION, holderOf, holds, type Look, type Mesh, makeFace, moveNodes,
   type Property, removeNodes, reorder, type TeqNode, uid, union, withParts,
 } from "./model";
 import { combine, type Combine, fromBoard, outlineOf, recentre, type ShapeKind, simplify, toBoard } from "./paths";
+import { blend } from "./blend";
+import { withoutBackground } from "./media";
+import { meshPicture, startMesh } from "./mesh";
 import { refit } from "./refit";
 import { store } from "./store";
 import { importSvg } from "./svg-import";
@@ -522,6 +525,59 @@ class Editor {
       removeNodes(doc, picked.map((n) => n.id));
     });
     this.select([node.id]);
+  }
+  /** Shapes between two, all in a group with them. */
+  blend(steps: number) {
+    const picked = outermost(this.doc, this.selection), made = picked.length === 2 ? blend(picked[0], picked[1], steps) : null;
+    if (!made) return this.say("Pick two shapes that each have one outline, both closed or both open.");
+    this.change((d) => {
+      const at = d.nodes!.findIndex((n) => n.id === picked[0].id), holder = holderOf(d, picked[0])?.id;
+      d.nodes!.splice(at + 1, 0, ...made);
+      if (holder) putIn(d, made.map((n) => n.id), holder);
+    });
+    this.select([picked[0].id, ...made.map((n) => n.id), picked[1].id]);
+    this.group("group");
+  }
+  /** Fill a shape with colours that melt into each other. */
+  softColours(id: string) {
+    const n = find(this.doc, id);
+    if (!n) return;
+    if (n.look.text) return this.say("Make the words their own text layer first. A shape filled with soft colours can't hold them.");
+    const mesh = startMesh(n.look.gradient?.stops.map((s) => s.color) ?? (n.look.fill ? [n.look.fill] : [])), key = uid("img"), asset = meshPicture(mesh);
+    if (n.type === "rect" && !n.look.text && !n.states && !n.tracks?.some((t) => t.property === "fill")) return this.change((d) => {
+      const x = find(d, id)!;
+      d.assets = { ...d.assets, [key]: asset };
+      x.type = "image";
+      setLook(d, [id], { mesh, image: key, fit: "fill", gradient: undefined, fill: undefined });
+      if (x.tokens?.fill) { const { fill: _, ...rest } = x.tokens; x.tokens = rest; }
+    });
+    // Anything else becomes the window the colours are seen through.
+    const picture: TeqNode = { id: uid(), type: "image", name: "Soft colours", look: { x: n.look.x, y: n.look.y, width: n.look.width, height: n.look.height, ...(n.look.rotation && { rotation: n.look.rotation }), mesh, image: key, fit: "fill" } };
+    this.change((d) => {
+      const at = d.nodes!.findIndex((x) => x.id === id), holder = holderOf(d, n)?.id;
+      d.assets = { ...d.assets, [key]: asset };
+      d.nodes!.splice(at, 0, picture);
+      if (holder) putIn(d, [picture.id], holder);
+    });
+    this.select([picture.id, id]);
+    this.mask();
+    this.select([picture.id]);
+  }
+  setMesh(id: string, mesh: Mesh) {
+    const key = find(this.doc, id)?.look.image;
+    if (!key) return;
+    // A new name each time, so a copy of this layer keeps its own colours.
+    const next = uid("img"), asset = meshPicture(mesh);
+    this.change((d) => { const { [key]: was, ...rest } = d.assets ?? {}; d.assets = { ...(d.nodes!.some((n) => n.id !== id && n.look.image === key) ? { ...rest, [key]: was } : rest), [next]: asset }; setLook(d, [id], { mesh, image: next }); }, `mesh ${id}`);
+  }
+  async cutOut(id: string, reach: number) {
+    const n = find(this.doc, id), asset = this.doc.assets?.[n?.look.image ?? ""];
+    if (!n || !asset) return;
+    const { asset: cut, part } = await withoutBackground(asset, reach);
+    if (part < 0.01) return this.say("There's no plain background to take away. It works on one even colour, like a product on white.");
+    const key = uid("img");
+    this.change((d) => { d.assets = { ...d.assets, [key]: cut }; setLook(d, [id], { image: key }); });
+    this.say(part > 0.97 ? "Almost all of it went. Undo, and try with less." : "Background taken away. Undo brings it back.");
   }
   async simplify() {
     const n = this.one;

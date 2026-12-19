@@ -314,7 +314,7 @@ try {
   // ---- films and code
   const exportItem = async (name) => { await page.locator("summary", { hasText: "Export" }).click(); await button(name).click(); };
   for (const [kind, head] of [["mp4", "ftyp"], ["webm", "webm"], ["gif", "GIF89a"]]) {
-    await exportItem("Video or GIF…");
+    await exportItem("Video, GIF or Lottie…");
     await page.getByLabel("Video kind").selectOption(kind);
     await page.getByLabel("Seconds").fill("1.5"); await page.getByLabel("Video width").selectOption("480");
     const [file] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), button("Make the video").click()]);
@@ -352,9 +352,63 @@ try {
   d = await saved();
   assert.deepEqual([d.inks[0].cmyk[0], d.inks[0].spot], [80, "PANTONE 2617 C"]);
 
+  // ---- one for each row of a list
+  await exportItem("One for each row of a list…");
+  await page.getByLabel("The list").fill("Couple\tPlace\nAda and Uche\tLagos\nTobi and Ife\tIbadan");
+  await page.getByLabel("Filled from, for Ngozi and Sam").selectOption("Couple");
+  await page.getByAltText("Row 1 filled in").waitFor();
+  await shot("15-merge");
+  const [copies] = await Promise.all([page.waitForEvent("download"), button("Make 2 files").click()]);
+  await copies.saveAs(join(shots, "copies.zip"));
+  const zipped = readFileSync(join(shots, "copies.zip"), "latin1");
+  assert.ok(zipped.includes("Ada-and-Uche.pdf") && zipped.includes("Tobi-and-Ife.pdf"));
+  assert.equal((await saved()).nodes.find((n) => n.id === title.id).look.text, "Ngozi and Sam", "the design itself is unchanged");
+
+  // ---- Lottie, both ways
+  await exportItem("Video, GIF or Lottie…");
+  await page.getByLabel("Video kind").selectOption("lottie"); await page.getByLabel("Seconds").fill("1");
+  const [lottie] = await Promise.all([page.waitForEvent("download"), button("Make the file").click()]);
+  await lottie.saveAs(join(shots, "card.lottie"));
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.locator("summary", { hasText: "teqli" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button("Open a Lottie file…").click()]);
+  await chooser.setFiles(join(shots, "card.lottie"));
+  await page.getByText(/^Opened/).waitFor();
+  d = await saved();
+  assert.ok(d.timelines[0].id === "lottie" && d.nodes.length > 10 && d.board.width === 1063);
+  await shot("16-lottie-back");
+
+  // ---- soft colours, blends, cut-outs
+  await page.locator("summary", { hasText: "teqli" }).click(); await button("New").first().click();
+  await page.getByText("Nothing here yet").waitFor();
+  const drawn = async (tool, x, y) => { await page.keyboard.press(tool); const [a, b] = await at(x, y), [c, e] = await at(x + 100, y + 100); await page.mouse.move(a, b); await page.mouse.down(); await page.mouse.move(c, e, { steps: 4 }); await page.mouse.up(); };
+  await drawn("r", 40, 60); await button("Soft colours").click();
+  d = await saved();
+  assert.ok(d.nodes[0].type === "image" && d.nodes[0].look.mesh.points.length === 5);
+  await page.getByLabel("Colour 2, drag to move").focus(); await page.keyboard.press("ArrowDown");
+  assert.notDeepEqual((await saved()).nodes[0].look.mesh.points[1], d.nodes[0].look.mesh.points[1]);
+  assert.equal(Object.keys((await saved()).assets).length, 1, "old paintings aren't kept");
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  await drawn("o", 180, 60); await button("Soft colours").click();
+  assert.ok((await saved()).nodes.some((n) => n.mask), "seen through the circle");
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  await drawn("r", 40, 220); await page.keyboard.press("Escape"); await drawn("o", 400, 220);
+  const ends = (await saved()).nodes.filter((n) => !n.mask && n.type !== "image" && n.type !== "group").slice(-2);
+  await page.locator(`[data-id="${ends[0].id}"]`).first().click({ modifiers: ["Shift"] });
+  await page.getByRole("button", { name: /^Blend, 6 steps/ }).click();
+  assert.equal((await saved()).nodes.filter((n) => /^Step/.test(n.name)).length, 6);
+  await shot("17-colours-blend");
+  const photo = Buffer.from(await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 80; const p = c.getContext("2d"); p.fillStyle = "#fff"; p.fillRect(0, 0, 80, 80); p.fillStyle = "#0a5"; p.beginPath(); p.arc(40, 40, 25, 0, 7); p.fill(); return c.toDataURL().split(",")[1]; }), "base64");
+  writeFileSync(join(shots, "photo.png"), photo);
+  await page.keyboard.press("Escape"); await tab("Insert");
+  const [pick] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: /Add image or SVG/ }).click()]);
+  await pick.setFiles(join(shots, "photo.png"));
+  await tab("Design"); await button("Cut out plain background").click();
+  await page.getByText("Background taken away").waitFor();
+
   assert.equal(await page.title(), "Teqli editor");
   assert.deepEqual(errors, [], "errors on the page");
-  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code and print");
+  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code, print, lists, Lottie, soft colours, blends and cut-outs");
 } catch (e) {
   failed = true;
   await page.screenshot({ path: join(shots, "failed.png") }).catch(() => {});

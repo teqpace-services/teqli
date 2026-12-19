@@ -10,7 +10,7 @@ export interface Look {
   gradient?: Gradient;
   path?: string; evenOdd?: boolean; cap?: "butt" | "round" | "square"; join?: "miter" | "round" | "bevel";
   image?: string; fit?: "cover" | "contain" | "fill"; focus?: [number, number]; imageZoom?: number; flipX?: boolean; flipY?: boolean;
-  icon?: Icon;
+  icon?: Icon; mesh?: Mesh;
   shadow?: { x: number; y: number; blur: number; color: string }; blur?: number; blend?: string; dash?: number[];
   textStroke?: string; textStrokeWidth?: number; letterSpacing?: number; curve?: number; textPath?: string;
   adjust?: Adjust;
@@ -20,6 +20,8 @@ export interface Adjust { exposure?: number; brightness?: number; contrast?: num
 /** A named value. `dark` is used when the app or page is dark. */
 export interface Token { id: string; name: string; type: "color" | "number"; value: string | number; dark?: string | number }
 export interface Gradient { type: "linear" | "radial" | "angular"; angle?: number; stops: { at: number; color: string }[] }
+/** Colours at places in a box, 0 to 1 each way. Kept so the picture made from them can be changed. */
+export interface Mesh { points: { x: number; y: number; color: string }[] }
 export interface IconLayer {
   path: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; evenOdd?: boolean;
   sharp?: boolean; cut?: { path: string; width?: number; fill?: boolean }[];

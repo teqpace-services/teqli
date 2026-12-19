@@ -42,6 +42,12 @@ test("render makes every kind of file, at any moment", () => {
   assert.equal(svg("--at", "0.3"), svg("--at", "0.3"), "the same every time");
   assert.match(run("render", file, "-o", join(out, "x.png"), "--input", "nope=1").text, /no input called "nope"/);
   assert.equal(run("render", file, "-o", "x.bmp").code, 1);
+  const lottie = join(out, "x.json");
+  assert.equal(run("render", file, "-o", lottie, "--timeline", "go", "--seconds", "1").code, 0);
+  const a = JSON.parse(readFileSync(lottie)), move = a.layers.find((l) => l.nm === "a").ks.p;
+  assert.deepEqual([a.w, a.op, move.a, move.k[0].s[0], move.k.at(-1).s[0]], [100, 30, 1, 20, 80]);
+  assert.equal(run("render", file, "-o", join(out, "x.lottie")).code, 0);
+  assert.ok(readFileSync(join(out, "x.lottie"), "latin1").startsWith("PK"));
 });
 
 test("build leaves out what players don't use", () => {
@@ -61,4 +67,22 @@ test("render --print makes a file for a print shop", () => {
   assert.match(run("render", file, "-o", pdf, "--print", "--flat", "--no-marks").text, /PDF\/X-1a/);
   assert.match(run("render", file, "-o", join(out, "p.png"), "--print").text, /makes a \.pdf/);
   assert.match(run("render", file, "-o", pdf, "--print", "--profile", file).text, /colour profile can't be used/);
+});
+
+test("merge makes one for each row", () => {
+  const card = join(out, "card.teq.json"), table = join(out, "people.csv"), to = join(out, "people");
+  const name = { id: "n", type: "text", look: { x: 50, y: 20, width: 40, height: 15, text: "{{Name}}", fontSize: 12 } }, photo = { id: "p", type: "image", name: "{{Photo}}", look: { x: 50, y: 40, width: 10, height: 10 } };
+  writeFileSync(card, JSON.stringify({ ...doc, timelines: [], inputs: [], assets: {}, nodes: [name, photo] }));
+  writeFileSync(join(out, "dot.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+  writeFileSync(table, 'name,Photo\n"Adé, Ọlá",dot.png\nOluwaseunfunmi Adebayo-Ogunbanjo,none.png\n');
+  const r = run("merge", card, table, "-o", to, "--kind", "teq");
+  assert.equal(r.code, 0, r.text);
+  assert.match(r.text, /2 files[\s\S]*not found: none\.png/);
+  const a = JSON.parse(readFileSync(join(to, "Ade-Ola.teq.json"))), b = JSON.parse(readFileSync(join(to, "Oluwaseunfunmi-Adebayo-Ogunbanjo.teq.json")));
+  assert.equal(a.nodes[0].look.text, "Adé, Ọlá"); assert.equal(a.nodes[0].look.fontSize, 12); assert.equal(a.assets["row-p"].width, 1);
+  assert.ok(b.nodes[0].look.fontSize < 8, "a long name is made to fit"); assert.ok(b.nodes[0].look.width <= 92.1);
+  assert.equal(run("merge", card, table, "-o", to).code, 0);
+  assert.ok(readFileSync(join(to, "Ade-Ola.png"), "latin1").startsWith("\x89PNG"));
+  writeFileSync(table, "Person\nAda\n");
+  assert.match(run("merge", card, table, "-o", to).text, /no column called "Name" or "Photo"/);
 });

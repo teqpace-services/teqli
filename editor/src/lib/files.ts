@@ -53,7 +53,7 @@ export const exportTeq = (doc: Doc) => download(`${slug(doc)}.teq.json`, asFile(
 export const saveSvg = (doc: Doc) =>
   download(`${slug(doc)}.svg`, new Blob([documentSvg(doc)], { type: "image/svg+xml" }));
 
-export async function savePicture(doc: Doc, type: "png" | "jpg", scale = 2) {
+export async function pictureBlob(doc: Doc, type: "png" | "jpg", scale = 2): Promise<Blob> {
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(documentSvg(doc))}`;
   await img.decode();
@@ -65,8 +65,9 @@ export async function savePicture(doc: Doc, type: "png" | "jpg", scale = 2) {
   pen.drawImage(img, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type === "png" ? "image/png" : "image/jpeg", 0.92));
   if (!blob) throw new Error("This board is too large to save as a picture.");
-  await download(`${slug(doc)}@${scale}x.${type}`, blob);
+  return blob;
 }
+export const savePicture = async (doc: Doc, type: "png" | "jpg", scale = 2) => download(`${slug(doc)}@${scale}x.${type}`, await pictureBlob(doc, type, scale));
 
 /** The exporter and its fonts are 2 MB, so they load the first time a PDF is made. */
 let renderer: Promise<Renderer> | null = null;

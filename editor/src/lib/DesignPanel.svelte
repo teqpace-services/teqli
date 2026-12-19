@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MeshEditor from "./MeshEditor.svelte";
   import { pageMm } from "../../../bindings/render/print.js";
   import ColorField from "./ColorField.svelte";
   import EffectsSection from "./EffectsSection.svelte";
@@ -18,6 +19,7 @@
     ["left", "Align left"], ["center", "Align centre"], ["right", "Align right"],
     ["top", "Align top"], ["middle", "Align middle"], ["bottom", "Align bottom"],
   ];
+  let reach = $state(0.2), steps = $state(6);
   const BOARDS: [string, number, number, string, number?][] = [
     ["Animation", 800, 560, "animated"], ["Phone", 390, 844, "app"], ["Desktop", 1440, 900, "app"],
     ["Button", 320, 160, "component"], ["Square post", 1080, 1080, "animated"],
@@ -223,6 +225,8 @@
         <label class="row check"><input type="checkbox" checked={icon.corners === "sharp"} onchange={(e) => editor.changeIcon(n.id, { corners: e.currentTarget.checked ? "sharp" : "round" })} /> Sharp</label>
         <button class="btn" onclick={() => (editor.panel = "insert")}>Swap…</button></div>
     </section>
+  {:else if n.look.mesh}
+    <section class="section"><h2>Soft colours</h2><MeshEditor node={n} /></section>
   {:else if n.type === "image"}
     {@const focus = n.look.focus ?? [0.5, 0.5]}
     <section class="section">
@@ -239,6 +243,8 @@
       {/if}
       <div class="row"><label class="row check"><input type="checkbox" checked={n.look.flipX ?? false} onchange={(e) => set({ flipX: e.currentTarget.checked || undefined })} /> Flip sideways</label>
         <label class="row check"><input type="checkbox" checked={n.look.flipY ?? false} onchange={(e) => set({ flipY: e.currentTarget.checked || undefined })} /> Upside down</label></div>
+      <div class="cut"><button class="btn" title="For a subject on one even colour" onclick={() => editor.cutOut(n.id, reach)}>Cut out plain background</button>
+        <label class="row"><span class="name">How much</span><input type="range" min="0" max="0.8" step="0.05" aria-label="How much background to cut out" bind:value={reach} /></label></div>
     </section>
   {/if}
 
@@ -288,6 +294,7 @@
     <div class="row wrap gap">
       <button class="btn" title="Show the layers only inside the one in front" onclick={() => editor.mask()}>Mask with front</button>
       {#if editor.selected.length === 2 && editor.selected.filter((s) => s.type === "text").length === 1}<button class="btn" onclick={() => editor.textOnPath()}>Text along shape</button>{/if}
+      {#if editor.selected.length === 2}<button class="btn" title="Add the shapes in between" onclick={() => editor.blend(steps)}>Blend, {steps} steps</button><input type="range" min="1" max="30" aria-label="Steps in the blend" bind:value={steps} />{/if}
     </div>
   </section>
 {/if}
@@ -311,7 +318,7 @@
         <div class="row"><button class="btn" onclick={() => gradient({ stops: [...g.stops, { at: 1, color: g.stops.at(-1)!.color }] })}>Add colour</button><button class="btn" onclick={() => set({ gradient: undefined, fill: look.fill ?? g.stops[0].color.slice(0, 7) })}>Plain colour</button></div>
       {:else}
         {#if !(n?.type === "image" && !look.icon)}<ColorField label={look.icon ? "Main" : "Fill"} prop="fill" optional={!look.icon} value={look.fill} set={(fill) => set({ fill })} />{/if}
-        {#if drawn}<div class="row"><button class="btn" onclick={() => set({ gradient: { type: "linear", angle: 90, stops: [{ at: 0, color: look.fill ?? "#BC2229" }, { at: 1, color: "#011B33" }] } })}>Use a gradient</button></div>{/if}
+        {#if drawn}<div class="row"><button class="btn" onclick={() => set({ gradient: { type: "linear", angle: 90, stops: [{ at: 0, color: look.fill ?? "#BC2229" }, { at: 1, color: "#011B33" }] } })}>Use a gradient</button>{#if n && !editor.simple && !n.mask && !n.rig}<button class="btn" onclick={() => editor.softColours(n.id)}>Soft colours</button>{/if}</div>{/if}
       {/if}
       {#if look.icon}<ColorField label="Accent" prop="stroke" value={look.stroke} set={(stroke) => set({ stroke })} />
       {:else}<ColorField label="Outline" prop="stroke" optional value={look.stroke} set={(stroke) => set({ stroke, strokeWidth: stroke ? look.strokeWidth || 2 : undefined })} />
@@ -393,6 +400,7 @@
 {/if}
 
 <style>
+  .cut { margin-top: 10px; }
   .aligns { justify-content: space-between; gap: 4px; }
   .gap { margin-top: 8px; }
   .poor { color: var(--red); }

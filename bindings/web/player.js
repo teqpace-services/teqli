@@ -53,7 +53,7 @@ const shifted = (d, ox, oy) =>
   });
 
 /** Where the whole picture goes, before its shape cuts it. `focus` says which part a crop keeps. */
-function imageBox(k, asset) {
+export function imageBox(k, asset) {
   const w = num(k.width), h = num(k.height), fit = oneOf(k.fit, ["cover", "contain", "fill"]);
   const aw = num(asset?.width), ah = num(asset?.height);
   if (!(aw > 0 && ah > 0) || fit === "fill") {

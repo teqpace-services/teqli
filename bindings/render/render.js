@@ -43,6 +43,12 @@ export async function createRenderer(wasm, fonts = []) {
       if (!code) throw new Error(new TextDecoder().decode(result()));
       return { file: result(), dots: code > 1 ? code : null };
     },
+    /** The same picture with its text as paths, as SVG. */
+    outline(svg) {
+      const ok = withBytes(new TextEncoder().encode(svg), (p, n) => x.teqli_render_outline(handle, p, n)), out = new TextDecoder().decode(result());
+      if (!ok) throw new Error(out);
+      return out;
+    },
     /** For colours as #RRGGBB: the inks, 0 to 100, and the colour those make on paper. */
     inks(colours) {
       const rgb = Uint8Array.from(colours.flatMap((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))));

@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, extname, join } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 // Published packages carry their own copy of the runtimes; in the repository they're next door.
@@ -19,7 +19,7 @@ const HELP = `teqli: check, build and render .teq files
       Make a smaller file for apps: editor-only data and unused pictures are left out.
       --page makes a folder with a web page that plays it.
 
-  teqli render <file> -o <out.png | .jpg | .pdf | .svg | .mp4 | .webm | .gif>
+  teqli render <file> -o <out.png | .jpg | .pdf | .svg | .mp4 | .webm | .gif | .lottie | .json>
       --scale 2           pixels per board unit, for PNG and JPG (default 2)
       --quality 90        for JPG
       --at 0.8            how it looks after this many seconds (default: as designed)
@@ -28,7 +28,13 @@ const HELP = `teqli: check, build and render .teq files
       --print             with .pdf: a file for a print shop, in CMYK inks, at the design's real size
                           --width 148 sets that in mm, --bleed 3 the bleed, --no-marks leaves out crop marks,
                           --flat makes PDF/X-1a, --profile shop.icc uses the shop's own colours
-      --seconds 4         how long a film is, and --fps 30 how smooth. Films need ffmpeg installed
+      --seconds 4         how long a film is, and --fps 30 how smooth. Films need ffmpeg installed.
+                          .lottie and .json (Lottie) are films too, and need nothing
+
+  teqli merge <file> <table.csv> -o folder [--kind png]
+      One picture for each row of the table. Text like {{Name}} is filled in from the column called Name,
+      and a picture layer named {{Photo}} shows the file that column names.
+      --kind png, jpg, pdf, svg or teq; --scale, --quality and --print work as they do for render
 `;
 
 class Wrong extends Error {}
@@ -51,7 +57,7 @@ export function strip(source) {
     for (const k of EDITOR_ONLY) delete n[k];
     const k = n.look;
     delete k.wrap;
-    if (n.type === "image") delete k.icon; // how the editor made the picture
+    if (n.type === "image") { delete k.icon; delete k.mesh; } // how the editor made the picture
     if (n.type !== "path") delete k.path;
     if (!k.text) for (const x of ["text", "lines", "fontSize", "fontWeight", "font", "align", "lineHeight", "textStroke", "textStrokeWidth", "letterSpacing", "curve", "textPath"]) delete k[x];
     if (k.image) used.add(k.image);
@@ -127,8 +133,8 @@ const number = (v, what) => {
 async function render([file], o) {
   if (!file || !o.output) throw new Wrong("Say which file and where to. Try: teqli render button.teq.json -o button.png");
   const kind = extname(o.output).slice(1).toLowerCase().replace("jpeg", "jpg");
-  const isFilm = ["mp4", "webm", "gif"].includes(kind);
-  if (!isFilm && !["png", "jpg", "pdf", "svg"].includes(kind)) throw new Wrong(`Can't make a "${kind}" file. Use .png, .jpg, .pdf, .svg, .mp4, .webm or .gif`);
+  const isFilm = ["mp4", "webm", "gif"].includes(kind), isLottie = kind === "lottie" || kind === "json";
+  if (!isFilm && !isLottie && !["png", "jpg", "pdf", "svg"].includes(kind)) throw new Wrong(`Can't make a "${kind}" file. Use .png, .jpg, .pdf, .svg, .mp4, .webm, .gif, .lottie or .json`);
   const { documentSvg } = await import(new URL("web/player.js", base));
   const scene = open(await engine(), file), moving = o.at !== undefined || o.input || o.timeline;
   for (const pair of o.input ?? []) {
@@ -140,6 +146,14 @@ async function render([file], o) {
     if (!scene.seek(o.timeline, at)) throw new Wrong(`${file} has no timeline called "${o.timeline}"`);
   } else if (moving) scene.advance(Math.round(at * 120));
   if (isFilm) return film(scene, kind, o, at, documentSvg);
+  if (isLottie) {
+    const { toLottie, dotLottie } = await import(new URL("render/lottie.js", base));
+    const { animation, lost } = toLottie(scene.doc, scene, await rendererFor(scene.doc), { seconds: number(o.seconds ?? "4", "--seconds"), fps: number(o.fps ?? "30", "--fps"), timeline: o.timeline });
+    writeFileSync(o.output, kind === "json" ? JSON.stringify(animation) : dotLottie(animation));
+    console.log(o.output);
+    if (lost.length) console.error(`  left out: ${lost.join("; ")}`);
+    return 0;
+  }
   if (o.print) return forPrint(scene, kind, o, moving);
   const svg = documentSvg(scene.doc, moving ? scene : undefined);
   if (kind === "svg") writeFileSync(o.output, svg);
@@ -149,6 +163,48 @@ async function render([file], o) {
   }
   console.log(o.output);
   return 0;
+}
+
+async function merge([file, table], o) {
+  if (!file || !table || !o.output) throw new Wrong("Say the design, the table and the folder. Try: teqli merge badge.teq.json people.csv -o badges");
+  const { parseTable, fieldsOf, fillIn, nameRows, fontMeasure } = await import(new URL("render/merge.js", base));
+  const kind = (o.kind ?? (o.print ? "pdf" : "png")).toLowerCase().replace("jpeg", "jpg");
+  if (!["png", "jpg", "pdf", "svg", "teq"].includes(kind)) throw new Wrong(`Can't make "${kind}" files. Use png, jpg, pdf, svg or teq`);
+  const { doc } = open(await engine(), file), fields = fieldsOf(doc);
+  if (!fields.length) throw new Wrong(`${file} has nothing to fill in. Put a column's name in a text, like {{Name}}`);
+  let data;
+  try { data = parseTable(read(table)); } catch (e) { throw e instanceof Wrong ? e : new Wrong(`${table}: ${e.message}`); }
+  const has = new Set(data.columns.map((c) => c.toLowerCase())), missing = fields.filter((f) => !has.has(f.toLowerCase()));
+  if (missing.length) throw new Wrong(`${table} has no column called ${missing.map((m) => `"${m}"`).join(" or ")}. It has: ${data.columns.join(", ")}`);
+  const { documentFonts, FALLBACK_FONTS } = await import(new URL("render/render.js", base)), own = documentFonts(doc);
+  const measure = fontMeasure([...FALLBACK_FONTS.map((f) => ({ family: "Inter", weight: +f.match(/\d+/)[0], bytes: bytes(`render/${f}`) })), ...(doc.fonts ?? []).map((f, i) => ({ family: f.family, weight: f.weight ?? 400, bytes: own[i] }))]);
+  const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" }, lost = new Set(), folder = resolve(dirname(table));
+  const picture = (name) => {
+    const path = resolve(folder, name), type = TYPES[extname(name).toLowerCase()];
+    if (!type || !existsSync(path)) { if (name) lost.add(name); return null; }
+    const data = readFileSync(path), [width, height] = sizeOf(data);
+    return { type, data: data.toString("base64"), name, ...(width && { width, height }) };
+  };
+  const { documentSvg } = await import(new URL("web/player.js", base)), { printSheet } = await import(new URL("render/print.js", base));
+  const r = ["png", "jpg", "pdf"].includes(kind) ? await rendererFor(doc) : null, names = nameRows(data);
+  mkdirSync(o.output, { recursive: true });
+  data.rows.forEach((row, i) => {
+    const one = fillIn(doc, row, { measure, picture }), to = join(o.output, `${names[i]}.${kind === "teq" ? "teq.json" : kind}`);
+    if (o.print && kind === "pdf") writeFileSync(to, r.print(printSheet(one, { marks: !o["no-marks"], flat: o.flat })).file);
+    else if (r) writeFileSync(to, r.render(documentSvg(one), kind, { scale: number(o.scale ?? "2", "--scale"), quality: number(o.quality ?? "90", "--quality") }));
+    else writeFileSync(to, kind === "teq" ? JSON.stringify(one, null, 2) : documentSvg(one));
+  });
+  console.log(`${o.output}: ${data.rows.length} files`);
+  for (const name of lost) console.error(`  not found: ${name}`);
+  return 0;
+}
+
+/** Width and height from the start of a PNG, GIF or JPG. Players show others fine without it. */
+function sizeOf(b) {
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  if (b.length > 10 && b.toString("latin1", 0, 3) === "GIF") return [b.readUInt16LE(6), b.readUInt16LE(8)];
+  if (b[0] === 0xff && b[1] === 0xd8) for (let i = 2; i + 9 < b.length; i += 2 + b.readUInt16BE(i + 2)) if (b[i] === 0xff && b[i + 1] >= 0xc0 && b[i + 1] <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(b[i + 1])) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+  return [];
 }
 
 async function forPrint(scene, kind, o, moving) {
@@ -207,15 +263,15 @@ async function main(argv) {
     parsed = parseArgs({
       args: argv, allowPositionals: true,
       options: {
-        output: { type: "string", short: "o" }, page: { type: "string" }, scale: { type: "string" }, quality: { type: "string" },
+        output: { type: "string", short: "o" }, page: { type: "string" }, kind: { type: "string" }, scale: { type: "string" }, quality: { type: "string" },
         at: { type: "string" }, timeline: { type: "string" }, print: { type: "boolean" }, width: { type: "string" }, bleed: { type: "string" }, "no-marks": { type: "boolean" }, flat: { type: "boolean" }, profile: { type: "string" }, seconds: { type: "string" }, fps: { type: "string" }, input: { type: "string", multiple: true }, help: { type: "boolean", short: "h" },
       },
     });
   } catch (e) { throw new Wrong(e.message); }
   const { values, positionals: [command, ...files] } = parsed;
   if (values.help || !command || command === "help") { console.log(HELP); return 0; }
-  const job = { validate, build, render }[command];
-  if (!job) throw new Wrong(`There is no "${command}" command. Use validate, build or render.`);
+  const job = { validate, build, render, merge }[command];
+  if (!job) throw new Wrong(`There is no "${command}" command. Use validate, build, render or merge.`);
   return job(files, values);
 }
 

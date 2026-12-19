@@ -1,4 +1,5 @@
 // Pictures and fonts that go inside a document.
+import { cutOut } from "./cutout";
 import type { Asset, Font } from "./model";
 
 const bytesToBase64 = (b: Uint8Array) => {
@@ -65,4 +66,20 @@ export async function readFont(file: File): Promise<Font> {
   }
   family = (family || file.name.replace(/\.\w+$/, "")).replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 80) || "My font";
   return { family, weight, type: magic === 0x4f54544f ? "font/otf" : "font/ttf", data: bytesToBase64(bytes) };
+}
+
+/** A picture with its plain background made see-through. */
+export async function withoutBackground(a: Asset, reach: number): Promise<{ asset: Asset; part: number }> {
+  const img = new Image();
+  img.src = `data:${a.type};base64,${a.data}`;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const pen = c.getContext("2d", { willReadFrequently: true })!;
+  pen.drawImage(img, 0, 0);
+  const pixels = pen.getImageData(0, 0, c.width, c.height), part = cutOut(pixels.data, c.width, c.height, reach);
+  pen.putImageData(pixels, 0, 0);
+  let url = c.toDataURL("image/webp", 0.92);
+  if (!url.startsWith("data:image/webp")) url = c.toDataURL("image/png");
+  return { asset: { type: url.slice(5, url.indexOf(";")), data: url.split(",")[1], name: a.name, width: c.width, height: c.height }, part };
 }
