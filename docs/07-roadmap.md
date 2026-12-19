@@ -47,13 +47,13 @@ Estimates assume 1–2 engineers. Each phase has a gate; don't start the next ph
 
 **Goal:** non-designers can make everyday graphics; more platforms.
 
-- [ ] Graphic board type, template gallery (100+ templates), brand kit, one-click resize
-- [ ] Simple mode with "make it alive" presets
-- [ ] Text effects, text on path, masks, blend modes, stroke options, design tokens with light/dark
-- [ ] Teqon behavior presets (20)
-- [ ] Runtimes: Jetpack Compose, SwiftUI
-- [ ] Video export (MP4, WebM, GIF); code snippets for simple transitions
-- [ ] Share link to web preview
+- [x] Graphic board type, template gallery (100+ templates), brand kit, one-click resize
+- [x] Simple mode with "make it alive" presets
+- [x] Text effects, text on path, masks, blend modes, stroke options, design tokens with light/dark
+- [x] Teqon behavior presets (20)
+- [x] Runtimes: Jetpack Compose, SwiftUI
+- [x] Video export (MP4, WebM, GIF); code snippets for simple transitions
+- [x] Share link to web preview
 
 **Gate:** 3 apps in production use Teqli runtimes; 100 public templates.
 
@@ -61,11 +61,13 @@ Estimates assume 1–2 engineers. Each phase has a gate; don't start the next ph
 
 **Goal:** print and images.
 
-- [ ] Print board type: paper sizes, CMYK, spot colours, ICC, bleed, crop marks, PDF/X-1a and PDF/X-4
-- [ ] Image tools: non-destructive adjustments, filters, background removal
-- [ ] Mesh gradients, shape blends
-- [ ] Data merge (template + CSV)
-- [ ] Import Figma files and Lottie JSON; export dotLottie
+- [x] Print board type: paper sizes, CMYK, spot colours, ICC, bleed, crop marks, PDF/X-1a and PDF/X-4
+- [x] Image tools: non-destructive adjustments, filters, cutting out a plain background
+- [ ] Cutting a subject out of a busy photo
+- [x] Mesh gradients, shape blends
+- [x] Data merge (template + CSV)
+- [x] Import Lottie JSON; export dotLottie
+- [ ] Import Figma frames (the plugin is written, not yet tried in Figma)
 
 **Gate:** real print jobs (flyer, roll-up banner, business cards) come out correctly at a commercial print shop in Lagos.
 
@@ -73,13 +75,13 @@ Estimates assume 1–2 engineers. Each phase has a gate; don't start the next ph
 
 **Goal:** teams and depth.
 
-- [ ] Moods
-- [ ] Plugins API
+- [x] Moods
+- [x] Plugins API
 - [ ] Comments and real-time multiplayer (CRDT)
-- [ ] Shared libraries across files
+- [x] Shared libraries across files
 - [ ] Optional hosted sync (open source, self-hostable)
-- [ ] React Native wrapper
-- [ ] File-format compatibility promise for 1.x
+- [x] React Native wrapper
+- [x] File-format compatibility promise for 1.x
 
 **Gate:** 1.0 release.
 

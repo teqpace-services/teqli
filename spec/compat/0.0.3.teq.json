@@ -1,0 +1,642 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.3",
+  "name": "Like button",
+  "board": {
+    "id": "board",
+    "type": "component",
+    "width": 400,
+    "height": 300,
+    "background": "#FFFFFF"
+  },
+  "timelines": [
+    {
+      "id": "burst",
+      "duration": 0.7
+    },
+    {
+      "id": "calm",
+      "duration": 0.1
+    }
+  ],
+  "nodes": [
+    {
+      "id": "spark_1",
+      "type": "ellipse",
+      "name": "Spark 1",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 12,
+        "height": 12,
+        "fill": "#BC2229"
+      },
+      "tracks": [
+        {
+          "timeline": "burst",
+          "property": "x",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": 72
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": 30
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "scale",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.3,
+              "v": 1,
+              "ease": "in"
+            },
+            {
+              "t": 0.7,
+              "v": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spark_2",
+      "type": "ellipse",
+      "name": "Spark 2",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 12,
+        "height": 12,
+        "fill": "#E8A33D"
+      },
+      "tracks": [
+        {
+          "timeline": "burst",
+          "property": "x",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": 30
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": 72
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "scale",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.3,
+              "v": 1,
+              "ease": "in"
+            },
+            {
+              "t": 0.7,
+              "v": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spark_3",
+      "type": "ellipse",
+      "name": "Spark 3",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 12,
+        "height": 12,
+        "fill": "#2E7D5B"
+      },
+      "tracks": [
+        {
+          "timeline": "burst",
+          "property": "x",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": -30
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": 72
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "scale",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.3,
+              "v": 1,
+              "ease": "in"
+            },
+            {
+              "t": 0.7,
+              "v": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spark_4",
+      "type": "ellipse",
+      "name": "Spark 4",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 12,
+        "height": 12,
+        "fill": "#2F6FBF"
+      },
+      "tracks": [
+        {
+          "timeline": "burst",
+          "property": "x",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": -72
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": 30
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "scale",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.3,
+              "v": 1,
+              "ease": "in"
+            },
+            {
+              "t": 0.7,
+              "v": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spark_5",
+      "type": "ellipse",
+      "name": "Spark 5",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 12,
+        "height": 12,
+        "fill": "#BC2229"
+      },
+      "tracks": [
+        {
+          "timeline": "burst",
+          "property": "x",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": -72
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": -30
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "scale",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.3,
+              "v": 1,
+              "ease": "in"
+            },
+            {
+              "t": 0.7,
+              "v": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spark_6",
+      "type": "ellipse",
+      "name": "Spark 6",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 12,
+        "height": 12,
+        "fill": "#E8A33D"
+      },
+      "tracks": [
+        {
+          "timeline": "burst",
+          "property": "x",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": -30
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": -72
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "scale",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.3,
+              "v": 1,
+              "ease": "in"
+            },
+            {
+              "t": 0.7,
+              "v": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spark_7",
+      "type": "ellipse",
+      "name": "Spark 7",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 12,
+        "height": 12,
+        "fill": "#2E7D5B"
+      },
+      "tracks": [
+        {
+          "timeline": "burst",
+          "property": "x",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": 30
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": -72
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "scale",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.3,
+              "v": 1,
+              "ease": "in"
+            },
+            {
+              "t": 0.7,
+              "v": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spark_8",
+      "type": "ellipse",
+      "name": "Spark 8",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 12,
+        "height": 12,
+        "fill": "#2F6FBF"
+      },
+      "tracks": [
+        {
+          "timeline": "burst",
+          "property": "x",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": 72
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.6,
+              "v": -30
+            }
+          ]
+        },
+        {
+          "timeline": "burst",
+          "property": "scale",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.3,
+              "v": 1,
+              "ease": "in"
+            },
+            {
+              "t": 0.7,
+              "v": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "heart",
+      "type": "teqon",
+      "name": "Heart",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 96,
+        "height": 96,
+        "fill": "#B8C1CA",
+        "stroke": "#B8C1CA",
+        "icon": {
+          "name": "heart",
+          "style": "solid",
+          "box": [
+            -1,
+            -1,
+            26,
+            26
+          ],
+          "layers": [
+            {
+              "path": "M12 20.5C7 17.7 3 14 3 9.4C3 6.4 5.2 4 8 4C9.8 4 11.1 4.9 12 6.4C12.9 4.9 14.2 4 16 4C18.8 4 21 6.4 21 9.4C21 14 17 17.7 12 20.5Z",
+              "fill": "primary",
+              "strokeWidth": 1.75,
+              "stroke": "primary"
+            },
+            {
+              "path": "M15.7 7.6C16.8 7.7 17.5 8.4 17.7 9.5",
+              "stroke": "#FFFFFF",
+              "strokeWidth": 1.75
+            }
+          ]
+        }
+      },
+      "states": {
+        "on": {
+          "fill": "#BC2229",
+          "stroke": "#BC2229",
+          "scale": 1.1,
+          "duration": 0.35,
+          "ease": "back"
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "breathe"
+          },
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "press": true
+            },
+            "if": [
+              {
+                "state": "idle"
+              }
+            ],
+            "then": [
+              {
+                "state": "on"
+              },
+              {
+                "stop": "calm"
+              },
+              {
+                "play": "burst"
+              },
+              {
+                "pop": 1
+              },
+              {
+                "emit": "liked"
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "if": [
+              {
+                "state": "on"
+              }
+            ],
+            "then": [
+              {
+                "state": "idle"
+              },
+              {
+                "stop": "burst"
+              },
+              {
+                "play": "calm"
+              },
+              {
+                "pop": 1
+              },
+              {
+                "emit": "unliked"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

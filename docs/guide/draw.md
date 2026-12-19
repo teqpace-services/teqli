@@ -61,3 +61,18 @@ In a frame without auto-layout, each layer can keep to a side, the centre, or st
 **Make component** turns a layer into a main component, and copies follow every change to it. **Add variant** makes a
 second version, such as a quiet button. Double-click a copy to give it its own words or colours; those stay when the main
 component changes.
+
+### In other designs too
+
+In **Insert**, **Use these in other designs** keeps a design's components as a library on this computer. They then appear in the
+Insert tab of every design. Change them in the design they're made in, choose **Update the library from this design**, and the
+other designs offer to bring theirs up to date. Changes made to single copies are kept.
+
+To share a library with a team, send the .teq file it's made in. They choose **Add from a .teq file…**.
+
+## Soft colours, blends and cut-outs
+
+- **Soft colours** fills a shape with colours that melt into each other. Drag the dots to move them.
+- **Blend** appears with two shapes selected. It adds the steps in between: shape, size and colour.
+- **Cut out plain background** takes away the one even colour behind a subject, such as a product on white. It can't cut a person
+  out of a busy photo.

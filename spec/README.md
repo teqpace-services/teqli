@@ -14,7 +14,7 @@ inputs, and embedded images and fonts. The zip container and several boards in a
 ```json
 {
   "format": "teq",
-  "formatVersion": "0.0.3",
+  "formatVersion": "0.0.5",
   "board": { "id": "b_modal", "type": "app", "width": 800, "height": 560 },
   "inputs": [ { "id": "confirmed", "type": "boolean", "default": false } ],
   "nodes": [
@@ -97,6 +97,14 @@ written next to it override single values. Presets: `shy`, `curious`, `playful`,
 `proud`, `nervous`. The mapping from sliders to physics is in
 [`core/src/personality.rs`](../core/src/personality.rs).
 
+## Moods
+
+`moods` in the behavior block gives `excited`, `bored` and `tired` a strength from 0 (never) to 1. Each has a level from 0 to 1.
+Attention and presses raise excitement, time alone raises boredom once excitement has faded, and excitement above about a third
+raises tiredness, which wears off at rest. While they last they shift the personality; the numbers are in
+[`core/src/mood.rs`](../core/src/mood.rs). For rules, a mood starts at 0.6 and ends at 0.35. The file keeps no levels: every play
+starts calm. With `reduceMotion` moods still rise and fall, but nothing moves by itself.
+
 ## Rules
 
 `when` + optional `if` (all must hold) → `then` actions.
@@ -105,6 +113,7 @@ written next to it override single values. Presets: `shy`, `curious`, `playful`,
   actions apply for as long as it holds. When it stops holding, behaviors and state go back to how they were.
   `emit` and `impulse` fire once, when it starts holding.
 - `when` on **hover** (`{"hover": true}`): applies while the pointer is over the node.
+- `when` on a **mood** (`{"mood": "bored"}`): applies while the node is in it.
 - `when` on **press** (`{"press": true}`): actions run once per press on the node. Which rules run is decided before any of them
   acts, so two rules can make a toggle.
 - Actions: `enable`, `disable` (a behavior id), `state`, `emit` (an event name sent to the app as
@@ -124,4 +133,24 @@ same inputs + same steps = the same numbers, bit for bit.
 
 ## Versioning
 
-`formatVersion` is semver. A runtime reads any file whose major.minor is not newer than its own.
+`formatVersion` has three numbers. A runtime opens:
+
+- every older file;
+- a newer file with the same first two numbers (before 1.0), or the same first number (from 1.0 on). It plays the parts it
+  knows and leaves out any behavior, reaction or track it doesn't. A reaction with a condition it doesn't know never runs.
+
+It refuses anything else and says which version it reads. Unknown fields are always ignored. An unknown behavior or reaction
+in a file that isn't newer than the runtime is a mistake, and is reported.
+
+### The promise for 1.x
+
+Before 1.0 the format may change in any release. From 1.0 until 2.0:
+
+1. A file saved by any 1.x version opens in every later 1.x version.
+2. It looks the same and behaves the same. Spring and timing numbers are part of the format: a change to how something
+   moves gets a new field, and files without that field move as before. Fixes for crashes and plainly wrong drawing are the
+   exception, and are listed in the release notes.
+3. Fields are never removed and never change their meaning.
+4. A newer 1.x file opens in an older 1.x player, without what that player doesn't know.
+
+`compat/` holds files saved by earlier versions, kept exactly as they were. The core's tests open each of them.

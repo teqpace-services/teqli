@@ -14,6 +14,7 @@ They are [CC0](https://creativecommons.org/publicdomain/zero/1.0/): use them for
 | `button-set` | A component with three variants, and copies of it |
 | `button-and-mascot` | Made in the editor in a ten-minute test |
 | `mascot` | A curious character with a face |
+| `moody` | Moods: keep it company and it glows, leave it for half a minute and it gets bored, overdo it and it tires |
 | `cat` | Ears and a tail that swing as it moves |
 | `curious-blob` | The smallest file that feels alive |
 | `loading-dots` | A timeline that repeats by itself |

@@ -1,0 +1,192 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.5",
+  "name": "Moody mascot",
+  "board": {
+    "id": "b_moody",
+    "type": "animated",
+    "width": 800,
+    "height": 560,
+    "background": "#EEF1F8"
+  },
+  "inputs": [],
+  "nodes": [
+    {
+      "id": "n_body",
+      "type": "ellipse",
+      "name": "Body",
+      "look": {
+        "x": 400,
+        "y": 290,
+        "width": 190,
+        "height": 176,
+        "fill": "#5B6FB8"
+      },
+      "behavior": {
+        "personality": {
+          "preset": "curious"
+        },
+        "behaviors": [
+          {
+            "type": "idle"
+          },
+          {
+            "type": "breathe"
+          },
+          {
+            "type": "attention"
+          },
+          {
+            "type": "follow",
+            "gap": 120
+          },
+          {
+            "type": "squash"
+          }
+        ],
+        "bounds": "board",
+        "rules": [
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 1
+              },
+              {
+                "emit": "boop"
+              }
+            ]
+          },
+          {
+            "when": {
+              "mood": "bored"
+            },
+            "then": [
+              {
+                "state": "bored"
+              },
+              {
+                "emit": "bored"
+              }
+            ]
+          },
+          {
+            "when": {
+              "mood": "excited"
+            },
+            "then": [
+              {
+                "state": "excited"
+              },
+              {
+                "emit": "excited"
+              }
+            ]
+          },
+          {
+            "when": {
+              "mood": "tired"
+            },
+            "then": [
+              {
+                "state": "tired"
+              },
+              {
+                "emit": "tired"
+              }
+            ]
+          }
+        ],
+        "moods": {
+          "excited": 1,
+          "bored": 1,
+          "tired": 1
+        }
+      },
+      "states": {
+        "bored": {
+          "fill": "#8C93A8",
+          "duration": 2
+        },
+        "excited": {
+          "fill": "#E0563F",
+          "duration": 0.6
+        },
+        "tired": {
+          "fill": "#3D4670",
+          "scaleY": 0.86,
+          "scaleX": 1.06,
+          "duration": 1.5
+        }
+      }
+    },
+    {
+      "id": "n_eye_l",
+      "type": "ellipse",
+      "name": "Left eye",
+      "rig": {
+        "parent": "n_body",
+        "look": 5,
+        "blink": true
+      },
+      "look": {
+        "x": 368,
+        "y": 272,
+        "width": 42,
+        "height": 46,
+        "fill": "#FFFFFF"
+      }
+    },
+    {
+      "id": "n_eye_r",
+      "type": "ellipse",
+      "name": "Right eye",
+      "rig": {
+        "parent": "n_body",
+        "look": 5,
+        "blink": true
+      },
+      "look": {
+        "x": 432,
+        "y": 272,
+        "width": 42,
+        "height": 46,
+        "fill": "#FFFFFF"
+      }
+    },
+    {
+      "id": "n_pupil_l",
+      "type": "ellipse",
+      "name": "Left pupil",
+      "rig": {
+        "parent": "n_eye_l",
+        "look": 9
+      },
+      "look": {
+        "x": 368,
+        "y": 272,
+        "width": 20,
+        "height": 22,
+        "fill": "#16261F"
+      }
+    },
+    {
+      "id": "n_pupil_r",
+      "type": "ellipse",
+      "name": "Right pupil",
+      "rig": {
+        "parent": "n_eye_r",
+        "look": 9
+      },
+      "look": {
+        "x": 432,
+        "y": 272,
+        "width": 20,
+        "height": 22,
+        "fill": "#16261F"
+      }
+    }
+  ]
+}

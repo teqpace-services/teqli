@@ -47,11 +47,24 @@ Attach one swinging part to the next for a tail or an antenna. See the [cat](../
 
 A reaction says: *when this happens, if these hold, then do that.*
 
-- **When:** it's pressed, the pointer is over it, it's in a state, or an app input has a value.
+- **When:** it's pressed, the pointer is over it, it's in a state or a mood, or an app input has a value.
 - **Then:** go to a state, play or stop a timeline, pop, push, turn a behavior on or off, or tell the app.
 
-Reactions to an input, a state or the pointer last as long as the reason does. When it ends, the layer goes back to how it
+Reactions to an input, a state, a mood or the pointer last as long as the reason does. When it ends, the layer goes back to how it
 was. A press happens once.
+
+## Moods
+
+Moods rise and fall with what happens, and change how the layer moves while they last, so it seems to remember.
+
+| Mood | What brings it on | What it does |
+| --- | --- | --- |
+| Excited | Attention, and being pressed | Faster, bouncier, bolder |
+| Bored | Half a minute alone | Slower and calmer, but quick to notice someone |
+| Tired | A lot of excitement | Slow and heavy, until it has rested |
+
+Each slider sets how strongly that mood can take hold. A reaction can wait for one: *when it gets bored, go to the state
+"asleep"*. See the [moody mascot](../examples/#moody).
 
 ## App inputs
 

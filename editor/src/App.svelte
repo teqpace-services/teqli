@@ -179,7 +179,7 @@
         <button onclick={() => run(async () => { const [f] = await pickFiles(".lottie,.json"); if (f) await openLottie(new Uint8Array(await f.arrayBuffer())); })}>Open a Lottie file…</button>
         <button onclick={save}>Save .teq file</button>
         {#if desktop}<button onclick={() => run(() => saveTeq(editor.doc, true))}>Save as…</button>{/if}
-        {#if !editor.simple}<button onclick={() => { closeMenus(); editor.playing = false; dialog = "plugins"; }}>Plugins…</button>{/if}
+        {#if !editor.simple && !desktop}<button onclick={() => { closeMenus(); editor.playing = false; dialog = "plugins"; }}>Plugins…</button>{/if}
         <hr />
         <button onclick={() => load(blob)}>Example: mascot</button>
         <button onclick={() => load(shy)}>Example: shy Delete button</button>

@@ -191,6 +191,10 @@
           }
         }
       }
+    },
+    "library": {
+      "type": "string",
+      "description": "Only in the editor: the library this design is the source of."
     }
   },
   "$defs": {
@@ -407,6 +411,22 @@
             "type": "string"
           },
           "description": "Which token each look property follows, by property name. The value is also written in the look."
+        },
+        "from": {
+          "type": "object",
+          "description": "Only in the editor, on a main component: the library it came from, and which edition.",
+          "required": [
+            "library",
+            "made"
+          ],
+          "properties": {
+            "library": {
+              "type": "string"
+            },
+            "made": {
+              "type": "number"
+            }
+          }
         }
       }
     },

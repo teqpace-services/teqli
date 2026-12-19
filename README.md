@@ -9,11 +9,11 @@ Teqli is an open-source, all-in-one design tool by [Teqpace](https://teqpace.com
 - **Think of it as:** Figma's components and layout + Canva's templates + CorelDraw's vectors and print + a short list of Photoshop's image tools + Rive-style live motion, in one engine.
 - **File format:** `.teq`
 - **Icons:** Teqons, built in (982 duotone icons, recolourable and animatable)
-- **License:** fully open source (runtimes MIT OR Apache-2.0, editor MPL-2.0, spec CC-BY-4.0, examples CC0). Everything outside `editor/` and `desktop/` is MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)), except the Inter font used for exports (SIL Open Font License).
+- **License:** fully open source (runtimes MIT OR Apache-2.0, editor MPL-2.0, spec CC-BY-4.0, examples CC0). Everything outside `editor/`, `desktop/` and `plugins/` is MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)), except the Inter font used for exports (SIL Open Font License).
 - **Website (for now):** teqli.teqpace.com
 - **Formerly:** Moteq (renamed 17 Dec 2026 when the scope grew from a motion tool into a full design tool)
 
-**Status:** Phase 1, early. The [editor](https://teqli.teqpace.com/editor/) draws, lays out and animates designs, makes them react, and exports files that play in a web page or a Flutter app. Print, templates and teamwork are still to come: see the [roadmap](docs/07-roadmap.md). Start with the [guide](https://teqli.teqpace.com/docs/) or the [examples](https://teqli.teqpace.com/examples/).
+**Status:** early, before 0.1. The [editor](https://teqli.teqpace.com/editor/) draws, lays out and animates designs from scratch or from 113 templates, makes them react, and exports files that play live in web, Flutter, Android, iPhone and React Native apps, as well as video, GIF, Lottie, pictures and print-shop PDFs. Working together in real time is still to come: see the [roadmap](docs/07-roadmap.md). Start with the [guide](https://teqli.teqpace.com/docs/) or the [examples](https://teqli.teqpace.com/examples/).
 
 ## Try it
 
@@ -44,16 +44,20 @@ The editor: `cd editor && pnpm install && pnpm dev` ([more](editor/README.md)).
 | Path | What |
 |---|---|
 | [core/](core/) | `teqli-core` (Rust): `.teq` v0 document model, springs, behaviors, personality |
-| [bindings/ffi/](bindings/ffi/) | One plain C ABI ([teqli.h](bindings/ffi/include/teqli.h)) used by WebAssembly and Flutter |
+| [bindings/ffi/](bindings/ffi/) | One plain C ABI ([teqli.h](bindings/ffi/include/teqli.h)) used by every player |
 | [bindings/flutter/](bindings/flutter/) | `teqli`: the Flutter package (Android) |
+| [bindings/android/](bindings/android/) | `com.teqpace:teqli`: Jetpack Compose |
+| [bindings/swift/](bindings/swift/) | `Teqli`: SwiftUI, UIKit and AppKit |
+| [bindings/react-native/](bindings/react-native/) | `@teqpace/teqli-react-native`: the web player in a WebView |
 | [bindings/web/](bindings/web/) | `@teqpace/teqli`: web runtime and the `<teqli-player>` element |
 | [editor/](editor/) | The editor, Svelte + TypeScript (MPL-2.0) |
 | [desktop/](desktop/) | The editor as a Mac, Windows and Linux app, Tauri (MPL-2.0) |
-| [render/](render/), [bindings/render/](bindings/render/) | PNG, JPG and PDF export, Rust to WebAssembly |
-| [cli/](cli/) | `teqli validate`, `build` and `render` for scripts and build servers |
+| [render/](render/), [bindings/render/](bindings/render/) | PNG, JPG, PDF, print, Lottie and list export, Rust to WebAssembly |
+| [plugins/](plugins/) | The editor plugins that come with Teqli, and the Figma exporter |
+| [cli/](cli/) | `teqli validate`, `build`, `render` and `merge` for scripts and build servers |
 | [site/](site/), [docs/guide/](docs/guide/) | The website and its guide, put together by `scripts/build-site.sh` |
 | [spec/](spec/) | `.teq` v0 JSON Schema and notes (CC-BY-4.0) |
-| [examples/](examples/) | Thirteen `.teq.json` files to open and take apart (CC0) |
+| [examples/](examples/) | Fifteen `.teq.json` files to open and take apart (CC0) |
 | [demos/web/](demos/web/) | Browser demos, no build tools: the `.wasm` is loaded directly |
 | [demos/flutter/](demos/flutter/) | Flutter test app through `dart:ffi`, with an fps / µs-per-frame readout |
 

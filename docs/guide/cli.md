@@ -28,7 +28,7 @@ Makes a smaller file for apps. Editor-only data and unused pictures are left out
 node cli/teqli.js render button.teq.json -o button.png --scale 3
 ```
 
-Makes a `.png`, `.jpg`, `.pdf` or `.svg`, by the name you give.
+Makes a `.png`, `.jpg`, `.pdf`, `.svg`, `.mp4`, `.webm`, `.gif`, `.lottie` or Lottie `.json`, by the name you give.
 
 | Option | What it does |
 | --- | --- |
@@ -37,5 +37,17 @@ Makes a `.png`, `.jpg`, `.pdf` or `.svg`, by the name you give.
 | `--at 0.8` | How it looks after this many seconds |
 | `--timeline intro` | Show that timeline at `--at` |
 | `--input confirmed=true` | Set an app input first. Repeat for more |
+| `--print` | A PDF for a print shop, with CMYK inks, bleed and crop marks |
+| `--width 90`, `--bleed 3` | The printed width and the bleed, in millimetres, if the design doesn't say |
+| `--no-marks`, `--flat` | Without crop marks; as PDF/X-1a |
 
 The same file and options always give the same picture, so renders can be compared in tests.
+
+## merge
+
+```bash
+node cli/teqli.js merge badge.teq.json guests.csv -o badges --kind pdf
+```
+
+Makes one file for each row of a table. Columns fill `{{Name}}` in the design's texts. `--kind` is `png`, `jpg`, `pdf`, `svg` or
+`teq`, and `--print` makes print-shop PDFs.

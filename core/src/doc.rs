@@ -377,18 +377,16 @@ impl std::error::Error for LoadError {}
 
 impl Document {
     pub fn from_json(text: &str) -> Result<Self, LoadError> {
-        let doc: Document = serde_json::from_str(text).map_err(LoadError::Json)?;
+        let doc = match serde_json::from_str::<Document>(text) {
+            Ok(doc) => doc,
+            // A newer file may use a trigger or behavior this runtime hasn't heard of. Play the rest.
+            Err(e) => Document::without_news(text).ok_or(LoadError::Json(e))?,
+        };
         if doc.format != "teq" {
             return Err(LoadError::NotTeq(doc.format));
         }
-        // Runtimes read any older minor version; a newer major or minor is refused.
-        let parse = |v: &str| -> Option<(u32, u32)> {
-            let mut it = v.split('.');
-            Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
-        };
-        match (parse(&doc.format_version), parse(FORMAT_VERSION)) {
-            (Some(file), Some(ours)) if file <= ours => {}
-            _ => return Err(LoadError::TooNew(doc.format_version)),
+        if !can_read(&doc.format_version, FORMAT_VERSION) {
+            return Err(LoadError::TooNew(doc.format_version));
         }
         let mut seen = std::collections::HashSet::new();
         for n in &doc.nodes {
@@ -423,5 +421,117 @@ impl Document {
             }
         }
         Ok(doc)
+    }
+
+    /// A file newer than this runtime, with only the parts of it that are understood.
+    /// `None` if it isn't newer: then what isn't understood is a mistake, and gets reported.
+    fn without_news(text: &str) -> Option<Document> {
+        let mut v: Value = serde_json::from_str(text).ok()?;
+        let version = v.get("formatVersion")?.as_str()?;
+        let newer = parts(version)? > parts(FORMAT_VERSION)?;
+        if !newer || !can_read(version, FORMAT_VERSION) {
+            return None;
+        }
+        fn known<T: serde::de::DeserializeOwned>(list: Option<&mut Value>) {
+            if let Some(Value::Array(a)) = list {
+                a.retain(|x| serde_json::from_value::<T>(x.clone()).is_ok());
+            }
+        }
+        for n in v.get_mut("nodes")?.as_array_mut()? {
+            known::<Track>(n.get_mut("tracks"));
+            if let Some(b) = n.get_mut("behavior") {
+                known::<Behavior>(b.get_mut("behaviors"));
+                if let Some(Value::Array(rules)) = b.get_mut("rules") {
+                    for r in rules.iter_mut() {
+                        known::<Action>(r.get_mut("then"));
+                    }
+                }
+                // A rule with a condition that isn't understood must not run at all.
+                known::<Rule>(b.get_mut("rules"));
+            }
+        }
+        known::<InputDef>(v.get_mut("inputs"));
+        serde_json::from_value(v).ok()
+    }
+}
+
+fn parts(v: &str) -> Option<[u32; 3]> {
+    let mut it = v.split('.').map(|p| p.parse().ok());
+    Some([it.next()??, it.next()??, it.next().flatten().unwrap_or(0)])
+}
+
+/// Anything older. From 1.0 on, also anything newer with the same first number; before
+/// that, the same first two.
+fn can_read(file: &str, ours: &str) -> bool {
+    match (parts(file), parts(ours)) {
+        (Some(f), Some(o)) => f <= o || (f[0] == o[0] && (f[0] > 0 || f[1] == o[1])),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn which_versions_can_be_read() {
+        for (file, ours, yes) in [
+            ("0.0.1", "0.0.5", true),
+            ("0.0.9", "0.0.5", true),
+            ("0.1.0", "0.0.5", false),
+            ("0.9.0", "1.0.0", true),
+            ("1.7.2", "1.0.0", true),
+            ("2.0.0", "1.9.0", false),
+            ("1", "1.0.0", false),
+            ("x.y.z", "1.0.0", false),
+        ] {
+            assert_eq!(can_read(file, ours), yes, "{file} with {ours}");
+        }
+    }
+
+    #[test]
+    fn news_in_a_newer_file_is_left_out() {
+        let json = |v: &str| {
+            format!(
+                r##"{{"format":"teq","formatVersion":"{v}","board":{{"id":"b","width":9,"height":9}},
+            "nodes":[{{"id":"a","type":"blob3","look":{{"x":1,"y":1,"width":1,"height":1}},"hologram":true,
+              "behavior":{{"behaviors":[{{"type":"idle"}},{{"type":"juggle"}}],"rules":[
+                {{"when":{{"smell":"rain"}},"then":[{{"pop":1}}]}},
+                {{"when":{{"press":true}},"then":[{{"sing":"la"}},{{"pop":1}}]}},
+                {{"when":{{"press":true}},"if":[{{"smell":"rain"}}],"then":[{{"pop":1}}]}}]}}}}]}}"##
+            )
+        };
+        let doc = Document::from_json(&json("0.0.99")).unwrap();
+        let b = doc.nodes[0].behavior.as_ref().unwrap();
+        assert_eq!((b.behaviors.len(), b.rules.len()), (1, 1));
+        assert_eq!(b.rules[0].then.len(), 1);
+        // In a file of our own age it's a mistake, and says so.
+        assert!(matches!(
+            Document::from_json(&json(FORMAT_VERSION)),
+            Err(LoadError::Json(_))
+        ));
+        assert!(matches!(
+            Document::from_json(&json("0.1.0")),
+            Err(LoadError::Json(_) | LoadError::TooNew(_))
+        ));
+    }
+
+    /// Files saved by earlier versions, kept as they were. None of these may ever stop opening.
+    #[test]
+    fn old_files_still_open() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../spec/compat");
+        let mut seen = 0;
+        for f in std::fs::read_dir(dir).unwrap() {
+            let path = f.unwrap().path();
+            if path.extension().is_some_and(|e| e == "json") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                let mut s = crate::Scene::from_json(&text)
+                    .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                s.advance_steps(240);
+                assert!(s.node_count() > 0);
+                seen += 1;
+            }
+        }
+        assert!(seen >= 4);
     }
 }

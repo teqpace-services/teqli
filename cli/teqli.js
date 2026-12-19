@@ -49,7 +49,7 @@ const open = (teqli, file) => {
   try { return teqli.load(read(file)); } catch (e) { throw e instanceof Wrong ? e : new Wrong(`${file}: ${e.message}`); }
 };
 
-const EDITOR_ONLY = ["layout", "pin", "component", "instance"];
+const EDITOR_ONLY = ["layout", "pin", "component", "instance", "from"];
 /** A document with only what players use. */
 export function strip(source) {
   const doc = structuredClone(source), used = new Set();
@@ -66,6 +66,7 @@ export function strip(source) {
   for (const id of Object.keys(doc.assets ?? {})) if (!used.has(id)) delete doc.assets[id];
   // Only dark values are still needed: the light ones are already in the looks.
   delete doc.madeFrom;
+  delete doc.library;
   delete doc.inks;
   delete doc.board.print;
   doc.tokens = (doc.tokens ?? []).filter((t) => t.dark !== undefined);
