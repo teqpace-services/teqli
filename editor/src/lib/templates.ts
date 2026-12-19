@@ -17,6 +17,8 @@ export const SIZES = {
   rollup: ["Roll-up banner", 1000, 2350, "print"],
 } as const satisfies Record<string, readonly [string, number, number, string]>;
 export type Size = keyof typeof SIZES;
+/** How wide the printed ones are, in millimetres. */
+export const PRINT_WIDTH: Partial<Record<Size, number>> = { flyer: 148, card: 90, badge: 85, certificate: 297, rollup: 850 };
 
 // ---- colours -------------------------------------------------------------------
 
@@ -456,7 +458,7 @@ export async function build(t: Pick<Template, "id" | "name" | "size" | "layout" 
   for (const n of s.nodes) for (const [k, r] of Object.entries(n.tokens ?? {})) (n.look as unknown as Record<string, unknown>)[k] = p[r as Role];
   const doc: Doc = {
     format: "teq", formatVersion: FORMAT_VERSION, name: t.name, tokens,
-    board: { id: uid("b"), type, width: w, height: h, background: p[role], tokens: { background: role } }, inputs: [], nodes: s.nodes, madeFrom: { template: t.id, words: t.words },
+    board: { id: uid("b"), type, width: w, height: h, background: p[role], tokens: { background: role }, ...(PRINT_WIDTH[size] && { print: { width: PRINT_WIDTH[size] } }) }, inputs: [], nodes: s.nodes, madeFrom: { template: t.id, words: t.words },
   };
   settle(doc);
   return clone(doc);

@@ -77,10 +77,15 @@ export interface Component { set: string; variant: string }
 export interface Instance { of: string; overrides?: Record<string, Partial<Look>> }
 export interface Asset { type: string; data: string; name?: string; width?: number; height?: number }
 export interface Font { family: string; weight?: number; type?: string; data: string }
+/** What to print a colour with: cyan, magenta, yellow and black, 0 to 100, or a ready-mixed ink by name. */
+export interface Ink { color: string; cmyk: [number, number, number, number]; spot?: string }
 export interface Input { id: string; type: "boolean" | "number" | "trigger"; default?: boolean | number }
 export interface Doc {
   format: "teq"; formatVersion: string; name?: string;
-  board: { id: string; type?: string; width: number; height: number; background?: string; tokens?: Record<string, string> };
+  board: { id: string; type?: string; width: number; height: number; background?: string; tokens?: Record<string, string>;
+    /** For print: the finished width in millimetres, and how far colours run past the cut. */
+    print?: { width: number; bleed?: number } };
+  inks?: Ink[];
   tokens?: Token[];
   /** The template it came from and the words it was last laid out with, so it can be laid out again for another size. */
   madeFrom?: { template: string; words: import("./templates").Words };

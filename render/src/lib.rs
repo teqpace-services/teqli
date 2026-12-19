@@ -4,6 +4,9 @@
 //! The C ABI at the end is what `bindings/render/render.js` calls. Like the
 //! core's, it needs no generated glue.
 
+mod pdf;
+pub mod print;
+
 use std::sync::Arc;
 
 use resvg::tiny_skia::{Color, Pixmap, Transform};
@@ -49,13 +52,7 @@ impl Renderer {
         db.len() - before
     }
 
-    pub fn render(
-        &self,
-        svg: &str,
-        format: Format,
-        scale: f32,
-        quality: u8,
-    ) -> Result<Vec<u8>, String> {
+    fn read(&self, svg: &str) -> Result<Tree, String> {
         let mut options = Options {
             fontdb: self.fonts.clone(),
             font_family: "Inter".into(),
@@ -63,7 +60,28 @@ impl Renderer {
         };
         // Only pictures inside the document: never a file or an address.
         options.image_href_resolver.resolve_string = Box::new(|_, _| None);
-        let tree = Tree::from_str(svg, &options).map_err(|e| e.to_string())?;
+        Tree::from_str(svg, &options).map_err(|e| e.to_string())
+    }
+
+    /// A PDF/X file for a print shop. `svg` is the whole sheet, in points: see `print::sheet`.
+    /// Also says at how many dots per inch, if it had to become one picture.
+    pub fn print(
+        &self,
+        svg: &str,
+        job: &print::Job,
+        press: &print::Press,
+    ) -> Result<(Vec<u8>, Option<f32>), String> {
+        print::print(&self.read(svg)?, job, press)
+    }
+
+    pub fn render(
+        &self,
+        svg: &str,
+        format: Format,
+        scale: f32,
+        quality: u8,
+    ) -> Result<Vec<u8>, String> {
+        let tree = self.read(svg)?;
         if format == Format::Pdf {
             return svg2pdf::to_pdf(
                 &tree,
@@ -146,7 +164,17 @@ pub mod abi {
 
     pub struct Handle {
         renderer: Renderer,
+        press: Option<print::Press>,
         out: Vec<u8>,
+    }
+
+    impl Handle {
+        fn press(&mut self) -> Result<&print::Press, String> {
+            if self.press.is_none() {
+                self.press = Some(print::Press::new(None)?);
+            }
+            self.press.as_ref().ok_or_else(String::new)
+        }
     }
 
     #[no_mangle]
@@ -165,6 +193,7 @@ pub mod abi {
     pub extern "C" fn teqli_render_new() -> *mut Handle {
         Box::into_raw(Box::new(Handle {
             renderer: Renderer::new(),
+            press: None,
             out: Vec::new(),
         }))
     }
@@ -217,6 +246,76 @@ pub mod abi {
         let ok = result.is_ok() as u32;
         h.out = result.unwrap_or_else(String::into_bytes);
         ok
+    }
+
+    /// Use a print shop's own colour profile, an ICC file, or with `len` 0 go back to coated paper.
+    /// Returns 1 if it worked; if not, the output functions say why.
+    ///
+    /// # Safety
+    /// `h` must be live and `ptr` must point to `len` readable bytes.
+    #[no_mangle]
+    pub unsafe extern "C" fn teqli_render_set_profile(
+        h: *mut Handle,
+        ptr: *const u8,
+        len: usize,
+    ) -> u32 {
+        let h = &mut *h;
+        let own = (len > 0).then(|| std::slice::from_raw_parts(ptr, len));
+        match print::Press::new(own) {
+            Ok(p) => h.press = Some(p),
+            Err(e) => {
+                h.out = e.into_bytes();
+                return 0;
+            }
+        }
+        1
+    }
+
+    /// Make a PDF/X. `job` is `print::Job` as JSON, then a zero byte, then the SVG. Returns 0 if it
+    /// failed, 1 if it worked, or the dots per inch if it had to become one picture.
+    ///
+    /// # Safety
+    /// `h` must be live and `ptr` must point to `len` readable bytes.
+    #[no_mangle]
+    pub unsafe extern "C" fn teqli_render_print(h: *mut Handle, ptr: *const u8, len: usize) -> u32 {
+        let h = &mut *h;
+        let text = std::str::from_utf8(std::slice::from_raw_parts(ptr, len));
+        let result = text.map_err(|e| e.to_string()).and_then(|t| {
+            let (job, svg) = t.split_once('\0').ok_or("no drawing")?;
+            let job = serde_json::from_str(job).map_err(|e| e.to_string())?;
+            h.press()?;
+            let press = h.press.as_ref().ok_or("no profile")?;
+            h.renderer.print(svg, &job, press)
+        });
+        let (code, out) = match result {
+            Ok((out, dots)) => (dots.map_or(1, |d| (d.round() as u32).max(2)), out),
+            Err(e) => (0, e.into_bytes()),
+        };
+        h.out = out;
+        code
+    }
+
+    /// For colours as RGB bytes: the inks, 0 to 100, and how those look on a screen, as 7 bytes each.
+    ///
+    /// # Safety
+    /// `h` must be live and `ptr` must point to `len` readable bytes.
+    #[no_mangle]
+    pub unsafe extern "C" fn teqli_render_inks(h: *mut Handle, ptr: *const u8, len: usize) -> u32 {
+        let h = &mut *h;
+        let colours = std::slice::from_raw_parts(ptr, len);
+        let Ok(press) = h.press() else { return 0 };
+        h.out = colours
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .flat_map(|c| {
+                let ink = press.ink(c.map(|v| f32::from(v) / 255.0));
+                let seen = press.proof(ink).map(|v| (v * 255.0).round() as u8);
+                let ink = ink.map(|v| (v * 100.0).round() as u8);
+                ink.into_iter().chain(seen).collect::<Vec<_>>()
+            })
+            .collect();
+        1
     }
 
     /// # Safety
@@ -282,5 +381,84 @@ mod tests {
             r#"<image href="/etc/hosts" width="9" height="9"/><rect"#,
         );
         assert!(r.render(&link, Format::Png, 1.0, 90).is_ok());
+    }
+
+    fn job(flat: bool) -> print::Job {
+        serde_json::from_str(&format!(r##"{{"width":90,"height":50,"bleed":3,"marks":7,"flat":{flat},"title":"Ọjà & co","date":"2026-12-19T05:00:00Z","id":"0123456789abcdef0123456789abcdef","inks":[{{"color":"#BC2229","cmyk":[0,95,85,10],"spot":"PANTONE 186 C"}}]}}"##)).unwrap()
+    }
+    fn sheet(inside: &str) -> String {
+        let (w, h, _) = print::sheet(&job(false));
+        format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{inside}</svg>"#
+        )
+    }
+    /// Every stream in a file, unpacked, with the plain parts.
+    fn all(pdf: &[u8]) -> String {
+        let p = crate::pdf::Pdf::read(pdf).unwrap();
+        p.items
+            .values()
+            .map(|i| {
+                format!(
+                    "{:?} {}\n",
+                    i.obj,
+                    i.unpacked()
+                        .map(|d| String::from_utf8_lossy(&d).into_owned())
+                        .unwrap_or_default()
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_print_file_has_inks_boxes_and_marks() {
+        let press = print::Press::new(None).unwrap();
+        let svg = sheet(
+            r##"<defs><linearGradient id="g"><stop offset="0" stop-color="#FF0000"/><stop offset="0.5" stop-color="#FFD400"/><stop offset="1" stop-color="#0B7A89"/></linearGradient></defs><rect width="99" height="99" fill="#BC2229"/><rect width="50" height="50" fill="url(#g)"/><text x="20" y="60" font-family="Inter" fill="#000000">Ready</text>"##,
+        );
+        let (pdf, dots) = with_font().print(&svg, &job(false), &press).unwrap();
+        assert!(pdf.starts_with(b"%PDF-1.6") && dots.is_none());
+        let t = all(&pdf);
+        for want in [
+            "PDF/X-4",
+            "TrimBox",
+            "BleedBox",
+            "GTS_PDFX",
+            "PANTONE 186 C",
+            "/TqSpot0 cs 1 scn",
+            "/TqAll CS",
+            "0 0 0 1 k",
+        ] {
+            assert!(t.contains(want), "no {want}");
+        }
+        for never in ["DeviceRGB", " rg\n", "ICCBased"] {
+            assert!(!t.contains(never), "{never} is left");
+        }
+    }
+
+    #[test]
+    fn the_older_kind_is_flat() {
+        let press = print::Press::new(None).unwrap();
+        let solid = sheet(r##"<rect width="99" height="99" fill="#123456"/>"##);
+        let (pdf, dots) = with_font().print(&solid, &job(true), &press).unwrap();
+        assert!(dots.is_none() && pdf.starts_with(b"%PDF-1.4"));
+        assert!(!all(&pdf).contains("Transparency"));
+        let see_through = solid.replace("fill=", r#"opacity="0.5" fill="#);
+        let (pdf, dots) = with_font().print(&see_through, &job(true), &press).unwrap();
+        assert_eq!(dots.map(f32::round), Some(300.0));
+        assert!(!all(&pdf).contains("SMask") && all(&pdf).contains("PDF/X-1a:2003"));
+    }
+
+    #[test]
+    fn inks_are_sensible() {
+        let press = print::Press::new(None).unwrap();
+        assert_eq!(press.ink([0.0; 3]), [0.0, 0.0, 0.0, 1.0]);
+        assert_eq!(press.ink([1.0; 3]), [0.0; 4]);
+        let red = [188.0 / 255.0, 34.0 / 255.0, 41.0 / 255.0];
+        let i = press.ink(red);
+        assert!(i[0] < 0.15 && i[1] > 0.85 && i[2] > 0.75, "{i:?}");
+        for (a, b) in press.proof(i).iter().zip(red) {
+            assert!((a - b).abs() < 0.03, "{:?}", press.proof(i));
+        }
+        assert!(print::Press::new(Some(b"not a profile")).is_err());
     }
 }

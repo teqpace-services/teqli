@@ -23,6 +23,37 @@
     "board": {
       "$ref": "#/$defs/board"
     },
+    "inks": {
+      "type": "array",
+      "description": "What to print a colour with, for print files. Players ignore it.",
+      "items": {
+        "type": "object",
+        "required": [
+          "color",
+          "cmyk"
+        ],
+        "properties": {
+          "color": {
+            "$ref": "#/$defs/color"
+          },
+          "cmyk": {
+            "type": "array",
+            "description": "Cyan, magenta, yellow and black, in percent.",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "spot": {
+            "type": "string",
+            "description": "The name of a ready-mixed ink to use instead."
+          }
+        }
+      }
+    },
     "madeFrom": {
       "type": "object",
       "description": "Editor only, ignored by players: the template a design came from and the words it was last laid out with.",
@@ -214,6 +245,25 @@
             "type": "string"
           },
           "description": "Which token each look property follows, by property name. The value is also written in the look."
+        },
+        "print": {
+          "type": "object",
+          "description": "For print boards: the finished width in millimetres (the height follows), and the bleed, 3 unless it says otherwise.",
+          "required": [
+            "width"
+          ],
+          "properties": {
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bleed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 50,
+              "default": 3
+            }
+          }
         }
       }
     },

@@ -697,8 +697,13 @@ name = "teqli-render"
 version = "0.0.1"
 dependencies = [
  "jpeg-encoder",
+ "miniz_oxide 0.8.9",
+ "moxcms",
  "resvg",
+ "serde",
+ "serde_json",
  "svg2pdf",
+ "zune-jpeg 0.4.21",
 ]
 
 [[package]]

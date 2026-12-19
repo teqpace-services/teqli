@@ -25,6 +25,9 @@ const HELP = `teqli: check, build and render .teq files
       --at 0.8            how it looks after this many seconds (default: as designed)
       --timeline intro    show that timeline at --at, with nothing else moving it along
       --input name=value  set an app input first; repeat for more
+      --print             with .pdf: a file for a print shop, in CMYK inks, at the design's real size
+                          --width 148 sets that in mm, --bleed 3 the bleed, --no-marks leaves out crop marks,
+                          --flat makes PDF/X-1a, --profile shop.icc uses the shop's own colours
       --seconds 4         how long a film is, and --fps 30 how smooth. Films need ffmpeg installed
 `;
 
@@ -57,6 +60,8 @@ export function strip(source) {
   for (const id of Object.keys(doc.assets ?? {})) if (!used.has(id)) delete doc.assets[id];
   // Only dark values are still needed: the light ones are already in the looks.
   delete doc.madeFrom;
+  delete doc.inks;
+  delete doc.board.print;
   doc.tokens = (doc.tokens ?? []).filter((t) => t.dark !== undefined);
   const live = new Set(doc.tokens.map((t) => t.id));
   for (const o of [doc.board, ...(doc.nodes ?? [])]) if (o.tokens) {
@@ -135,6 +140,7 @@ async function render([file], o) {
     if (!scene.seek(o.timeline, at)) throw new Wrong(`${file} has no timeline called "${o.timeline}"`);
   } else if (moving) scene.advance(Math.round(at * 120));
   if (isFilm) return film(scene, kind, o, at, documentSvg);
+  if (o.print) return forPrint(scene, kind, o, moving);
   const svg = documentSvg(scene.doc, moving ? scene : undefined);
   if (kind === "svg") writeFileSync(o.output, svg);
   else {
@@ -142,6 +148,23 @@ async function render([file], o) {
     writeFileSync(o.output, r.render(svg, kind, { scale: number(o.scale ?? "2", "--scale"), quality: number(o.quality ?? "90", "--quality") }));
   }
   console.log(o.output);
+  return 0;
+}
+
+async function forPrint(scene, kind, o, moving) {
+  if (kind !== "pdf") throw new Wrong("--print makes a .pdf file");
+  if (moving) throw new Wrong("--print shows a design as it was drawn, so it can't be used with --at, --timeline or --input");
+  const { printSheet, checkPrint, pageMm } = await import(new URL("render/print.js", base)), doc = structuredClone(scene.doc);
+  doc.board.print = { ...doc.board.print, ...(o.width && { width: number(o.width, "--width") }), ...(o.bleed && { bleed: number(o.bleed, "--bleed") }) };
+  const r = await rendererFor(doc);
+  if (o.profile) {
+    if (!existsSync(o.profile)) throw new Wrong(`${o.profile}: can't be read`);
+    r.setProfile(new Uint8Array(readFileSync(o.profile)));
+  }
+  const { file, dots } = r.print(printSheet(doc, { marks: !o["no-marks"], flat: o.flat }));
+  writeFileSync(o.output, file);
+  console.log(`${o.output}: ${pageMm(doc).map((v) => +v.toFixed(1)).join(" × ")} mm, ${o.flat ? "PDF/X-1a" : "PDF/X-4"}${dots ? `, one picture at ${dots} dots an inch` : ""}`);
+  for (const n of checkPrint(doc)) console.error(`  check: ${n.text}`);
   return 0;
 }
 
@@ -185,7 +208,7 @@ async function main(argv) {
       args: argv, allowPositionals: true,
       options: {
         output: { type: "string", short: "o" }, page: { type: "string" }, scale: { type: "string" }, quality: { type: "string" },
-        at: { type: "string" }, timeline: { type: "string" }, seconds: { type: "string" }, fps: { type: "string" }, input: { type: "string", multiple: true }, help: { type: "boolean", short: "h" },
+        at: { type: "string" }, timeline: { type: "string" }, print: { type: "boolean" }, width: { type: "string" }, bleed: { type: "string" }, "no-marks": { type: "boolean" }, flat: { type: "boolean" }, profile: { type: "string" }, seconds: { type: "string" }, fps: { type: "string" }, input: { type: "string", multiple: true }, help: { type: "boolean", short: "h" },
       },
     });
   } catch (e) { throw new Wrong(e.message); }

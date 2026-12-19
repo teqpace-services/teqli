@@ -15,6 +15,7 @@
   import InsertPanel from "./lib/InsertPanel.svelte";
   import Layers from "./lib/Layers.svelte";
   import { blankDoc, holderOf } from "./lib/model";
+  import PrintDialog from "./lib/PrintDialog.svelte";
   import Play from "./lib/Play.svelte";
   import Stage from "./lib/Stage.svelte";
   import TimelineDock from "./lib/TimelineDock.svelte";
@@ -22,7 +23,7 @@
   let stage = $state<Stage>();
   let dock = $state<TimelineDock>();
   let menu = $state<HTMLDetailsElement>();
-  let dialog = $state<"" | "video" | "code">("");
+  let dialog = $state<"" | "video" | "print" | "code">("");
   let exportMenu = $state<HTMLDetailsElement>();
   const TOOLS: [Tool, string, string][] = [
     ["select", "Select", "V"], ["frame", "Frame", "F"], ["rect", "Rectangle", "R"], ["ellipse", "Ellipse", "O"], ["pen", "Pen", "P"],
@@ -186,6 +187,7 @@
         <button onclick={() => run(() => savePicture(editor.doc, "jpg"))}>JPG picture, 2×</button>
         <button onclick={() => run(() => saveSvg(editor.doc))}>SVG picture</button>
         <button onclick={() => run(() => savePdf(editor.doc))}>PDF</button>
+        <button onclick={() => { closeMenus(); dialog = "print"; }}>PDF for a print shop…</button>
         <button onclick={() => { closeMenus(); dialog = "video"; }}>Video or GIF…</button>
         <hr />
         <button onclick={() => { closeMenus(); dialog = "code"; }}>Code for developers…</button>
@@ -220,7 +222,7 @@
     </aside>
     {#if editor.animating && !editor.simple}<div class="dock"><TimelineDock bind:this={dock} /></div>{/if}
   {/if}
-  {#if dialog === "video"}<VideoDialog close={() => (dialog = "")} />{:else if dialog === "code"}<CodeDialog close={() => (dialog = "")} />{/if}
+  {#if dialog === "video"}<VideoDialog close={() => (dialog = "")} />{:else if dialog === "print"}<PrintDialog close={() => (dialog = "")} />{:else if dialog === "code"}<CodeDialog close={() => (dialog = "")} />{/if}
   {#if editor.choosing}<Templates use={async (doc) => { editor.choosing = false; await load(JSON.stringify(doc)); }} />{/if}
 </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pageMm } from "../../../bindings/render/print.js";
   import ColorField from "./ColorField.svelte";
   import EffectsSection from "./EffectsSection.svelte";
   import TokensSection from "./TokensSection.svelte";
@@ -17,9 +18,11 @@
     ["left", "Align left"], ["center", "Align centre"], ["right", "Align right"],
     ["top", "Align top"], ["middle", "Align middle"], ["bottom", "Align bottom"],
   ];
-  const BOARDS: [string, number, number, string][] = [
+  const BOARDS: [string, number, number, string, number?][] = [
     ["Animation", 800, 560, "animated"], ["Phone", 390, 844, "app"], ["Desktop", 1440, 900, "app"],
     ["Button", 320, 160, "component"], ["Square post", 1080, 1080, "animated"],
+    ["A4 paper", 1240, 1754, "print", 210], ["A5 flyer", 1240, 1754, "print", 148], ["A3 poster", 1754, 2480, "print", 297],
+    ["Business card", 1063, 591, "print", 90], ["Roll-up banner", 1000, 2350, "print", 850],
   ];
   const HINGES = [["The nearest side", ""], ["Its top", "0,-1"], ["Its bottom", "0,1"], ["Its left", "-1,0"], ["Its right", "1,0"]];
   const n = $derived(editor.one);
@@ -364,9 +367,9 @@
     </div>
     <div class="row">
       <label class="field wide"><span>Preset</span>
-        <select aria-label="Board preset" value="" onchange={(e) => { const b = BOARDS[+e.currentTarget.value]; e.currentTarget.value = ""; board({ width: b[1], height: b[2], type: b[3] }); }}>
+        <select aria-label="Board preset" value="" onchange={(e) => { const b = BOARDS[+e.currentTarget.value]; e.currentTarget.value = ""; board({ width: b[1], height: b[2], type: b[3], print: b[4] ? { width: b[4] } : undefined }); }}>
           <option value="" disabled>Choose a size</option>
-          {#each BOARDS as [name, w, h], i}<option value={i}>{name}, {w} × {h}</option>{/each}
+          {#each BOARDS as [name, w, h, , mm], i}<option value={i}>{name}, {mm ? `${mm} × ${Math.round((mm * h) / w)} mm` : `${w} × ${h}`}</option>{/each}
         </select>
       </label>
     </div>
@@ -375,6 +378,7 @@
         <option value="" disabled>Another size…</option>
         {#each Object.entries(SIZES) as [id, [name, w, h]]}<option value={id}>{name}, {w} × {h}</option>{/each}
       </select></label>
+    {#if editor.doc.board.type === "print"}<p class="hint">{pageMm(editor.doc).map((v) => +v.toFixed(1)).join(" × ")} mm when printed. The outer line is the bleed, the inner one the safe area for words. Save it with Export, PDF for a print shop.</p>{/if}
     <div class="gap"><ColorField label="Background" prop="background" value={editor.doc.board.background ?? "#FFFFFF"} set={(background) => board({ background })} /></div>
   </section>
   {#if !editor.simple}<TokensSection />

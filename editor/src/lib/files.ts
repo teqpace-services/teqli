@@ -70,7 +70,7 @@ export async function savePicture(doc: Doc, type: "png" | "jpg", scale = 2) {
 
 /** The exporter and its fonts are 2 MB, so they load the first time a PDF is made. */
 let renderer: Promise<Renderer> | null = null;
-export async function savePdf(doc: Doc) {
+export async function theRenderer(doc: Doc): Promise<Renderer> {
   renderer ??= (async () => {
     const [{ createRenderer }, wasm, ...fonts] = await Promise.all([import("../../../bindings/render/render.js"), ...[WASM, INTER_400, INTER_500, INTER_600, INTER_700, INTER_900].map(async (u) => {
       const r = await fetch(u);
@@ -82,6 +82,10 @@ export async function savePdf(doc: Doc) {
   renderer.catch(() => (renderer = null));
   const { documentFonts } = await import("../../../bindings/render/render.js"), r = await renderer;
   documentFonts(doc).forEach((f) => r.addFont(f));
+  return r;
+}
+export async function savePdf(doc: Doc) {
+  const r = await theRenderer(doc);
   await download(`${slug(doc)}.pdf`, new Blob([r.render(documentSvg(doc), "pdf") as BlobPart], { type: "application/pdf" }));
 }
 

@@ -136,7 +136,7 @@ try {
   const pictures = async () => {
     const save = async (name, file) => {
       await page.getByText("Export", { exact: true }).click();
-      const [x] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name }).click()]);
+      const [x] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name, exact: name === "PDF" }).click()]);
       await x.saveAs(join(shots, file));
       return readFileSync(join(shots, file));
     };
@@ -333,9 +333,28 @@ try {
   await shot("12-code");
   await button("Close").click();
 
+  // ---- print
+  await page.keyboard.press("Escape");
+  await tab("Design"); await page.getByLabel("Fit the design to").selectOption("card");
+  d = await saved();
+  assert.deepEqual([d.board.type, d.board.print], ["print", { width: 90 }]);
+  await shot("13-print-guides");
+  await exportItem("PDF for a print shop…");
+  const cyan = page.getByLabel("Cyan in #5B2A86");
+  await page.waitForFunction(() => document.querySelector('[aria-label="Cyan in #5B2A86"]')?.value !== "");
+  assert.ok(+(await cyan.inputValue()) > 40, "purple needs cyan");
+  await cyan.fill("80"); await page.keyboard.press("Tab");
+  await page.getByLabel("Ready-mixed ink for #5B2A86").fill("PANTONE 2617 C"); await page.keyboard.press("Tab");
+  await shot("14-print");
+  const [pdf] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), button("Save the print file").click()]);
+  await pdf.saveAs(join(shots, "print.pdf"));
+  assert.match(readFileSync(join(shots, "print.pdf"), "latin1"), /(?=[^]*TrimBox)(?=[^]*GTS_PDFX)/);
+  d = await saved();
+  assert.deepEqual([d.inks[0].cmyk[0], d.inks[0].spot], [80, "PANTONE 2617 C"]);
+
   assert.equal(await page.title(), "Teqli editor");
   assert.deepEqual(errors, [], "errors on the page");
-  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films and code");
+  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code and print");
 } catch (e) {
   failed = true;
   await page.screenshot({ path: join(shots, "failed.png") }).catch(() => {});

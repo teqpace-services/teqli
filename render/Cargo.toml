@@ -17,3 +17,8 @@ crate-type = ["cdylib", "rlib"]
 resvg = { version = "0.45", default-features = false, features = ["text", "raster-images"] }
 svg2pdf = { version = "0.13", default-features = false, features = ["image", "text", "filters"] }
 jpeg-encoder = { version = "0.7", default-features = false, features = ["std"] }
+moxcms = "0.8"
+miniz_oxide = "0.8"
+zune-jpeg = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

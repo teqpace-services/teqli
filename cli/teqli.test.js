@@ -41,7 +41,7 @@ test("render makes every kind of file, at any moment", () => {
   assert.match(svg("--input", "on=true", "--at", "1"), /scale\(2 2\)/);
   assert.equal(svg("--at", "0.3"), svg("--at", "0.3"), "the same every time");
   assert.match(run("render", file, "-o", join(out, "x.png"), "--input", "nope=1").text, /no input called "nope"/);
-  assert.equal(run("render", file, "-o", "x.gif").code, 1);
+  assert.equal(run("render", file, "-o", "x.bmp").code, 1);
 });
 
 test("build leaves out what players don't use", () => {
@@ -50,4 +50,15 @@ test("build leaves out what players don't use", () => {
   const d = JSON.parse(readFileSync(small));
   assert.equal(d.assets, undefined); assert.equal(d.nodes[0].layout, undefined); assert.equal(d.nodes[0].tracks.length, 1);
   assert.match(readFileSync(join(out, "page/index.html"), "utf8"), /teqli-player/);
+});
+
+test("render --print makes a file for a print shop", () => {
+  const pdf = join(out, "p.pdf"), r = run("render", file, "-o", pdf, "--print", "--width", "90", "--bleed", "3");
+  assert.equal(r.code, 0, r.text);
+  assert.match(r.text, /90 × 45 mm, PDF\/X-4/);
+  const s = readFileSync(pdf, "latin1");
+  assert.match(s, /\/TrimBox/); assert.match(s, /GTS_PDFX/); assert.doesNotMatch(s, /DeviceRGB|ICCBased/);
+  assert.match(run("render", file, "-o", pdf, "--print", "--flat", "--no-marks").text, /PDF\/X-1a/);
+  assert.match(run("render", file, "-o", join(out, "p.png"), "--print").text, /makes a \.pdf/);
+  assert.match(run("render", file, "-o", pdf, "--print", "--profile", file).text, /colour profile can't be used/);
 });

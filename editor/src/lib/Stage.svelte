@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bleedMm, unitMm } from "../../../bindings/render/print.js";
   import { onMount } from "svelte";
   import { blendStyle, clippers, livePaint, liveTransform, masks, outlineSvg, restTransform, shapeSvg, themed } from "../../../bindings/web/player.js";
   import { instanceOf, outermost, putIn, resizeTo, rotateTo, setLook, settle, snapshot } from "./compose";
@@ -533,6 +534,11 @@
           {/each}
         </g>
       {/if}
+      {#if board.type === "print"}
+        {@const bleed = bleedMm(shown) / unitMm(shown)}{@const safe = 3 / unitMm(shown)}
+        <rect class="bleed" x={-bleed} y={-bleed} width={board.width + bleed * 2} height={board.height + bleed * 2} stroke-width={1 / editor.zoom} />
+        <rect class="safe" x={safe} y={safe} width={Math.max(0, board.width - safe * 2)} height={Math.max(0, board.height - safe * 2)} stroke-width={1 / editor.zoom} stroke-dasharray="{4 / editor.zoom}" />
+      {/if}
       {#if guides.x !== null}<line class="guide" x1={guides.x} x2={guides.x} y1="0" y2={board.height} stroke-width={1 / editor.zoom} />{/if}
       {#if guides.y !== null}<line class="guide" y1={guides.y} y2={guides.y} x1="0" x2={board.width} stroke-width={1 / editor.zoom} />{/if}
       {#if band}<rect class="band" {...band} stroke-width={1 / editor.zoom} />{/if}
@@ -542,6 +548,8 @@
 </div>
 
 <style>
+  .bleed, .safe { fill: none; pointer-events: none; stroke: #bc2229; opacity: 0.6; }
+  .safe { stroke: #2d6cdf; }
   .stage { position: absolute; inset: 0; background: var(--stage); touch-action: none; overflow: hidden; }
   .dropping { outline: 3px solid var(--focus); outline-offset: -3px; }
   svg { display: block; user-select: none; -webkit-user-select: none; }

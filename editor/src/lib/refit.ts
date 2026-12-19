@@ -4,7 +4,7 @@ import { settle } from "./compose";
 import { clone, type Doc, type Look, type TeqNode } from "./model";
 import { resizeBoard, scaleNode } from "./resize";
 import { TEMPLATES } from "./template-list";
-import { build, type Size, SIZES, type Words } from "./templates";
+import { build, PRINT_WIDTH, type Size, SIZES, type Words } from "./templates";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What the layout decides. Everything else about a layer belongs to the person. */
@@ -74,6 +74,8 @@ export async function refit(doc: Doc, size: Size): Promise<Doc> {
     out.board.type = SIZES[size][3];
     delete out.madeFrom;
   }
+  delete out.board.print;
+  if (PRINT_WIDTH[size]) out.board.print = { width: PRINT_WIDTH[size]!, ...(doc.board.print?.bleed !== undefined && { bleed: doc.board.print.bleed }) };
   settle(out);
   return out;
 }
