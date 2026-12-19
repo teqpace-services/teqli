@@ -1,9 +1,10 @@
-// Teqli Flutter runtime (Phase 0): dart:ffi over the core's C ABI
+// Teqli Flutter runtime: dart:ffi over the core's C ABI
 // (bindings/ffi/include/teqli.h). MIT OR Apache-2.0.
 
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:ui' show Color;
 
 import 'package:ffi/ffi.dart';
 
@@ -35,6 +36,8 @@ typedef _GetPers = int Function(Pointer<Void>, int, Pointer<Float>);
 typedef _GetPersC = Uint32 Function(Pointer<Void>, Uint32, Pointer<Float>);
 typedef _Preset = int Function(Pointer<Void>, int, Pointer<Uint8>, int);
 typedef _PresetC = Uint32 Function(Pointer<Void>, Uint32, Pointer<Uint8>, Size);
+typedef _Name = int Function(Pointer<Void>, Pointer<Uint8>, int);
+typedef _NameC = Uint32 Function(Pointer<Void>, Pointer<Uint8>, Size);
 typedef _ErrPtr = Pointer<Uint8> Function();
 typedef _ErrLen = int Function();
 typedef _ErrLenC = Size Function();
@@ -59,6 +62,8 @@ class Teqli {
         _textPtr = lib.lookupFunction<_Text, _Text>('teqli_text_ptr'),
         _setPersonality = lib.lookupFunction<_PersC, _Pers>('teqli_scene_set_personality'),
         _getPersonality = lib.lookupFunction<_GetPersC, _GetPers>('teqli_scene_get_personality'),
+        _play = lib.lookupFunction<_NameC, _Name>('teqli_scene_play'),
+        _stop = lib.lookupFunction<_NameC, _Name>('teqli_scene_stop'),
         _setPreset = lib.lookupFunction<_PresetC, _Preset>('teqli_scene_set_preset'),
         _errPtr = lib.lookupFunction<_ErrPtr, _ErrPtr>('teqli_last_error_ptr'),
         _errLen = lib.lookupFunction<_ErrLenC, _ErrLen>('teqli_last_error_len'),
@@ -91,6 +96,8 @@ class Teqli {
   final _Text _textPtr;
   final _Pers _setPersonality;
   final _GetPers _getPersonality;
+  final _Name _play;
+  final _Name _stop;
   final _Preset _setPreset;
   final _ErrPtr _errPtr;
   final _ErrLen _errLen;
@@ -129,9 +136,20 @@ class TeqliNode {
         lookY = f[6],
         blink = f[7],
         interest = f[8],
-        awake = f[9] != 0;
+        awake = f[9] != 0,
+        opacity = f[10],
+        fill = _color(f, 11),
+        stroke = _color(f, 15),
+        textColor = _color(f, 19);
+
+  static Color _color(List<double> f, int i) =>
+      Color.from(red: f[i], green: f[i + 1], blue: f[i + 2], alpha: f[i + 3]);
   final double x, y, scaleX, scaleY, rotation, lookX, lookY, blink, interest;
   final bool awake;
+
+  /// Includes the opacity of everything it's attached to.
+  final double opacity;
+  final Color fill, stroke, textColor;
 }
 
 class Personality {
@@ -148,7 +166,8 @@ class TeqliScene {
   final int nodeCount;
 
   Map<String, dynamic> get board => doc['board'] as Map<String, dynamic>;
-  List<Map<String, dynamic>> get nodes => (doc['nodes'] as List).cast<Map<String, dynamic>>();
+  List<Map<String, dynamic>> get nodes => _nodes;
+  late final List<Map<String, dynamic>> _nodes = ((doc['nodes'] as List?) ?? const []).cast<Map<String, dynamic>>();
 
   /// Advance by [dt] seconds. Returns false once everything has settled.
   bool step(double dt) => _t._step(_h, dt) != 0;
@@ -175,6 +194,12 @@ class TeqliScene {
     final v = value is bool ? (value ? 1.0 : 0.0) : (value as num).toDouble();
     return _t._withString(id, (p, n) => _t._setInput(_h, p, n, v)) != 0;
   }
+
+  /// Play a timeline from its start. Returns false for an unknown id.
+  bool play(String timeline) => _t._withString(timeline, (p, n) => _t._play(_h, p, n)) != 0;
+
+  /// Stop a timeline and drop what it was doing.
+  bool stop(String timeline) => _t._withString(timeline, (p, n) => _t._stop(_h, p, n)) != 0;
 
   int nodeIndex(String id) => _t._withString(id, (p, n) => _t._nodeIndex(_h, p, n));
 

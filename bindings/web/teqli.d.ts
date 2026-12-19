@@ -1,13 +1,14 @@
 export interface LiveNode {
   x: number; y: number; scaleX: number; scaleY: number; rotation: number;
   lookX: number; lookY: number; blink: number; interest: number; awake: number;
+  opacity: number; fill: number[]; stroke: number[]; textColor: number[];
 }
 export interface Personality {
   energy: number; curiosity: number; shyness: number; playfulness: number; calm: number;
 }
 export interface LoopStats { frames: number; stepMs: number; asleep: boolean }
 
-export function loadTeqli(wasmUrl?: string | URL): Promise<Teqli>;
+export function loadTeqli(wasmUrl?: string | URL | Uint8Array): Promise<Teqli>;
 export class Teqli {
   load(json: string): TeqliScene;
 }
@@ -19,6 +20,10 @@ export class TeqliScene {
   pointerDown(x: number, y: number): string[];
   events(): string[];
   setInput(id: string, value: boolean | number): boolean;
+  play(timeline: string): boolean;
+  stop(timeline: string): boolean;
+  seek(timeline: string, seconds: number): boolean;
+  advance(steps: number): void;
   nodeIndex(id: string): number;
   node(i: number): LiveNode;
   state(i: number): string;

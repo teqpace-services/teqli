@@ -3,41 +3,125 @@
 //
 //   const el = document.querySelector("teqli-player");
 //   el.setInput("confirmed", true);
+//   el.play("intro");
 //   el.addEventListener("teqli", (e) => console.log(e.detail.node, e.detail.event));
 
 import { loadTeqli } from "./teqli.js";
 
 const FONT = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const DEFAULT_TEXT = "#1d1b29";
 
 // Documents can come from anywhere, so nothing from one reaches the markup
 // without passing through one of these.
 const num = (v, fallback = 0) => (Number.isFinite(+v) ? +(+v).toFixed(4) : fallback);
 const color = (v, fallback) => (typeof v === "string" && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ? v : fallback);
+const pathData = (v) => (typeof v === "string" && /^[MLCZ0-9eE ,.+-]*$/.test(v) ? v : "");
+const oneOf = (v, list) => (list.includes(v) ? v : list[0]);
+const family = (v) => (typeof v === "string" && /^[\p{L}\p{N} _-]{1,80}$/u.test(v) ? v : "");
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const base64 = (v) => (typeof v === "string" && /^[A-Za-z0-9+/=]*$/.test(v) ? v : "");
 
-/** SVG markup for one node, drawn around (0, 0). */
-export function shapeSvg(node) {
+/** An embedded image as a data: address, or "". */
+export function assetUrl(doc, id) {
+  const a = typeof id === "string" && Object.hasOwn(doc?.assets ?? {}, id) ? doc.assets[id] : null;
+  return a && /^image\/(png|jpeg|webp|gif)$/.test(a.type) && base64(a.data) ? `data:${a.type};base64,${a.data}` : "";
+}
+
+// Ids for gradients and clips have to be unique on the whole page.
+let serial = 0;
+const newId = () => `tq${++serial}`;
+
+/** One outline element for a node: the shape that is filled, stroked or clipped to. */
+function outline(node, attrs) {
   const k = node.look;
   const w = Math.max(0, num(k.width)), h = Math.max(0, num(k.height));
-  const isText = node.type === "text";
-  const fill = isText ? "none" : color(k.fill, "none");
-  const stroke = color(k.stroke);
-  const paint = `fill="${fill}"${stroke && num(k.strokeWidth) > 0 ? ` stroke="${stroke}" stroke-width="${num(k.strokeWidth)}"` : ""}`;
+  if (node.type === "ellipse") return `<ellipse rx="${w / 2}" ry="${h / 2}" ${attrs}/>`;
+  if (node.type === "path") return `<path d="${pathData(k.path)}"${k.evenOdd ? ' fill-rule="evenodd" clip-rule="evenodd"' : ""} ${attrs}/>`;
+  const r = Math.min(Math.max(0, num(k.cornerRadius)), w / 2, h / 2);
+  return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${r}" ${attrs}/>`;
+}
+
+/** Linear and radial gradients are SVG's own. SVG has no angular one, so it is drawn as thin slices. */
+function gradientFill(node) {
+  const { gradient: g, width, height } = node.look;
+  const stops = (Array.isArray(g.stops) ? g.stops : [])
+    .map((s) => ({ at: Math.min(1, Math.max(0, num(s?.at))), color: color(s?.color, "#00000000") }))
+    .sort((a, b) => a.at - b.at);
+  if (stops.length < 2) return null;
+  const w = num(width), h = num(height), id = newId();
+  const a = (num(g.angle) * Math.PI) / 180;
+  if (g.type !== "angular") {
+    const marks = stops.map((s) => `<stop offset="${s.at}" stop-color="${s.color.slice(0, 7)}" stop-opacity="${alpha(s.color)}"/>`).join("");
+    const at = (Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))) / 2;
+    const x = num(Math.cos(a) * at), y = num(Math.sin(a) * at);
+    const defs = g.type === "radial"
+      ? `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="scale(${w / 2 || 1} ${h / 2 || 1})">${marks}</radialGradient>`
+      : `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${-x}" y1="${-y}" x2="${x}" y2="${y}">${marks}</linearGradient>`;
+    return { defs, paint: `url(#${id})`, body: "" };
+  }
+  const SLICES = 120, r = Math.hypot(w, h) / 2 + 1, step = (2 * Math.PI) / SLICES;
+  let slices = "";
+  for (let i = 0; i < SLICES; i++) {
+    const from = a + i * step, to = from + step * (i < SLICES - 1 ? 1.6 : 1); // overlap, or hairlines show through
+    slices += `<path d="M0 0L${num(Math.cos(from) * r)} ${num(Math.sin(from) * r)}L${num(Math.cos(to) * r)} ${num(Math.sin(to) * r)}Z" fill="${mixStops(stops, (i + 0.5) / SLICES)}"/>`;
+  }
+  return { defs: `<clipPath id="${id}">${outline(node, "")}</clipPath>`, paint: "none", body: `<g clip-path="url(#${id})">${slices}</g>` };
+}
+const alpha = (c) => (c.length === 9 ? num(parseInt(c.slice(7), 16) / 255) : 1);
+const hex2 = (v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0");
+function mixStops(stops, t) {
+  const i = stops.findIndex((s) => s.at >= t);
+  if (i === 0) return stops[0].color;
+  if (i < 0) return stops.at(-1).color;
+  const a = stops[i - 1], b = stops[i], k = (t - a.at) / (b.at - a.at || 1);
+  const ch = (c, j) => (j === 3 ? alpha(c) * 255 : parseInt(c.slice(1 + j * 2, 3 + j * 2), 16));
+  return "#" + [0, 1, 2, 3].map((j) => hex2(ch(a.color, j) + (ch(b.color, j) - ch(a.color, j)) * k)).join("");
+}
+
+/**
+ * SVG markup for one node, drawn around (0, 0). `doc` is needed for images.
+ * `paint` replaces the node's own fill, stroke and text colours.
+ */
+export function shapeSvg(node, doc, paint) {
+  const k = node.look;
+  const w = Math.max(0, num(k.width)), h = Math.max(0, num(k.height));
+  const fill = paint?.fill ?? color(k.fill, "none"), stroke = paint?.stroke ?? color(k.stroke, "none");
+  const caps = ` stroke-linecap="${oneOf(k.cap, ["butt", "round", "square"])}" stroke-linejoin="${oneOf(k.join, ["miter", "round", "bevel"])}"`;
+  const pen = stroke !== "none" && num(k.strokeWidth) > 0 ? ` stroke="${stroke}" stroke-width="${num(k.strokeWidth)}"${caps}` : "";
   let out = "";
-  if (node.type === "ellipse") {
-    out += `<ellipse rx="${w / 2}" ry="${h / 2}" ${paint}/>`;
-  } else if (node.type === "rect") {
-    const r = Math.min(Math.max(0, num(k.cornerRadius)), w / 2, h / 2);
-    out += `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${r}" ${paint}/>`;
+  if (["rect", "ellipse", "path", "frame"].includes(node.type)) {
+    const g = k.gradient && typeof k.gradient === "object" ? gradientFill(node) : null;
+    if (g) out += `<defs>${g.defs}</defs>${g.body}`;
+    out += outline(node, `fill="${g ? g.paint : fill}"${pen}`);
+  } else if (node.type === "image") {
+    const url = assetUrl(doc, k.image);
+    const id = newId();
+    const how = { cover: "xMidYMid slice", contain: "xMidYMid meet", fill: "none" }[oneOf(k.fit, ["cover", "contain", "fill"])];
+    out += `<defs><clipPath id="${id}">${outline(node, "")}</clipPath></defs>`;
+    if (url) out += `<g clip-path="url(#${id})"><image href="${url}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" preserveAspectRatio="${how}"${k.flipX || k.flipY ? ` transform="scale(${k.flipX ? -1 : 1} ${k.flipY ? -1 : 1})"` : ""}/></g>`;
+    else out += outline(node, `fill="#dfe4ea"`);
+    if (pen) out += outline(node, `fill="none"${pen}`);
+  } else if (node.type === "teqon" && k.icon && Array.isArray(k.icon.box)) {
+    const [bx, by, bw, bh] = k.icon.box.map((v) => num(v));
+    const role = (v) => (v === "primary" ? fill : v === "secondary" ? stroke : color(v, "none"));
+    out += `<g transform="scale(${num(w / (bw || 1))} ${num(h / (bh || 1))}) translate(${-(bx + bw / 2)} ${-(by + bh / 2)})" stroke-linecap="round" stroke-linejoin="round">`;
+    for (const l of Array.isArray(k.icon.layers) ? k.icon.layers : []) {
+      out += `<path d="${pathData(l.path)}" fill="${role(l.fill)}" stroke="${role(l.stroke)}" stroke-width="${num(l.strokeWidth)}" opacity="${num(l.opacity, 1)}"${l.evenOdd ? ' fill-rule="evenodd"' : ""}/>`;
+    }
+    out += "</g>";
   }
   if (k.text) {
-    const size = Math.max(1, num(k.fontSize, 16));
-    const lines = String(k.text).split("\n");
-    const tspans = lines
-      .map((t, i) => `<tspan x="0" y="${num((i - (lines.length - 1) / 2) * size * 1.25 + size * 0.35)}">${esc(t)}</tspan>`)
+    const size = Math.max(1, num(k.fontSize, 16)), gap = size * num(k.lineHeight, 1.25);
+    const lines = Array.isArray(k.lines) && k.lines.length ? k.lines : String(k.text).split("\n");
+    const side = oneOf(k.align, ["center", "left", "right"]);
+    const x = side === "left" ? -w / 2 : side === "right" ? w / 2 : 0;
+    const anchor = { left: "start", center: "middle", right: "end" }[side];
+    const spans = lines
+      .map((t, i) => `<tspan x="${x}" y="${num((i - (lines.length - 1) / 2) * gap + size * 0.35)}">${esc(t)}</tspan>`)
       .join("");
-    out += `<text text-anchor="middle" font-family="${FONT}" font-size="${size}" font-weight="${num(k.fontWeight, 400)}" fill="${color(k.textColor, "#1d1b29")}">${tspans}</text>`;
+    const own = family(k.font);
+    out += `<text text-anchor="${anchor}" font-family="${own ? `'${own}', ` : ""}${FONT}" font-size="${size}" font-weight="${num(k.fontWeight, 400)}" fill="${paint?.text ?? color(k.textColor, DEFAULT_TEXT)}">${spans}</text>`;
   }
   return out;
 }
@@ -50,18 +134,83 @@ export function restTransform(node) {
 
 /** The transform for a node's live values from `scene.node(i)`. */
 export function liveTransform(v) {
-  return `translate(${v.x} ${v.y}) rotate(${(v.rotation * 180) / Math.PI}) scale(${v.scaleX} ${v.scaleY})`;
+  return `translate(${num(v.x)} ${num(v.y)}) rotate(${num((v.rotation * 180) / Math.PI)}) scale(${num(v.scaleX)} ${num(v.scaleY)})`;
 }
 
-/** The whole document as standalone SVG, as designed. */
-export function documentSvg(doc) {
-  const { width, height, background } = doc.board;
-  const bg = color(background);
-  const nodes = (doc.nodes ?? [])
-    .map((n) => `<g transform="${restTransform(n)}" opacity="${num(n.look.opacity, 1)}">${shapeSvg(n)}</g>`)
-    .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${num(height)}" viewBox="0 0 ${num(width)} ${num(height)}">${bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ""}${nodes}</svg>`;
+/** Indexes of the frames that clip node i, outermost first. */
+export function clippers(nodes, i) {
+  const at = new Map(nodes.map((n, j) => [n.id, j])), out = [];
+  for (let j = at.get(nodes[i].rig?.parent), d = 0; j !== undefined && d <= nodes.length; j = at.get(nodes[j].rig?.parent), d++) {
+    if (nodes[j].clip) out.unshift(j);
+  }
+  return out;
 }
+
+/**
+ * Markup for every node, with clipping. `place(i)` gives { transform, opacity, paint }.
+ * Elements carry data-n (the node) and data-c (a clip that follows a node).
+ */
+function nodesSvg(doc, place, attrs = () => "") {
+  const nodes = doc.nodes ?? [];
+  return nodes
+    .map((n, i) => {
+      const p = place(i);
+      let out = `<g data-n="${i}" transform="${p.transform}" opacity="${p.opacity}"${attrs(n)}>${shapeSvg(n, doc, p.paint)}</g>`;
+      for (const j of clippers(nodes, i).reverse()) {
+        const id = newId();
+        out = `<clipPath id="${id}">${outline(nodes[j], `data-c="${j}" transform="${place(j).transform}"`)}</clipPath><g clip-path="url(#${id})">${out}</g>`;
+      }
+      return out;
+    })
+    .join("");
+}
+
+/** How opaque a node is as designed, with everything it's attached to. */
+function restOpacity(nodes, node) {
+  let o = 1;
+  for (let n = node, d = 0; n && d <= nodes.length; n = nodes.find((p) => p.id === n.rig?.parent), d++) o *= num(n.look.opacity, 1);
+  return num(o);
+}
+
+const rgba = ([r, g, b, a]) => "#" + [r, g, b, a].map((v) => hex2(v * 255)).join("");
+/** Live colours as the text shapeSvg wants. */
+export const livePaint = (v) => ({ fill: rgba(v.fill), stroke: rgba(v.stroke), text: rgba(v.textColor) });
+
+const fontFaces = (doc) =>
+  (doc.fonts ?? [])
+    .filter((f) => family(f.family) && base64(f.data))
+    .map((f) => `@font-face{font-family:'${f.family}';font-weight:${num(f.weight, 400)};src:url(data:font/ttf;base64,${f.data})}`)
+    .join("");
+
+/** The whole document as standalone SVG: as designed, or as it is now in a running `scene`. */
+export function documentSvg(doc, scene) {
+  const { width, height, background } = doc.board;
+  const bg = color(background), nodes = doc.nodes ?? [], faces = fontFaces(doc);
+  const place = scene
+    ? (i) => { const v = scene.node(i); return { transform: liveTransform(v), opacity: num(v.opacity), paint: livePaint(v) }; }
+    : (i) => ({ transform: restTransform(nodes[i]), opacity: restOpacity(nodes, nodes[i]) });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${num(height)}" viewBox="0 0 ${num(width)} ${num(height)}">${faces ? `<style>${faces}</style>` : ""}${bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ""}${nodesSvg(doc, place)}</svg>`;
+}
+
+const loadedFonts = new Map();
+/** Make a document's own fonts available on the page. Never throws: a bad font just isn't used. */
+export async function loadFonts(doc) {
+  if (typeof FontFace === "undefined") return;
+  await Promise.all((doc.fonts ?? []).map((f) => {
+    const name = family(f.family), data = base64(f.data);
+    if (!name || !data) return;
+    const key = `${name} ${num(f.weight, 400)} ${data.length} ${data.slice(-40)}`;
+    if (!loadedFonts.has(key)) {
+      const face = new FontFace(name, `url(data:font/ttf;base64,${data})`, { weight: String(num(f.weight, 400)) });
+      loadedFonts.set(key, face.load().then((x) => { document.fonts.add(x); }, () => {}));
+    }
+    return loadedFonts.get(key);
+  }));
+}
+
+const COLORS = ["fill", "stroke", "textColor"];
+const changesColor = (n) =>
+  Object.values(n.states ?? {}).some((s) => COLORS.some((c) => s?.[c])) || (n.tracks ?? []).some((t) => COLORS.includes(t.property));
 
 let engine;
 
@@ -72,6 +221,8 @@ export class TeqliPlayer extends Base {
 
   #scene = null;
   #groups = [];
+  #clips = [];
+  #colored = [];
   #raf = 0;
   #last = 0;
   #visible = true;
@@ -148,18 +299,20 @@ export class TeqliPlayer extends Base {
     this.#scene?.free();
     this.#scene = scene;
     const { board, nodes = [], name } = scene.doc;
+    loadFonts(scene.doc);
     const s = this.#svg;
     s.setAttribute("viewBox", `0 0 ${num(board.width)} ${num(board.height)}`);
     s.setAttribute("aria-label", name || "Teqli design");
     s.style.background = color(board.background, "");
-    s.innerHTML = nodes
-      .map((n) => {
-        const pressable = n.behavior?.rules?.some((r) => r.when?.press);
-        const a11y = pressable ? ` tabindex="0" role="button" aria-label="${esc(n.look.text || n.name || n.id)}"` : "";
-        return `<g opacity="${num(n.look.opacity, 1)}"${a11y}>${shapeSvg(n)}</g>`;
-      })
-      .join("");
-    this.#groups = [...s.children];
+    this.#colored = nodes.map(changesColor);
+    const live = { fill: "var(--f)", stroke: "var(--s)", text: "var(--t)" };
+    s.innerHTML = nodesSvg(
+      scene.doc,
+      (i) => ({ transform: liveTransform(scene.node(i)), opacity: num(scene.node(i).opacity), paint: this.#colored[i] ? live : undefined }),
+      (n) => (n.behavior?.rules?.some((r) => r.when?.press) ? ` tabindex="0" role="button" aria-label="${esc(n.look.text || n.name || n.id)}"` : ""),
+    );
+    this.#groups = [...s.querySelectorAll("[data-n]")];
+    this.#clips = [...s.querySelectorAll("[data-c]")];
     for (const [k, v] of this.#inputs) scene.setInput(k, v);
     this.#applyMotion();
     this.#draw();
@@ -173,6 +326,20 @@ export class TeqliPlayer extends Base {
     const known = this.#scene?.setInput(id, value) ?? true;
     this.wake();
     return known;
+  }
+
+  /** Play a timeline from its start. */
+  play(timeline) {
+    const ok = this.#scene?.play(timeline) ?? false;
+    this.wake();
+    return ok;
+  }
+
+  /** Stop a timeline and drop what it was doing. */
+  stop(timeline) {
+    const ok = this.#scene?.stop(timeline) ?? false;
+    this.wake();
+    return ok;
   }
 
   /** Carry on after something changed. The player sleeps once everything settles. */
@@ -197,7 +364,19 @@ export class TeqliPlayer extends Base {
   };
 
   #draw() {
-    this.#groups.forEach((g, i) => g.setAttribute("transform", liveTransform(this.#scene.node(i))));
+    const places = [];
+    this.#groups.forEach((g, i) => {
+      const v = this.#scene.node(i);
+      g.setAttribute("transform", (places[i] = liveTransform(v)));
+      g.setAttribute("opacity", num(v.opacity));
+      if (this.#colored[i]) {
+        const p = livePaint(v);
+        g.style.setProperty("--f", p.fill);
+        g.style.setProperty("--s", p.stroke);
+        g.style.setProperty("--t", p.text);
+      }
+    });
+    for (const c of this.#clips) c.setAttribute("transform", places[+c.dataset.c]);
   }
 
   #board(e) {

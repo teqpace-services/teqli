@@ -27,7 +27,11 @@ enum {
   TEQLI_OUT_LOOK_Y = 6,
   TEQLI_OUT_BLINK = 7,    /* 0 open .. 1 closed */
   TEQLI_OUT_INTEREST = 8, /* 0..1 */
-  TEQLI_OUT_AWAKE = 9     /* 1 while moving */
+  TEQLI_OUT_AWAKE = 9,    /* 1 while moving */
+  TEQLI_OUT_OPACITY = 10, /* includes its parents' */
+  TEQLI_OUT_FILL = 11,    /* r, g, b, a; 0-1 */
+  TEQLI_OUT_STROKE = 15,
+  TEQLI_OUT_TEXT = 19
 };
 
 size_t teqli_format_version(uint8_t *out, size_t cap);
@@ -58,6 +62,11 @@ uint32_t teqli_scene_set_personality(TeqliScene *scene, uint32_t node, float ene
                                      float shyness, float playfulness, float calm);
 uint32_t teqli_scene_set_preset(TeqliScene *scene, uint32_t node, const uint8_t *name, size_t len);
 uint32_t teqli_scene_get_personality(TeqliScene *scene, uint32_t node, float *out5);
+
+/* Timelines, by id. Each returns 0 if there is no such timeline. */
+uint32_t teqli_scene_play(TeqliScene *scene, const uint8_t *id, size_t len);
+uint32_t teqli_scene_stop(TeqliScene *scene, const uint8_t *id, size_t len);
+uint32_t teqli_scene_seek(TeqliScene *scene, const uint8_t *id, size_t len, float seconds);
 
 size_t teqli_scene_next_event(TeqliScene *scene);
 size_t teqli_scene_node_state(TeqliScene *scene, uint32_t node);

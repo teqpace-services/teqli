@@ -1,13 +1,13 @@
-// Teqli Phase 0 test app: the same Rust core as the web demos, running in
+// Teqli test app: the same Rust core as the web demos, running in
 // Flutter through dart:ffi. Three demos plus a performance readout.
 
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:teqli/teqli.dart';
 
-import 'teqli.dart';
-import 'teqli_view.dart';
+
 
 void main() => runApp(const TeqliDemoApp());
 
@@ -446,23 +446,17 @@ class _FileDemoState extends State<FileDemo> {
   final events = ValueNotifier<String>('none yet');
 
   @override
-  Widget build(BuildContext context) => SceneLoader(
-        asset: 'assets/button-and-mascot.teq.json',
-        builder: (scene) {
-          scene.setInput('reduceMotion', MediaQuery.disableAnimationsOf(context));
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: TeqliView(scene: scene, stats: stats, onEvent: (e) => events.value = e),
-              ),
-              const SizedBox(height: 10),
-              StatsLine(stats: stats),
-              const SizedBox(height: 10),
-              ValueListenableBuilder(valueListenable: events, builder: (_, e, _) => Text('Last event: $e')),
-            ],
-          );
-        },
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: TeqliView.asset('assets/button-and-mascot.teq.json', stats: stats, onEvent: (e) => events.value = e),
+          ),
+          const SizedBox(height: 10),
+          StatsLine(stats: stats),
+          const SizedBox(height: 10),
+          ValueListenableBuilder(valueListenable: events, builder: (_, e, _) => Text('Last event: $e')),
+        ],
       );
 }

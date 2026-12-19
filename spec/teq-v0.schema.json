@@ -34,6 +34,77 @@
       "items": {
         "$ref": "#/$defs/node"
       }
+    },
+    "timelines": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/timeline"
+      }
+    },
+    "assets": {
+      "description": "Embedded images, by id.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "type",
+          "data"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/webp",
+              "image/gif"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "fonts": {
+      "description": "Embedded font files. A player that can't load one uses the system font.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "family",
+          "data"
+        ],
+        "properties": {
+          "family": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "type": {
+            "enum": [
+              "font/ttf",
+              "font/otf"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "contentEncoding": "base64"
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -125,13 +196,13 @@
             "rect",
             "ellipse",
             "text",
-            "group",
             "path",
             "image",
+            "teqon",
             "frame",
-            "instance",
-            "teqon"
-          ]
+            "group"
+          ],
+          "description": "frame draws like rect and can clip and lay out its parts; group draws nothing. Both hold their parts through the parts' rig.parent."
         },
         "name": {
           "type": "string"
@@ -162,6 +233,39 @@
               "description": "Closes when the parent blinks (eyes)"
             }
           }
+        },
+        "clip": {
+          "type": "boolean",
+          "description": "Hide whatever its parts draw outside its own shape."
+        },
+        "states": {
+          "description": "Looks for the states that rules put this node in, by state name.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/stateLook"
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/track"
+          }
+        },
+        "layout": {
+          "description": "Editor only: how a frame arranges its parts. The result is already in the parts' x and y.",
+          "type": "object"
+        },
+        "pin": {
+          "description": "Editor only: what a part keeps when its frame is resized.",
+          "type": "object"
+        },
+        "component": {
+          "description": "Editor only: marks a main component.",
+          "type": "object"
+        },
+        "instance": {
+          "description": "Editor only: which main component this is a copy of, and what it changes.",
+          "type": "object"
         }
       }
     },
@@ -224,6 +328,152 @@
           "type": "number",
           "minimum": 100,
           "maximum": 900
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^[MLCZ0-9eE ,.+-]*$",
+          "description": "Outline in pixels around the node's centre. Absolute M, L, C and Z only."
+        },
+        "evenOdd": {
+          "type": "boolean",
+          "description": "Overlaps become holes."
+        },
+        "cap": {
+          "enum": [
+            "butt",
+            "round",
+            "square"
+          ]
+        },
+        "join": {
+          "enum": [
+            "miter",
+            "round",
+            "bevel"
+          ]
+        },
+        "gradient": {
+          "type": "object",
+          "required": [
+            "type",
+            "stops"
+          ],
+          "description": "Drawn instead of fill.",
+          "properties": {
+            "type": {
+              "enum": [
+                "linear",
+                "radial",
+                "angular"
+              ]
+            },
+            "angle": {
+              "type": "number",
+              "description": "Degrees clockwise. Linear: 0 runs left to right. Angular: where it starts."
+            },
+            "stops": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "required": [
+                  "at",
+                  "color"
+                ],
+                "properties": {
+                  "at": {
+                    "$ref": "#/$defs/unit"
+                  },
+                  "color": {
+                    "$ref": "#/$defs/color"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "image": {
+          "type": "string",
+          "description": "An id in assets."
+        },
+        "fit": {
+          "enum": [
+            "cover",
+            "contain",
+            "fill"
+          ]
+        },
+        "flipX": {
+          "type": "boolean"
+        },
+        "flipY": {
+          "type": "boolean"
+        },
+        "font": {
+          "type": "string",
+          "description": "A family in fonts, or one installed on the device."
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "lineHeight": {
+          "type": "number",
+          "description": "Times the text size. 1.25 if left out."
+        },
+        "wrap": {
+          "type": "boolean",
+          "description": "The editor breaks the text to fit the width; the result is in lines."
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The text as it is broken into lines. Players draw these when present."
+        },
+        "icon": {
+          "type": "object",
+          "required": [
+            "name",
+            "box",
+            "layers"
+          ],
+          "description": "A Teqon with its drawing, so it works offline. Its two colours are fill (primary) and stroke (secondary).",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "style": {
+              "type": "string"
+            },
+            "weight": {
+              "type": "string"
+            },
+            "corners": {
+              "type": "string"
+            },
+            "tile": {
+              "type": "boolean"
+            },
+            "box": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/layer"
+              }
+            }
+          }
         }
       }
     },
@@ -521,8 +771,220 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "play"
+                ],
+                "properties": {
+                  "play": {
+                    "$ref": "#/$defs/id"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "stop"
+                ],
+                "properties": {
+                  "stop": {
+                    "$ref": "#/$defs/id"
+                  }
+                },
+                "additionalProperties": false
               }
             ]
+          }
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[MLCZ0-9eE ,.+-]*$",
+          "description": "Outline in pixels around the node's centre. Absolute M, L, C and Z only."
+        },
+        "fill": {
+          "description": "primary, secondary, or a fixed colour",
+          "anyOf": [
+            {
+              "enum": [
+                "primary",
+                "secondary"
+              ]
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
+        },
+        "stroke": {
+          "description": "primary, secondary, or a fixed colour",
+          "anyOf": [
+            {
+              "enum": [
+                "primary",
+                "secondary"
+              ]
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
+        },
+        "strokeWidth": {
+          "type": "number"
+        },
+        "opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "evenOdd": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ease": {
+      "anyOf": [
+        {
+          "enum": [
+            "linear",
+            "in",
+            "out",
+            "inOut",
+            "back",
+            "hold"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "Cubic bezier, as in CSS"
+        }
+      ]
+    },
+    "stateLook": {
+      "type": "object",
+      "description": "x, y and rotation are added to the design. Anything left out stays as designed.",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "rotation": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "number"
+        },
+        "opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "fill": {
+          "$ref": "#/$defs/color"
+        },
+        "stroke": {
+          "$ref": "#/$defs/color"
+        },
+        "textColor": {
+          "$ref": "#/$defs/color"
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds to get there (0.25)"
+        },
+        "ease": {
+          "$ref": "#/$defs/ease"
+        }
+      }
+    },
+    "timeline": {
+      "type": "object",
+      "required": [
+        "id",
+        "duration"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds"
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "autoplay": {
+          "type": "boolean"
+        }
+      }
+    },
+    "track": {
+      "type": "object",
+      "required": [
+        "timeline",
+        "property",
+        "keys"
+      ],
+      "description": "x, y and rotation are added to the design; scale and opacity multiply it; colours replace it.",
+      "properties": {
+        "timeline": {
+          "$ref": "#/$defs/id"
+        },
+        "property": {
+          "enum": [
+            "x",
+            "y",
+            "rotation",
+            "scale",
+            "scaleX",
+            "scaleY",
+            "opacity",
+            "fill",
+            "stroke",
+            "textColor"
+          ]
+        },
+        "keys": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "t",
+              "v"
+            ],
+            "properties": {
+              "t": {
+                "type": "number",
+                "description": "Seconds"
+              },
+              "v": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "ease": {
+                "$ref": "#/$defs/ease"
+              }
+            }
           }
         }
       }

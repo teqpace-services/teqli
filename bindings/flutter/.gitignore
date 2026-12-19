@@ -1,0 +1,4 @@
+.dart_tool/
+build/
+pubspec.lock
+android/src/main/jniLibs/

@@ -1,6 +1,6 @@
 # `.teq` v0
 
-The Phase 0 subset of the `.teq` format. Licence: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
+The first public version of the `.teq` format, still changing. Licence: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
 
 - **Schema:** [teq-v0.schema.json](teq-v0.schema.json) (JSON Schema 2020-12)
 - **Examples:** [../examples/](../examples/)
@@ -8,13 +8,13 @@ The Phase 0 subset of the `.teq` format. Licence: [CC-BY-4.0](https://creativeco
 
 ## What v0 is
 
-v0 is one JSON file (`*.teq.json`): one board, a flat list of nodes, the app's inputs, and each node's
-behavior block. The zip container, pages, components, timelines and state graphs come in 0.1.
+v0 is one JSON file (`*.teq.json`): one board, a flat list of nodes (back to front), timelines, the app's
+inputs, and embedded images and fonts. The zip container and several boards in a file are still to come.
 
 ```json
 {
   "format": "teq",
-  "formatVersion": "0.0.1",
+  "formatVersion": "0.0.3",
   "board": { "id": "b_modal", "type": "app", "width": 800, "height": 560 },
   "inputs": [ { "id": "confirmed", "type": "boolean", "default": false } ],
   "nodes": [
@@ -45,6 +45,34 @@ Board pixels, origin top-left, y down. A node's `look.x` / `look.y` is its **cen
 moves, turns and squashes. Two extras make faces: `look` (pixels it shifts toward whatever the parent looks
 at, for pupils) and `blink: true` (closes when the parent blinks, for eyes). Parts can have parts.
 
+## Groups, frames, layout and components
+
+A `group` draws nothing and a `frame` draws like a `rect`. Their contents are ordinary nodes whose
+`rig.parent` is the group or frame. `clip: true` hides what its parts draw outside its shape.
+
+Auto-layout (`layout`), resizing rules (`pin`) and components (`component`, `instance`) are worked out by the
+editor, which writes the result into plain nodes. Players ignore those four fields.
+
+## Drawing
+
+- `path` is an outline in pixels around the node's centre, with absolute `M`, `L`, `C` and `Z` only.
+- `gradient` is drawn instead of `fill`.
+- `image` names an entry in the document's `assets`; `font` names one in `fonts` or an installed font.
+- `lines`, when present, is the text already broken into lines, so every player breaks it in the same place.
+- A `teqon` carries its own drawing in `icon`. Its two colours are `fill` and `stroke`.
+
+## Timelines
+
+A `timeline` has a `duration` in seconds and may `loop` or `autoplay`. Nodes hold `tracks`: keys for one
+property on one timeline. `x`, `y` and `rotation` are **added** to where the node is, `scale` and `opacity`
+**multiply**, and colours replace, so keyframes and personality can work on a node together. A timeline does
+nothing until it first plays, and holds its last frame when it ends.
+
+## States
+
+Rules move a node between named states; it starts in `idle`. `states` gives a look to any of them, and the
+node eases to that look when it enters the state (`duration`, `ease`).
+
 ## Behaviors
 
 | Type | What it does | Settings |
@@ -73,9 +101,11 @@ written next to it override single values. Presets: `shy`, `curious`, `playful`,
   actions apply for as long as it holds. When it stops holding, behaviors and state go back to how they were.
   `emit` and `impulse` fire once, when it starts holding.
 - `when` on **hover** (`{"hover": true}`): applies while the pointer is over the node.
-- `when` on **press** (`{"press": true}`): actions run once per press on the node.
+- `when` on **press** (`{"press": true}`): actions run once per press on the node. Which rules run is decided before any of them
+  acts, so two rules can make a toggle.
 - Actions: `enable`, `disable` (a behavior id), `state`, `emit` (an event name sent to the app as
-  `nodeId:name`), `impulse` (`[vx, vy]` px/s), `pop` (a quick squash that springs back; 1 is a firm press).
+  `nodeId:name`), `impulse` (`[vx, vy]` px/s), `pop` (a quick squash that springs back; 1 is a firm press),
+  `play` and `stop` (a timeline id).
 
 ## Inputs
 

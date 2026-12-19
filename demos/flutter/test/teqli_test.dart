@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:teqli/teqli.dart';
 import 'package:teqli_demo/main.dart';
-import 'package:teqli_demo/teqli.dart';
-import 'package:teqli_demo/teqli_view.dart';
+
 
 void main() {
   final hasLib = Platform.environment['TEQLI_LIB'] != null;

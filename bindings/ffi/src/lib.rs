@@ -166,7 +166,8 @@ pub extern "C" fn teqli_output_stride() -> u32 {
 }
 
 /// `node_count * stride` floats: x, y, scaleX, scaleY, rotation, lookX, lookY,
-/// blink, interest, awake. Valid until the scene is freed.
+/// blink, interest, awake, opacity, then fill, stroke and text colour as four
+/// floats each. Valid until the scene is freed.
 #[no_mangle]
 pub unsafe extern "C" fn teqli_scene_output(h: *mut Handle) -> *const f32 {
     handle(h).map_or(std::ptr::null(), |h| h.scene.output().as_ptr())
@@ -252,6 +253,38 @@ pub unsafe extern "C" fn teqli_scene_node_state(h: *mut Handle, node: u32) -> us
 #[no_mangle]
 pub unsafe extern "C" fn teqli_text_ptr(h: *mut Handle) -> *const u8 {
     handle(h).map_or(std::ptr::null(), |h| h.text.as_ptr())
+}
+
+/// Play a timeline from its start. Returns 0 for an unknown id.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_play(h: *mut Handle, id: *const u8, len: usize) -> u32 {
+    match (handle(h), str_arg(id, len)) {
+        (Some(h), Some(id)) => h.scene.play(id) as u32,
+        _ => 0,
+    }
+}
+
+/// Stop a timeline and drop what it was doing. Returns 0 for an unknown id.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_stop(h: *mut Handle, id: *const u8, len: usize) -> u32 {
+    match (handle(h), str_arg(id, len)) {
+        (Some(h), Some(id)) => h.scene.stop(id) as u32,
+        _ => 0,
+    }
+}
+
+/// Hold a timeline at `t` seconds. Returns 0 for an unknown id.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_seek(
+    h: *mut Handle,
+    id: *const u8,
+    len: usize,
+    t: f32,
+) -> u32 {
+    match (handle(h), str_arg(id, len)) {
+        (Some(h), Some(id)) => h.scene.seek(id, t) as u32,
+        _ => 0,
+    }
 }
 
 #[cfg(test)]

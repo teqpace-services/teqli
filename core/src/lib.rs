@@ -2,9 +2,9 @@
 //!
 //! The engine behind Teqli: design that comes alive.
 //!
-//! Phase 0 scope: load a `.teq` v0 document, then simulate each node's
-//! behaviors (idle, attention, follow, avoid, squash) driven by springs and a
-//! five-slider personality. The host app draws; the core says where everything
+//! Load a `.teq` v0 document, then simulate each node's
+//! behaviors (idle, attention, follow, avoid, breathe, squash) driven by springs and a
+//! five-slider personality, its state looks and its keyframes. The host app draws; the core says where everything
 //! is, how it's squashed and where its eyes look.
 //!
 //! ```
@@ -17,6 +17,7 @@
 //! ```
 
 pub mod doc;
+pub mod motion;
 pub mod noise;
 pub mod personality;
 pub mod scene;
@@ -268,6 +269,98 @@ mod tests {
         s.set_pointer(0.0, 0.0, false);
         s.advance_steps(2);
         assert_eq!(s.node_state(2), Some("idle"));
+    }
+
+    const MOTION: &str = r##"{"format":"teq","formatVersion":"0.0.3",
+      "board":{"id":"b","width":400,"height":400},
+      "timelines":[{"id":"intro","duration":1,"autoplay":true},{"id":"spin","duration":0.5},{"id":"pulse","duration":1,"loop":true}],
+      "nodes":[
+        {"id":"group","type":"group","look":{"x":200,"y":200,"width":100,"height":100,"opacity":0.5},
+         "tracks":[{"timeline":"intro","property":"x","keys":[{"t":0,"v":-100,"ease":"linear"},{"t":1,"v":0}]}]},
+        {"id":"toggle","type":"rect","rig":{"parent":"group"},"look":{"x":220,"y":200,"width":40,"height":40,"fill":"#000000","opacity":0.5},
+         "states":{"on":{"fill":"#ff0000","scale":2,"duration":0.1}},
+         "tracks":[{"timeline":"spin","property":"rotation","keys":[{"t":0,"v":0,"ease":"linear"},{"t":0.5,"v":180}]}],
+         "behavior":{"rules":[
+            {"when":{"press":true},"if":[{"state":"idle"}],"then":[{"state":"on"},{"play":"spin"}]},
+            {"when":{"press":true},"if":[{"state":"on"}],"then":[{"state":"idle"},{"stop":"spin"}]}]}}]}"##;
+
+    fn at(s: &Scene, node: usize, value: usize) -> f32 {
+        s.output()[node * OUT_STRIDE + value]
+    }
+
+    #[test]
+    fn timelines_move_groups_and_then_rest() {
+        let mut s = Scene::from_json(MOTION).unwrap();
+        assert_eq!(
+            pos(&s, 1),
+            Vec2::new(120.0, 200.0),
+            "the group starts 100 left, its part with it"
+        );
+        s.advance_steps(60);
+        assert!((at(&s, 0, out::X) - 150.0).abs() < 0.5);
+        assert!(
+            (at(&s, 1, out::OPACITY) - 0.25).abs() < 1e-6,
+            "opacity multiplies down"
+        );
+        for _ in 0..90 {
+            s.step(1.0 / 60.0);
+        }
+        assert_eq!(pos(&s, 1), Vec2::new(220.0, 200.0));
+        assert!(!s.step(1.0 / 60.0), "asleep once it has played");
+        assert!(
+            s.play("pulse") && s.step(1.0 / 60.0),
+            "a loop keeps it awake"
+        );
+        assert!(s.stop("pulse"));
+        s.advance_steps(2);
+        assert!(!s.step(1.0 / 60.0));
+        assert!(!s.play("nope"));
+        assert!(s.seek("intro", 0.5));
+        assert!((at(&s, 0, out::X) - 150.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn one_press_toggles_once_and_state_looks_blend() {
+        let mut s = Scene::from_json(MOTION).unwrap();
+        s.advance_steps(130);
+        s.pointer_down(220.0, 200.0);
+        assert_eq!(
+            s.node_state(1),
+            Some("on"),
+            "the second rule must not undo the first"
+        );
+        s.advance_steps(7);
+        let red = at(&s, 1, out::FILL);
+        assert!(red > 0.05 && red < 0.95, "part way: {red}");
+        s.advance_steps(120);
+        assert_eq!(at(&s, 1, out::FILL), 1.0);
+        assert!((at(&s, 1, out::SCALE_X) - 2.0).abs() < 1e-3);
+        assert!((at(&s, 1, out::ROTATION) - std::f32::consts::PI).abs() < 1e-3);
+        s.pointer_down(220.0, 200.0);
+        s.advance_steps(120);
+        assert_eq!(s.node_state(1), Some("idle"));
+        assert_eq!((at(&s, 1, out::FILL), at(&s, 1, out::ROTATION)), (0.0, 0.0));
+    }
+
+    #[test]
+    fn reduce_motion_jumps_to_the_end() {
+        let mut s = Scene::from_json(MOTION).unwrap();
+        s.set_input(REDUCE_MOTION, 1.0);
+        s.advance_steps(1);
+        assert_eq!(at(&s, 0, out::X), 200.0);
+        s.pointer_down(220.0, 200.0);
+        s.advance_steps(2);
+        assert_eq!(at(&s, 1, out::FILL), 1.0);
+    }
+
+    #[test]
+    fn bad_tracks_are_refused() {
+        for (from, to) in [
+            ("\"timeline\":\"spin\"", "\"timeline\":\"gone\""),
+            ("\"v\":180", "\"v\":\"far\""),
+        ] {
+            assert!(Scene::from_json(&MOTION.replace(from, to)).is_err(), "{to}");
+        }
     }
 
     #[test]

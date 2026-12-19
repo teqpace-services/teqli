@@ -1,12 +1,12 @@
-// Teqli web runtime (Phase 0): a thin wrapper over the core's WebAssembly
+// Teqli web runtime: a thin wrapper over the core's WebAssembly
 // exports. No generated glue: the .wasm exposes a plain C ABI.
 // MIT OR Apache-2.0.
 
-const OUT = ["x", "y", "scaleX", "scaleY", "rotation", "lookX", "lookY", "blink", "interest", "awake"];
+const OUT = ["x", "y", "scaleX", "scaleY", "rotation", "lookX", "lookY", "blink", "interest", "awake", "opacity"];
 
 export async function loadTeqli(wasmUrl = new URL("./teqli.wasm", import.meta.url)) {
-  const res = await fetch(wasmUrl);
-  const { instance } = await WebAssembly.instantiate(await res.arrayBuffer(), {});
+  const bytes = wasmUrl instanceof Uint8Array ? wasmUrl : await (await fetch(wasmUrl)).arrayBuffer();
+  const { instance } = await WebAssembly.instantiate(bytes, {});
   return new Teqli(instance.exports);
 }
 
@@ -79,16 +79,40 @@ export class TeqliScene {
     return this.t.withString(id, (p, n) => this.t.x.teqli_scene_set_input(this.h, p, n, v)) !== 0;
   }
 
+  /** Play a timeline from its start. Returns false for an unknown id. */
+  play(id) {
+    return this.t.withString(id, (p, n) => this.t.x.teqli_scene_play(this.h, p, n)) !== 0;
+  }
+
+  /** Stop a timeline and drop what it was doing. */
+  stop(id) {
+    return this.t.withString(id, (p, n) => this.t.x.teqli_scene_stop(this.h, p, n)) !== 0;
+  }
+
+  /** Hold a timeline at a moment, in seconds. */
+  seek(id, seconds) {
+    return this.t.withString(id, (p, n) => this.t.x.teqli_scene_seek(this.h, p, n, seconds)) !== 0;
+  }
+
+  /** Run exactly n fixed steps of 1/120 second. */
+  advance(n) {
+    this.t.x.teqli_scene_advance_steps(this.h, n);
+  }
+
   nodeIndex(id) {
     return this.t.withString(id, (p, n) => this.t.x.teqli_scene_node_index(this.h, p, n));
   }
 
-  /** The live values of node i: x, y, scaleX, scaleY, rotation, lookX, lookY, blink, interest, awake. */
+  /** The live values of node i: x, y, scaleX, scaleY, rotation, lookX, lookY, blink, interest, awake,
+   *  opacity, and fill, stroke, textColor as [r, g, b, a] from 0 to 1. */
   node(i) {
     const s = this.t.stride;
     const f = new Float32Array(this.t.x.memory.buffer, this.t.x.teqli_scene_output(this.h) + i * s * 4, s);
     const o = {};
     OUT.forEach((k, j) => (o[k] = f[j]));
+    o.fill = [...f.subarray(11, 15)];
+    o.stroke = [...f.subarray(15, 19)];
+    o.textColor = [...f.subarray(19, 23)];
     return o;
   }
 

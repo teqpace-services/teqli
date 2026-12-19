@@ -9,6 +9,7 @@ use std::collections::{HashMap, VecDeque};
 use crate::doc::{
     Action, Behavior, BehaviorKind, Bounds, Condition, Document, InputKind, LoadError, Rule,
 };
+use crate::motion::{Curve, Playhead, Pose, StateLook};
 use crate::noise::{noise1, seed_from, Rng};
 use crate::personality::{Personality, Tuning};
 
@@ -19,7 +20,7 @@ pub const DT: f32 = 1.0 / 120.0;
 const MAX_STEPS_PER_CALL: u32 = 12;
 
 /// Floats per node in [`Scene::output`].
-pub const OUT_STRIDE: usize = 10;
+pub const OUT_STRIDE: usize = 23;
 /// Index of each value inside a node's output.
 pub mod out {
     pub const X: usize = 0;
@@ -32,6 +33,12 @@ pub mod out {
     pub const BLINK: usize = 7;
     pub const INTEREST: usize = 8;
     pub const AWAKE: usize = 9;
+    /// Includes the opacity of everything it's attached to.
+    pub const OPACITY: usize = 10;
+    /// Colours: red, green, blue, alpha, each 0-1. Alpha 0 means don't draw it.
+    pub const FILL: usize = 11;
+    pub const STROKE: usize = 15;
+    pub const TEXT: usize = 19;
 }
 
 /// The built-in input every scene has.
@@ -119,6 +126,13 @@ struct Slot {
     enabled: bool,
 }
 
+/// What rules send out of a node: events for the app, timelines to play or stop.
+#[derive(Debug, Default)]
+struct Outbox {
+    events: VecDeque<String>,
+    timelines: Vec<(String, bool)>,
+}
+
 /// What the rest of the scene tells a node each step.
 struct Ctx<'a> {
     t: f32,
@@ -169,6 +183,15 @@ pub struct NodeSim {
     breath_phase: f32,
     breath: f32,
     awake: bool,
+
+    design: Pose,
+    states: Vec<(String, StateLook)>,
+    curves: Vec<Curve>,
+    /// The change of look under way: from, to, and how far (0..1).
+    pose_from: Pose,
+    pose_to: Pose,
+    pose_k: f32,
+    pose_state: String,
 }
 
 const BLINK_LEN: f32 = 0.14;
@@ -205,7 +228,7 @@ impl NodeSim {
         a: &Action,
         edge: bool,
         level_state: &mut Option<String>,
-        events: &mut VecDeque<String>,
+        outbox: &mut Outbox,
     ) {
         match a {
             Action::Enable { enable } => self.set_enabled(enable, true),
@@ -213,7 +236,7 @@ impl NodeSim {
             Action::State { state } => *level_state = Some(state.clone()),
             Action::Emit { emit } => {
                 if edge {
-                    events.push_back(format!("{}:{}", self.id, emit));
+                    outbox.events.push_back(format!("{}:{}", self.id, emit));
                 }
             }
             Action::Impulse { impulse } => {
@@ -224,6 +247,16 @@ impl NodeSim {
             Action::Pop { pop } => {
                 if edge {
                     self.squash_vel += 4.0 * pop.clamp(-3.0, 3.0);
+                }
+            }
+            Action::Play { play } => {
+                if edge {
+                    outbox.timelines.push((play.clone(), true));
+                }
+            }
+            Action::Stop { stop } => {
+                if edge {
+                    outbox.timelines.push((stop.clone(), false));
                 }
             }
         }
@@ -240,7 +273,7 @@ impl NodeSim {
         &mut self,
         inputs: &HashMap<String, f64>,
         hovered: bool,
-        events: &mut VecDeque<String>,
+        outbox: &mut Outbox,
     ) {
         for s in &mut self.slots {
             s.enabled = s.base_enabled;
@@ -257,7 +290,7 @@ impl NodeSim {
             self.rule_held[i] = now;
             if now {
                 for a in &rule.then {
-                    self.apply(a, edge, &mut level_state, events);
+                    self.apply(a, edge, &mut level_state, outbox);
                 }
             }
         }
@@ -266,18 +299,21 @@ impl NodeSim {
     }
 
     /// Rules whose `when` is a press on this node.
-    fn press(&mut self, inputs: &HashMap<String, f64>, events: &mut VecDeque<String>) {
+    fn press(&mut self, inputs: &HashMap<String, f64>, outbox: &mut Outbox) {
         let rules = std::mem::take(&mut self.rules);
-        for rule in &rules {
-            if !matches!(rule.when, Condition::Press { press: true }) {
-                continue;
-            }
-            if !rule.only_if.iter().all(|c| self.holds(c, inputs, true)) {
-                continue;
-            }
+        // Decide which rules run before any of them acts, so "on, then off" and
+        // "off, then on" can't both answer the same press.
+        let run: Vec<&Rule> = rules
+            .iter()
+            .filter(|r| {
+                matches!(r.when, Condition::Press { press: true })
+                    && r.only_if.iter().all(|c| self.holds(c, inputs, true))
+            })
+            .collect();
+        for rule in run {
             let mut st = None;
             for a in &rule.then {
-                self.apply(a, true, &mut st, events);
+                self.apply(a, true, &mut st, outbox);
             }
             if let Some(s) = st {
                 self.press_state = s.clone();
@@ -286,6 +322,49 @@ impl NodeSim {
         }
         self.rules = rules;
         self.awake = true;
+    }
+
+    /// Move toward the look of the current state. Returns whether it's still changing.
+    fn step_pose(&mut self, reduce_motion: bool) -> bool {
+        if self.pose_state != self.state {
+            self.pose_from = self.state_pose();
+            self.pose_k = 0.0;
+            self.pose_state = self.state.clone();
+            self.pose_to = match self.look_of_state() {
+                Some(s) => Pose::for_state(&self.design, s),
+                None => self.design,
+            };
+        }
+        if self.pose_k >= 1.0 {
+            return false;
+        }
+        let secs = self.look_of_state().and_then(|s| s.duration);
+        let secs = secs.unwrap_or(0.25);
+        if reduce_motion || secs <= 0.0 || self.pose_from == self.pose_to {
+            self.pose_k = 1.0;
+        } else {
+            self.pose_k = (self.pose_k + DT / secs).min(1.0);
+        }
+        self.pose_k < 1.0
+    }
+
+    fn look_of_state(&self) -> Option<&StateLook> {
+        self.states
+            .iter()
+            .find(|(name, _)| *name == self.pose_state)
+            .map(|(_, s)| s)
+    }
+
+    fn state_pose(&self) -> Pose {
+        if self.pose_k >= 1.0 {
+            return self.pose_to;
+        }
+        let ease = self.look_of_state().and_then(|s| s.ease);
+        Pose::mix(
+            &self.pose_from,
+            &self.pose_to,
+            ease.unwrap_or_default().at(self.pose_k),
+        )
     }
 
     /// Is the point inside the node's box, where it is drawn right now?
@@ -368,9 +447,9 @@ impl NodeSim {
         best
     }
 
-    fn step(&mut self, ctx: &Ctx, events: &mut VecDeque<String>) {
+    fn step(&mut self, ctx: &Ctx, outbox: &mut Outbox) {
         let hovered = ctx.present && self.contains(ctx.pointer);
-        self.run_level_rules(ctx.inputs, hovered, events);
+        self.run_level_rules(ctx.inputs, hovered, outbox);
         if ctx.reduce_motion {
             for s in &mut self.slots {
                 s.enabled = false;
@@ -637,7 +716,13 @@ impl NodeSim {
         }
     }
 
-    fn write(&self, o: &mut [f32]) {
+    fn write(&self, playheads: &[Playhead], o: &mut [f32]) {
+        let mut pose = self.state_pose();
+        for c in &self.curves {
+            if let Some(t) = playheads[c.timeline].at {
+                pose.apply(c.property, &c.at(t));
+            }
+        }
         let k = match self.slot("squash").map(|s| &s.kind) {
             Some(BehaviorKind::Squash { amount }) => amount.unwrap_or(1.0) * 0.00012,
             _ => 0.0,
@@ -652,8 +737,8 @@ impl NodeSim {
         } else {
             0.0
         };
-        o[out::X] = self.pos.x;
-        o[out::Y] = self.pos.y;
+        o[out::X] = self.pos.x + pose.x;
+        o[out::Y] = self.pos.y + pose.y;
         let breath = match self.slot("breathe").map(|s| &s.kind) {
             Some(BehaviorKind::Breathe { amount }) => {
                 let swell = 0.5 - 0.5 * libm::cosf(self.breath_phase * core::f32::consts::TAU);
@@ -661,18 +746,25 @@ impl NodeSim {
             }
             _ => 0.0,
         };
-        o[out::SCALE_X] = (1.0 + self.squash) * (1.0 + vx - 0.5 * vy) * (1.0 + 0.035 * breath);
-        o[out::SCALE_Y] = (1.0 - 0.9 * self.squash) * (1.0 + vy - 0.5 * vx) * (1.0 + 0.06 * breath);
-        o[out::ROTATION] = self.rot + self.tilt;
+        o[out::SCALE_X] =
+            pose.scale_x * (1.0 + self.squash) * (1.0 + vx - 0.5 * vy) * (1.0 + 0.035 * breath);
+        o[out::SCALE_Y] = pose.scale_y
+            * (1.0 - 0.9 * self.squash)
+            * (1.0 + vy - 0.5 * vx)
+            * (1.0 + 0.06 * breath);
+        o[out::ROTATION] = self.rot + self.tilt + pose.rotation;
         o[out::LOOK_X] = self.look.x;
         o[out::LOOK_Y] = self.look.y;
         o[out::BLINK] = blink;
         o[out::INTEREST] = self.interest;
         o[out::AWAKE] = if self.awake { 1.0 } else { 0.0 };
+        o[out::OPACITY] = pose.opacity;
+        o[out::FILL..out::FILL + 4].copy_from_slice(&pose.fill);
+        o[out::STROKE..out::STROKE + 4].copy_from_slice(&pose.stroke);
+        o[out::TEXT..out::TEXT + 4].copy_from_slice(&pose.text);
     }
 }
 
-/// A loaded document, ready to step.
 /// A `rig` with its parent looked up.
 struct Joint {
     parent: usize,
@@ -680,6 +772,7 @@ struct Joint {
     blink: bool,
 }
 
+/// A loaded document, ready to step.
 pub struct Scene {
     pub doc: Document,
     nodes: Vec<NodeSim>,
@@ -694,7 +787,8 @@ pub struct Scene {
     pointer_still: f32,
     steps: u64,
     acc: f32,
-    events: VecDeque<String>,
+    outbox: Outbox,
+    playheads: Vec<Playhead>,
     out: Vec<f32>,
     awake: bool,
     dirty: bool,
@@ -770,6 +864,12 @@ impl Scene {
             let seed = seed_from(&n.id);
             let mut rng = Rng::new(seed);
             let next_blink = 0.5 + 2.0 * rng.next_f32();
+            let design = Pose::design(&n.look);
+            let curves = n
+                .tracks
+                .iter()
+                .map(|t| Curve::new(t, &doc.timelines, &n.id))
+                .collect::<Result<Vec<_>, _>>()?;
             nodes.push(NodeSim {
                 id: n.id.clone(),
                 personality,
@@ -805,6 +905,18 @@ impl Scene {
                 breath_phase: 0.0,
                 breath: 0.0,
                 awake: true,
+                design,
+                states: n
+                    .states
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect(),
+                curves,
+                pose_from: design,
+                pose_to: design,
+                pose_k: 1.0,
+                // Not a state: the first step moves into the look of "idle", if it has one.
+                pose_state: String::new(),
             });
         }
         let index = |id: &str| doc.nodes.iter().position(|n| n.id == id);
@@ -834,6 +946,14 @@ impl Scene {
         };
         let mut order: Vec<usize> = (0..nodes.len()).collect();
         order.sort_by_key(|&i| depth(i));
+        let playheads = doc
+            .timelines
+            .iter()
+            .map(|t| Playhead {
+                at: t.autoplay.then_some(0.0),
+                playing: t.autoplay,
+            })
+            .collect();
         let out = vec![0.0; nodes.len() * OUT_STRIDE];
         let mut s = Scene {
             doc,
@@ -848,7 +968,8 @@ impl Scene {
             pointer_still: 0.0,
             steps: 0,
             acc: 0.0,
-            events: VecDeque::new(),
+            outbox: Outbox::default(),
+            playheads,
             out,
             awake: true,
             dirty: true,
@@ -904,17 +1025,18 @@ impl Scene {
         let Scene {
             nodes,
             inputs,
-            events,
+            outbox,
             ..
         } = self;
         for n in nodes.iter_mut().rev() {
             if n.contains(p) {
-                n.press(inputs, events);
+                n.press(inputs, outbox);
             }
             n.startle(p);
         }
         self.dirty = true;
-        self.events.len()
+        self.run_timeline_orders();
+        self.outbox.events.len()
     }
 
     /// Set an input by id. Booleans are 0 or 1. Returns false for an unknown id.
@@ -936,7 +1058,43 @@ impl Scene {
     }
 
     pub fn next_event(&mut self) -> Option<String> {
-        self.events.pop_front()
+        self.outbox.events.pop_front()
+    }
+
+    /// Play a timeline from its start. Returns false for an unknown id.
+    pub fn play(&mut self, timeline: &str) -> bool {
+        self.set_playhead(timeline, Some(0.0), true)
+    }
+
+    /// Stop a timeline and drop what it was doing.
+    pub fn stop(&mut self, timeline: &str) -> bool {
+        self.set_playhead(timeline, None, false)
+    }
+
+    /// Hold a timeline at a moment, in seconds (scrubbing, still frames).
+    pub fn seek(&mut self, timeline: &str, t: f32) -> bool {
+        let ok = self.set_playhead(timeline, Some(t.max(0.0)), false);
+        self.write_output();
+        ok
+    }
+
+    fn set_playhead(&mut self, timeline: &str, at: Option<f32>, playing: bool) -> bool {
+        let Some(i) = self.doc.timelines.iter().position(|t| t.id == timeline) else {
+            return false;
+        };
+        self.playheads[i] = Playhead { at, playing };
+        self.dirty = true;
+        true
+    }
+
+    fn run_timeline_orders(&mut self) {
+        for (id, play) in std::mem::take(&mut self.outbox.timelines) {
+            if play {
+                self.play(&id);
+            } else {
+                self.stop(&id);
+            }
+        }
     }
 
     /// Advance by `dt` seconds of wall time. Returns whether anything is still
@@ -994,8 +1152,14 @@ impl Scene {
         };
         let mut awake = false;
         for n in &mut self.nodes {
-            n.step(&ctx, &mut self.events);
+            n.step(&ctx, &mut self.outbox);
+            awake |= n.step_pose(ctx.reduce_motion);
             awake |= n.awake;
+        }
+        let reduce_motion = ctx.reduce_motion;
+        for (head, def) in self.playheads.iter_mut().zip(&self.doc.timelines) {
+            head.advance(def, DT, reduce_motion);
+            awake |= head.playing;
         }
         for id in &self.triggers {
             if let Some(v) = self.inputs.get_mut(id) {
@@ -1004,6 +1168,7 @@ impl Scene {
         }
         self.awake = awake;
         self.dirty = false;
+        self.run_timeline_orders();
         self.steps += 1;
     }
 
@@ -1011,7 +1176,7 @@ impl Scene {
         for k in 0..self.order.len() {
             let i = self.order[k];
             let at = i * OUT_STRIDE;
-            self.nodes[i].write(&mut self.out[at..at + OUT_STRIDE]);
+            self.nodes[i].write(&self.playheads, &mut self.out[at..at + OUT_STRIDE]);
             if let Some(rig) = &self.rigs[i] {
                 // Parents come first in `order`, so this one is already placed.
                 let p: [f32; OUT_STRIDE] =
@@ -1028,6 +1193,7 @@ impl Scene {
                 o[out::SCALE_X] *= p[out::SCALE_X];
                 o[out::SCALE_Y] *= p[out::SCALE_Y];
                 o[out::ROTATION] += turn;
+                o[out::OPACITY] *= p[out::OPACITY];
                 if rig.blink {
                     o[out::SCALE_Y] *= 1.0 - 0.92 * p[out::BLINK];
                 }

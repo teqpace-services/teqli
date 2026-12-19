@@ -5,11 +5,15 @@
 //! described in `docs/05-teq-format.md` arrives in 0.1; v0 is a single JSON file
 //! (`*.teq.json`). The JSON Schema lives in `spec/teq-v0.schema.json`.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::motion::{StateLook, TimelineDef, Track};
+
 /// The format version this core writes, and the newest it reads.
-pub const FORMAT_VERSION: &str = "0.0.2";
+pub const FORMAT_VERSION: &str = "0.0.3";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,6 +25,8 @@ pub struct Document {
     pub board: Board,
     #[serde(default)]
     pub inputs: Vec<InputDef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timelines: Vec<TimelineDef>,
     #[serde(default)]
     pub nodes: Vec<Node>,
 }
@@ -73,6 +79,12 @@ pub struct Node {
     pub rig: Option<Rig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub behavior: Option<BehaviorBlock>,
+    /// Looks for the states that rules put this node in, by state name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub states: BTreeMap<String, StateLook>,
+    /// Keyframes, one track per timeline and property.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tracks: Vec<Track>,
 }
 
 /// How a part is joined to its parent. `look` and `blink` make eyes: the part
@@ -89,7 +101,8 @@ pub struct Rig {
 }
 
 /// How a node looks. Positions are the node's centre, in board pixels, y down.
-/// The core only needs the geometry; colours and text are for whoever draws.
+/// Only what the core needs is here. Paths, gradients, images, fonts and icons
+/// are for whoever draws: see `spec/teq-v0.schema.json`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Look {
@@ -291,6 +304,14 @@ pub enum Action {
     /// A quick squash that springs back. 1 is a firm press; negative stretches.
     Pop {
         pop: f32,
+    },
+    /// Play a timeline from its start.
+    Play {
+        play: String,
+    },
+    /// Stop a timeline and drop what it was doing.
+    Stop {
+        stop: String,
     },
 }
 
