@@ -23,6 +23,11 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 const errors = [];
 let failed = false;
 const page = await browser.newPage({ viewport: { width: 1400, height: 860 }, acceptDownloads: true });
+// WIDE=1.35 pretends the system font is that much wider, as it is on Linux.
+if (process.env.WIDE) await page.addInitScript((by) => {
+  const real = CanvasRenderingContext2D.prototype.measureText;
+  CanvasRenderingContext2D.prototype.measureText = function (t) { return { width: real.call(this, t).width * by }; };
+}, Number(process.env.WIDE));
 try {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.location().url) && errors.push(m.text()));
@@ -287,10 +292,11 @@ try {
   await page.waitForTimeout(900); await shot("8-templates");
   await page.getByLabel("Search templates").fill("wedding");
   await page.getByRole("button", { name: /^Wedding invitation/ }).click();
-  await page.getByText("Tobi and Ife").first().waitFor();
+  const couple = page.getByText(/Tobi and/).first(); // a wide system font breaks the names over two lines
+  await couple.waitFor();
   assert.equal(await page.getByRole("complementary").count(), 1, "no layers list in Simple");
   await shot("9-simple");
-  await page.getByText("Tobi and Ife").first().click();
+  await couple.click();
   await page.locator("#node-text").fill("Ngozi and Sam");
   await tab("Alive"); await page.getByRole("button", { name: /^Bounce in/ }).click();
   d = await saved();
