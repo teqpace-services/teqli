@@ -11,7 +11,7 @@ Estimates assume 1–2 engineers. Each phase has a gate; don't start the next ph
 - [x] Personality sliders mapped to behavior settings
 - [x] WASM browser demo: blob mascot that follows the cursor, with sliders
 - [x] Shy Delete button demo (web)
-- [ ] Flutter test app on a low-end Android phone (target 60 fps, under 5% CPU when settled). App runs and reacts to touch on an Android emulator set up like a cheap Infinix; real phone measurement still to do
+- [ ] Flutter test app on a low-end Android phone (target 60 fps, under 5% CPU when settled). App runs and reacts to touch on an Android emulator set up like a cheap Infinix; on a Samsung SM-S948B (top-end, 19 Dec 2026) it holds 60 fps, uses 16–21% of one core while the 17-layer cat moves and 0% when settled. A cheap phone still to do
 - [x] 20-second demo clip: [site/media/teqli-demo.mp4](../site/media/teqli-demo.mp4)
 
 **Gate:** 5+ designers try the demo and say it feels alive; the phone runs it smoothly.
@@ -23,7 +23,7 @@ Estimates assume 1–2 engineers. Each phase has a gate; don't start the next ph
 **Goal:** a designer can build living UI pieces and ship them.
 
 - [x] Web editor, first version: [editor/](../editor/)
-- [x] Desktop editor (Tauri) from the same build: [desktop/](../desktop/). Runs on a Mac; Windows and Linux are built by the **Desktop apps** workflow, not run yet. Not signed
+- [x] Desktop editor (Tauri) from the same build: [desktop/](../desktop/). Runs on a Mac; the **Desktop apps** workflow builds all three and checks the editor in each system's web view. Not signed
 - [x] Design mode basics: rectangles, ellipses, text, select, move, snap, resize, turn, align, layers, undo, copy and paste
 - [x] Design mode, the rest: pen and node editing, booleans, gradients, shaped text with correct diacritics and fonts, images, SVG import
 - [x] Frames, groups, auto-layout, constraints, components with variants

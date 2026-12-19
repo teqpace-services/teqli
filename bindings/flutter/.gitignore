@@ -1,4 +1,6 @@
+# Built by scripts/build-flutter.sh. They have to be published, so .pubignore (which
+# replaces this file when publishing) leaves them in.
+android/src/main/jniLibs/
 .dart_tool/
 build/
 pubspec.lock
-android/src/main/jniLibs/

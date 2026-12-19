@@ -1,7 +1,7 @@
 {
   "name": "@teqpace/teqli",
   "version": "0.0.2",
-  "description": "Teqli web runtime: play .teq designs that come alive (physics + personality), in any web page. Phase 0 preview.",
+  "description": "Teqli web runtime: play .teq designs that come alive (physics + personality), in any web page. Early preview.",
   "type": "module",
   "main": "teqli.js",
   "exports": {

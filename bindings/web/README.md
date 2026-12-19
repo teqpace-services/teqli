@@ -1,8 +1,8 @@
 # @teqpace/teqli
 
 Web runtime for [Teqli](https://teqli.teqpace.com), the open-source design tool where designs come alive.
-This is a **Phase 0 preview**: it loads `.teq` v0 files and runs their physics and personality live,
-from a ~250 KB WebAssembly build of the Rust core. 
+This is an **early preview**: it loads `.teq` v0 files and runs their physics and personality live,
+from a ~360 KB WebAssembly build of the Rust core.
 
 ## The quick way
 
