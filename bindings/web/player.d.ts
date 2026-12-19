@@ -2,6 +2,7 @@ import type { LiveNode, TeqliScene } from "./teqli.js";
 
 export interface Paint { fill: string; stroke: string; text: string }
 export function shapeSvg(node: any, doc?: any, paint?: Paint): string;
+export function outlineSvg(node: any, attrs: string): string;
 export function restTransform(node: any): string;
 export function liveTransform(v: LiveNode): string;
 export function livePaint(v: LiveNode): Paint;

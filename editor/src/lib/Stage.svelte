@@ -1,27 +1,55 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { restTransform, shapeSvg } from "../../../bindings/web/player.js";
+  import { clippers, livePaint, liveTransform, outlineSvg, restTransform, shapeSvg } from "../../../bindings/web/player.js";
+  import { instanceOf, outermost, putIn, resizeTo, rotateTo, setLook, settle, snapshot } from "./compose";
   import { editor } from "./editor.svelte";
-  import { boxOf, clone, createNode, find, type Look, type Rect, resized, snap, union, withParts } from "./model";
+  import { boxOf, clone, createNode, find, holderOf, holds, partsOf, type Rect, resized, snap, type TeqNode, uid, union, withParts } from "./model";
+  import { type Anchor, fromBoard, parse, pointToNode, shape, type Sub, write } from "./paths";
+  import { Preview } from "./preview";
 
   let host: HTMLDivElement;
   let spaceHeld = $state(false);
   let panning = $state(false);
+  let dropping = $state(false);
   let band = $state<Rect | null>(null); // a box being dragged out, on the board
+  let stroke = $state<[number, number, number, number] | null>(null); // a line being dragged out
   let guides = $state<{ x: number | null; y: number | null }>({ x: null, y: null });
+  let pen = $state<Anchor[]>([]); // the outline being drawn with the pen, in board pixels
+  let penAt = $state<[number, number] | null>(null);
+  let picked = $state<[number, number] | null>(null); // the point being edited: which outline, which point
+  let landing = $state(""); // the frame a dragged layer would go into
   let drag: ((x: number, y: number, e: PointerEvent) => void) | null = null;
   let finish: (() => void) | null = null;
 
   const board = $derived(editor.doc.board);
+  const nodes = $derived(editor.doc.nodes ?? []);
   const HANDLES = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]] as const;
   const CURSORS = ["nwse-resize", "ns-resize", "nesw-resize", "ew-resize"];
+
+  // While animating, or editing a state's look, the canvas shows what the engine works out.
+  const preview = new Preview();
+  let ready = $state(false);
+  preview.ready.then(() => (ready = true));
+  const live = $derived.by(() => {
+    const state = editor.stateShown && editor.one ? { node: editor.one.id, name: editor.stateShown } : undefined;
+    return ready && (editor.animating || state) ? preview.at(editor.doc, editor.timeline, editor.time, state) : null;
+  });
+  const place = (n: TeqNode, i = nodes.indexOf(n)) => (live?.[i] ? liveTransform(live[i]) : restTransform(n));
+  const alpha = (n: TeqNode, i: number) => {
+    if (live?.[i]) return live[i].opacity;
+    let o = 1;
+    for (let p: TeqNode | undefined = n, d = 0; p && d < 50; p = find(editor.doc, p.rig?.parent), d++) o *= p.look.opacity ?? 1;
+    return o;
+  };
+  const clipFrames = $derived(nodes.flatMap((n, i) => (n.clip ? [i] : [])));
+  const points = $derived.by(() => { const n = find(editor.doc, editor.points); return n?.look.path ? { n, subs: parse(n.look.path) } : null; });
 
   let fitted = "";
   const view = () => `${editor.zoom} ${editor.pan.x} ${editor.pan.y}`;
 
   onMount(() => {
     // Keep the board fitted as the window changes, until someone zooms or pans.
-    const seen = new ResizeObserver(() => { if (!fitted || fitted === view()) fit(); });
+    const seen = new ResizeObserver(() => { editor.sized(host.clientWidth, host.clientHeight); if (!fitted || fitted === view()) fit(); });
     seen.observe(host);
     // Svelte's wheel listeners are passive; this one has to stop the page zooming.
     const wheel = (e: WheelEvent) => {
@@ -37,7 +65,7 @@
   export function fit() { editor.fit(host.clientWidth, host.clientHeight); fitted = view(); }
   export function zoomBy(k: number) { editor.zoomAt(host.clientWidth / 2, host.clientHeight / 2, k); }
 
-  function point(e: PointerEvent): [number, number] {
+  function point(e: { clientX: number; clientY: number }): [number, number] {
     const r = host.getBoundingClientRect();
     return [(e.clientX - r.left - editor.pan.x) / editor.zoom, (e.clientY - r.top - editor.pan.y) / editor.zoom];
   }
@@ -50,13 +78,28 @@
     host.setPointerCapture(e.pointerId);
     const [x0, y0] = point(e);
     if (e.button === 1 || spaceHeld) return startPan(e);
+    if (editor.tool === "pen") return startPen(x0, y0, e);
+    if (editor.tool === "line" || editor.tool === "arrow") return startLine(x0, y0);
     if (editor.tool !== "select") return startDraw(x0, y0);
     const el = e.target as Element;
+    const anchor = el.closest<SVGElement>("[data-anchor]")?.dataset.anchor;
+    if (anchor) return startPoint(anchor);
     const handle = el.closest<SVGElement>("[data-handle]")?.dataset.handle;
     if (handle === "rotate") return startRotate();
     if (handle) return startResize(+handle, x0, y0);
-    const id = el.closest<SVGElement>("[data-id]")?.dataset.id;
-    if (!id) return startBand(x0, y0, e.shiftKey);
+    const hit = el.closest<SVGElement>("[data-id]")?.dataset.id;
+    if (editor.points) {
+      if (hit === editor.points) return addPoint(x0, y0);
+      editor.points = "";
+      picked = null;
+    }
+    if (!hit) {
+      if (!e.shiftKey) editor.inside = "";
+      return startBand(x0, y0, e.shiftKey);
+    }
+    // Clicking outside the group being worked in leaves it.
+    if (editor.inside && !withParts(editor.doc, [editor.inside]).some((n) => n.id === hit)) editor.inside = "";
+    const id = e.metaKey || e.ctrlKey ? hit : editor.pick(hit);
     if (e.shiftKey) return editor.select([id], true);
     if (!editor.selection.includes(id)) editor.select([id]);
     startMove(x0, y0);
@@ -69,8 +112,21 @@
     finish = () => (panning = false);
   }
 
+  // ---- drawing ----------------------------------------------------------------
+
+  /** The front frame at a point: where something new, or something dropped, belongs. */
+  function frameAt(x: number, y: number, not: Set<string> = new Set()): string {
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      if (n.type !== "frame" || not.has(n.id) || instanceOf(editor.doc, n)) continue;
+      const [lx, ly] = pointToNode(n.look, x, y);
+      if (Math.abs(lx) <= n.look.width / 2 && Math.abs(ly) <= n.look.height / 2) return n.id;
+    }
+    return "";
+  }
+
   function startDraw(x0: number, y0: number) {
-    const type = editor.tool as Exclude<typeof editor.tool, "select">;
+    const tool = editor.tool as "rect" | "ellipse" | "text" | "frame" | "polygon" | "star";
     band = rectFrom(x0, y0, x0, y0);
     drag = (x, y, e) => {
       if (e.shiftKey) {
@@ -81,16 +137,155 @@
     };
     finish = () => {
       let box = band!;
-      if (box.width < 4 || box.height < 4) { // a click, not a drag: use a sensible size
-        const [w, h] = type === "ellipse" ? [140, 140] : type === "rect" ? [160, 52] : [120, 36];
+      const clicked = box.width < 4 || box.height < 4;
+      if (clicked) { // a click, not a drag: use a sensible size
+        const [w, h] = { rect: [160, 52], text: [120, 36], frame: [320, 200], ellipse: [140, 140], polygon: [140, 140], star: [140, 140] }[tool];
         box = { x: x0 - w / 2, y: y0 - h / 2, width: w, height: h };
       }
-      const node = createNode(editor.doc, type, box);
-      editor.change((d) => { d.nodes = [...(d.nodes ?? []), node]; });
-      editor.select([node.id]);
+      let node: TeqNode;
+      if (tool === "polygon" || tool === "star") {
+        node = createNode(editor.doc, "path", box);
+        node.name = tool === "star" ? "Star" : "Polygon";
+        node.look.path = shape(tool, node.look.width, node.look.height);
+        node.look.join = "round";
+      } else node = createNode(editor.doc, tool, box);
+      if (tool === "text" && !clicked && box.width > 40) node.look.wrap = true;
+      if (tool === "frame") node.clip = true;
+      editor.add(node, frameAt(x0, y0) || editor.inside);
+      editor.tool = "select";
+      if (tool === "text") editor.panel = "design";
+      if (tool === "text") setTimeout(() => { const t = document.getElementById("node-text") as HTMLTextAreaElement | null; t?.focus(); t?.select(); });
+    };
+  }
+
+  function startLine(x0: number, y0: number) {
+    const kind = editor.tool as "line" | "arrow";
+    stroke = [x0, y0, x0, y0];
+    drag = (x, y, e) => {
+      if (e.shiftKey) { // steps of 45°
+        const a = Math.round(Math.atan2(y - y0, x - x0) / (Math.PI / 4)) * (Math.PI / 4), l = Math.hypot(x - x0, y - y0);
+        x = x0 + Math.cos(a) * l; y = y0 + Math.sin(a) * l;
+      }
+      stroke = [x0, y0, x, y];
+    };
+    finish = () => {
+      let [, , x1, y1] = stroke!;
+      stroke = null;
+      if (Math.hypot(x1 - x0, y1 - y0) < 4) { x1 = x0 + 140; y1 = y0; }
+      const width = Math.round(Math.hypot(x1 - x0, y1 - y0)), height = kind === "arrow" ? 24 : 1;
+      const rotation = Math.round((Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI);
+      editor.add({
+        id: uid(), type: "path", name: kind === "arrow" ? "Arrow" : "Line",
+        look: { x: Math.round((x0 + x1) / 2), y: Math.round((y0 + y1) / 2), width, height, ...(rotation ? { rotation } : {}), path: shape(kind, width, height), stroke: "#011B33", strokeWidth: 4, cap: "round", join: "round" },
+      }, frameAt(x0, y0) || editor.inside);
       editor.tool = "select";
     };
   }
+
+  function startPen(x0: number, y0: number, e: PointerEvent) {
+    const reach = 8 / editor.zoom, last = pen.at(-1);
+    if (pen.length > 1 && Math.hypot(pen[0].x - x0, pen[0].y - y0) < reach) return endPen(true);
+    if (last && e.detail > 1 && Math.hypot(last.x - x0, last.y - y0) < reach) return endPen(false);
+    if (last && e.shiftKey) Math.abs(x0 - last.x) > Math.abs(y0 - last.y) ? (y0 = last.y) : (x0 = last.x);
+    pen.push({ x: Math.round(x0), y: Math.round(y0) });
+    const p = pen.at(-1)!;
+    drag = (x, y) => {
+      const dx = Math.round(x - p.x), dy = Math.round(y - p.y);
+      if (Math.hypot(dx, dy) < reach / 2) { delete p.in; delete p.out; } else { p.out = [dx, dy]; p.in = [-dx, -dy]; }
+    };
+  }
+  export function endPen(closed = false) {
+    const drawn = clone(pen);
+    pen = [];
+    penAt = null;
+    editor.tool = "select";
+    if (drawn.length < 2) return;
+    editor.add({
+      id: uid(), type: "path", name: closed ? "Shape" : "Line",
+      look: { ...fromBoard(write([{ points: drawn, closed }])), ...(closed ? { fill: "#2E7D5B" } : { stroke: "#011B33", strokeWidth: 4, cap: "round", join: "round" }) } as TeqNode["look"],
+    });
+  }
+  export const drawing = () => pen.length > 0;
+
+  // ---- editing points ------------------------------------------------------------
+
+  const reshape = (subs: Sub[]) => { const n = find(editor.doc, editor.points); if (n) n.look.path = write(subs); };
+
+  function startPoint(key: string) {
+    const [what, s, i] = key.split(" "), si = +s, pi = +i, n = points!.n;
+    picked = [si, pi];
+    const end = editor.gesture();
+    drag = (x, y, e) => {
+      const now = find(editor.doc, editor.points);
+      if (!now) return;
+      const [lx, ly] = pointToNode(n.look, x, y), subs = parse(now.look.path!), p = subs[si]?.points[pi];
+      if (!p) return;
+      if (what === "p") { p.x = lx; p.y = ly; }
+      else {
+        const to: [number, number] = [lx - p.x, ly - p.y], other = what === "in" ? "out" : "in";
+        p[what as "in" | "out"] = to;
+        // The two handles stay in line unless Alt is held.
+        if (p[other] && !e.altKey) { const l = Math.hypot(...p[other]!), m = Math.hypot(...to) || 1; p[other] = [(-to[0] / m) * l, (-to[1] / m) * l]; }
+      }
+      reshape(subs);
+    };
+    finish = () => { const now = find(editor.doc, editor.points); if (now) editor.setPath(now.id, now.look.path!); end(); };
+  }
+
+  /** Between curved and sharp. */
+  function toggleSmooth(si: number, pi: number) {
+    const { n, subs } = points!, s = subs[si], p = s.points[pi], l = s.points.length;
+    if (p.in || p.out) { delete p.in; delete p.out; }
+    else {
+      const a = s.points[(pi - 1 + l) % l], b = s.points[(pi + 1) % l], dx = (b.x - a.x) / 6, dy = (b.y - a.y) / 6;
+      p.out = [dx, dy]; p.in = [-dx, -dy];
+    }
+    editor.change(() => editor.setPath(n.id, write(subs)));
+  }
+
+  function addPoint(x: number, y: number) {
+    const { n, subs } = points!, [px, py] = pointToNode(n.look, x, y);
+    let best = { by: 10 / editor.zoom, s: 0, i: 0, t: 0 };
+    const at = (a: Anchor, b: Anchor, t: number) => {
+      const u = 1 - t, c = [[a.x, a.y], [a.x + (a.out?.[0] ?? 0), a.y + (a.out?.[1] ?? 0)], [b.x + (b.in?.[0] ?? 0), b.y + (b.in?.[1] ?? 0)], [b.x, b.y]];
+      return [0, 1].map((k) => u ** 3 * c[0][k] + 3 * u * u * t * c[1][k] + 3 * u * t * t * c[2][k] + t ** 3 * c[3][k]);
+    };
+    subs.forEach((s, si) => s.points.forEach((a, i) => {
+      const b = s.points[i + 1] ?? (s.closed ? s.points[0] : null);
+      if (!b) return;
+      for (let k = 1; k < 60; k++) {
+        const [cx, cy] = at(a, b, k / 60), by = Math.hypot(cx - px, cy - py);
+        if (by < best.by) best = { by, s: si, i, t: k / 60 };
+      }
+    }));
+    if (!best.t) { picked = null; return; }
+    const s = subs[best.s], a = s.points[best.i], b = s.points[best.i + 1] ?? s.points[0], t = best.t;
+    const [mx, my] = at(a, b, t), p: Anchor = { x: mx, y: my };
+    if (a.out || b.in) { // split the curve so its shape doesn't change
+      const mix = (p: number[], q: number[]) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      const p0 = [a.x, a.y], p1 = [a.x + (a.out?.[0] ?? 0), a.y + (a.out?.[1] ?? 0)], p2 = [b.x + (b.in?.[0] ?? 0), b.y + (b.in?.[1] ?? 0)], p3 = [b.x, b.y];
+      const q0 = mix(p0, p1), q1 = mix(p1, p2), q2 = mix(p2, p3), r0 = mix(q0, q1), r1 = mix(q1, q2);
+      a.out = [q0[0] - a.x, q0[1] - a.y]; b.in = [q2[0] - b.x, q2[1] - b.y];
+      p.in = [r0[0] - mx, r0[1] - my]; p.out = [r1[0] - mx, r1[1] - my];
+    }
+    s.points.splice(best.i + 1, 0, p);
+    editor.change(() => editor.setPath(n.id, write(subs)));
+    picked = [best.s, best.i + 1];
+  }
+
+  /** Delete the picked point. Returns false if there isn't one. */
+  export function deletePoint() {
+    if (!points || !picked) return false;
+    const { n, subs } = points, s = subs[picked[0]];
+    s?.points.splice(picked[1], 1);
+    const left = subs.filter((x) => x.points.length > 1);
+    picked = null;
+    if (left.length) editor.change(() => editor.setPath(n.id, write(left)));
+    else { editor.points = ""; editor.remove(); }
+    return true;
+  }
+
+  // ---- selecting and moving ---------------------------------------------------------
 
   function startBand(x0: number, y0: number, add: boolean) {
     const kept = add ? [...editor.selection] : [];
@@ -98,8 +293,11 @@
     drag = (x, y) => {
       band = rectFrom(x0, y0, x, y);
       const b = band;
-      const hit = (editor.doc.nodes ?? []).filter((n) => {
+      const hit = nodes.filter((n) => {
+        const holder = holderOf(editor.doc, n)?.id ?? "";
+        if (holder !== editor.inside) return false;
         const o = boxOf(n);
+        // A frame is picked when the box starts outside it and reaches it; its contents aren't.
         return o.x < b.x + b.width && o.x + o.width > b.x && o.y < b.y + b.height && o.y + o.height > b.y;
       });
       editor.select([...new Set([...kept, ...hit.map((n) => n.id)])]);
@@ -107,19 +305,24 @@
   }
 
   function startMove(x0: number, y0: number) {
+    if (editor.selection.some((id) => { const n = find(editor.doc, id), i = instanceOf(editor.doc, n); return i && i !== n; })) return;
+    if (editor.animating) return startKeyMove(x0, y0);
     const end = editor.gesture();
-    const moving = withParts(editor.doc, editor.selection);
-    const from = new Map(moving.map((n) => [n.id, { x: n.look.x, y: n.look.y }]));
-    const start = union(editor.selected.map(boxOf))!;
+    const tops = outermost(editor.doc, editor.selection), ids = tops.map((n) => n.id);
+    const from = new Map(withParts(editor.doc, ids).map((n) => [n.id, { x: n.look.x, y: n.look.y }]));
+    const start = union(tops.map(boxOf))!, holder = holderOf(editor.doc, tops[0]);
     const others = [
       { x: 0, y: 0, width: board.width, height: board.height },
-      ...(editor.doc.nodes ?? []).filter((n) => !from.has(n.id)).map(boxOf),
+      ...nodes.filter((n) => !from.has(n.id) && (holderOf(editor.doc, n) === holder || n === holder)).map(boxOf),
     ];
-    let moved = false;
+    // Parts stuck on something that isn't a group or frame, like eyes, stay stuck to it.
+    const free = tops.every((n) => !n.rig || holds(find(editor.doc, n.rig.parent)));
+    let moved = false, at: [number, number] = [x0, y0];
     drag = (x, y, e) => {
       let dx = x - x0, dy = y - y0;
       if (!moved && Math.hypot(dx, dy) * editor.zoom < 3) return;
       moved = true;
+      at = [x, y];
       if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0);
       dx = Math.round(dx); dy = Math.round(dy);
       if (!e.altKey) {
@@ -127,37 +330,96 @@
         dx += s.dx; dy += s.dy;
         guides = { x: s.guideX, y: s.guideY };
       } else guides = { x: null, y: null };
-      for (const n of moving) {
-        const f = from.get(n.id)!;
-        n.look.x = f.x + dx; n.look.y = f.y + dy;
+      for (const n of editor.doc.nodes ?? []) {
+        const f = from.get(n.id);
+        if (f) { n.look.x = f.x + dx; n.look.y = f.y + dy; }
       }
+      landing = free ? frameAt(x, y, new Set(from.keys())) : "";
     };
-    finish = () => { guides = { x: null, y: null }; end(); };
+    finish = () => {
+      guides = { x: null, y: null };
+      if (moved && free && holder?.type !== "group") {
+        if ((holder?.id ?? "") !== landing) {
+          putIn(editor.doc, ids, landing || undefined);
+          if (editor.inside) editor.inside = landing;
+        }
+        const now = find(editor.doc, landing);
+        if (now?.layout) reorderBy(now, ids, at);
+      }
+      landing = "";
+      end();
+    };
+  }
+
+  /** In an auto-layout, where a part is dropped decides its place in line. */
+  function reorderBy(frame: TeqNode, ids: string[], at: [number, number]) {
+    const d = editor.doc, row = frame.layout!.direction === "row", [px, py] = pointToNode(frame.look, ...at);
+    const before = partsOf(d, frame.id).filter((n) => !ids.includes(n.id)).find((n) => {
+      const [x, y] = pointToNode(frame.look, n.look.x, n.look.y);
+      return row ? (frame.layout!.wrap ? py < y - n.look.height / 2 || (Math.abs(py - y) <= n.look.height / 2 && px < x) : px < x) : py < y;
+    });
+    const moving = withParts(d, ids), rest = d.nodes!.filter((n) => !moving.includes(n));
+    const i = before ? rest.indexOf(before) : rest.findLastIndex((n) => withParts(d, [frame.id]).includes(n)) + 1;
+    d.nodes = [...rest.slice(0, i), ...moving, ...rest.slice(i)];
+  }
+
+  function startKeyMove(x0: number, y0: number) {
+    const tops = outermost(editor.doc, editor.selection), from = tops.map((n) => ({ id: n.id, x: editor.now(n, "x") as number, y: editor.now(n, "y") as number }));
+    const keys = editor.keying();
+    drag = (x, y) => {
+      const dx = Math.round(x - x0), dy = Math.round(y - y0);
+      if (Math.hypot(x - x0, y - y0) * editor.zoom < 3) return;
+      for (const f of from) { keys.set(f.id, "x", f.x + dx); keys.set(f.id, "y", f.y + dy); }
+    };
+    finish = keys.end;
   }
 
   function startResize(i: number, x0: number, y0: number) {
     const node = editor.one;
-    if (!node) return;
-    const end = editor.gesture();
-    const from = clone(node.look) as Look;
-    const [hx, hy] = HANDLES[i];
-    drag = (x, y, e) => Object.assign(node.look, resized(from, hx, hy, x - x0, y - y0, e.shiftKey));
+    if (!node || editor.locked(node.id)) return;
+    const end = editor.gesture(), from = snapshot(editor.doc, node.id), [hx, hy] = HANDLES[i];
+    drag = (x, y, e) => {
+      const to = resized(from[0].look, hx, hy, x - x0, y - y0, e.shiftKey), now = find(editor.doc, node.id)!;
+      if (now.type === "text" && hx) now.look.wrap = true; // it has a width of its own from here on
+      if (now.layout) now.layout.hug = false;
+      if (now.instance) {
+        setLook(editor.doc, [node.id], { width: to.width, height: to.height });
+        now.look.x = to.x!; now.look.y = to.y!;
+      } else resizeTo(editor.doc, from, to as Rect);
+      settle(editor.doc);
+    };
     finish = end;
   }
 
   function startRotate() {
     const node = editor.one;
-    if (!node) return;
-    const end = editor.gesture();
-    drag = (x, y, e) => {
-      let deg = (Math.atan2(y - node.look.y, x - node.look.x) * 180) / Math.PI + 90;
+    if (!node || editor.locked(node.id)) return;
+    const { x: cx, y: cy } = node.look, id = node.id;
+    const angle = (x: number, y: number, e: PointerEvent) => {
+      let deg = (Math.atan2(y - cy, x - cx) * 180) / Math.PI + 90;
       deg = e.shiftKey ? Math.round(deg / 15) * 15 : Math.round(deg);
-      node.look.rotation = ((deg + 540) % 360) - 180;
+      return ((deg + 540) % 360) - 180;
     };
+    if (editor.animating) {
+      const rest = node.look.rotation ?? 0, keys = editor.keying();
+      drag = (x, y, e) => {
+        // Keep going round instead of jumping back at half a turn.
+        const was = editor.now(find(editor.doc, id)!, "rotation") as number, to = angle(x, y, e) - rest;
+        keys.set(id, "rotation", to + Math.round((was - to) / 360) * 360);
+      };
+      finish = keys.end;
+      return;
+    }
+    const end = editor.gesture();
+    drag = (x, y, e) => { rotateTo(editor.doc, id, angle(x, y, e)); settle(editor.doc); };
     finish = end;
   }
 
-  const move = (e: PointerEvent) => drag?.(...point(e), e);
+  function move(e: PointerEvent) {
+    const [x, y] = point(e);
+    if (editor.tool === "pen" && pen.length && !drag) penAt = [x, y];
+    drag?.(x, y, e);
+  }
   function up() {
     const done = finish;
     drag = finish = null;
@@ -165,9 +427,31 @@
     band = null;
   }
 
+  function doubleClick(e: MouseEvent) {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const anchor = el?.closest<SVGElement>("[data-anchor]")?.dataset.anchor?.split(" ");
+    if (anchor?.[0] === "p") return toggleSmooth(+anchor[1], +anchor[2]);
+    const id = el?.closest<SVGElement>("[data-id]")?.dataset.id;
+    if (!id || editor.tool !== "select") return;
+    if (editor.enter(id)) return;
+    if (find(editor.doc, id)?.type === "path" && editor.points !== id) return void editor.editPoints(id);
+    editor.panel = "design";
+    setTimeout(() => document.getElementById("node-text")?.focus());
+  }
+
+  async function drop(e: DragEvent) {
+    e.preventDefault();
+    dropping = false;
+    const [x, y] = point(e);
+    try { await editor.addFiles(e.dataTransfer?.files ?? [], { x: Math.round(x), y: Math.round(y) }); }
+    catch (err) { editor.say(err instanceof Error ? err.message : String(err)); }
+  }
+
   function typing(e: KeyboardEvent) {
     return (e.target as HTMLElement).closest?.("input, textarea, select, button");
   }
+  const penPath = $derived(write([{ points: penAt ? [...pen, { x: penAt[0], y: penAt[1] }] : pen, closed: false }]));
+  $effect(() => { if (editor.tool !== "pen" && pen.length) pen = []; });
 </script>
 
 <svelte:window
@@ -178,45 +462,86 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class="stage" class:drawing={editor.tool !== "select"} class:hand={spaceHeld} class:panning
-  bind:this={host} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}
-  ondblclick={() => document.getElementById("node-text")?.focus()}
+  class="stage" class:drawing={editor.tool !== "select"} class:hand={spaceHeld} class:panning class:dropping
+  bind:this={host} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} ondblclick={doubleClick}
+  ondragover={(e) => { e.preventDefault(); dropping = true; }} ondragleave={() => (dropping = false)} ondrop={drop}
 >
   <svg width="100%" height="100%" role="group" aria-label="Canvas">
     <g transform="translate({editor.pan.x} {editor.pan.y}) scale({editor.zoom})">
       <rect class="paper" width={board.width} height={board.height} fill={board.background ?? "#ffffff"} />
-      {#each editor.doc.nodes ?? [] as n (n.id)}
-        <g data-id={n.id} transform={restTransform(n)} opacity={n.look.opacity ?? 1}>
-          <rect x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} fill="transparent" />
-          {@html shapeSvg(n)}
-        </g>
+      <defs>
+        {#each clipFrames as i (nodes[i].id)}
+          {@const around = clippers(nodes, i).at(-1)}
+          <clipPath id="clip{i}" clip-path={around === undefined ? undefined : `url(#clip${around})`}>{@html outlineSvg(nodes[i], `transform="${place(nodes[i], i)}"`)}</clipPath>
+        {/each}
+      </defs>
+      {#each nodes as n, i (n.id)}
+        {@const clip = clipFrames.length ? clippers(nodes, i).at(-1) : undefined}
+        {#if n.type !== "group"}
+          <g clip-path={clip === undefined ? undefined : `url(#clip${clip})`}>
+            <g data-id={n.id} transform={place(n, i)} opacity={alpha(n, i)}>
+              {#if n.type !== "path"}<rect x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} fill="transparent" />
+              {:else if n.look.stroke}<path d={n.look.path} fill="none" stroke="transparent" stroke-width={Math.max(n.look.strokeWidth ?? 1, 12 / editor.zoom)} />{/if}
+              {@html shapeSvg(n, editor.doc, live?.[i] ? livePaint(live[i]) : undefined)}
+            </g>
+          </g>
+        {/if}
+      {/each}
+
+      {#each [find(editor.doc, editor.inside), find(editor.doc, landing)] as n}
+        {#if n}<rect class="inside" transform={place(n)} x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} stroke-width={1.5 / editor.zoom} stroke-dasharray="{5 / editor.zoom} {4 / editor.zoom}" />{/if}
       {/each}
 
       {#each editor.selected as n (n.id)}
         {@const z = editor.zoom}
-        <g transform={restTransform(n)} class="marks">
-          <rect x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} stroke-width={1.5 / z} />
-          {#if n.rig && find(editor.doc, n.rig.parent)}<circle r={3 / z} class="pin" />{/if}
-          {#if editor.one}
-            <line y1={-n.look.height / 2} y2={-n.look.height / 2 - 22 / z} stroke-width={1.5 / z} />
-            <circle class="handle" data-handle="rotate" style:cursor="grab" cy={-n.look.height / 2 - 22 / z} r={5 / z} stroke-width={1.5 / z} />
-            {#each HANDLES as [hx, hy], i}
-              <rect class="handle" data-handle={i} style:cursor={CURSORS[(i + Math.round((n.look.rotation ?? 0) / 45) + 8) % 4]}
-                x={(hx * n.look.width) / 2 - 4 / z} y={(hy * n.look.height) / 2 - 4 / z} width={8 / z} height={8 / z} stroke-width={1.5 / z} />
-            {/each}
+        <g transform={place(n)} class="marks" class:component={!!n.component || !!instanceOf(editor.doc, n)}>
+          {#if points?.n.id === n.id}
+            <path d={n.look.path} stroke-width={1.5 / z} pointer-events="none" />
+            {#each points.subs as s, si}{#each s.points as p, pi}
+              {@const on = picked?.[0] === si && picked[1] === pi}
+              {#if on}
+                {#each ["in", "out"] as const as k}{#if p[k]}
+                  <line x1={p.x} y1={p.y} x2={p.x + p[k]![0]} y2={p.y + p[k]![1]} stroke-width={1 / z} />
+                  <circle class="handle" data-anchor="{k} {si} {pi}" cx={p.x + p[k]![0]} cy={p.y + p[k]![1]} r={4 / z} stroke-width={1.5 / z} />
+                {/if}{/each}
+              {/if}
+              <rect class="handle" class:on data-anchor="p {si} {pi}" x={p.x - 4 / z} y={p.y - 4 / z} width={8 / z} height={8 / z} rx={p.in || p.out ? 4 / z : 0} stroke-width={1.5 / z} />
+            {/each}{/each}
+          {:else}
+            <rect class="box" x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} stroke-width={1.5 / z} />
+            {#if n.rig && !holderOf(editor.doc, n) && find(editor.doc, n.rig.parent)}<circle r={3 / z} class="pin" />{/if}
+            {#if editor.one}
+              <line y1={-n.look.height / 2} y2={-n.look.height / 2 - 22 / z} stroke-width={1.5 / z} />
+              <circle class="handle" data-handle="rotate" style:cursor="grab" cy={-n.look.height / 2 - 22 / z} r={5 / z} stroke-width={1.5 / z} />
+              {#if !editor.animating}{#each HANDLES as [hx, hy], i}
+                <rect class="handle" data-handle={i} style:cursor={CURSORS[(i + Math.round((n.look.rotation ?? 0) / 45) + 8) % 4]}
+                  x={(hx * n.look.width) / 2 - 4 / z} y={(hy * n.look.height) / 2 - 4 / z} width={8 / z} height={8 / z} stroke-width={1.5 / z} />
+              {/each}{/if}
+            {/if}
           {/if}
         </g>
       {/each}
 
+      {#if pen.length}
+        <g class="marks" pointer-events="none">
+          <path d={penPath} stroke-width={2 / editor.zoom} />
+          {#each pen as p, i}
+            {#if i === pen.length - 1 && p.out && p.in}<line x1={p.x + p.in[0]} y1={p.y + p.in[1]} x2={p.x + p.out[0]} y2={p.y + p.out[1]} stroke-width={1 / editor.zoom} />{/if}
+            <circle class="handle" cx={p.x} cy={p.y} r={4 / editor.zoom} stroke-width={1.5 / editor.zoom} />
+          {/each}
+        </g>
+      {/if}
       {#if guides.x !== null}<line class="guide" x1={guides.x} x2={guides.x} y1="0" y2={board.height} stroke-width={1 / editor.zoom} />{/if}
       {#if guides.y !== null}<line class="guide" y1={guides.y} y2={guides.y} x1="0" x2={board.width} stroke-width={1 / editor.zoom} />{/if}
       {#if band}<rect class="band" {...band} stroke-width={1 / editor.zoom} />{/if}
+      {#if stroke}<line class="line" x1={stroke[0]} y1={stroke[1]} x2={stroke[2]} y2={stroke[3]} stroke-width="4" stroke-linecap="round" />{/if}
     </g>
   </svg>
 </div>
 
 <style>
   .stage { position: absolute; inset: 0; background: var(--stage); touch-action: none; overflow: hidden; }
+  .dropping { outline: 3px solid var(--focus); outline-offset: -3px; }
   svg { display: block; user-select: none; -webkit-user-select: none; }
   .drawing { cursor: crosshair; }
   .drawing [data-id], .drawing .handle { pointer-events: none; }
@@ -224,9 +549,13 @@
   .panning { cursor: grabbing; }
   .paper { filter: drop-shadow(0 1px 3px rgb(1 27 51 / 0.18)); }
   .marks { fill: none; stroke: var(--focus); }
-  .marks > rect:first-child { pointer-events: none; }
+  .marks.component { stroke: #7b3fc4; }
+  .box { pointer-events: none; }
+  .inside { fill: none; stroke: var(--muted); pointer-events: none; }
   .handle { fill: #fff; }
+  .handle.on { fill: var(--focus); }
   .pin { fill: var(--focus); stroke: none; pointer-events: none; }
   .guide { stroke: var(--red); pointer-events: none; }
+  .line { stroke: var(--navy); pointer-events: none; }
   .band { fill: rgb(23 105 194 / 0.1); stroke: var(--focus); pointer-events: none; }
 </style>

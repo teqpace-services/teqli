@@ -33,6 +33,7 @@ button:disabled { cursor: default; opacity: 0.4; }
 .hint + *, * + .hint { margin-top: 8px; }
 .row { display: flex; gap: 8px; align-items: center; }
 .row + .row, .grid2 + .row { margin-top: 8px; }
+.row > .row, .bar > .row { margin-top: 0; }
 .row.wrap { flex-wrap: wrap; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 

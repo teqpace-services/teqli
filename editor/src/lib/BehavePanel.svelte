@@ -6,7 +6,9 @@
     type Action, type Behavior, type BehaviorBlock, type BehaviorType, find, type Input, PRESETS, RECIPES,
     removeInput, renameInput, type Rule, sliders, type Sliders,
   } from "./model";
+  import { instanceOf } from "./compose";
   import NumberField from "./NumberField.svelte";
+  import StatesSection from "./StatesSection.svelte";
 
   const TRAITS: [keyof Sliders, string][] = [
     ["energy", "Energy"], ["curiosity", "Curiosity"], ["shyness", "Shyness"], ["playfulness", "Playfulness"], ["calm", "Calm"],
@@ -27,9 +29,19 @@
     ["enable", "turn on…", { enable: "follow" }],
     ["disable", "turn off…", { disable: "follow" }],
     ["impulse", "get a push", { impulse: [0, -300] }],
+    ["play", "play the timeline…", { play: "" }],
+    ["stop", "stop the timeline…", { stop: "" }],
   ];
 
   const n = $derived(editor.one);
+  const from = $derived(n && !n.component ? instanceOf(editor.doc, n) : undefined);
+  const timelines = $derived(editor.doc.timelines ?? []);
+  const actions = $derived(ACTIONS.filter(([k]) => timelines.length || (k !== "play" && k !== "stop")));
+  const fresh = (k: string): Action => {
+    const a = JSON.parse(JSON.stringify(ACTIONS.find(([x]) => x === k)![2]));
+    if (k === "play" || k === "stop") a[k] = timelines[0].id;
+    return a;
+  };
   const b = $derived(n?.behavior);
   const traits = $derived(sliders(b?.personality));
   const ids = $derived((b?.behaviors ?? []).map((x) => x.id ?? x.type));
@@ -70,7 +82,16 @@
   }
 </script>
 
-{#if n && !b}
+{#if n && from}
+  <section class="section">
+    <h2>From its component</h2>
+    <p class="hint">This copy behaves like its main component. Change it there and every copy follows.</p>
+    <div class="row">
+      <button class="btn" onclick={() => { editor.inside = ""; editor.select([from.instance!.of]); }}>Go to main</button>
+      {#if n === from}<button class="btn" onclick={() => editor.detach()}>Detach this copy</button>{/if}
+    </div>
+  </section>
+{:else if n && !b}
   <section class="section">
     <h2>Bring it to life</h2>
     <p class="hint">Pick a starting point. You can change everything after.</p>
@@ -155,8 +176,8 @@
           {@const put = (a: Action) => rule(i, (r) => { r.then[j] = a; })}
           <div class="row">
             <label class="field wide"><span>{j ? "and" : "then"}</span>
-              <select aria-label="Action" value={actionKey(a)} onchange={(e) => put(JSON.parse(JSON.stringify(ACTIONS.find(([k]) => k === e.currentTarget.value)![2])))}>
-                {#each ACTIONS as [k, text]}<option value={k}>{text}</option>{/each}
+              <select aria-label="Action" value={actionKey(a)} onchange={(e) => put(fresh(e.currentTarget.value))}>
+                {#each actions as [k, text]}<option value={k}>{text}</option>{/each}
               </select>
             </label>
             <button class="btn icon" aria-label="Remove this action" onclick={() => rule(i, (r) => { r.then.splice(j, 1); })}><Icon name="trash" /></button>
@@ -168,6 +189,11 @@
             {:else if "impulse" in a}
               <NumberField label="X" name="Push sideways" value={a.impulse[0]} set={(v) => put({ impulse: [v, a.impulse[1]] })} />
               <NumberField label="Y" name="Push down" value={a.impulse[1]} set={(v) => put({ impulse: [a.impulse[0], v] })} />
+            {:else if "play" in a || "stop" in a}
+              {@const kind = "play" in a ? "play" : "stop"}
+              <label class="field wide"><select aria-label="Timeline to {kind}" value={"play" in a ? a.play : a.stop} onchange={(e) => put({ [kind]: e.currentTarget.value } as unknown as Action)}>
+                {#each timelines as t (t.id)}<option value={t.id}>{t.id}</option>{/each}
+              </select></label>
             {:else}
               {@const kind = "enable" in a ? "enable" : "disable"}
               {@const id = "enable" in a ? a.enable : a.disable}
@@ -186,9 +212,11 @@
     <button class="btn" onclick={() => edit((b) => { (b.rules ??= []).push({ when: { press: true }, then: [{ pop: 1 }] }); })}>Add reaction</button>
   </section>
 
+  <StatesSection {n} />
+
   <section class="section">
     <div class="row">
-      {#if n.type !== "text"}<button class="btn" onclick={() => editor.addFace()}>Add eyes</button>{/if}
+      {#if n.type !== "text" && n.type !== "group"}<button class="btn" onclick={() => editor.addFace()}>Add eyes</button>{/if}
       <button class="btn" onclick={() => editor.change((d) => { delete find(d, n.id)!.behavior; })}>Remove behavior</button>
     </div>
   </section>

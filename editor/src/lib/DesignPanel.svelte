@@ -2,7 +2,11 @@
   import ColorField from "./ColorField.svelte";
   import { editor } from "./editor.svelte";
   import Icon from "./Icon.svelte";
-  import { type Align, find, type Look, moveNodes, possibleParents, readableOn } from "./model";
+  import { instanceOf, mainOf, resizeTo, rotateTo, snapshot, variantsOf } from "./compose";
+  import { type Align, find, type Gradient, holderOf, holds, type Layout, type Look, moveNodes, type Pin, type PinTo, possibleParents, readableOn } from "./model";
+  import { readFont } from "./media";
+  import { pickFiles } from "./files";
+  import { STYLES } from "./teqons";
   import NumberField from "./NumberField.svelte";
 
   const ALIGN: [Align, string][] = [
@@ -14,16 +18,37 @@
     ["Button", 320, 160, "component"], ["Square post", 1080, 1080, "animated"],
   ];
   const n = $derived(editor.one);
+  const holder = $derived(n ? holderOf(editor.doc, n) : undefined);
+  const inst = $derived(n ? instanceOf(editor.doc, n) : undefined);
+  const part = $derived(!!inst && inst !== n); // sits inside a copy of a component
   const parents = $derived(n ? possibleParents(editor.doc, n.id) : []);
 
-  /** Change one or more looks at once. Undefined removes the property. */
-  function set(patch: Partial<Look>) {
+  const set = (patch: Partial<Look>) => editor.set(patch);
+  const size = (patch: { width?: number; height?: number }) => {
+    if (n!.instance) return set(patch);
     editor.change((d) => {
-      for (const id of editor.selection) {
-        const look = find(d, id)!.look as unknown as Record<string, unknown>;
-        for (const [k, v] of Object.entries(patch)) v === undefined ? delete look[k] : (look[k] = v);
-      }
-    }, "look " + ("text" in patch ? "text" : Object.keys(patch).join()));
+      const node = find(d, n!.id)!;
+      if (node.layout) node.layout.hug = false;
+      if (node.type === "text" && patch.width) node.look.wrap = true;
+      resizeTo(d, snapshot(d, node.id), patch);
+    }, "size");
+  };
+  const own = (f: (x: NonNullable<typeof n>) => void, tag = "") => editor.change((d) => f(find(d, n!.id)!), tag);
+  const layout = (patch: Partial<Layout>) => own((x) => Object.assign(x.layout!, patch), "layout " + Object.keys(patch));
+  const pin = (patch: Pin) => own((x) => { x.pin = JSON.parse(JSON.stringify({ ...x.pin, ...patch })); });
+  const gradient = (patch: Partial<Gradient>) => set({ gradient: { ...JSON.parse(JSON.stringify(n!.look.gradient)), ...patch } });
+  const stop = (i: number, patch: Partial<Gradient["stops"][0]>) => gradient({ stops: n!.look.gradient!.stops.map((s, j) => ({ ...s, ...(i === j ? patch : {}) })) });
+  const PINS: [PinTo, string, string][] = [["start", "Left", "Top"], ["center", "Centre", "Middle"], ["end", "Right", "Bottom"], ["both", "Left and right", "Top and bottom"], ["scale", "Scales", "Scales"]];
+  const drawn = $derived(!!n && ["rect", "ellipse", "path", "frame"].includes(n.type));
+
+  async function addFont() {
+    try {
+      const [file] = await pickFiles(".ttf,.otf");
+      if (!file) return;
+      const font = await readFont(file);
+      await editor.addFont(font);
+      set({ font: font.family, ...(n!.look.fontWeight ? {} : { fontWeight: font.weight }) });
+    } catch (e) { editor.say(e instanceof Error ? e.message : String(e)); }
   }
   const moveTo = (x: number, y: number) => editor.change((d) => moveNodes(d, [n!.id], x - n!.look.x, y - n!.look.y));
   const board = (patch: object) => editor.change((d) => Object.assign(d.board, patch), "board " + Object.keys(patch).join());
@@ -60,13 +85,128 @@
     <div class="grid2">
       <NumberField label="X" name="Centre X" value={n.look.x} set={(v) => moveTo(v, n.look.y)} />
       <NumberField label="Y" name="Centre Y" value={n.look.y} set={(v) => moveTo(n.look.x, v)} />
-      <NumberField label="W" name="Width" min={1} value={n.look.width} set={(width) => set({ width })} />
-      <NumberField label="H" name="Height" min={1} value={n.look.height} set={(height) => set({ height })} />
-      <NumberField label="Turn °" name="Rotation in degrees" value={n.look.rotation ?? 0} set={(v) => set({ rotation: v || undefined })} />
-      {#if n.type === "rect"}<NumberField label="Corner" name="Corner radius" min={0} value={n.look.cornerRadius ?? 0} set={(cornerRadius) => set({ cornerRadius })} />{/if}
+      <NumberField label="W" name="Width" min={1} value={n.look.width} set={(width) => size({ width })} />
+      <NumberField label="H" name="Height" min={1} value={n.look.height} set={(height) => size({ height })} />
+      <NumberField label="Turn °" name="Rotation in degrees" value={n.look.rotation ?? 0} set={(v) => editor.rotate(n.id, v)} />
+      {#if n.type === "rect" || n.type === "frame" || n.type === "image"}<NumberField label="Corner" name="Corner radius" min={0} value={n.look.cornerRadius ?? 0} set={(cornerRadius) => set({ cornerRadius })} />{/if}
     </div>
   </section>
 
+  {#if !part}
+  <section class="section">
+    <div class="row wrap">
+      <button class="btn" title="Group (⌘G)" onclick={() => editor.group("group")}>Group</button>
+      <button class="btn" onclick={() => editor.group("frame")}>Frame it</button>
+      {#if holds(n) && !n.instance && !n.component}<button class="btn" title="Ungroup (⇧⌘G)" onclick={() => editor.ungroup()}>Ungroup</button>{/if}
+      {#if !n.component && !n.instance}<button class="btn" onclick={() => editor.makeComponent()}>Make component</button>{/if}
+      {#if !n.layout && !n.instance}<button class="btn" title="Auto-layout (⇧A)" onclick={() => editor.addLayout()}>Auto-layout</button>{/if}
+      {#if n.type === "path" || n.type === "rect" || n.type === "ellipse"}<button class="btn" onclick={() => editor.editPoints(n.id)}>Edit points</button>{/if}
+      {#if n.type === "path"}<button class="btn" onclick={() => editor.simplify()}>Simplify</button>{/if}
+    </div>
+  </section>
+  {/if}
+
+  {#if n.component}
+    <section class="section">
+      <h2>Main component</h2>
+      <div class="grid2">
+        <label class="field"><span>Name</span><input aria-label="Component name" value={n.component.set} onchange={(e) => { const was = n.component!.set, to = e.currentTarget.value.trim(); if (to) editor.change((d) => { for (const x of d.nodes!) if (x.component?.set === was) x.component.set = to; }); }} /></label>
+        <label class="field"><span>Variant</span><input aria-label="Variant name" value={n.component.variant} onchange={(e) => { const to = e.currentTarget.value.trim(); if (to) own((x) => { x.component!.variant = to; }); }} /></label>
+      </div>
+      <div class="row gap"><button class="btn" onclick={() => editor.addVariant()}>Add variant</button><button class="btn" onclick={() => editor.place(n)}>Place a copy</button></div>
+      <p class="hint">Copies follow every change made here.</p>
+    </section>
+  {:else if inst}
+    {@const main = mainOf(editor.doc, inst)}
+    <section class="section">
+      <h2>Copy of {main?.component?.set}</h2>
+      {#if n === inst}
+        {#if variantsOf(editor.doc, main).length > 1}
+          <label class="field"><span>Variant</span><select aria-label="Variant" value={main?.id} onchange={(e) => { const of = e.currentTarget.value; own((x) => { x.instance!.of = of; }); }}>{#each variantsOf(editor.doc, main) as v (v.id)}<option value={v.id}>{v.component!.variant}</option>{/each}</select></label>
+        {/if}
+        <div class="row gap wrap">
+          <button class="btn" onclick={() => { editor.inside = ""; editor.select([main!.id]); }}>Go to main</button>
+          <button class="btn" onclick={() => editor.detach()}>Detach</button>
+          {#if Object.keys(n.instance?.overrides ?? {}).length}<button class="btn" onclick={() => own((x) => { delete x.instance!.overrides; })}>Undo its changes</button>{/if}
+        </div>
+      {/if}
+      <p class="hint">Double-click to change its text or colours. Its changes are kept when the main component changes.</p>
+    </section>
+  {/if}
+
+  {#if n.type === "frame" && !inst}
+    <section class="section">
+      <h2>Frame</h2>
+      <label class="row"><input type="checkbox" checked={n.clip ?? false} onchange={(e) => { const clip = e.currentTarget.checked; own((x) => { if (clip) x.clip = true; else delete x.clip; }); }} /> Hide what goes outside it</label>
+      {#if n.layout}
+        {@const l = n.layout}
+        <div class="grid2 gap">
+          <label class="field"><select aria-label="Layout direction" value={l.direction} onchange={(e) => layout({ direction: e.currentTarget.value as "row" })}><option value="row">In a row</option><option value="column">In a column</option></select></label>
+          <NumberField label="Gap" value={l.gap} set={(gap) => layout({ gap })} />
+          <NumberField label="Sides" name="Padding left and right" min={0} value={l.padding[0]} set={(v) => layout({ padding: [v, l.padding[1]] })} />
+          <NumberField label="Top" name="Padding top and bottom" min={0} value={l.padding[1]} set={(v) => layout({ padding: [l.padding[0], v] })} />
+          <label class="field"><span>Line up</span><select aria-label="Line up" value={l.align} onchange={(e) => layout({ align: e.currentTarget.value as "start" })}><option value="start">Start</option><option value="center">Centre</option><option value="end">End</option></select></label>
+          <label class="field"><span>Pack</span><select aria-label="Pack" disabled={l.hug} value={l.justify} onchange={(e) => layout({ justify: e.currentTarget.value as "start" })}><option value="start">Start</option><option value="center">Centre</option><option value="end">End</option><option value="between">Spread out</option></select></label>
+        </div>
+        <div class="row gap wrap">
+          <label class="row check"><input type="checkbox" checked={l.hug ?? false} onchange={(e) => layout({ hug: e.currentTarget.checked })} /> Fits its contents</label>
+          <label class="row check"><input type="checkbox" disabled={l.hug} checked={l.wrap ?? false} onchange={(e) => layout({ wrap: e.currentTarget.checked })} /> New line when full</label>
+          <button class="btn" onclick={() => own((x) => { delete x.layout; })}>Remove auto-layout</button>
+        </div>
+      {/if}
+    </section>
+  {/if}
+
+  {#if holder?.type === "frame" && !part}
+    <section class="section">
+      <h2>In {holder.name}</h2>
+      {#if holder.layout}
+        {@const row = holder.layout.direction === "row"}
+        <label class="row"><input type="checkbox" disabled={holder.layout.hug} checked={n.pin?.grow ?? false} onchange={(e) => pin({ grow: e.currentTarget.checked || undefined })} /> Fills the space left {row ? "across" : "down"}</label>
+        <label class="row"><input type="checkbox" checked={n.pin?.stretch ?? false} onchange={(e) => pin({ stretch: e.currentTarget.checked || undefined })} /> As {row ? "tall" : "wide"} as the frame</label>
+      {:else}
+        <div class="grid2">
+          {#each ["x", "y"] as const as axis, i}
+            <label class="field"><select aria-label={i ? "Stays at, up and down" : "Stays at, side to side"} value={n.pin?.[axis] ?? "start"} onchange={(e) => pin({ [axis]: e.currentTarget.value as PinTo })}>{#each PINS as p}<option value={p[0]}>{p[1 + i]}</option>{/each}</select></label>
+          {/each}
+        </div>
+        <p class="hint">What it keeps to when the frame changes size.</p>
+      {/if}
+    </section>
+  {/if}
+
+  {#if n.look.icon}
+    {@const icon = n.look.icon}
+    <section class="section">
+      <h2>Icon: {icon.name}</h2>
+      <div class="grid2">
+        <label class="field"><select aria-label="Style of this icon" value={icon.style} onchange={(e) => editor.changeIcon(n.id, { style: e.currentTarget.value })}>{#each STYLES as [id, name]}<option value={id}>{name}</option>{/each}</select></label>
+        <label class="field"><select aria-label="Weight of this icon" value={icon.weight ?? "regular"} onchange={(e) => editor.changeIcon(n.id, { weight: e.currentTarget.value })}><option value="thin">Thin</option><option value="regular">Regular</option><option value="bold">Bold</option></select></label>
+      </div>
+      <div class="row gap"><label class="row check"><input type="checkbox" checked={icon.tile ?? false} onchange={(e) => editor.changeIcon(n.id, { tile: e.currentTarget.checked })} /> On a tile</label>
+        <label class="row check"><input type="checkbox" checked={icon.corners === "sharp"} onchange={(e) => editor.changeIcon(n.id, { corners: e.currentTarget.checked ? "sharp" : "round" })} /> Sharp</label>
+        <button class="btn" onclick={() => (editor.panel = "insert")}>Swap…</button></div>
+    </section>
+  {:else if n.type === "image"}
+    {@const focus = n.look.focus ?? [0.5, 0.5]}
+    <section class="section">
+      <h2>Image</h2>
+      <div class="grid2">
+        <label class="field"><select aria-label="Image fit" value={n.look.fit ?? "cover"} onchange={(e) => set({ fit: e.currentTarget.value as "cover" })}><option value="cover">Fill and crop</option><option value="contain">Show all</option><option value="fill">Stretch</option></select></label>
+        <button class="btn" onclick={async () => { try { const [f] = await pickFiles("image/png,image/jpeg,image/webp,image/gif"); if (f) await editor.replaceImage(n.id, f); } catch (e) { editor.say(String((e as Error).message ?? e)); } }}>Replace…</button>
+      </div>
+      {#if (n.look.fit ?? "cover") === "cover"}
+        {#each [["Across", 0], ["Down", 1]] as const as [label, i]}
+          <label class="row"><span class="name">{label}</span><input type="range" min="0" max="1" step="0.01" aria-label="Crop {label.toLowerCase()}" value={focus[i]} oninput={(e) => { const v = +e.currentTarget.value; set({ focus: i ? [focus[0], v] : [v, focus[1]] }); }} /></label>
+        {/each}
+        <label class="row"><span class="name">Zoom in</span><input type="range" min="1" max="5" step="0.01" aria-label="Crop zoom" value={n.look.imageZoom ?? 1} oninput={(e) => set({ imageZoom: +e.currentTarget.value === 1 ? undefined : +e.currentTarget.value })} /></label>
+      {/if}
+      <div class="row"><label class="row check"><input type="checkbox" checked={n.look.flipX ?? false} onchange={(e) => set({ flipX: e.currentTarget.checked || undefined })} /> Flip sideways</label>
+        <label class="row check"><input type="checkbox" checked={n.look.flipY ?? false} onchange={(e) => set({ flipY: e.currentTarget.checked || undefined })} /> Upside down</label></div>
+    </section>
+  {/if}
+
+  {#if n.type !== "group" && n.type !== "image" && n.type !== "teqon"}
   <section class="section">
     <h2>Text</h2>
     <textarea id="node-text" rows="2" aria-label="Text" placeholder={n.type === "text" ? "Text" : "Add a label"} value={n.look.text ?? ""}
@@ -79,8 +219,31 @@
             <option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="900">Black</option>
           </select>
         </label>
+        <label class="field"><select aria-label="Font" value={n.look.font ?? ""} onchange={(e) => { const v = e.currentTarget.value; if (v === "+") { e.currentTarget.value = n.look.font ?? ""; addFont(); } else set({ font: v || undefined }); }}>
+          <option value="">System font</option>
+          {#each [...new Set([...(editor.doc.fonts ?? []).map((f) => f.family), ...(n.look.font ? [n.look.font] : [])])] as f}<option value={f}>{f}</option>{/each}
+          <option value="+">Add a font file…</option>
+        </select></label>
+        <label class="field"><select aria-label="Text side" value={n.look.align ?? "center"} onchange={(e) => set({ align: e.currentTarget.value === "center" ? undefined : (e.currentTarget.value as "left") })}><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
+        <NumberField label="Line" name="Line height" min={0.5} max={5} step={0.05} value={n.look.lineHeight ?? 1.25} set={(v) => set({ lineHeight: v === 1.25 ? undefined : v })} />
+        <label class="row check"><input type="checkbox" checked={n.look.wrap ?? false} onchange={(e) => set({ wrap: e.currentTarget.checked || undefined })} /> New line at edge</label>
       </div>
     {/if}
+  </section>
+  {/if}
+{:else if editor.selected.length > 1}
+  <section class="section">
+    <div class="row wrap">
+      <button class="btn" title="Group (⌘G)" onclick={() => editor.group("group")}>Group</button>
+      <button class="btn" onclick={() => editor.group("frame")}>Frame them</button>
+      <button class="btn" title="Auto-layout (⇧A)" onclick={() => editor.addLayout()}>Auto-layout</button>
+    </div>
+    <div class="row wrap gap">
+      <button class="btn" onclick={() => editor.combine("unite")}>Unite</button>
+      <button class="btn" title="Cut the others out of the one at the back" onclick={() => editor.combine("subtract")}>Subtract</button>
+      <button class="btn" onclick={() => editor.combine("intersect")}>Intersect</button>
+      <button class="btn" title="Keep only where they don't overlap" onclick={() => editor.combine("exclude")}>Exclude</button>
+    </div>
   </section>
 {/if}
 
@@ -88,10 +251,28 @@
   {@const look = editor.selected[0].look}
   <section class="section">
     <h2>{editor.one ? "Colour" : `Colour of ${editor.selected.length} layers`}</h2>
-    {#if editor.selected.some((s) => s.type !== "text")}
-      <ColorField label="Fill" optional value={look.fill} set={(fill) => set({ fill })} />
-      <ColorField label="Outline" optional value={look.stroke} set={(stroke) => set({ stroke, strokeWidth: stroke ? look.strokeWidth || 2 : undefined })} />
-      {#if look.stroke}<div class="row"><NumberField label="Outline width" min={0} value={look.strokeWidth ?? 0} set={(strokeWidth) => set({ strokeWidth })} /></div>{/if}
+    {#if editor.selected.some((s) => s.type !== "text" && s.type !== "group")}
+      {#if drawn && look.gradient}
+        {@const g = look.gradient}
+        <div class="grid2">
+          <label class="field"><select aria-label="Gradient type" value={g.type} onchange={(e) => gradient({ type: e.currentTarget.value as "linear" })}><option value="linear">Linear</option><option value="radial">Radial</option><option value="angular">Angular</option></select></label>
+          {#if g.type !== "radial"}<NumberField label="Angle" name="Gradient angle" value={g.angle ?? 0} set={(angle) => gradient({ angle: angle || undefined })} />{/if}
+        </div>
+        {#each g.stops as s, i}
+          <div class="stop"><ColorField label="Colour {i + 1}" value={s.color} set={(color) => stop(i, { color })} />
+            <div class="row"><input type="range" min="0" max="1" step="0.01" aria-label="Place of colour {i + 1}" value={s.at} oninput={(e) => stop(i, { at: +e.currentTarget.value })} />
+              {#if g.stops.length > 2}<button class="btn icon" aria-label="Remove colour {i + 1}" onclick={() => gradient({ stops: g.stops.filter((_, j) => j !== i) })}><Icon name="trash" /></button>{/if}</div></div>
+        {/each}
+        <div class="row"><button class="btn" onclick={() => gradient({ stops: [...g.stops, { at: 1, color: g.stops.at(-1)!.color }] })}>Add colour</button><button class="btn" onclick={() => set({ gradient: undefined, fill: look.fill ?? g.stops[0].color.slice(0, 7) })}>Plain colour</button></div>
+      {:else}
+        {#if !(n?.type === "image" && !look.icon)}<ColorField label={look.icon ? "Main" : "Fill"} optional={!look.icon} value={look.fill} set={(fill) => set({ fill })} />{/if}
+        {#if drawn}<div class="row"><button class="btn" onclick={() => set({ gradient: { type: "linear", angle: 90, stops: [{ at: 0, color: look.fill ?? "#BC2229" }, { at: 1, color: "#011B33" }] } })}>Use a gradient</button></div>{/if}
+      {/if}
+      {#if look.icon}<ColorField label="Accent" value={look.stroke} set={(stroke) => set({ stroke })} />
+      {:else}<ColorField label="Outline" optional value={look.stroke} set={(stroke) => set({ stroke, strokeWidth: stroke ? look.strokeWidth || 2 : undefined })} />
+      {#if look.stroke}<div class="row"><NumberField label="Outline width" min={0} value={look.strokeWidth ?? 0} set={(strokeWidth) => set({ strokeWidth })} />
+        {#if n?.type === "path"}<label class="field"><select aria-label="Line ends" value={look.cap ?? "butt"} onchange={(e) => set({ cap: e.currentTarget.value as "round", join: e.currentTarget.value === "round" ? "round" : undefined })}><option value="butt">Flat ends</option><option value="round">Round ends</option><option value="square">Square ends</option></select></label>{/if}</div>{/if}
+      {/if}
     {/if}
     {#if look.text}<ColorField label="Text" value={look.textColor ?? "#1D1B29"} set={(textColor) => set({ textColor })} />{/if}
     <label class="row"><span class="name">Opacity</span>
@@ -101,13 +282,13 @@
   </section>
 {/if}
 
-{#if n}
+{#if n && !holder && !part}
   <section class="section">
     <h2>Attached to</h2>
     <label class="field">
       <select aria-label="Attached to" value={n.rig?.parent ?? ""} onchange={(e) => attach(e.currentTarget.value)}>
         <option value="">Nothing</option>
-        {#each parents as p (p.id)}<option value={p.id}>{p.name ?? p.id}</option>{/each}
+        {#each parents.filter((p) => !holds(p)) as p (p.id)}<option value={p.id}>{p.name ?? p.id}</option>{/each}
       </select>
     </label>
     {#if n.rig}
@@ -147,4 +328,6 @@
   .num { width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
   .check { margin: 0; gap: 6px; white-space: nowrap; }
   .wide { flex: 1; }
+  .stop { margin-top: 8px; }
+  .stop .row { padding-left: 82px; margin-top: 4px; }
 </style>

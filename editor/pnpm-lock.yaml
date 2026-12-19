@@ -17,6 +17,9 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
+      paper:
+        specifier: ^0.17.0
+        version: 0.17.0
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
@@ -26,6 +29,9 @@ importers:
       svelte-check:
         specifier: ^4.8.1
         version: 4.8.1(picomatch@4.0.7)(svelte@5.61.1)(typescript@7.1.2)
+      svgpath:
+        specifier: ^2.7.2
+        version: 2.7.2
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -502,6 +508,10 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
+  paper@0.17.0:
+    resolution: {integrity: sha512-AWHQVUNScPN/swbCg0wwb2bTerMieraol76Fpn1s+7Zw7R6mMyI0QltMkj/XOS3Jv+9785q0p4eLsYggn63ZQw==}
+    engines: {node: '>=8.0.0'}
+
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
 
@@ -558,6 +568,9 @@ packages:
   svelte@5.61.1:
     resolution: {integrity: sha512-2YU/U7NOZETqZwyug2CM/tGF361yMEq6XwRvs1pArKGUixpLTbPKUN8oFuDi26Vtzj0QDuullT3NEAuRW4j0FQ==}
     engines: {node: '>=18'}
+
+  svgpath@2.7.2:
+    resolution: {integrity: sha512-Kco39JH2URPopW2sMRJLfD0aVW0RL+SJezgcomjfQk7OJD+0YJjG63yJ6TUyaX3PcKk92mlAlyuNwO5JN3/Z2g==}
 
   tinybench@6.2.5:
     resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
@@ -982,6 +995,8 @@ snapshots:
 
   obug@3.0.0: {}
 
+  paper@0.17.0: {}
+
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
@@ -1067,6 +1082,8 @@ snapshots:
       zimmerframe: 1.1.5
     transitivePeerDependencies:
       - '@typescript-eslint/types'
+
+  svgpath@2.7.2: {}
 
   tinybench@6.2.5: {}
 

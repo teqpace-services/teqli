@@ -7,18 +7,22 @@
   import { editor, type Tool } from "./lib/editor.svelte";
   import { embedCode, openFile, savePng, saveSvg, saveTeq } from "./lib/files";
   import Icon from "./lib/Icon.svelte";
+  import InsertPanel from "./lib/InsertPanel.svelte";
   import Layers from "./lib/Layers.svelte";
-  import { blankDoc } from "./lib/model";
+  import { blankDoc, holderOf } from "./lib/model";
   import Play from "./lib/Play.svelte";
   import Stage from "./lib/Stage.svelte";
+  import TimelineDock from "./lib/TimelineDock.svelte";
 
   let stage = $state<Stage>();
+  let dock = $state<TimelineDock>();
   let menu = $state<HTMLDetailsElement>();
   let exportMenu = $state<HTMLDetailsElement>();
   const TOOLS: [Tool, string, string][] = [
-    ["select", "Select", "V"], ["rect", "Rectangle", "R"], ["ellipse", "Ellipse", "O"], ["text", "Text", "T"],
+    ["select", "Select", "V"], ["frame", "Frame", "F"], ["rect", "Rectangle", "R"], ["ellipse", "Ellipse", "O"], ["pen", "Pen", "P"],
+    ["line", "Line", "L"], ["arrow", "Arrow", "⇧L"], ["polygon", "Polygon", "Y"], ["star", "Star", "S"], ["text", "Text", "T"],
   ];
-  const keys: Record<string, Tool> = { v: "select", r: "rect", o: "ellipse", t: "text" };
+  const keys: Record<string, Tool> = { v: "select", r: "rect", o: "ellipse", t: "text", f: "frame", p: "pen", l: "line", y: "polygon", s: "star" };
 
   onMount(async () => {
     if (!(await editor.restore())) await load(blob);
@@ -63,7 +67,10 @@
       if (menu?.open || exportMenu?.open) return closeMenus();
       if (editor.playing) return void (editor.playing = false);
       if (inField) return el.blur();
-      editor.tool = "select";
+      if (stage?.drawing()) return stage.endPen();
+      if (editor.tool !== "select") return void (editor.tool = "select");
+      if (editor.points) return void (editor.points = "");
+      if (editor.inside && editor.leave()) return;
       return editor.select([]);
     }
     if (inField || editor.playing) return;
@@ -71,28 +78,51 @@
       if (k === "z") return act(e.shiftKey ? editor.redo : editor.undo);
       if (k === "y") return act(editor.redo);
       if (k === "d") return act(editor.duplicate);
-      if (k === "c") return editor.copy();
-      if (k === "x") { editor.copy(); return editor.remove(); }
-      if (k === "v") return act(editor.paste);
-      if (k === "a") return act(() => editor.select((editor.doc.nodes ?? []).map((n) => n.id)));
+      if (k === "g") return act(() => (e.shiftKey ? editor.ungroup() : editor.group("group")));
+      if (k === "a") return act(() => editor.select((editor.doc.nodes ?? []).filter((n) => (holderOf(editor.doc, n)?.id ?? "") === editor.inside).map((n) => n.id)));
       if (k === "=" || k === "+") return act(() => stage?.zoomBy(1.25));
       if (k === "-") return act(() => stage?.zoomBy(0.8));
       if (k === "0") return act(() => stage?.fit());
       return;
     }
-    if (k === "delete" || k === "backspace") return act(editor.remove);
+    if (k === "enter" && stage?.drawing()) return act(() => stage?.endPen());
+    if (k === "delete" || k === "backspace") return act(() => stage?.deletePoint() || editor.remove());
+    if (k === "a" && e.shiftKey) return act(() => editor.addLayout());
+    if (k === "l" && e.shiftKey) return void (editor.tool = "arrow");
     const far = e.shiftKey ? 10 : 1;
     const arrows: Record<string, [number, number]> = { arrowleft: [-far, 0], arrowright: [far, 0], arrowup: [0, -far], arrowdown: [0, far] };
     if (arrows[k] && !el.closest("input")) return act(() => editor.nudge(...arrows[k]));
     if (k === "]") return editor.order("up");
     if (k === "[") return editor.order("down");
-    if (keys[k] && !e.altKey) editor.tool = keys[k];
+    if (keys[k] && !e.altKey) { editor.tool = keys[k]; editor.points = ""; }
+  }
+
+  // Copying layers also marks the system clipboard, so pasting knows which was copied last.
+  const MARK = "Teqli layers";
+  const busy = (e: ClipboardEvent) => editor.playing || !!(e.target as Element).closest?.("input, textarea, select") || !!getSelection()?.toString();
+  function oncopy(e: ClipboardEvent) {
+    if (busy(e) || !editor.selection.length) return;
+    e.preventDefault();
+    e.clipboardData?.setData("text/plain", MARK);
+    editor.copy();
+  }
+  function oncut(e: ClipboardEvent) {
+    oncopy(e);
+    if (e.defaultPrevented) editor.remove();
+  }
+  function onpaste(e: ClipboardEvent) {
+    if (editor.playing || (e.target as Element).closest?.("input, textarea, select")) return;
+    const files = [...(e.clipboardData?.files ?? [])], text = e.clipboardData?.getData("text/plain").trim() ?? "";
+    e.preventDefault();
+    if (text === MARK) return void editor.paste();
+    if (files.length) return void run(() => editor.addFiles(files));
+    if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)?<svg[\s>]/i.test(text)) return void run(() => editor.addSvg(text, "SVG"));
   }
 </script>
 
-<svelte:window {onkeydown} onpointerdown={(e) => { if (!(e.target as Element).closest("details")) closeMenus(); }} />
+<svelte:window {onkeydown} {oncopy} {oncut} {onpaste} onpointerdown={(e) => { if (!(e.target as Element).closest("details")) closeMenus(); }} />
 
-<div class="app">
+<div class="app" class:animating={editor.animating && !editor.playing}>
   <header>
     <details bind:this={menu}>
       <summary class="btn"><b>teqli</b></summary>
@@ -118,6 +148,7 @@
       <button class="btn icon" aria-label="Redo" title="Redo" disabled={!editor.canRedo || editor.playing} onclick={editor.redo}><Icon name="redo" /></button>
     </div>
 
+    <button class="btn" class:on={editor.animating} aria-pressed={editor.animating} disabled={editor.playing} onclick={() => editor.animate(!editor.animating)}>Animate</button>
     <button class="btn play" class:stop={editor.playing} onclick={() => (editor.playing = !editor.playing)}>{editor.playing ? "Back to editing" : "Play"}</button>
     <details class="right" bind:this={exportMenu}>
       <summary class="btn">Export</summary>
@@ -150,17 +181,20 @@
   {#if !editor.playing}
     <aside class="panel">
       <div class="tabs" role="tablist">
-        {#each [["design", "Design"], ["behave", "Behave"]] as const as [id, name]}
+        {#each [["design", "Design"], ["behave", "Behave"], ["insert", "Insert"]] as const as [id, name]}
           <button role="tab" aria-selected={editor.panel === id} onclick={() => (editor.panel = id)}>{name}</button>
         {/each}
       </div>
-      {#if editor.panel === "design"}<DesignPanel />{:else}<BehavePanel />{/if}
+      {#if editor.panel === "design"}<DesignPanel />{:else if editor.panel === "behave"}<BehavePanel />{:else}<InsertPanel />{/if}
     </aside>
+    {#if editor.animating}<div class="dock"><TimelineDock bind:this={dock} /></div>{/if}
   {/if}
 </div>
 
 <style>
   .app { height: 100%; display: grid; grid-template: 48px minmax(0, 1fr) / 210px minmax(0, 1fr) 296px; }
+  .app.animating { grid-template-rows: 48px minmax(0, 1fr) 260px; }
+  .dock { grid-column: 1 / -1; min-width: 0; }
   header { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--navy); z-index: 5; }
   header .btn { background: transparent; border-color: transparent; color: #fff; }
   header .btn:hover:not(:disabled), header .btn.on { background: rgb(255 255 255 / 0.16); }
@@ -196,6 +230,8 @@
   @media (max-width: 860px) {
     .app { grid-template: 48px minmax(0, 1fr) 42vh / minmax(0, 1fr); }
     .layers { display: none; }
+    .app.animating { grid-template-rows: 48px minmax(0, 1fr) 26vh 34vh; }
+    .tools { overflow-x: auto; }
     .panel { border: 0; border-top: 1px solid var(--line); }
     .title, .gap { display: none; }
     .tools { justify-content: flex-start; gap: 0; }

@@ -1,0 +1,247 @@
+// Every drawing and animation feature, used the way a person would, in headless
+// Chrome. Run with `node tests/features.mjs` after `pnpm build`. SHOTS=<folder> keeps screenshots.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join, normalize } from "node:path";
+import { chromium } from "playwright-core";
+
+const root = new URL("../..", import.meta.url).pathname;
+const shots = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), "teqli-"));
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json" };
+const server = createServer((req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));
+  try {
+    const body = readFileSync(join(root, path.endsWith("/") ? path + "index.html" : path));
+    res.setHeader("content-type", TYPES[extname(path)] ?? "text/html");
+    res.end(body);
+  } catch { res.statusCode = 404; res.end(); }
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const errors = [];
+let failed = false;
+const page = await browser.newPage({ viewport: { width: 1400, height: 860 }, acceptDownloads: true });
+try {
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.location().url) && errors.push(m.text()));
+  await page.goto(`http://127.0.0.1:${server.address().port}/editor/dist/`);
+  await page.getByRole("button", { name: "Left pupil" }).waitFor();
+
+  const shot = (name) => page.screenshot({ path: join(shots, `${name}.png`) });
+  const at = async (x, y) => {
+    const b = await page.locator(".paper").boundingBox(), d = await saved();
+    return [b.x + (x / d.board.width) * b.width, b.y + (y / d.board.height) * b.height];
+  };
+  const saved = async () => {
+    await page.waitForTimeout(350);
+    return page.evaluate(() => JSON.parse(localStorage.getItem("teqli.editor.doc")));
+  };
+  const click = async (x, y, o) => page.mouse.click(...(await at(x, y)), o);
+  const drag = async (x0, y0, x1, y1) => {
+    const a = await at(x0, y0), b = await at(x1, y1);
+    await page.mouse.move(...a); await page.mouse.down();
+    await page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); await page.mouse.move(...b, { steps: 4 });
+    await page.mouse.up();
+  };
+  const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, expected about ${b}`);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const tab = (name) => page.getByRole("tab", { name }).click();
+  const fresh = async () => {
+    await page.locator("summary").first().click(); await button("New").click();
+    await page.getByText("Nothing here yet").waitFor();
+  };
+  const named = (d, name) => d.nodes.find((n) => n.name === name);
+  const layer = async (name, o) => page.getByRole("complementary").first().getByRole("button", { name: new RegExp(`^${name}( Alive)?$`) }).click(o);
+
+  // ---- shapes
+  await fresh();
+  await page.keyboard.press("p");
+  for (const [x, y] of [[60, 60], [200, 60], [200, 180]]) await click(x, y);
+  await drag(60, 180, 30, 150); // a curved corner
+  await click(60, 60); // close it
+  let d = await saved();
+  let n = named(d, "Shape");
+  assert.match(n.look.path, /^M.*C.*Z$/, "pen draws a closed curve");
+  await page.mouse.dblclick(...(await at(130, 120)));
+  assert.ok((await page.locator("[data-anchor]").count()) >= 4, "points show");
+  await drag(200, 60, 240, 40);
+  await page.keyboard.press("Escape");
+  d = await saved();
+  near(named(d, "Shape").look.x + named(d, "Shape").look.width / 2, 240, 2, "a point was dragged");
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("s"); await drag(280, 40, 400, 160);
+  await button("Use a gradient").click();
+  await page.getByLabel("Gradient type").selectOption("angular");
+  await page.keyboard.press("Shift+L"); await drag(440, 160, 560, 60);
+  await page.keyboard.press("y"); await drag(600, 40, 740, 160);
+  await page.keyboard.press("r"); await drag(80, 240, 200, 340);
+  await page.keyboard.press("o"); await drag(150, 260, 270, 380);
+  await page.keyboard.down("Shift"); await click(100, 260); await page.keyboard.up("Shift");
+  await button("Subtract").click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("teqli.editor.doc")).nodes.length === 5);
+  d = await saved();
+  near(named(d, "Rectangle 1").look.width, 120, 2, "subtract keeps the back shape's box");
+  assert.match(named(d, "Rectangle 1").look.path, /C/, "with a bite out of it");
+  await button("Simplify").click();
+
+  // An SVG and a picture, dropped in.
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" width="200"><style>.a{fill:teal}</style><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="red"/><stop offset="100%" stop-color="#00f" stop-opacity=".5"/></linearGradient></defs>
+    <script>document.title="bad"</script><g transform="translate(10 0)"><rect class="a" width="30" height="30" rx="4" onclick="bad()"/><circle cx="60" cy="20" r="15" fill="url(#g)" stroke="black" stroke-width="2"/></g><text x="5" y="48" font-size="8">Hi</text><image href="https://example.com/x.png" width="5" height="5"/></svg>`;
+  const pic = Buffer.from(await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 300; c.height = 200; const x = c.getContext("2d"); x.fillStyle = "#e6a23c"; x.fillRect(0, 0, 300, 200); x.fillStyle = "#fff"; x.beginPath(); x.arc(220, 70, 40, 0, 7); x.fill(); return c.toDataURL("image/png").split(",")[1]; }), "base64");
+  await tab("Insert");
+  const choose = async (files) => {
+    const [c] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: /Add image or SVG/ }).click()]);
+    await c.setFiles(files);
+  };
+  await choose({ name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
+  await page.getByText(/Left out: script, linked pictures/).waitFor();
+  d = await saved();
+  n = named(d, "logo");
+  const parts = d.nodes.filter((x) => x.rig?.parent === n.id);
+  assert.equal(parts.length, 3, "two shapes and a text");
+  assert.equal(parts[0].look.fill, "#008080"); near(parts[0].look.width, 60, 1, "scaled by the viewBox");
+  assert.deepEqual(parts[1].look.gradient.stops.map((s) => s.color), ["#FF0000", "#0000FF80"]);
+  assert.doesNotMatch(JSON.stringify(d), /bad|example\.com/);
+  await drag(n.look.x, n.look.y - 20, 420, 300);
+  await choose({ name: "photo.png", mimeType: "image/png", buffer: pic });
+  d = await saved(); n = named(d, "photo");
+  assert.equal(d.assets[n.look.image].width, 300);
+  await tab("Design");
+  await page.getByLabel("Width", { exact: true }).fill("120"); await page.keyboard.press("Tab");
+  await page.getByLabel("Crop across").fill("1");
+  await page.getByLabel("Corner radius").fill("24"); await page.keyboard.press("Tab");
+  await page.getByLabel("Centre X").fill("660"); await page.keyboard.press("Tab");
+  await page.getByLabel("Centre Y").fill("330"); await page.keyboard.press("Tab");
+
+  // ---- icons in every style
+  await tab("Insert");
+  await page.getByLabel("Search icons").fill("bell");
+  const styles = ["line", "mono", "solid", "duo", "aurora", "frost", "gel"];
+  for (const [i, style] of styles.entries()) {
+    await click(780, 550); // nothing selected, so this adds instead of swapping
+    await page.getByLabel("Icon style").selectOption(style);
+    await page.locator(".icons").getByRole("button", { name: "bell", exact: true }).click();
+    await page.waitForFunction((k) => JSON.parse(localStorage.getItem("teqli.editor.doc")).nodes.filter((n) => n.look.icon).length === k, i + 1);
+    await tab("Design");
+    await page.getByLabel("Centre X").fill(String(80 + i * 100)); await page.keyboard.press("Tab");
+    await page.getByLabel("Centre Y").fill("490"); await page.keyboard.press("Tab");
+    await tab("Insert");
+  }
+  d = await saved();
+  assert.deepEqual(d.nodes.filter((x) => x.look.icon).map((x) => x.type), ["teqon", "teqon", "teqon", "teqon", "image", "image", "image"]);
+  await shot("1-shapes");
+  const pictures = async () => {
+    const save = async (name, file) => {
+      await page.getByText("Export", { exact: true }).click();
+      const [x] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name }).click()]);
+      await x.saveAs(join(shots, file));
+      return readFileSync(join(shots, file));
+    };
+    await save("PNG picture", "shapes.png"); await save("SVG picture", "shapes.svg");
+    return JSON.parse((await save(".teq file, live", "shapes.teq.json")).toString());
+  };
+  const out = await pictures();
+  assert.equal(Object.keys(out.assets).length, 4, "only the pictures in use are saved");
+
+  // ---- a frame with auto-layout, made into a component
+  await fresh();
+  await page.keyboard.press("f"); await drag(60, 60, 360, 160);
+  await page.keyboard.press("r"); await drag(80, 90, 120, 130);
+  await page.keyboard.press("t"); await click(220, 110);
+  await page.waitForFunction(() => document.activeElement?.id === "node-text");
+  await page.keyboard.type("Save");
+  d = await saved();
+  const frame = named(d, "Frame 1");
+  assert.equal(named(d, "Rectangle 1").rig.parent, frame.id, "drawn into the frame");
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  await layer("Frame 1");
+  await button("Auto-layout").click();
+  d = await saved();
+  const w0 = named(d, "Frame 1").look.width;
+  near(w0, 16 * 2 + 12 + 40 + named(d, "Text 1").look.width, 1, "the frame hugs what's in it");
+  await layer("Text 1");
+  await page.getByRole("textbox", { name: "Text", exact: true }).fill("Save everything");
+  d = await saved();
+  assert.ok(named(d, "Frame 1").look.width > w0 + 40, "and grows with its text");
+  await layer("Frame 1");
+  await button("Make component").click();
+  await button("Place a copy").click();
+  d = await saved();
+  const copy = d.nodes.find((x) => x.instance);
+  await page.getByLabel("Centre Y").fill("300"); await page.keyboard.press("Tab");
+  await page.mouse.dblclick(...(await at(d.board.width / 2 + 20, 300))); // into the copy
+  d = await saved();
+  await button("Add variant").count();
+  const label = d.nodes.find((x) => x.id === `${copy.id}.${named(d, "Text 1").id}`);
+  await page.getByRole("complementary").first().getByRole("button", { name: "Text 1" }).first().click();
+  await page.getByRole("textbox", { name: "Text", exact: true }).fill("Delete");
+  await layer("Frame 1", { position: { x: 60, y: 10 } }).catch(() => page.getByRole("complementary").first().getByRole("button", { name: "Frame 1", exact: true }).last().click());
+  d = await saved();
+  assert.equal(d.nodes.find((x) => x.id === label.id).look.text, "Delete", "the copy has its own text");
+  assert.equal(named(d, "Text 1").look.text, "Save everything", "the main doesn't change");
+  await shot("2-component");
+  writeFileSync(join(shots, "component.teq.json"), JSON.stringify(d));
+
+  // ---- keys, a state, and playing both
+  await fresh();
+  await page.keyboard.press("r"); await drag(60, 240, 160, 320);
+  await page.getByRole("button", { name: "Animate" }).click();
+  await button("New timeline").click();
+  const ruler = await page.locator(".ruler .inner").boundingBox();
+  await page.mouse.click(ruler.x + ruler.width / 2, ruler.y + 10);
+  assert.match(await page.locator(".time").innerText(), /0\.50/);
+  await drag(110, 280, 410, 180);
+  d = await saved();
+  const tracks = named(d, "Rectangle 1").tracks;
+  assert.deepEqual(tracks.map((t) => t.property), ["x", "y"]);
+  near(tracks[0].keys[1].v, 300, 2, "key value"); assert.equal(tracks[0].keys[0].v, 0, "and one at the start");
+  assert.equal(named(d, "Rectangle 1").look.x, 110, "the design itself stays");
+  await shot("3-animate");
+  const middle = async () => (await page.locator("[data-id] rect").last().boundingBox()).x;
+  const there = await middle();
+  await page.mouse.click(ruler.x + ruler.width / 4, ruler.y + 10);
+  assert.ok((await middle()) < there - 60, "scrubbing moves it");
+  await page.keyboard.press("Control+z");
+  assert.equal(named(await saved(), "Rectangle 1").tracks, undefined, "a whole drag is one undo");
+  await page.keyboard.press("Control+Shift+z");
+  await page.getByRole("button", { name: "Animate" }).click();
+
+  await layer("Rectangle 1");
+  await tab("Behave");
+  await page.getByRole("button", { name: /Bouncy button/ }).click();
+  await page.getByLabel("Action", { exact: true }).last().selectOption({ label: "set its state to…" });
+  await button("Add state").click(); // "active" exists already, so this makes another
+  await button("active").click();
+  await page.getByLabel("State scale").fill("1.5"); await page.keyboard.press("Tab");
+  await button("Add fill").click();
+  await shot("4-state");
+  d = await saved();
+  assert.deepEqual(named(d, "Rectangle 1").states.active, { scale: 1.5, fill: "#BC2229" });
+  await page.getByLabel("Fill hex code").fill("#00AA55"); await page.keyboard.press("Tab");
+  await button("Play").click();
+  await page.waitForFunction(() => document.querySelector("teqli-player")?.scene);
+  const live = () => page.evaluate(() => { const s = document.querySelector("teqli-player").scene; const n = s.node(0); return { x: n.x, scale: n.scaleX, fill: [...n.fill] }; });
+  await page.waitForTimeout(900);
+  near((await live()).x, 410, 3, "the timeline played");
+  const box = await page.locator("teqli-player").boundingBox(), k = box.width / 800;
+  await page.mouse.click(box.x + 410 * k, box.y + 180 * k);
+  await page.waitForTimeout(900);
+  const after = await live();
+  near(after.scale, 1.5, 0.1, "pressing changed its state"); near(after.fill[1], 0xaa / 255, 0.02, "and colour");
+  await shot("5-play");
+  assert.equal(await page.title(), "Teqli editor");
+  assert.deepEqual(errors, [], "errors on the page");
+  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines and states");
+} catch (e) {
+  failed = true;
+  await page.screenshot({ path: join(shots, "failed.png") }).catch(() => {});
+  console.error(e, errors);
+} finally {
+  await browser.close();
+  server.close();
+  console.log("files in", shots);
+}
+process.exitCode = failed ? 1 : 0;

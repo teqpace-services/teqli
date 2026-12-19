@@ -1,5 +1,5 @@
 import { documentSvg } from "../../../bindings/web/player.js";
-import { type Doc } from "./model";
+import { clone, type Doc } from "./model";
 
 const slug = (doc: Doc) =>
   (doc.name ?? "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "design";
@@ -12,8 +12,18 @@ function download(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
+/** The document without pictures nothing uses any more. */
+export function tidy(doc: Doc): Doc {
+  const out = clone(doc), used = new Set(out.nodes?.map((n) => n.look.image));
+  for (const id of Object.keys(out.assets ?? {})) if (!used.has(id)) delete out.assets![id];
+  if (!Object.keys(out.assets ?? {}).length) delete out.assets;
+  if (!out.fonts?.length) delete out.fonts;
+  if (!out.timelines?.length) delete out.timelines;
+  return out;
+}
+
 export const saveTeq = (doc: Doc) =>
-  download(`${slug(doc)}.teq.json`, new Blob([JSON.stringify(doc, null, 2) + "\n"], { type: "application/json" }));
+  download(`${slug(doc)}.teq.json`, new Blob([JSON.stringify(tidy(doc), null, 2) + "\n"], { type: "application/json" }));
 
 export const saveSvg = (doc: Doc) =>
   download(`${slug(doc)}.svg`, new Blob([documentSvg(doc)], { type: "image/svg+xml" }));
@@ -37,13 +47,15 @@ export function embedCode(doc: Doc) {
 <teqli-player src="${slug(doc)}.teq.json" style="max-width: ${doc.board.width}px"></teqli-player>`;
 }
 
-export function openFile(): Promise<string | null> {
+export function pickFiles(accept: string, many = false): Promise<File[]> {
   return new Promise((done) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".json,.teq,application/json";
-    input.onchange = async () => done((await input.files?.[0]?.text()) ?? null);
-    input.oncancel = () => done(null);
+    input.accept = accept;
+    input.multiple = many;
+    input.onchange = () => done([...(input.files ?? [])]);
+    input.oncancel = () => done([]);
     input.click();
   });
 }
+export const openFile = async () => (await pickFiles(".json,.teq,application/json"))[0]?.text() ?? null;

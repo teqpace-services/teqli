@@ -1,0 +1,98 @@
+<script lang="ts">
+  import { atRest, EASES, statesOf } from "./animate";
+  import ColorField from "./ColorField.svelte";
+  import { editor } from "./editor.svelte";
+  import { find, type StateLook, type TeqNode } from "./model";
+  import NumberField from "./NumberField.svelte";
+
+  let { n }: { n: TeqNode } = $props();
+  const names = $derived(statesOf(n));
+  const open = $derived(editor.stateShown);
+  const look = $derived(n.states?.[open] ?? {});
+
+  /** Which state leads to which, read from the reactions. */
+  const arrows = $derived((n.behavior?.rules ?? []).flatMap((r) => {
+    const to = r.then.find((a) => "state" in a);
+    if (!to || !("state" in to) || !to.state) return [];
+    const c = [r.when, ...(r.if ?? [])].find((c) => "state" in c);
+    const w = r.when;
+    const why = "press" in w ? "press" : "hover" in w ? (w.hover ? "pointer over" : "pointer away") : "input" in w ? `${w.input}${typeof w.is === "boolean" ? (w.is ? " on" : " off") : ` = ${w.is}`}` : "";
+    return [{ from: c && "state" in c ? c.state : "any", to: to.state, why }];
+  }));
+
+  function set(patch: Partial<StateLook>) {
+    const name = open;
+    editor.change((d) => {
+      const node = find(d, n.id)!, s = ((node.states ??= {})[name] ??= {}) as Record<string, unknown>;
+      for (const [k, v] of Object.entries(patch)) v === undefined ? delete s[k] : (s[k] = v);
+      if (!Object.keys(s).length) delete node.states[name];
+      if (!Object.keys(node.states).length) delete node.states;
+    }, `state ${name} ${Object.keys(patch)}`);
+  }
+  function add() {
+    let name = "active";
+    for (let i = 2; names.includes(name); i++) name = `state ${i}`;
+    editor.change((d) => { (find(d, n.id)!.states ??= {})[name] = { scale: 1.1 }; });
+    editor.stateShown = name;
+  }
+  function rename(to: string) {
+    const from = open;
+    to = to.trim();
+    if (!to || to === from || names.includes(to) || from === "idle") return;
+    editor.change((d) => {
+      const node = find(d, n.id)!;
+      if (node.states?.[from]) { node.states[to] = node.states[from]; delete node.states[from]; }
+      for (const r of node.behavior?.rules ?? []) {
+        for (const c of [r.when, ...(r.if ?? [])]) if ("state" in c && c.state === from) c.state = to;
+        for (const a of r.then) if ("state" in a && a.state === from) a.state = to;
+      }
+    });
+    editor.stateShown = to;
+  }
+</script>
+
+<section class="section">
+  <h2>States</h2>
+  <div class="chips">
+    {#each names as s (s)}
+      <button class="btn" class:on={open === s} aria-pressed={open === s} onclick={() => (editor.stateShown = open === s ? "" : s)}>{s}</button>
+    {/each}
+    <button class="btn" onclick={add}>Add state</button>
+  </div>
+  {#if arrows.length}
+    <ul class="graph" aria-label="How states change">
+      {#each arrows as a}<li><b>{a.from}</b><i>{a.why}</i><b>{a.to}</b></li>{/each}
+    </ul>
+  {/if}
+  {#if open}
+    <p class="hint">The canvas shows it in "{open}". {open === "idle" ? "It starts here." : 'Use a reaction with "set its state to" to get here.'}</p>
+    <div class="grid2">
+      {#if open !== "idle"}<label class="field full"><span>Name</span><input aria-label="State name" value={open} onchange={(e) => rename(e.currentTarget.value)} /></label>{/if}
+      <NumberField label="Move X" value={look.x ?? 0} set={(v) => set({ x: v || undefined })} />
+      <NumberField label="Move Y" value={look.y ?? 0} set={(v) => set({ y: v || undefined })} />
+      <NumberField label="Turn °" name="State turn" value={look.rotation ?? 0} set={(v) => set({ rotation: v || undefined })} />
+      <NumberField label="Scale" name="State scale" step={0.05} min={0} value={look.scale ?? 1} set={(v) => set({ scale: v === 1 ? undefined : v })} />
+      <NumberField label="Opacity" name="State opacity" step={0.05} min={0} max={1} value={look.opacity ?? n.look.opacity ?? 1} set={(v) => set({ opacity: v })} />
+      <NumberField label="Takes s" name="Seconds to change" step={0.05} min={0} value={look.duration ?? 0.25} set={(v) => set({ duration: v })} />
+      <label class="field full"><span>Motion</span><select aria-label="State motion" value={typeof look.ease === "string" ? look.ease : "inOut"} onchange={(e) => set({ ease: e.currentTarget.value as "in" })}>{#each EASES as [id, name]}<option value={id}>{name}</option>{/each}</select></label>
+    </div>
+    <div class="gap">
+      {#each [["fill", "Fill"], ["stroke", "Outline"], ["textColor", "Text"]] as const as [p, label]}
+        {#if look[p] || (p === "textColor" ? n.look.text : n.type !== "text" && n.type !== "image" && n.type !== "group" && (p === "fill" ? !n.look.gradient : n.look.stroke))}
+          <ColorField {label} optional value={look[p]} start={String(atRest(n, p)).slice(0, 7)} set={(v) => set({ [p]: v })} />
+        {/if}
+      {/each}
+    </div>
+  {/if}
+</section>
+
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .graph { list-style: none; margin: 0 0 8px; padding: 0; }
+  .graph li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+  .graph b { font-weight: 600; background: var(--field); border-radius: 12px; padding: 2px 10px; }
+  .graph i { flex: 1; font-style: normal; color: var(--muted); border-bottom: 1px solid var(--line); position: relative; text-align: center; font-size: 12px; }
+  .graph i::after { content: ""; position: absolute; right: 0; bottom: -4px; border: 3.5px solid transparent; border-left-color: var(--muted); border-right: 0; }
+  .full { grid-column: 1 / -1; }
+  .gap { margin-top: 8px; }
+</style>

@@ -6,8 +6,22 @@ export interface Look {
   rotation?: number; opacity?: number;
   fill?: string; stroke?: string; strokeWidth?: number; cornerRadius?: number;
   text?: string; textColor?: string; fontSize?: number; fontWeight?: number;
+  font?: string; align?: "left" | "center" | "right"; lineHeight?: number; wrap?: boolean; lines?: string[];
+  gradient?: Gradient;
+  path?: string; evenOdd?: boolean; cap?: "butt" | "round" | "square"; join?: "miter" | "round" | "bevel";
+  image?: string; fit?: "cover" | "contain" | "fill"; focus?: [number, number]; imageZoom?: number; flipX?: boolean; flipY?: boolean;
+  icon?: Icon;
 }
-export type NodeType = "rect" | "ellipse" | "text";
+export interface Gradient { type: "linear" | "radial" | "angular"; angle?: number; stops: { at: number; color: string }[] }
+export interface IconLayer {
+  path: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; evenOdd?: boolean;
+  sharp?: boolean; cut?: { path: string; width?: number; fill?: boolean }[];
+}
+export interface Icon {
+  name: string; style: string; weight?: string; corners?: string; tile?: boolean;
+  box: [number, number, number, number]; layers: IconLayer[];
+}
+export type NodeType = "rect" | "ellipse" | "text" | "path" | "image" | "teqon" | "frame" | "group";
 export type BehaviorType = "idle" | "breathe" | "attention" | "follow" | "avoid" | "squash";
 export interface Behavior {
   type: BehaviorType; id?: string; enabled?: boolean;
@@ -20,7 +34,7 @@ export type Condition =
   | { input: string; is: boolean | number } | { state: string } | { press: true } | { hover: boolean };
 export type Action =
   | { enable: string } | { disable: string } | { state: string } | { emit: string }
-  | { impulse: [number, number] } | { pop: number };
+  | { impulse: [number, number] } | { pop: number } | { play: string } | { stop: string };
 export interface Rule { when: Condition; if?: Condition[]; then: Action[] }
 export interface BehaviorBlock {
   personality?: Personality; behaviors?: Behavior[]; bounds?: "board" | Rect; rules?: Rule[];
@@ -29,15 +43,37 @@ export interface TeqNode {
   id: string; type: NodeType; name?: string; look: Look;
   rig?: { parent: string; look?: number; blink?: boolean };
   behavior?: BehaviorBlock;
+  states?: Record<string, StateLook>; tracks?: Track[];
+  clip?: boolean; layout?: Layout; pin?: Pin; component?: Component; instance?: Instance;
 }
+export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "hold" | [number, number, number, number];
+export interface StateLook {
+  x?: number; y?: number; rotation?: number; scale?: number; opacity?: number;
+  fill?: string; stroke?: string; textColor?: string; duration?: number; ease?: Ease;
+}
+export interface Timeline { id: string; duration: number; loop?: boolean; autoplay?: boolean }
+export type Property = "x" | "y" | "rotation" | "scale" | "scaleX" | "scaleY" | "opacity" | "fill" | "stroke" | "textColor";
+export interface Key { t: number; v: number | string; ease?: Ease }
+export interface Track { timeline: string; property: Property; keys: Key[] }
+export interface Layout {
+  direction: "row" | "column"; gap: number; padding: [number, number]; // left and right, then top and bottom
+  align: "start" | "center" | "end"; justify: "start" | "center" | "end" | "between"; wrap?: boolean; hug?: boolean;
+}
+export type PinTo = "start" | "center" | "end" | "both" | "scale";
+/** `grow` and `stretch` are for parts of an auto-layout: fill the space left along and across it. */
+export interface Pin { x?: PinTo; y?: PinTo; grow?: boolean; stretch?: boolean }
+export interface Component { set: string; variant: string }
+export interface Instance { of: string; overrides?: Record<string, Partial<Look>> }
+export interface Asset { type: string; data: string; name?: string; width?: number; height?: number }
+export interface Font { family: string; weight?: number; type?: string; data: string }
 export interface Input { id: string; type: "boolean" | "number" | "trigger"; default?: boolean | number }
 export interface Doc {
   format: "teq"; formatVersion: string; name?: string;
   board: { id: string; type?: string; width: number; height: number; background?: string };
-  inputs?: Input[]; nodes?: TeqNode[];
+  inputs?: Input[]; timelines?: Timeline[]; assets?: Record<string, Asset>; fonts?: Font[]; nodes?: TeqNode[];
 }
 
-export const FORMAT_VERSION = "0.0.2";
+export const FORMAT_VERSION = "0.0.3";
 
 /** The presets in core/src/personality.rs, so sliders can show them before anything runs. */
 export const PRESETS: Record<string, Sliders> = {
@@ -69,7 +105,9 @@ export function blankDoc(width = 800, height = 560, type = "animated"): Doc {
   };
 }
 
-const NAMES: Record<NodeType, string> = { rect: "Rectangle", ellipse: "Ellipse", text: "Text" };
+const NAMES: Record<NodeType, string> = {
+  rect: "Rectangle", ellipse: "Ellipse", text: "Text", path: "Shape", image: "Image", teqon: "Icon", frame: "Frame", group: "Group",
+};
 
 export function createNode(doc: Doc, type: NodeType, box: Rect): TeqNode {
   const n = (doc.nodes ?? []).filter((x) => x.type === type).length + 1;
@@ -78,7 +116,8 @@ export function createNode(doc: Doc, type: NodeType, box: Rect): TeqNode {
     width: Math.round(box.width), height: Math.round(box.height),
   };
   if (type === "text") Object.assign(look, { text: "Text", textColor: "#011B33", fontSize: 24, fontWeight: 600 });
-  else look.fill = type === "rect" ? "#BC2229" : "#2E7D5B";
+  else if (type === "frame") look.fill = "#FFFFFF";
+  else if (type !== "group") look.fill = type === "rect" ? "#BC2229" : "#2E7D5B";
   if (type === "rect") look.cornerRadius = 12;
   return { id: uid(), type, name: `${NAMES[type]} ${n}`, look };
 }
@@ -110,6 +149,8 @@ export function removeNodes(doc: Doc, ids: string[]) {
 export function copyNodes(source: TeqNode[], offset: number): TeqNode[] {
   const ids = new Map(source.map((n) => [n.id, uid()]));
   return clone(source).map((n) => {
+    // A copy of a main component is an instance of it.
+    if (n.component) { n.instance = { of: n.id }; delete n.component; }
     n.id = ids.get(n.id)!;
     n.look.x += offset; n.look.y += offset;
     if (n.rig) n.rig.parent = ids.get(n.rig.parent) ?? n.rig.parent;
@@ -123,20 +164,42 @@ export function possibleParents(doc: Doc, id: string): TeqNode[] {
   return (doc.nodes ?? []).filter((n) => !own.has(n.id));
 }
 
-/** Move nodes one place up or down the stack, or all the way. */
+/** Move nodes one place up or down among the others in their frame, or all the way. Contents come along. */
 export function reorder(doc: Doc, ids: string[], to: "up" | "down" | "top" | "bottom") {
-  const nodes = doc.nodes ?? [];
+  const groups = new Map<string, TeqNode[]>();
+  for (const n of doc.nodes ?? []) {
+    const key = holderOf(doc, n)?.id ?? "";
+    groups.set(key, [...(groups.get(key) ?? []), n]);
+  }
+  for (const [key, list] of groups) if (list.some((n) => ids.includes(n.id))) groups.set(key, moved(list, ids, to));
+  const out: TeqNode[] = [];
+  const add = (key: string) => { for (const n of groups.get(key) ?? []) { out.push(n); add(n.id); } };
+  add("");
+  doc.nodes = out;
+}
+
+function moved(list: TeqNode[], ids: string[], to: "up" | "down" | "top" | "bottom"): TeqNode[] {
+  const nodes = [...list];
   const on = (n?: TeqNode) => !!n && ids.includes(n.id);
   if (to === "top" || to === "bottom") {
     const picked = nodes.filter(on), rest = nodes.filter((n) => !on(n));
-    doc.nodes = to === "top" ? [...rest, ...picked] : [...picked, ...rest];
-    return;
+    return to === "top" ? [...rest, ...picked] : [...picked, ...rest];
   }
   const step = to === "up" ? 1 : -1;
   for (let i = to === "up" ? nodes.length - 2 : 1; i >= 0 && i < nodes.length; i -= step) {
     if (on(nodes[i]) && !on(nodes[i + step])) [nodes[i], nodes[i + step]] = [nodes[i + step], nodes[i]];
   }
+  return nodes;
 }
+
+export const holds = (n?: TeqNode) => n?.type === "group" || n?.type === "frame";
+/** The group or frame a node sits in, if any. */
+export const holderOf = (doc: Doc, n?: TeqNode) => {
+  const p = find(doc, n?.rig?.parent);
+  return holds(p) ? p : undefined;
+};
+/** What is directly in a group or frame, back to front. */
+export const partsOf = (doc: Doc, id: string) => (doc.nodes ?? []).filter((n) => n.rig?.parent === id);
 
 /** White or navy, whichever reads better on this colour. */
 export function readableOn(fill?: string): string {

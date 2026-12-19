@@ -1,6 +1,8 @@
 <script lang="ts">
-  interface Props { label: string; value?: string; optional?: boolean; set: (v: string | undefined) => void }
-  let { label, value, optional = false, set }: Props = $props();
+  import Icon from "./Icon.svelte";
+
+  interface Props { label: string; value?: string; optional?: boolean; start?: string; set: (v: string | undefined) => void }
+  let { label, value, optional = false, start = "#011B33", set }: Props = $props();
 
   function typed(e: Event & { currentTarget: HTMLInputElement }) {
     const m = e.currentTarget.value.trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
@@ -14,9 +16,9 @@
   {#if value || !optional}
     <input class="swatch" type="color" aria-label="{label} colour" value={(value ?? "#000000").slice(0, 7).toLowerCase()} oninput={(e) => set(e.currentTarget.value.toUpperCase())} />
     <label class="field"><input aria-label="{label} hex code" value={value ?? ""} onchange={typed} spellcheck="false" /></label>
-    {#if optional}<button class="btn" onclick={() => set(undefined)}>Remove</button>{/if}
+    {#if optional}<button class="btn icon" aria-label="Remove {label.toLowerCase()}" title="Remove" onclick={() => set(undefined)}><Icon name="trash" /></button>{/if}
   {:else}
-    <button class="btn" onclick={() => set("#011B33")}>Add {label.toLowerCase()}</button>
+    <button class="btn" onclick={() => set(start)}>Add {label.toLowerCase()}</button>
   {/if}
 </div>
 

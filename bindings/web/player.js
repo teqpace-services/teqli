@@ -33,13 +33,26 @@ let serial = 0;
 const newId = () => `tq${++serial}`;
 
 /** One outline element for a node: the shape that is filled, stroked or clipped to. */
-function outline(node, attrs) {
+export function outlineSvg(node, attrs) {
   const k = node.look;
   const w = Math.max(0, num(k.width)), h = Math.max(0, num(k.height));
   if (node.type === "ellipse") return `<ellipse rx="${w / 2}" ry="${h / 2}" ${attrs}/>`;
   if (node.type === "path") return `<path d="${pathData(k.path)}"${k.evenOdd ? ' fill-rule="evenodd" clip-rule="evenodd"' : ""} ${attrs}/>`;
   const r = Math.min(Math.max(0, num(k.cornerRadius)), w / 2, h / 2);
   return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${r}" ${attrs}/>`;
+}
+
+/** Where the whole picture goes, before its shape cuts it. `focus` says which part a crop keeps. */
+function imageBox(k, asset) {
+  const w = num(k.width), h = num(k.height), fit = oneOf(k.fit, ["cover", "contain", "fill"]);
+  const aw = num(asset?.width), ah = num(asset?.height);
+  if (!(aw > 0 && ah > 0) || fit === "fill") {
+    return { x: -w / 2, y: -h / 2, width: w, height: h, how: { cover: "xMidYMid slice", contain: "xMidYMid meet", fill: "none" }[fit] };
+  }
+  const s = fit === "cover" ? Math.max(w / aw, h / ah) * Math.max(1, num(k.imageZoom, 1)) : Math.min(w / aw, h / ah);
+  const [fx, fy] = fit === "cover" && Array.isArray(k.focus) ? k.focus.map((v) => Math.min(1, Math.max(0, num(v, 0.5)))) : [0.5, 0.5];
+  const width = aw * s, height = ah * s;
+  return { x: -w / 2 + (w - width) * fx, y: -h / 2 + (h - height) * fy, width, height, how: "none" };
 }
 
 /** Linear and radial gradients are SVG's own. SVG has no angular one, so it is drawn as thin slices. */
@@ -66,7 +79,7 @@ function gradientFill(node) {
     const from = a + i * step, to = from + step * (i < SLICES - 1 ? 1.6 : 1); // overlap, or hairlines show through
     slices += `<path d="M0 0L${num(Math.cos(from) * r)} ${num(Math.sin(from) * r)}L${num(Math.cos(to) * r)} ${num(Math.sin(to) * r)}Z" fill="${mixStops(stops, (i + 0.5) / SLICES)}"/>`;
   }
-  return { defs: `<clipPath id="${id}">${outline(node, "")}</clipPath>`, paint: "none", body: `<g clip-path="url(#${id})">${slices}</g>` };
+  return { defs: `<clipPath id="${id}">${outlineSvg(node, "")}</clipPath>`, paint: "none", body: `<g clip-path="url(#${id})">${slices}</g>` };
 }
 const alpha = (c) => (c.length === 9 ? num(parseInt(c.slice(7), 16) / 255) : 1);
 const hex2 = (v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0");
@@ -93,21 +106,28 @@ export function shapeSvg(node, doc, paint) {
   if (["rect", "ellipse", "path", "frame"].includes(node.type)) {
     const g = k.gradient && typeof k.gradient === "object" ? gradientFill(node) : null;
     if (g) out += `<defs>${g.defs}</defs>${g.body}`;
-    out += outline(node, `fill="${g ? g.paint : fill}"${pen}`);
+    out += outlineSvg(node, `fill="${g ? g.paint : fill}"${pen}`);
   } else if (node.type === "image") {
     const url = assetUrl(doc, k.image);
     const id = newId();
-    const how = { cover: "xMidYMid slice", contain: "xMidYMid meet", fill: "none" }[oneOf(k.fit, ["cover", "contain", "fill"])];
-    out += `<defs><clipPath id="${id}">${outline(node, "")}</clipPath></defs>`;
-    if (url) out += `<g clip-path="url(#${id})"><image href="${url}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" preserveAspectRatio="${how}"${k.flipX || k.flipY ? ` transform="scale(${k.flipX ? -1 : 1} ${k.flipY ? -1 : 1})"` : ""}/></g>`;
-    else out += outline(node, `fill="#dfe4ea"`);
-    if (pen) out += outline(node, `fill="none"${pen}`);
+    const r = imageBox(k, doc?.assets?.[k.image]);
+    out += `<defs><clipPath id="${id}">${outlineSvg(node, "")}</clipPath></defs>`;
+    if (url) out += `<g clip-path="url(#${id})"><image href="${url}" x="${num(r.x)}" y="${num(r.y)}" width="${num(r.width)}" height="${num(r.height)}" preserveAspectRatio="${r.how}"${k.flipX || k.flipY ? ` transform="scale(${k.flipX ? -1 : 1} ${k.flipY ? -1 : 1})"` : ""}/></g>`;
+    else out += outlineSvg(node, `fill="#dfe4ea"`);
+    if (pen) out += outlineSvg(node, `fill="none"${pen}`);
   } else if (node.type === "teqon" && k.icon && Array.isArray(k.icon.box)) {
     const [bx, by, bw, bh] = k.icon.box.map((v) => num(v));
     const role = (v) => (v === "primary" ? fill : v === "secondary" ? stroke : color(v, "none"));
     out += `<g transform="scale(${num(w / (bw || 1))} ${num(h / (bh || 1))}) translate(${-(bx + bw / 2)} ${-(by + bh / 2)})" stroke-linecap="round" stroke-linejoin="round">`;
     for (const l of Array.isArray(k.icon.layers) ? k.icon.layers : []) {
-      out += `<path d="${pathData(l.path)}" fill="${role(l.fill)}" stroke="${role(l.stroke)}" stroke-width="${num(l.strokeWidth)}" opacity="${num(l.opacity, 1)}"${l.evenOdd ? ' fill-rule="evenodd"' : ""}/>`;
+      let mask = "";
+      if (Array.isArray(l.cut) && l.cut.length) {
+        const id = newId();
+        const all = `x="${bx - 2}" y="${by - 2}" width="${bw + 4}" height="${bh + 4}"`;
+        out += `<mask id="${id}" maskUnits="userSpaceOnUse" ${all}><rect ${all} fill="#fff"/>${l.cut.map((c) => `<path d="${pathData(c.path)}" fill="${c.fill === false ? "none" : "#000"}" stroke="${num(c.width) ? "#000" : "none"}" stroke-width="${num(c.width)}"/>`).join("")}</mask>`;
+        mask = ` mask="url(#${id})"`;
+      }
+      out += `<path${mask}${l.sharp ? ' stroke-linecap="square" stroke-linejoin="miter"' : ""} d="${pathData(l.path)}" fill="${role(l.fill)}" stroke="${role(l.stroke)}" stroke-width="${num(l.strokeWidth)}" opacity="${num(l.opacity, 1)}"${l.evenOdd ? ' fill-rule="evenodd"' : ""}/>`;
     }
     out += "</g>";
   }
@@ -158,7 +178,7 @@ function nodesSvg(doc, place, attrs = () => "") {
       let out = `<g data-n="${i}" transform="${p.transform}" opacity="${p.opacity}"${attrs(n)}>${shapeSvg(n, doc, p.paint)}</g>`;
       for (const j of clippers(nodes, i).reverse()) {
         const id = newId();
-        out = `<clipPath id="${id}">${outline(nodes[j], `data-c="${j}" transform="${place(j).transform}"`)}</clipPath><g clip-path="url(#${id})">${out}</g>`;
+        out = `<clipPath id="${id}">${outlineSvg(nodes[j], `data-c="${j}" transform="${place(j).transform}"`)}</clipPath><g clip-path="url(#${id})">${out}</g>`;
       }
       return out;
     })

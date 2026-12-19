@@ -214,13 +214,10 @@ void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing 
         canvas.save();
         canvas.clipPath(path);
         canvas.scale(look['flipX'] == true ? -1 : 1, look['flipY'] == true ? -1 : 1);
-        final fit = switch (look['fit']) { 'contain' => BoxFit.contain, 'fill' => BoxFit.fill, _ => BoxFit.cover };
-        final size = Size(image.width.toDouble(), image.height.toDouble());
-        final fitted = applyBoxFit(fit, size, rect.size);
         canvas.drawImageRect(
           image,
-          Alignment.center.inscribe(fitted.source, Offset.zero & size),
-          Alignment.center.inscribe(fitted.destination, rect),
+          Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+          _imageBox(look, rect, image.width.toDouble(), image.height.toDouble()),
           Paint()..filterQuality = FilterQuality.medium,
         );
         canvas.restore();
@@ -230,6 +227,23 @@ void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing 
       _paintIcon(canvas, look['icon'], rect, v, drawing);
   }
   _paintText(canvas, look, rect, v.textColor);
+}
+
+/// Where the whole picture goes, before its shape cuts it. `focus` says which part a crop keeps.
+Rect _imageBox(Map<String, dynamic> look, Rect box, double w, double h) {
+  if (look['fit'] == 'fill') return box;
+  final cover = look['fit'] != 'contain';
+  final s = cover
+      ? math.max(box.width / w, box.height / h) * math.max(1, _n(look['imageZoom'], 1))
+      : math.min(box.width / w, box.height / h);
+  final focus = look['focus'];
+  final at = cover && focus is List && focus.length == 2 ? focus : const [0.5, 0.5];
+  final size = Size(w * s, h * s);
+  return Offset(
+        box.left + (box.width - size.width) * _n(at[0], 0.5).clamp(0.0, 1.0),
+        box.top + (box.height - size.height) * _n(at[1], 0.5).clamp(0.0, 1.0),
+      ) &
+      size;
 }
 
 void _paintIcon(Canvas canvas, Object? icon, Rect rect, TeqliNode v, _Drawing drawing) {
@@ -249,8 +263,11 @@ void _paintIcon(Canvas canvas, Object? icon, Rect rect, TeqliNode v, _Drawing dr
     final path = drawing.outline('${l['path'] ?? ''}', evenOdd: l['evenOdd'] == true);
     final opacity = _n(l['opacity'], 1).clamp(0.0, 1.0);
     final fill = role(l['fill']), stroke = role(l['stroke']);
+    final cuts = l['cut'] is List ? (l['cut'] as List).whereType<Map>().toList() : const <Map>[];
+    final sharp = l['sharp'] == true;
+    final layer = opacity < 1 || cuts.isNotEmpty;
     // Fill and stroke fade together, so where they overlap doesn't show.
-    if (opacity < 1) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
+    if (layer) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
     if (fill.a > 0) canvas.drawPath(path, Paint()..color = fill);
     if (stroke.a > 0 && _n(l['strokeWidth']) > 0) {
       canvas.drawPath(
@@ -258,12 +275,28 @@ void _paintIcon(Canvas canvas, Object? icon, Rect rect, TeqliNode v, _Drawing dr
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = _n(l['strokeWidth'])
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = sharp ? StrokeCap.square : StrokeCap.round
+          ..strokeJoin = sharp ? StrokeJoin.miter : StrokeJoin.round
           ..color = stroke,
       );
     }
-    if (opacity < 1) canvas.restore();
+    for (final c in cuts) {
+      final hole = drawing.outline('${c['path'] ?? ''}');
+      final erase = Paint()..blendMode = BlendMode.dstOut;
+      if (c['fill'] != false) canvas.drawPath(hole, erase);
+      if (_n(c['width']) > 0) {
+        canvas.drawPath(
+          hole,
+          Paint()
+            ..blendMode = BlendMode.dstOut
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = _n(c['width'])
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
+      }
+    }
+    if (layer) canvas.restore();
   }
   canvas.restore();
 }

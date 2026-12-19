@@ -474,6 +474,19 @@
               }
             }
           }
+        },
+        "focus": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/unit"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "For cover: which part stays in view. 0,0 is the top left, 0.5,0.5 the middle."
+        },
+        "imageZoom": {
+          "type": "number",
+          "minimum": 1
         }
       }
     },
@@ -848,6 +861,35 @@
         },
         "evenOdd": {
           "type": "boolean"
+        },
+        "sharp": {
+          "type": "boolean",
+          "description": "Square ends and pointed corners instead of round ones."
+        },
+        "cut": {
+          "type": "array",
+          "description": "Outlines taken out of this layer.",
+          "items": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^[MLCZ0-9eE ,.+-]*$",
+                "description": "Outline in pixels around the node's centre. Absolute M, L, C and Z only."
+              },
+              "width": {
+                "type": "number",
+                "description": "Also take out a line this wide along it."
+              },
+              "fill": {
+                "type": "boolean",
+                "description": "false takes out only the line."
+              }
+            }
+          }
         }
       }
     },
