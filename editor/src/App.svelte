@@ -4,11 +4,13 @@
   import shy from "../../examples/shy-delete.teq.json?raw";
   import BehavePanel from "./lib/BehavePanel.svelte";
   import BrandPanel from "./lib/BrandPanel.svelte";
+  import CodeDialog from "./lib/CodeDialog.svelte";
   import DesignPanel from "./lib/DesignPanel.svelte";
+  import VideoDialog from "./lib/VideoDialog.svelte";
   import Templates from "./lib/Templates.svelte";
   import AlivePanel from "./lib/AlivePanel.svelte";
   import { editor, SIMPLE_TOOLS, type Tool } from "./lib/editor.svelte";
-  import { desktop, embedCode, exportTeq, openFile, savePdf, savePicture, saveSvg, saveTeq, workingOn } from "./lib/files";
+  import { desktop, exportTeq, openFile, savePdf, savePicture, saveSvg, saveTeq, workingOn } from "./lib/files";
   import Icon from "./lib/Icon.svelte";
   import InsertPanel from "./lib/InsertPanel.svelte";
   import Layers from "./lib/Layers.svelte";
@@ -20,6 +22,7 @@
   let stage = $state<Stage>();
   let dock = $state<TimelineDock>();
   let menu = $state<HTMLDetailsElement>();
+  let dialog = $state<"" | "video" | "code">("");
   let exportMenu = $state<HTMLDetailsElement>();
   const TOOLS: [Tool, string, string][] = [
     ["select", "Select", "V"], ["frame", "Frame", "F"], ["rect", "Rectangle", "R"], ["ellipse", "Ellipse", "O"], ["pen", "Pen", "P"],
@@ -183,8 +186,9 @@
         <button onclick={() => run(() => savePicture(editor.doc, "jpg"))}>JPG picture, 2×</button>
         <button onclick={() => run(() => saveSvg(editor.doc))}>SVG picture</button>
         <button onclick={() => run(() => savePdf(editor.doc))}>PDF</button>
+        <button onclick={() => { closeMenus(); dialog = "video"; }}>Video or GIF…</button>
         <hr />
-        <button onclick={() => run(() => navigator.clipboard.writeText(embedCode(editor.doc)), "Copied. Put the .teq file next to your page.")}>Copy web page code</button>
+        <button onclick={() => { closeMenus(); dialog = "code"; }}>Code for developers…</button>
       </div>
     </details>
   </header>
@@ -216,6 +220,7 @@
     </aside>
     {#if editor.animating && !editor.simple}<div class="dock"><TimelineDock bind:this={dock} /></div>{/if}
   {/if}
+  {#if dialog === "video"}<VideoDialog close={() => (dialog = "")} />{:else if dialog === "code"}<CodeDialog close={() => (dialog = "")} />{/if}
   {#if editor.choosing}<Templates use={async (doc) => { editor.choosing = false; await load(JSON.stringify(doc)); }} />{/if}
 </div>
 

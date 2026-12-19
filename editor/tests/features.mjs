@@ -310,9 +310,32 @@ try {
   await page.getByRole("radio", { name: "Pro" }).click();
   assert.equal((await saved()).nodes.length, d.nodes.length, "switching modes changes nothing");
 
+
+  // ---- films and code
+  const exportItem = async (name) => { await page.locator("summary", { hasText: "Export" }).click(); await button(name).click(); };
+  for (const [kind, head] of [["mp4", "ftyp"], ["webm", "webm"], ["gif", "GIF89a"]]) {
+    await exportItem("Video or GIF…");
+    await page.getByLabel("Video kind").selectOption(kind);
+    await page.getByLabel("Seconds").fill("1.5"); await page.getByLabel("Video width").selectOption("480");
+    const [file] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), button("Make the video").click()]);
+    const path = join(shots, `film.${kind}`);
+    await file.saveAs(path);
+    assert.ok(readFileSync(path).subarray(0, 64).toString("latin1").includes(head), `${kind} starts as it should`);
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+  }
+  await page.locator(`[data-id="${title.id}"]`).first().click();
+  await exportItem("Code for developers…");
+  assert.match(await page.locator("pre").innerText(), /teqli-player/);
+  await page.getByRole("radio", { name: /Only how/ }).check();
+  assert.match(await page.locator("pre").innerText(), /@keyframes/);
+  await button("iOS, SwiftUI").click();
+  assert.match(await page.locator("pre").innerText(), /keyframeAnimator/);
+  await shot("12-code");
+  await button("Close").click();
+
   assert.equal(await page.title(), "Teqli editor");
   assert.deepEqual(errors, [], "errors on the page");
-  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values and simple mode");
+  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films and code");
 } catch (e) {
   failed = true;
   await page.screenshot({ path: join(shots, "failed.png") }).catch(() => {});

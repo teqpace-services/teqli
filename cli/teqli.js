@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // The teqli command. MIT OR Apache-2.0.
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { parseArgs } from "node:util";
@@ -17,12 +19,13 @@ const HELP = `teqli: check, build and render .teq files
       Make a smaller file for apps: editor-only data and unused pictures are left out.
       --page makes a folder with a web page that plays it.
 
-  teqli render <file> -o <out.png | .jpg | .pdf | .svg>
+  teqli render <file> -o <out.png | .jpg | .pdf | .svg | .mp4 | .webm | .gif>
       --scale 2           pixels per board unit, for PNG and JPG (default 2)
       --quality 90        for JPG
       --at 0.8            how it looks after this many seconds (default: as designed)
       --timeline intro    show that timeline at --at, with nothing else moving it along
       --input name=value  set an app input first; repeat for more
+      --seconds 4         how long a film is, and --fps 30 how smooth. Films need ffmpeg installed
 `;
 
 class Wrong extends Error {}
@@ -119,7 +122,8 @@ const number = (v, what) => {
 async function render([file], o) {
   if (!file || !o.output) throw new Wrong("Say which file and where to. Try: teqli render button.teq.json -o button.png");
   const kind = extname(o.output).slice(1).toLowerCase().replace("jpeg", "jpg");
-  if (!["png", "jpg", "pdf", "svg"].includes(kind)) throw new Wrong(`Can't make a "${kind}" file. Use .png, .jpg, .pdf or .svg`);
+  const isFilm = ["mp4", "webm", "gif"].includes(kind);
+  if (!isFilm && !["png", "jpg", "pdf", "svg"].includes(kind)) throw new Wrong(`Can't make a "${kind}" file. Use .png, .jpg, .pdf, .svg, .mp4, .webm or .gif`);
   const { documentSvg } = await import(new URL("web/player.js", base));
   const scene = open(await engine(), file), moving = o.at !== undefined || o.input || o.timeline;
   for (const pair of o.input ?? []) {
@@ -130,13 +134,46 @@ async function render([file], o) {
   if (o.timeline) {
     if (!scene.seek(o.timeline, at)) throw new Wrong(`${file} has no timeline called "${o.timeline}"`);
   } else if (moving) scene.advance(Math.round(at * 120));
+  if (isFilm) return film(scene, kind, o, at, documentSvg);
   const svg = documentSvg(scene.doc, moving ? scene : undefined);
   if (kind === "svg") writeFileSync(o.output, svg);
   else {
-    const { createRenderer, documentFonts, FALLBACK_FONTS } = await import(new URL("render/render.js", base));
-    const r = await createRenderer(bytes("render/render.wasm"), [...FALLBACK_FONTS.map((f) => bytes(`render/${f}`)), ...documentFonts(scene.doc)]);
+    const r = await rendererFor(scene.doc);
     writeFileSync(o.output, r.render(svg, kind, { scale: number(o.scale ?? "2", "--scale"), quality: number(o.quality ?? "90", "--quality") }));
   }
+  console.log(o.output);
+  return 0;
+}
+
+async function rendererFor(doc) {
+  const { createRenderer, documentFonts, FALLBACK_FONTS } = await import(new URL("render/render.js", base));
+  return createRenderer(bytes("render/render.wasm"), [...FALLBACK_FONTS.map((f) => bytes(`render/${f}`)), ...documentFonts(doc)]);
+}
+
+/** Every frame is drawn here and handed to ffmpeg. */
+async function film(scene, kind, o, from, documentSvg) {
+  const seconds = number(o.seconds ?? "4", "--seconds"), fps = number(o.fps ?? (kind === "gif" ? "20" : "30"), "--fps"), total = Math.round(seconds * fps);
+  if (total < 1 || fps > 120 || seconds > 600) throw new Wrong("A film is up to 600 seconds, at 1 to 120 frames a second");
+  const r = await rendererFor(scene.doc), scale = number(o.scale ?? "1", "--scale");
+  const how = {
+    mp4: ["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2:color=white,format=yuv420p", "-c:v", "libx264", "-crf", "18", "-movflags", "+faststart"],
+    webm: ["-c:v", "libvpx-vp9", "-crf", "24", "-b:v", "0", "-pix_fmt", "yuva420p"],
+    gif: ["-filter_complex", "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a"],
+  }[kind];
+  const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "png", "-framerate", String(fps), "-i", "-", ...how, o.output], { stdio: ["pipe", "inherit", "inherit"] });
+  let failed = "";
+  ff.on("error", () => (failed = "Films need ffmpeg. Install it (on a Mac: brew install ffmpeg), or use Export, Video in the editor"));
+  ff.stdin.on("error", () => (failed ||= "ffmpeg stopped early"));
+  const ended = once(ff, "close").catch(() => [1]);
+  let steps = 0;
+  for (let i = 0; i < total && !failed; i++) {
+    if (o.timeline) scene.seek(o.timeline, from + i / fps);
+    else { const until = Math.round((i / fps) * 120); scene.advance(until - steps); steps = until; }
+    if (!ff.stdin.write(r.render(documentSvg(scene.doc, scene), "png", { scale }))) await Promise.race([once(ff.stdin, "drain").catch(() => {}), ended]);
+  }
+  ff.stdin.end();
+  const [code] = await ended;
+  if (failed || code) throw new Wrong(failed || `ffmpeg couldn't write ${o.output}`);
   console.log(o.output);
   return 0;
 }
@@ -148,7 +185,7 @@ async function main(argv) {
       args: argv, allowPositionals: true,
       options: {
         output: { type: "string", short: "o" }, page: { type: "string" }, scale: { type: "string" }, quality: { type: "string" },
-        at: { type: "string" }, timeline: { type: "string" }, input: { type: "string", multiple: true }, help: { type: "boolean", short: "h" },
+        at: { type: "string" }, timeline: { type: "string" }, seconds: { type: "string" }, fps: { type: "string" }, input: { type: "string", multiple: true }, help: { type: "boolean", short: "h" },
       },
     });
   } catch (e) { throw new Wrong(e.message); }

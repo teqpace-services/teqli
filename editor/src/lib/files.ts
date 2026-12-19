@@ -85,11 +85,9 @@ export async function savePdf(doc: Doc) {
   await download(`${slug(doc)}.pdf`, new Blob([r.render(documentSvg(doc), "pdf") as BlobPart], { type: "application/pdf" }));
 }
 
-export function embedCode(doc: Doc) {
-  const player = new URL("../bindings/web/player.js", location.href.startsWith("https:") ? location.href : "https://teqli.teqpace.com/editor/");
-  return `<script type="module" src="${player}"></script>
-<teqli-player src="${slug(doc)}.teq.json" style="max-width: ${doc.board.width}px"></teqli-player>`;
-}
+export const fileName = (doc: Doc) => `${slug(doc)}.teq.json`;
+export const playerUrl = () => String(new URL("../bindings/web/player.js", location.href.startsWith("https:") ? location.href : "https://teqli.teqpace.com/editor/"));
+export const keepFile = (doc: Doc, kind: string, blob: Blob) => download(`${slug(doc)}.${kind}`, blob);
 
 export function pickFiles(accept: string, many = false): Promise<File[]> {
   return new Promise((done) => {
