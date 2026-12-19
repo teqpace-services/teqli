@@ -7,3 +7,4 @@ demos/flutter/assets/
 .idea/
 *.iml
 /_site/
+bindings/react-native/page.js

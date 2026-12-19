@@ -1,0 +1,37 @@
+<style>
+  body { margin: 0; padding: 16px; font: 13px/1.5 Inter, system-ui, sans-serif; color: var(--figma-color-text, #011b33); }
+  button { font: inherit; font-weight: 600; width: 100%; padding: 9px; border-radius: 6px; border: 1px solid #bc2229; background: #bc2229; color: #fff; cursor: pointer; margin-bottom: 8px; }
+  button + button { background: none; color: inherit; border-color: var(--figma-color-border, #d4dbe3); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  p { margin: 0 0 12px; }
+</style>
+<p id="what" role="status">Reading what you picked…</p>
+<button id="open" disabled>Open in Teqli</button>
+<button id="save" disabled>Save .teq file</button>
+<p id="lost"></p>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let doc = null;
+  onmessage = ({ data: { pluginMessage: m } }) => {
+    doc = m.doc || null;
+    $("open").disabled = $("save").disabled = !doc;
+    $("what").textContent = m.pick ? "Pick one frame, group or layer." : m.error ? `That couldn't be read: ${m.error}` : `${doc.name}: ${doc.nodes.length} layers.`;
+    $("lost").textContent = [m.lost?.length && `Not carried over: ${m.lost.join(", ")}.`, m.fonts?.length && `Add these fonts in Teqli: ${m.fonts.join(", ")}.`].filter(Boolean).join(" ");
+  };
+  $("save").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" }));
+    a.download = `${doc.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "design"}.teq.json`;
+    a.click();
+  };
+  $("open").onclick = async () => {
+    const bytes = new Uint8Array(await new Response(new Blob([JSON.stringify(doc)]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    const link = btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    // The design travels in the link, so one with large pictures has to go as a file.
+    if (link.length > 1e6) return void ($("what").textContent = "Its pictures make it too big to open directly. Save the file, then open that in Teqli.");
+    parent.postMessage({ pluginMessage: { open: `https://teqli.teqpace.com/editor/#${link}` } }, "*");
+  };
+  parent.postMessage({ pluginMessage: "ready" }, "*");
+</script>

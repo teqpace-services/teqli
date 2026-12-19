@@ -1,0 +1,16 @@
+{
+  "name": "@teqpace/teqli-react-native",
+  "version": "0.0.1",
+  "description": "Play Teqli's living .teq designs in React Native. Early preview.",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": ["index.js", "index.d.ts", "page.js", "README.md", "LICENSE-MIT", "LICENSE-APACHE"],
+  "scripts": { "prepack": "node ../../scripts/build-react-native.mjs" },
+  "keywords": ["teqli", "teq", "react-native", "animation", "design"],
+  "homepage": "https://teqli.teqpace.com",
+  "author": "Teqpace",
+  "license": "MIT OR Apache-2.0",
+  "publishConfig": { "access": "public" },
+  "repository": { "type": "git", "url": "git+https://github.com/teqpace-services/teqli.git", "directory": "bindings/react-native" },
+  "peerDependencies": { "react": ">=18", "react-native": ">=0.72", "react-native-webview": ">=13" }
+}
