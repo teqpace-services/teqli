@@ -1,4 +1,4 @@
-import { loadFonts } from "../../../bindings/web/player.js";
+import { fontStack, loadFonts } from "../../../bindings/web/player.js";
 import { loadTeqli } from "../../../bindings/web/teqli.js";
 import { addTimeline, current, setKey } from "./animate";
 import {
@@ -15,11 +15,10 @@ import { importSvg } from "./svg-import";
 import { DEFAULT_COLOURS, type IconOptions, iconSvg, isPicture, makeIcon } from "./teqons";
 
 export type Tool = "select" | "rect" | "ellipse" | "text" | "frame" | "pen" | ShapeKind;
-const FONT = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 if (typeof document !== "undefined") {
   const pen = document.createElement("canvas").getContext("2d")!;
   setMeasure((text, k) => {
-    pen.font = `${k.fontWeight ?? 400} ${k.fontSize ?? 16}px ${k.font ? `"${k.font}", ` : ""}${FONT}`;
+    pen.font = `${k.fontWeight ?? 400} ${k.fontSize ?? 16}px ${fontStack(k.text ?? text, k.font)}`;
     return pen.measureText(text).width;
   });
 }

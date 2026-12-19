@@ -98,6 +98,14 @@ pub struct Rig {
     pub look: f32,
     #[serde(default)]
     pub blink: bool,
+    /// How loosely the part swings from its hinge when its parent moves:
+    /// 0 is rigid, 1 is floppy.
+    #[serde(default)]
+    pub sway: f32,
+    /// Where it's joined, from -1 to 1 across its own box: `[0, 1]` is the
+    /// middle of its bottom edge. Left out, it's the point nearest the parent.
+    #[serde(default)]
+    pub hinge: Option<[f32; 2]>,
 }
 
 /// How a node looks. Positions are the node's centre, in board pixels, y down.

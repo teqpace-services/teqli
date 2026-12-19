@@ -1,0 +1,252 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.3",
+  "name": "Living gradient",
+  "board": {
+    "id": "board",
+    "type": "animated",
+    "width": 800,
+    "height": 560,
+    "background": "#0A1730"
+  },
+  "nodes": [
+    {
+      "id": "red",
+      "type": "ellipse",
+      "name": "Red",
+      "look": {
+        "x": 240,
+        "y": 200,
+        "width": 620,
+        "height": 620,
+        "gradient": {
+          "type": "radial",
+          "stops": [
+            {
+              "at": 0,
+              "color": "#BC2229"
+            },
+            {
+              "at": 1,
+              "color": "#BC222900"
+            }
+          ]
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "curious",
+          "calm": 0.8
+        },
+        "behaviors": [
+          {
+            "type": "idle",
+            "wander": 60,
+            "blink": false
+          },
+          {
+            "type": "breathe",
+            "amount": 2
+          },
+          {
+            "type": "attention",
+            "radius": 400
+          }
+        ]
+      }
+    },
+    {
+      "id": "amber",
+      "type": "ellipse",
+      "name": "Amber",
+      "look": {
+        "x": 600,
+        "y": 160,
+        "width": 520,
+        "height": 520,
+        "gradient": {
+          "type": "radial",
+          "stops": [
+            {
+              "at": 0,
+              "color": "#E8A33D"
+            },
+            {
+              "at": 1,
+              "color": "#E8A33D00"
+            }
+          ]
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "curious",
+          "calm": 0.8
+        },
+        "behaviors": [
+          {
+            "type": "idle",
+            "wander": 60,
+            "blink": false
+          },
+          {
+            "type": "breathe",
+            "amount": 2
+          },
+          {
+            "type": "attention",
+            "radius": 400
+          }
+        ]
+      }
+    },
+    {
+      "id": "blue",
+      "type": "ellipse",
+      "name": "Blue",
+      "look": {
+        "x": 560,
+        "y": 430,
+        "width": 640,
+        "height": 640,
+        "gradient": {
+          "type": "radial",
+          "stops": [
+            {
+              "at": 0,
+              "color": "#2F6FBF"
+            },
+            {
+              "at": 1,
+              "color": "#2F6FBF00"
+            }
+          ]
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "curious",
+          "calm": 0.8
+        },
+        "behaviors": [
+          {
+            "type": "idle",
+            "wander": 60,
+            "blink": false
+          },
+          {
+            "type": "breathe",
+            "amount": 2
+          },
+          {
+            "type": "attention",
+            "radius": 400
+          }
+        ]
+      }
+    },
+    {
+      "id": "green",
+      "type": "ellipse",
+      "name": "Green",
+      "look": {
+        "x": 180,
+        "y": 460,
+        "width": 480,
+        "height": 480,
+        "gradient": {
+          "type": "radial",
+          "stops": [
+            {
+              "at": 0,
+              "color": "#2E7D5B"
+            },
+            {
+              "at": 1,
+              "color": "#2E7D5B00"
+            }
+          ]
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "curious",
+          "calm": 0.8
+        },
+        "behaviors": [
+          {
+            "type": "idle",
+            "wander": 60,
+            "blink": false
+          },
+          {
+            "type": "breathe",
+            "amount": 2
+          },
+          {
+            "type": "attention",
+            "radius": 400
+          }
+        ]
+      }
+    },
+    {
+      "id": "star",
+      "type": "path",
+      "name": "Star",
+      "look": {
+        "x": 400,
+        "y": 210,
+        "width": 72,
+        "height": 72,
+        "fill": "#FFFFFF",
+        "path": "M0 -36L10.01 -10.69L36 -8.5L16.2 9.34L22.25 36L0 21.71L-22.25 36L-16.2 9.34L-36 -8.5L-10.01 -10.69Z"
+      },
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "idle",
+            "wander": 4,
+            "blink": false
+          },
+          {
+            "type": "breathe"
+          },
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 1.5
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "name": "Title",
+      "look": {
+        "text": "Ẹ káàbọ̀",
+        "textColor": "#FFFFFF",
+        "fontSize": 72,
+        "x": 400,
+        "y": 310,
+        "width": 317,
+        "height": 90,
+        "fontWeight": 700
+      }
+    }
+  ]
+}

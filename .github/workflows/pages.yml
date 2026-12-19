@@ -33,6 +33,8 @@ jobs:
       - run: scripts/build-site.sh
       - run: pnpm check && pnpm test && pnpm e2e
         working-directory: editor
+      - run: node --test
+        working-directory: cli
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -17,6 +17,7 @@
     ["Animation", 800, 560, "animated"], ["Phone", 390, 844, "app"], ["Desktop", 1440, 900, "app"],
     ["Button", 320, 160, "component"], ["Square post", 1080, 1080, "animated"],
   ];
+  const HINGES = [["The nearest side", ""], ["Its top", "0,-1"], ["Its bottom", "0,1"], ["Its left", "-1,0"], ["Its right", "1,0"]];
   const n = $derived(editor.one);
   const holder = $derived(n ? holderOf(editor.doc, n) : undefined);
   const inst = $derived(n ? instanceOf(editor.doc, n) : undefined);
@@ -296,8 +297,15 @@
         <NumberField label="Look shift" name="How far it shifts when looking" value={n.rig.look ?? 0} set={(v) => editor.change((d) => { find(d, n.id)!.rig!.look = v; })} />
         <label class="row check"><input type="checkbox" checked={n.rig.blink ?? false} onchange={(e) => { const blink = e.currentTarget.checked; editor.change((d) => { find(d, n.id)!.rig!.blink = blink; }); }} /> Blinks</label>
       </div>
+      <label class="row"><span class="name">Swing</span><input type="range" min="0" max="1" step="0.01" aria-label="Swing" value={n.rig.sway ?? 0} oninput={(e) => { const v = +e.currentTarget.value; editor.change((d) => { const rig = find(d, n.id)!.rig!; if (v) rig.sway = v; else { delete rig.sway; delete rig.hinge; } }, "sway"); }} /><span class="num">{Math.round((n.rig.sway ?? 0) * 100)}</span></label>
+      {#if n.rig.sway}
+        <label class="field"><span>Joined at</span><select aria-label="Joined at" value={n.rig.hinge?.join() ?? ""} onchange={(e) => { const v = e.currentTarget.value; editor.change((d) => { const rig = find(d, n.id)!.rig!; if (v) rig.hinge = v.split(",").map(Number) as [number, number]; else delete rig.hinge; }); }}>
+          {#each HINGES as [label, v]}<option value={v}>{label}</option>{/each}
+          {#if n.rig.hinge && !HINGES.some(([, v]) => v === n.rig!.hinge!.join())}<option value={n.rig.hinge.join()}>Its own point</option>{/if}
+        </select></label>
+      {/if}
     {/if}
-    <p class="hint">It moves and squashes with what it's attached to. Good for eyes, ears and labels.</p>
+    <p class="hint">It moves and squashes with what it's attached to. Good for eyes and labels. With some swing it lags and settles, like an ear or a tail.</p>
   </section>
 {/if}
 

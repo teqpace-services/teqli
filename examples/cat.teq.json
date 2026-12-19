@@ -1,0 +1,378 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.3",
+  "name": "Cat",
+  "board": {
+    "id": "board",
+    "type": "animated",
+    "width": 800,
+    "height": 560,
+    "background": "#EEF3F1"
+  },
+  "nodes": [
+    {
+      "id": "tail_1",
+      "type": "rect",
+      "name": "Tail 1",
+      "look": {
+        "x": 493.0,
+        "y": 366.5,
+        "width": 44,
+        "height": 26,
+        "cornerRadius": 13,
+        "rotation": -20,
+        "fill": "#E8A33D"
+      },
+      "rig": {
+        "parent": "body",
+        "sway": 0.3,
+        "hinge": [
+          -0.7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "tail_2",
+      "type": "rect",
+      "name": "Tail 2",
+      "look": {
+        "x": 518.6,
+        "y": 351.7,
+        "width": 44,
+        "height": 26,
+        "cornerRadius": 13,
+        "rotation": -39,
+        "fill": "#E8A33D"
+      },
+      "rig": {
+        "parent": "tail_1",
+        "sway": 0.35,
+        "hinge": [
+          -0.7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "tail_3",
+      "type": "rect",
+      "name": "Tail 3",
+      "look": {
+        "x": 538.0,
+        "y": 329.3,
+        "width": 44,
+        "height": 26,
+        "cornerRadius": 13,
+        "rotation": -58,
+        "fill": "#E8A33D"
+      },
+      "rig": {
+        "parent": "tail_2",
+        "sway": 0.4,
+        "hinge": [
+          -0.7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "tail_4",
+      "type": "rect",
+      "name": "Tail 4",
+      "look": {
+        "x": 549.0,
+        "y": 301.8,
+        "width": 44,
+        "height": 26,
+        "cornerRadius": 13,
+        "rotation": -77,
+        "fill": "#E8A33D"
+      },
+      "rig": {
+        "parent": "tail_3",
+        "sway": 0.45,
+        "hinge": [
+          -0.7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "tail_5",
+      "type": "rect",
+      "name": "Tail 5",
+      "look": {
+        "x": 550.5,
+        "y": 272.3,
+        "width": 44,
+        "height": 26,
+        "cornerRadius": 13,
+        "rotation": -96,
+        "fill": "#E8A33D"
+      },
+      "rig": {
+        "parent": "tail_4",
+        "sway": 0.5,
+        "hinge": [
+          -0.7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "tail_6",
+      "type": "rect",
+      "name": "Tail 6",
+      "look": {
+        "x": 542.3,
+        "y": 243.9,
+        "width": 44,
+        "height": 26,
+        "cornerRadius": 13,
+        "rotation": -115,
+        "fill": "#011B33"
+      },
+      "rig": {
+        "parent": "tail_5",
+        "sway": 0.55,
+        "hinge": [
+          -0.7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "ear_l",
+      "type": "path",
+      "name": "Left ear",
+      "look": {
+        "x": 330,
+        "y": 212,
+        "width": 72,
+        "height": 96,
+        "rotation": -12.0,
+        "fill": "#E8A33D",
+        "path": "M-36 48C-34 10 -20 -30 -6 -44C-2 -49 4 -49 8 -44C22 -28 34 12 36 48Z"
+      },
+      "rig": {
+        "parent": "body",
+        "sway": 0.3,
+        "hinge": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "inner_l",
+      "type": "path",
+      "name": "Inside of ear",
+      "look": {
+        "x": 330,
+        "y": 222,
+        "width": 36,
+        "height": 56,
+        "rotation": -12.0,
+        "fill": "#C97F1E",
+        "path": "M-18 28C-17 6 -8 -18 0 -28C9 -16 17 6 18 28Z"
+      },
+      "rig": {
+        "parent": "ear_l"
+      }
+    },
+    {
+      "id": "ear_r",
+      "type": "path",
+      "name": "Right ear",
+      "look": {
+        "x": 470,
+        "y": 212,
+        "width": 72,
+        "height": 96,
+        "rotation": 12.0,
+        "fill": "#E8A33D",
+        "path": "M-36 48C-34 10 -20 -30 -6 -44C-2 -49 4 -49 8 -44C22 -28 34 12 36 48Z"
+      },
+      "rig": {
+        "parent": "body",
+        "sway": 0.3,
+        "hinge": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "inner_r",
+      "type": "path",
+      "name": "Inside of ear",
+      "look": {
+        "x": 470,
+        "y": 222,
+        "width": 36,
+        "height": 56,
+        "rotation": 12.0,
+        "fill": "#C97F1E",
+        "path": "M-18 28C-17 6 -8 -18 0 -28C9 -16 17 6 18 28Z"
+      },
+      "rig": {
+        "parent": "ear_r"
+      }
+    },
+    {
+      "id": "body",
+      "type": "ellipse",
+      "name": "Cat",
+      "look": {
+        "x": 400,
+        "y": 320,
+        "width": 224,
+        "height": 200,
+        "fill": "#E8A33D"
+      },
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "bounds": "board",
+        "behaviors": [
+          {
+            "type": "idle"
+          },
+          {
+            "type": "breathe"
+          },
+          {
+            "type": "attention"
+          },
+          {
+            "type": "follow"
+          },
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 1.2
+              },
+              {
+                "emit": "meow"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "eye_l",
+      "type": "ellipse",
+      "name": "Eye",
+      "look": {
+        "x": 362,
+        "y": 300,
+        "width": 46,
+        "height": 52,
+        "fill": "#FFFFFF"
+      },
+      "rig": {
+        "parent": "body",
+        "look": 6,
+        "blink": true
+      }
+    },
+    {
+      "id": "pupil_l",
+      "type": "ellipse",
+      "name": "Pupil",
+      "look": {
+        "x": 362,
+        "y": 300,
+        "width": 20,
+        "height": 32,
+        "fill": "#011B33"
+      },
+      "rig": {
+        "parent": "eye_l",
+        "look": 9
+      }
+    },
+    {
+      "id": "eye_r",
+      "type": "ellipse",
+      "name": "Eye",
+      "look": {
+        "x": 438,
+        "y": 300,
+        "width": 46,
+        "height": 52,
+        "fill": "#FFFFFF"
+      },
+      "rig": {
+        "parent": "body",
+        "look": 6,
+        "blink": true
+      }
+    },
+    {
+      "id": "pupil_r",
+      "type": "ellipse",
+      "name": "Pupil",
+      "look": {
+        "x": 438,
+        "y": 300,
+        "width": 20,
+        "height": 32,
+        "fill": "#011B33"
+      },
+      "rig": {
+        "parent": "eye_r",
+        "look": 9
+      }
+    },
+    {
+      "id": "nose",
+      "type": "path",
+      "name": "Nose",
+      "look": {
+        "x": 400,
+        "y": 340,
+        "width": 20,
+        "height": 14,
+        "fill": "#BC2229",
+        "path": "M-8 -7L8 -7C11 -7 11 -3 8 0L2 6C1 7 -1 7 -2 6L-8 0C-11 -3 -11 -7 -8 -7Z"
+      },
+      "rig": {
+        "parent": "body",
+        "look": 7
+      }
+    },
+    {
+      "id": "mouth",
+      "type": "path",
+      "name": "Mouth",
+      "look": {
+        "x": 400,
+        "y": 357,
+        "width": 44,
+        "height": 14,
+        "fill": "#00000000",
+        "stroke": "#011B33",
+        "strokeWidth": 4,
+        "cap": "round",
+        "join": "round",
+        "path": "M-22 -5C-20 7 -3 8 0 -7C3 8 20 7 22 -5"
+      },
+      "rig": {
+        "parent": "body",
+        "look": 7
+      }
+    }
+  ]
+}

@@ -45,6 +45,10 @@ Board pixels, origin top-left, y down. A node's `look.x` / `look.y` is its **cen
 moves, turns and squashes. Two extras make faces: `look` (pixels it shifts toward whatever the parent looks
 at, for pupils) and `blink: true` (closes when the parent blinks, for eyes). Parts can have parts.
 
+`sway` (0 to 1) lets a part swing from a hinge, for ears, tails and earrings. It lags when the parent moves,
+overshoots and settles. The hinge is the point of the part nearest its parent, or `hinge: [x, y]` across its own
+box, where `[0, 1]` is the middle of its bottom edge. Swinging parts hung from each other make a tail.
+
 ## Groups, frames, layout and components
 
 A `group` draws nothing and a `frame` draws like a `rect`. Their contents are ordinary nodes whose

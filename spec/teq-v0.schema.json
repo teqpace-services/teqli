@@ -231,6 +231,24 @@
               "type": "boolean",
               "default": false,
               "description": "Closes when the parent blinks (eyes)"
+            },
+            "sway": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0,
+              "description": "How loosely it swings from its hinge when the parent moves: 0 rigid, 1 floppy (ears, tails)"
+            },
+            "hinge": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Where it is joined, across its own box: [0, 1] is the middle of its bottom edge. Left out, the point nearest the parent"
             }
           }
         },

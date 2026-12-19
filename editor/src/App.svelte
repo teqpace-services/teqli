@@ -25,8 +25,16 @@
   const keys: Record<string, Tool> = { v: "select", r: "rect", o: "ellipse", t: "text", f: "frame", p: "pen", l: "line", y: "polygon", s: "star" };
 
   onMount(async () => {
-    if (!(await editor.restore())) await load(blob);
-    else stage?.fit();
+    const example = new URLSearchParams(location.search).get("example");
+    const kept = await editor.restore();
+    if (kept) stage?.fit();
+    if (example && /^[\w-]+$/.test(example)) {
+      history.replaceState(null, "", location.pathname); // so a reload keeps what was changed
+      const file = await fetch(`../examples/${example}.teq.json`).then((r) => (r.ok ? r.text() : ""), () => "");
+      if (file) { await load(file); if (kept) editor.say("Undo brings back the design you were working on."); }
+      else editor.say("That example couldn't be loaded.");
+    }
+    if (!editor.doc.nodes?.length && !kept) await load(blob);
     addEventListener("pagehide", editor.flush);
   });
 
@@ -138,7 +146,9 @@
         <button onclick={() => load(blob)}>Example: mascot</button>
         <button onclick={() => load(shy)}>Example: shy Delete button</button>
         <hr />
-        <a href="https://github.com/teqpace-services/teqli" target="_blank" rel="noreferrer" onclick={(e) => { if (desktop) { e.preventDefault(); run(() => desktop!("open_link", { url: "https://github.com/teqpace-services/teqli" })); } }}>Source on GitHub</a>
+        {#each [["More examples", "https://teqli.teqpace.com/examples/"], ["Guide", "https://teqli.teqpace.com/docs/"], ["Source on GitHub", "https://github.com/teqpace-services/teqli"]] as [label, url]}
+          <a href={url} target="_blank" rel="noreferrer" onclick={(e) => { if (desktop) { e.preventDefault(); run(() => desktop!("open_link", { url })); } }}>{label}</a>
+        {/each}
       </div>
     </details>
     <input class="title" aria-label="Design name" value={editor.doc.name ?? ""} onchange={(e) => { const name = e.currentTarget.value.trim() || "Untitled"; editor.change((d) => { d.name = name; }); }} />

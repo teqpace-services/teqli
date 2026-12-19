@@ -363,6 +363,80 @@ mod tests {
         }
     }
 
+    /// A body that slides 100 px when told, with a two-part antenna on top.
+    const SWAY: &str = r##"{"format":"teq","formatVersion":"0.0.3",
+      "board":{"id":"b","width":400,"height":400}, "inputs":[{"id":"go","type":"boolean"}],
+      "nodes":[
+        {"id":"body","type":"rect","look":{"x":100,"y":300,"width":80,"height":80},
+         "states":{"there":{"x":100,"duration":0.3}},
+         "behavior":{"rules":[{"when":{"input":"go","is":true},"then":[{"state":"there"}]}]}},
+        {"id":"low","type":"rect","rig":{"parent":"body","sway":0.6},"look":{"x":100,"y":240,"width":10,"height":40}},
+        {"id":"top","type":"rect","rig":{"parent":"low","sway":0.8,"hinge":[0,1]},"look":{"x":100,"y":200,"width":10,"height":40}}]}"##;
+
+    #[test]
+    fn swinging_parts_lag_then_settle_where_they_were_drawn() {
+        let mut s = Scene::from_json(SWAY).unwrap();
+        s.advance_steps(5);
+        assert!(!s.step(1.0 / 60.0), "asleep until something moves");
+        s.set_input("go", 1.0);
+        let end = |s: &Scene, i: usize, down: f32| {
+            let (p, o) = (pos(s, i), &s.output()[i * OUT_STRIDE..]);
+            let (sin, cos) = (o[out::ROTATION].sin(), o[out::ROTATION].cos());
+            p + Vec2::new(-sin * down * o[out::SCALE_X], cos * down * o[out::SCALE_Y])
+        };
+        let (mut behind, mut ahead, mut apart) = (0.0f32, 0.0f32, 0.0f32);
+        for _ in 0..600 {
+            s.advance_steps(1);
+            let lean = pos(&s, 2).x - pos(&s, 0).x;
+            behind = behind.min(lean);
+            ahead = ahead.max(lean);
+            // Hinges hold: the antenna's foot on the body, its tip on its lower half.
+            apart = apart.max(end(&s, 1, 20.0).dist(pos(&s, 0) + Vec2::new(0.0, -40.0)));
+            apart = apart.max(end(&s, 2, 20.0).dist(end(&s, 1, -20.0)));
+        }
+        assert!(
+            behind < -8.0 && ahead > 8.0,
+            "lags, then overshoots: {behind} {ahead}"
+        );
+        assert!(apart < 0.01, "came apart by {apart}");
+        assert!(!s.step(1.0 / 60.0), "asleep again");
+        assert_eq!(pos(&s, 2) - pos(&s, 0), Vec2::new(0.0, -100.0));
+    }
+
+    #[test]
+    fn a_long_tail_calms_down() {
+        let mut doc: serde_json::Value = serde_json::from_str(SWAY).unwrap();
+        let nodes = doc["nodes"].as_array_mut().unwrap();
+        for i in 0..8 {
+            let mut n = nodes[2].clone();
+            n["id"] = format!("more{i}").into();
+            n["rig"]["parent"] = nodes[2 + i]["id"].clone();
+            n["look"]["y"] = (160 - 40 * i as i32).into();
+            nodes.push(n);
+        }
+        let mut s = Scene::from_json(&doc.to_string()).unwrap();
+        s.set_input("go", 1.0);
+        s.advance_steps(120 * 6);
+        assert!(!s.step(1.0 / 60.0), "still whipping after six seconds");
+    }
+
+    #[test]
+    fn swinging_is_the_same_at_any_frame_rate_and_stops_for_reduced_motion() {
+        let run = |every: u32, calm: bool| {
+            let mut s = Scene::from_json(SWAY).unwrap();
+            s.set_input("reduceMotion", calm as u8 as f64);
+            s.set_input("go", 1.0);
+            let mut most = 0.0f32;
+            for _ in 0..60 / every {
+                s.advance_steps(every);
+                most = most.max(s.output()[2 * OUT_STRIDE + out::ROTATION].abs());
+            }
+            (s.output().to_vec(), most)
+        };
+        assert_eq!(run(1, false).0, run(4, false).0);
+        assert_eq!(run(1, true).1, 0.0);
+    }
+
     #[test]
     fn bad_rigs_are_refused() {
         let missing = RIG.replace("\"parent\":\"body\"", "\"parent\":\"nobody\"");

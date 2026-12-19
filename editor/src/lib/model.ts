@@ -41,7 +41,7 @@ export interface BehaviorBlock {
 }
 export interface TeqNode {
   id: string; type: NodeType; name?: string; look: Look;
-  rig?: { parent: string; look?: number; blink?: boolean };
+  rig?: { parent: string; look?: number; blink?: boolean; sway?: number; hinge?: [number, number] };
   behavior?: BehaviorBlock;
   states?: Record<string, StateLook>; tracks?: Track[];
   clip?: boolean; layout?: Layout; pin?: Pin; component?: Component; instance?: Instance;

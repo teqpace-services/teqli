@@ -1,0 +1,232 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.3",
+  "name": "Toggle switch",
+  "board": {
+    "id": "board",
+    "type": "component",
+    "width": 400,
+    "height": 300,
+    "background": "#F4F5F7"
+  },
+  "timelines": [
+    {
+      "id": "on",
+      "duration": 0.4
+    },
+    {
+      "id": "off",
+      "duration": 0.4
+    }
+  ],
+  "nodes": [
+    {
+      "id": "track",
+      "type": "rect",
+      "name": "Switch",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 168,
+        "height": 88,
+        "fill": "#B8C1CA",
+        "cornerRadius": 44
+      },
+      "states": {
+        "on": {
+          "fill": "#2E7D5B",
+          "duration": 0.3
+        }
+      },
+      "behavior": {
+        "rules": [
+          {
+            "when": {
+              "press": true
+            },
+            "if": [
+              {
+                "state": "idle"
+              }
+            ],
+            "then": [
+              {
+                "state": "on"
+              },
+              {
+                "stop": "off"
+              },
+              {
+                "play": "on"
+              },
+              {
+                "emit": "on"
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "if": [
+              {
+                "state": "on"
+              }
+            ],
+            "then": [
+              {
+                "state": "idle"
+              },
+              {
+                "stop": "on"
+              },
+              {
+                "play": "off"
+              },
+              {
+                "emit": "off"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "knob",
+      "type": "ellipse",
+      "name": "Knob",
+      "look": {
+        "x": 160,
+        "y": 150,
+        "width": 72,
+        "height": 72,
+        "fill": "#FFFFFF"
+      },
+      "rig": {
+        "parent": "track"
+      },
+      "behavior": {
+        "personality": {
+          "preset": "curious"
+        },
+        "behaviors": [
+          {
+            "type": "idle",
+            "wander": 0,
+            "blink": true
+          },
+          {
+            "type": "attention",
+            "radius": 160
+          }
+        ]
+      },
+      "tracks": [
+        {
+          "timeline": "on",
+          "property": "x",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "back"
+            },
+            {
+              "t": 0.4,
+              "v": 80
+            }
+          ]
+        },
+        {
+          "timeline": "off",
+          "property": "x",
+          "keys": [
+            {
+              "t": 0,
+              "v": 80,
+              "ease": "back"
+            },
+            {
+              "t": 0.4,
+              "v": 0
+            }
+          ]
+        },
+        {
+          "timeline": "on",
+          "property": "scaleX",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1,
+              "ease": "out"
+            },
+            {
+              "t": 0.12,
+              "v": 1.25,
+              "ease": "inOut"
+            },
+            {
+              "t": 0.4,
+              "v": 1
+            }
+          ]
+        },
+        {
+          "timeline": "off",
+          "property": "scaleX",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1,
+              "ease": "out"
+            },
+            {
+              "t": 0.12,
+              "v": 1.25,
+              "ease": "inOut"
+            },
+            {
+              "t": 0.4,
+              "v": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eye_l",
+      "type": "ellipse",
+      "name": "Left eye",
+      "look": {
+        "x": 148,
+        "y": 146,
+        "width": 10,
+        "height": 14,
+        "fill": "#011B33"
+      },
+      "rig": {
+        "parent": "knob",
+        "look": 6,
+        "blink": true
+      }
+    },
+    {
+      "id": "eye_r",
+      "type": "ellipse",
+      "name": "Right eye",
+      "look": {
+        "x": 172,
+        "y": 146,
+        "width": 10,
+        "height": 14,
+        "fill": "#011B33"
+      },
+      "rig": {
+        "parent": "knob",
+        "look": 6,
+        "blink": true
+      }
+    }
+  ]
+}

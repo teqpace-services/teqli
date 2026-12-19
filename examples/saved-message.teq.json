@@ -1,0 +1,172 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.3",
+  "name": "Saved message",
+  "board": {
+    "id": "board",
+    "type": "app",
+    "width": 480,
+    "height": 300,
+    "background": "#F4F5F7"
+  },
+  "inputs": [
+    {
+      "id": "show",
+      "type": "boolean",
+      "default": false
+    }
+  ],
+  "timelines": [
+    {
+      "id": "tick",
+      "duration": 0.5
+    }
+  ],
+  "nodes": [
+    {
+      "id": "toast",
+      "type": "frame",
+      "name": "Message",
+      "look": {
+        "x": 227,
+        "y": 348,
+        "width": 274,
+        "height": 60,
+        "fill": "#011B33",
+        "cornerRadius": 16
+      },
+      "layout": {
+        "direction": "row",
+        "gap": 12,
+        "padding": [
+          18,
+          14
+        ],
+        "align": "center",
+        "justify": "start",
+        "hug": true
+      },
+      "states": {
+        "shown": {
+          "y": -110,
+          "duration": 0.45,
+          "ease": "back"
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "proud"
+        },
+        "behaviors": [
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "input": "show",
+              "is": true
+            },
+            "then": [
+              {
+                "state": "shown"
+              },
+              {
+                "play": "tick"
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "emit": "dismissed"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "icon",
+      "type": "teqon",
+      "name": "Tick",
+      "look": {
+        "x": 124,
+        "y": 348,
+        "width": 32,
+        "height": 32,
+        "fill": "#7FD1AE",
+        "stroke": "#7FD1AE",
+        "icon": {
+          "name": "check-circle",
+          "style": "line",
+          "box": [
+            -1,
+            -1,
+            26,
+            26
+          ],
+          "layers": [
+            {
+              "path": "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3Z",
+              "stroke": "primary",
+              "strokeWidth": 1.75
+            },
+            {
+              "path": "M7.9 12.5C9.1 13.2 10.1 14.2 10.9 15.5C12.3 12.5 14 10.4 16.3 8.9",
+              "stroke": "secondary",
+              "strokeWidth": 1.75
+            }
+          ]
+        }
+      },
+      "rig": {
+        "parent": "toast"
+      },
+      "tracks": [
+        {
+          "timeline": "tick",
+          "property": "scale",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0
+            },
+            {
+              "t": 0.2,
+              "v": 0,
+              "ease": "back"
+            },
+            {
+              "t": 0.5,
+              "v": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "words",
+      "type": "text",
+      "name": "Words",
+      "look": {
+        "text": "Your changes are saved",
+        "textColor": "#FFFFFF",
+        "fontSize": 16,
+        "x": 249,
+        "y": 348,
+        "width": 194,
+        "height": 20,
+        "fontWeight": 600,
+        "align": "left"
+      },
+      "rig": {
+        "parent": "toast"
+      }
+    }
+  ]
+}

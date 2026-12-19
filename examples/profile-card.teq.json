@@ -1,0 +1,245 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.3",
+  "name": "Profile card",
+  "board": {
+    "id": "board",
+    "type": "app",
+    "width": 480,
+    "height": 420,
+    "background": "#F4F5F7"
+  },
+  "nodes": [
+    {
+      "id": "card",
+      "type": "frame",
+      "name": "Card",
+      "look": {
+        "x": 242,
+        "y": 191.5,
+        "width": 304,
+        "height": 283,
+        "fill": "#FFFFFF",
+        "cornerRadius": 24
+      },
+      "layout": {
+        "direction": "column",
+        "gap": 10,
+        "padding": [
+          32,
+          28
+        ],
+        "align": "center",
+        "justify": "start",
+        "hug": true
+      }
+    },
+    {
+      "id": "face",
+      "type": "ellipse",
+      "name": "Avatar",
+      "look": {
+        "x": 242,
+        "y": 126,
+        "width": 96,
+        "height": 96,
+        "fill": "#BC2229"
+      },
+      "rig": {
+        "parent": "card"
+      },
+      "behavior": {
+        "personality": {
+          "preset": "curious"
+        },
+        "behaviors": [
+          {
+            "type": "idle",
+            "wander": 0
+          },
+          {
+            "type": "breathe"
+          },
+          {
+            "type": "attention",
+            "radius": 320
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "name",
+      "type": "text",
+      "name": "Name",
+      "look": {
+        "text": "Adébáyọ̀ Ọláìyá",
+        "textColor": "#011B33",
+        "fontSize": 24,
+        "x": 242,
+        "y": 199,
+        "width": 199,
+        "height": 30,
+        "fontWeight": 700
+      },
+      "rig": {
+        "parent": "card"
+      }
+    },
+    {
+      "id": "role",
+      "type": "text",
+      "name": "Role",
+      "look": {
+        "text": "Illustrator, Ìbàdàn",
+        "textColor": "#5B6B7B",
+        "fontSize": 15,
+        "x": 242,
+        "y": 233.5,
+        "width": 157,
+        "height": 19
+      },
+      "rig": {
+        "parent": "card"
+      }
+    },
+    {
+      "id": "follow",
+      "type": "rect",
+      "name": "Follow button",
+      "look": {
+        "x": 242,
+        "y": 279,
+        "width": 240,
+        "height": 52,
+        "fill": "#011B33",
+        "cornerRadius": 14,
+        "text": "Follow",
+        "textColor": "#FFFFFF",
+        "fontSize": 16,
+        "fontWeight": 600
+      },
+      "rig": {
+        "parent": "card"
+      },
+      "states": {
+        "hover": {
+          "fill": "#0A3358",
+          "duration": 0.15
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "hover": true
+            },
+            "then": [
+              {
+                "state": "hover"
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 1
+              },
+              {
+                "emit": "follow"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "eye_l",
+      "type": "ellipse",
+      "name": "Left eye",
+      "rig": {
+        "parent": "face",
+        "look": 3,
+        "blink": true
+      },
+      "look": {
+        "x": 226,
+        "y": 116,
+        "width": 23,
+        "height": 25,
+        "fill": "#FFFFFF"
+      }
+    },
+    {
+      "id": "eye_r",
+      "type": "ellipse",
+      "name": "Right eye",
+      "rig": {
+        "parent": "face",
+        "look": 3,
+        "blink": true
+      },
+      "look": {
+        "x": 258,
+        "y": 116,
+        "width": 23,
+        "height": 25,
+        "fill": "#FFFFFF"
+      }
+    },
+    {
+      "id": "pupil_l",
+      "type": "ellipse",
+      "name": "Left pupil",
+      "rig": {
+        "parent": "eye_l",
+        "look": 5
+      },
+      "look": {
+        "x": 226,
+        "y": 116,
+        "width": 11,
+        "height": 12,
+        "fill": "#011B33"
+      }
+    },
+    {
+      "id": "pupil_r",
+      "type": "ellipse",
+      "name": "Right pupil",
+      "rig": {
+        "parent": "eye_r",
+        "look": 5
+      },
+      "look": {
+        "x": 258,
+        "y": 116,
+        "width": 11,
+        "height": 12,
+        "fill": "#011B33"
+      }
+    }
+  ]
+}

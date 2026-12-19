@@ -23,21 +23,21 @@ Estimates assume 1–2 engineers. Each phase has a gate; don't start the next ph
 **Goal:** a designer can build living UI pieces and ship them.
 
 - [x] Web editor, first version: [editor/](../editor/)
-- [ ] Desktop editor (Tauri) for Mac, Windows, Linux, from the same build
+- [x] Desktop editor (Tauri) from the same build: [desktop/](../desktop/). Runs on a Mac; Windows and Linux are built by the **Desktop apps** workflow, not run yet. Not signed
 - [x] Design mode basics: rectangles, ellipses, text, select, move, snap, resize, turn, align, layers, undo, copy and paste
-- [ ] Design mode, the rest: pen and node editing, booleans, gradients, shaped text with correct diacritics and fonts, images, SVG import
-- [ ] Frames, groups, auto-layout, constraints, components with variants
-- [ ] App screen, Component and Animated asset board types
-- [ ] Animate mode: timeline, keyframes, easing
+- [x] Design mode, the rest: pen and node editing, booleans, gradients, shaped text with correct diacritics and fonts, images, SVG import
+- [x] Frames, groups, auto-layout, constraints, components with variants
+- [x] App screen, Component and Animated asset board types
+- [x] Animate mode: timeline, keyframes, easing
 - [x] Behave mode basics: attached parts, one-click eyes, behaviors, personality presets and sliders, When/Then builder, inputs, live Play
-- [ ] Behave mode, the rest: state graph, bones and richer rigs, looks that change with state
-- [ ] Teqons panel with live recolour
+- [x] Behave mode, the rest: state graph, looks that change with state, parts that swing from a hinge (ears, tails). Bones that bend one shape are not planned for 0.1
+- [x] Teqons panel with live recolour
 - [x] Runtimes draw any v0 file: web `<teqli-player>`, Flutter `TeqliView`
-- [ ] Runtimes published: npm `@teqpace/teqli`, pub.dev `teqli`
+- [ ] Runtimes published: npm `@teqpace/teqli`, pub.dev `teqli`. Both packages are ready; publishing needs an account owner to sign in
 - [x] Exports: `.teq`, PNG, SVG
-- [ ] Exports: JPG, PDF
-- [ ] CLI: validate, build, render
-- [ ] 10 example files; docs site at teqli.teqpace.com
+- [x] Exports: JPG, PDF
+- [x] CLI: validate, build, render: [cli/](../cli/)
+- [x] 10 example files ([examples/](../examples/)); docs site at teqli.teqpace.com/docs, from [docs/guide/](guide/)
 
 **Gate:** the ten-minute test passes ([02-product-spec.md](02-product-spec.md)); public 0.1 release.
 

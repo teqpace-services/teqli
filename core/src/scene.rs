@@ -770,6 +770,84 @@ struct Joint {
     parent: usize,
     look: f32,
     blink: bool,
+    swing: Option<Swing>,
+}
+
+/// A part hanging from a hinge: a damped pendulum, pushed by how its hinge
+/// moves. Parts hung from each other make a tail.
+struct Swing {
+    /// From the part's centre to its hinge, in its own unturned pixels.
+    hinge: Vec2,
+    stiffness: f32,
+    damping: f32,
+    /// How much of the hinge's movement it feels, and the furthest it bends.
+    weight: f32,
+    most: f32,
+    angle: f32,
+    speed: f32,
+    /// Where the hinge, the part's centre and the parent's turn were last drawn.
+    hinge_at: Vec2,
+    arm: Vec2,
+    turn: f32,
+    /// The hinge's place, the turn, and both of their speeds at the last step.
+    last: Option<(Vec2, f32, Vec2, f32)>,
+}
+
+impl Swing {
+    /// `chained`: hung from another swinging part. A real tail pulls back on
+    /// itself, which this doesn't work out, so without the extra damping each
+    /// piece would whip the next one harder and it would never settle.
+    fn new(sway: f32, hinge: Vec2, chained: bool) -> Swing {
+        let sway = sway.clamp(0.0, 1.0);
+        // From a stiff ear (5 swings a second) to a loose tail (1.3).
+        let w = std::f32::consts::TAU * (5.0 - 3.7 * sway);
+        Swing {
+            hinge,
+            stiffness: w * w,
+            damping: 2.0 * (0.34 - 0.2 * sway + if chained { 0.4 } else { 0.0 }) * w,
+            weight: if chained { 0.5 } else { 1.0 },
+            most: if chained { 0.7 } else { 1.2 },
+            angle: 0.0,
+            speed: 0.0,
+            hinge_at: Vec2::ZERO,
+            arm: Vec2::ZERO,
+            turn: 0.0,
+            last: None,
+        }
+    }
+
+    /// One fixed step. Returns whether it's still swinging.
+    fn step(&mut self, reduce_motion: bool) -> bool {
+        let (at, turn) = (self.hinge_at, self.turn);
+        let (was, was_turn, was_vel, was_spin) = self.last.unwrap_or((at, turn, Vec2::ZERO, 0.0));
+        let (vel, spin) = ((at - was) * (1.0 / DT), (turn - was_turn) / DT);
+        self.last = Some((at, turn, vel, spin));
+        if reduce_motion {
+            (self.angle, self.speed) = (0.0, 0.0);
+            return false;
+        }
+        // The part's weight stays behind when the hinge speeds up. A jump
+        // (a state with no duration, a scrubbed timeline) counts as a shove.
+        let mut push = vel - was_vel;
+        if push.len() > 400.0 {
+            push = push * (400.0 / push.len());
+        }
+        let arm = self.arm;
+        let reach = (arm.x * arm.x + arm.y * arm.y).max(64.0);
+        let turned = (spin - was_spin).clamp(-8.0, 8.0);
+        self.speed -= self.weight * ((arm.x * push.y - arm.y * push.x) / reach + turned);
+        self.speed -= (self.stiffness * self.angle + self.damping * self.speed) * DT;
+        self.angle += self.speed * DT;
+        if self.angle.abs() > self.most {
+            self.angle = self.angle.clamp(-self.most, self.most);
+            self.speed *= -0.3;
+        }
+        if self.angle.abs() < 0.0008 && self.speed.abs() < 0.008 {
+            (self.angle, self.speed) = (0.0, 0.0);
+            return false;
+        }
+        true
+    }
 }
 
 /// A loaded document, ready to step.
@@ -923,12 +1001,33 @@ impl Scene {
         let rigs: Vec<Option<Joint>> = doc
             .nodes
             .iter()
-            .map(|n| {
+            .enumerate()
+            .map(|(i, n)| {
                 n.rig.as_ref().and_then(|r| {
                     index(&r.parent).map(|parent| Joint {
                         parent,
                         look: r.look,
                         blink: r.blink,
+                        swing: (r.sway > 0.0).then(|| {
+                            let part = &nodes[i];
+                            let half = part.half;
+                            let hinge = match r.hinge {
+                                Some([x, y]) => {
+                                    let (x, y) = (x.clamp(-1.0, 1.0), y.clamp(-1.0, 1.0));
+                                    Vec2::new(x * half.x, y * half.y)
+                                }
+                                None => {
+                                    let to = nodes[parent].home - part.home;
+                                    let (sin, cos) = (libm::sinf(part.tilt), libm::cosf(part.tilt));
+                                    Vec2::new(
+                                        (to.x * cos + to.y * sin).clamp(-half.x, half.x),
+                                        (to.y * cos - to.x * sin).clamp(-half.y, half.y),
+                                    )
+                                }
+                            };
+                            let chained = doc.nodes[parent].rig.as_ref();
+                            Swing::new(r.sway, hinge, chained.is_some_and(|p| p.sway > 0.0))
+                        }),
                     })
                 })
             })
@@ -1166,6 +1265,14 @@ impl Scene {
                 *v = 0.0;
             }
         }
+        if self.rigs.iter().flatten().any(|r| r.swing.is_some()) {
+            self.write_output();
+            for rig in self.rigs.iter_mut().flatten() {
+                if let Some(s) = &mut rig.swing {
+                    awake |= s.step(reduce_motion);
+                }
+            }
+        }
         self.awake = awake;
         self.dirty = false;
         self.run_timeline_orders();
@@ -1177,7 +1284,7 @@ impl Scene {
             let i = self.order[k];
             let at = i * OUT_STRIDE;
             self.nodes[i].write(&self.playheads, &mut self.out[at..at + OUT_STRIDE]);
-            if let Some(rig) = &self.rigs[i] {
+            if let Some(rig) = &mut self.rigs[i] {
                 // Parents come first in `order`, so this one is already placed.
                 let p: [f32; OUT_STRIDE] =
                     std::array::from_fn(|j| self.out[rig.parent * OUT_STRIDE + j]);
@@ -1194,6 +1301,24 @@ impl Scene {
                 o[out::SCALE_Y] *= p[out::SCALE_Y];
                 o[out::ROTATION] += turn;
                 o[out::OPACITY] *= p[out::OPACITY];
+                if let Some(s) = &mut rig.swing {
+                    let (sin, cos) = (libm::sinf(o[out::ROTATION]), libm::cosf(o[out::ROTATION]));
+                    let (hx, hy) = (s.hinge.x * o[out::SCALE_X], s.hinge.y * o[out::SCALE_Y]);
+                    let joint = Vec2::new(hx * cos - hy * sin, hx * sin + hy * cos);
+                    s.hinge_at = Vec2::new(o[out::X], o[out::Y]) + joint;
+                    s.turn = turn;
+                    let (sin, cos) = (libm::sinf(s.angle), libm::cosf(s.angle));
+                    s.arm = Vec2::new(
+                        joint.y * sin - joint.x * cos,
+                        -joint.x * sin - joint.y * cos,
+                    );
+                    o[out::X] = s.hinge_at.x + s.arm.x;
+                    o[out::Y] = s.hinge_at.y + s.arm.y;
+                    o[out::ROTATION] += s.angle;
+                    if s.angle != 0.0 || s.speed != 0.0 {
+                        o[out::AWAKE] = 1.0;
+                    }
+                }
                 if rig.blink {
                     o[out::SCALE_Y] *= 1.0 - 0.92 * p[out::BLINK];
                 }

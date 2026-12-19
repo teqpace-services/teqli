@@ -1,0 +1,206 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.3",
+  "name": "Loading dots",
+  "board": {
+    "id": "board",
+    "type": "animated",
+    "width": 400,
+    "height": 240,
+    "background": "#FFFFFF"
+  },
+  "timelines": [
+    {
+      "id": "loading",
+      "duration": 1.2,
+      "loop": true,
+      "autoplay": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "dot_1",
+      "type": "ellipse",
+      "name": "Dot 1",
+      "look": {
+        "x": 130,
+        "y": 130,
+        "width": 40,
+        "height": 40,
+        "fill": "#011B33"
+      },
+      "tracks": [
+        {
+          "timeline": "loading",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.25,
+              "v": -44,
+              "ease": "in"
+            },
+            {
+              "t": 0.5,
+              "v": 0
+            }
+          ]
+        },
+        {
+          "timeline": "loading",
+          "property": "scaleY",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.46,
+              "v": 1,
+              "ease": "out"
+            },
+            {
+              "t": 0.54,
+              "v": 0.72,
+              "ease": "out"
+            },
+            {
+              "t": 0.7,
+              "v": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dot_2",
+      "type": "ellipse",
+      "name": "Dot 2",
+      "look": {
+        "x": 200,
+        "y": 130,
+        "width": 40,
+        "height": 40,
+        "fill": "#BC2229"
+      },
+      "tracks": [
+        {
+          "timeline": "loading",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "linear"
+            },
+            {
+              "t": 0.15,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.4,
+              "v": -44,
+              "ease": "in"
+            },
+            {
+              "t": 0.65,
+              "v": 0
+            }
+          ]
+        },
+        {
+          "timeline": "loading",
+          "property": "scaleY",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.61,
+              "v": 1,
+              "ease": "out"
+            },
+            {
+              "t": 0.6900000000000001,
+              "v": 0.72,
+              "ease": "out"
+            },
+            {
+              "t": 0.85,
+              "v": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dot_3",
+      "type": "ellipse",
+      "name": "Dot 3",
+      "look": {
+        "x": 270,
+        "y": 130,
+        "width": 40,
+        "height": 40,
+        "fill": "#2E7D5B"
+      },
+      "tracks": [
+        {
+          "timeline": "loading",
+          "property": "y",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "linear"
+            },
+            {
+              "t": 0.3,
+              "v": 0,
+              "ease": "out"
+            },
+            {
+              "t": 0.55,
+              "v": -44,
+              "ease": "in"
+            },
+            {
+              "t": 0.8,
+              "v": 0
+            }
+          ]
+        },
+        {
+          "timeline": "loading",
+          "property": "scaleY",
+          "keys": [
+            {
+              "t": 0,
+              "v": 1
+            },
+            {
+              "t": 0.76,
+              "v": 1,
+              "ease": "out"
+            },
+            {
+              "t": 0.8400000000000001,
+              "v": 0.72,
+              "ease": "out"
+            },
+            {
+              "t": 1,
+              "v": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

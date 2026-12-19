@@ -1,0 +1,538 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.3",
+  "name": "Button set",
+  "board": {
+    "id": "board",
+    "type": "component",
+    "width": 720,
+    "height": 420,
+    "background": "#F4F5F7"
+  },
+  "nodes": [
+    {
+      "id": "t1",
+      "type": "text",
+      "name": "Note",
+      "look": {
+        "text": "The component",
+        "textColor": "#5B6B7B",
+        "fontSize": 14,
+        "x": 130,
+        "y": 47,
+        "width": 101,
+        "height": 18
+      }
+    },
+    {
+      "id": "t2",
+      "type": "text",
+      "name": "Note",
+      "look": {
+        "text": "Copies of it, with their own words",
+        "textColor": "#5B6B7B",
+        "fontSize": 14,
+        "x": 495,
+        "y": 47,
+        "width": 262,
+        "height": 18
+      }
+    },
+    {
+      "id": "button",
+      "type": "frame",
+      "name": "Button",
+      "look": {
+        "x": 130,
+        "y": 110,
+        "width": 170,
+        "height": 52,
+        "fill": "#011B33",
+        "cornerRadius": 12
+      },
+      "states": {
+        "hover": {
+          "scale": 1.04,
+          "duration": 0.15
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "hover": true
+            },
+            "then": [
+              {
+                "state": "hover"
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 0.8
+              },
+              {
+                "emit": "pressed"
+              }
+            ]
+          }
+        ]
+      },
+      "component": {
+        "set": "Button",
+        "variant": "Main"
+      }
+    },
+    {
+      "id": "label",
+      "type": "text",
+      "name": "Label",
+      "look": {
+        "text": "Main button",
+        "textColor": "#FFFFFF",
+        "fontSize": 16,
+        "x": 130,
+        "y": 108,
+        "width": 97,
+        "height": 20,
+        "fontWeight": 600
+      },
+      "rig": {
+        "parent": "button"
+      },
+      "pin": {
+        "x": "both",
+        "y": "center"
+      }
+    },
+    {
+      "id": "button_danger",
+      "type": "frame",
+      "name": "Button, Danger",
+      "look": {
+        "x": 130,
+        "y": 290,
+        "width": 170,
+        "height": 52,
+        "fill": "#BC2229",
+        "cornerRadius": 12
+      },
+      "states": {
+        "hover": {
+          "scale": 1.04,
+          "duration": 0.15
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "hover": true
+            },
+            "then": [
+              {
+                "state": "hover"
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 0.8
+              },
+              {
+                "emit": "pressed"
+              }
+            ]
+          }
+        ]
+      },
+      "component": {
+        "set": "Button",
+        "variant": "Danger"
+      }
+    },
+    {
+      "id": "button_danger_label",
+      "type": "text",
+      "name": "Label",
+      "look": {
+        "text": "Danger button",
+        "textColor": "#FFFFFF",
+        "fontSize": 16,
+        "x": 130,
+        "y": 288,
+        "width": 115,
+        "height": 20,
+        "fontWeight": 600
+      },
+      "rig": {
+        "parent": "button_danger"
+      },
+      "pin": {
+        "x": "both",
+        "y": "center"
+      }
+    },
+    {
+      "id": "button_quiet",
+      "type": "frame",
+      "name": "Button, Quiet",
+      "look": {
+        "x": 130,
+        "y": 200,
+        "width": 170,
+        "height": 52,
+        "fill": "#FFFFFF",
+        "cornerRadius": 12,
+        "stroke": "#B8C1CA",
+        "strokeWidth": 2
+      },
+      "states": {
+        "hover": {
+          "scale": 1.04,
+          "duration": 0.15
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "hover": true
+            },
+            "then": [
+              {
+                "state": "hover"
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 0.8
+              },
+              {
+                "emit": "pressed"
+              }
+            ]
+          }
+        ]
+      },
+      "component": {
+        "set": "Button",
+        "variant": "Quiet"
+      }
+    },
+    {
+      "id": "button_quiet_label",
+      "type": "text",
+      "name": "Label",
+      "look": {
+        "text": "Quiet button",
+        "textColor": "#011B33",
+        "fontSize": 16,
+        "x": 130,
+        "y": 198,
+        "width": 106,
+        "height": 20,
+        "fontWeight": 600
+      },
+      "rig": {
+        "parent": "button_quiet"
+      },
+      "pin": {
+        "x": "both",
+        "y": "center"
+      }
+    },
+    {
+      "id": "save",
+      "name": "Save",
+      "look": {
+        "x": 590,
+        "y": 200,
+        "width": 170,
+        "height": 52,
+        "fill": "#011B33",
+        "cornerRadius": 12
+      },
+      "instance": {
+        "of": "button",
+        "overrides": {
+          "label": {
+            "text": "Save"
+          }
+        }
+      },
+      "type": "frame",
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "hover": true
+            },
+            "then": [
+              {
+                "state": "hover"
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 0.8
+              },
+              {
+                "emit": "pressed"
+              }
+            ]
+          }
+        ]
+      },
+      "states": {
+        "hover": {
+          "scale": 1.04,
+          "duration": 0.15
+        }
+      }
+    },
+    {
+      "id": "save.label",
+      "type": "text",
+      "name": "Label",
+      "look": {
+        "text": "Save",
+        "textColor": "#FFFFFF",
+        "fontSize": 16,
+        "x": 590,
+        "y": 198,
+        "width": 36,
+        "height": 20,
+        "fontWeight": 600
+      },
+      "rig": {
+        "parent": "save"
+      },
+      "pin": {
+        "x": "both",
+        "y": "center"
+      }
+    },
+    {
+      "id": "cancel",
+      "name": "Cancel",
+      "look": {
+        "x": 400,
+        "y": 200,
+        "width": 170,
+        "height": 52,
+        "fill": "#FFFFFF",
+        "cornerRadius": 12,
+        "stroke": "#B8C1CA",
+        "strokeWidth": 2
+      },
+      "instance": {
+        "of": "button_quiet",
+        "overrides": {
+          "button_quiet_label": {
+            "text": "Cancel"
+          }
+        }
+      },
+      "type": "frame",
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "hover": true
+            },
+            "then": [
+              {
+                "state": "hover"
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 0.8
+              },
+              {
+                "emit": "pressed"
+              }
+            ]
+          }
+        ]
+      },
+      "states": {
+        "hover": {
+          "scale": 1.04,
+          "duration": 0.15
+        }
+      }
+    },
+    {
+      "id": "cancel.button_quiet_label",
+      "type": "text",
+      "name": "Label",
+      "look": {
+        "text": "Cancel",
+        "textColor": "#011B33",
+        "fontSize": 16,
+        "x": 400,
+        "y": 198,
+        "width": 53,
+        "height": 20,
+        "fontWeight": 600
+      },
+      "rig": {
+        "parent": "cancel"
+      },
+      "pin": {
+        "x": "both",
+        "y": "center"
+      }
+    },
+    {
+      "id": "leave",
+      "name": "Leave group",
+      "look": {
+        "x": 590,
+        "y": 290,
+        "width": 170,
+        "height": 52,
+        "fill": "#BC2229",
+        "cornerRadius": 12
+      },
+      "instance": {
+        "of": "button_danger",
+        "overrides": {
+          "button_danger_label": {
+            "text": "Leave group"
+          }
+        }
+      },
+      "type": "frame",
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "hover": true
+            },
+            "then": [
+              {
+                "state": "hover"
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "pop": 0.8
+              },
+              {
+                "emit": "pressed"
+              }
+            ]
+          }
+        ]
+      },
+      "states": {
+        "hover": {
+          "scale": 1.04,
+          "duration": 0.15
+        }
+      }
+    },
+    {
+      "id": "leave.button_danger_label",
+      "type": "text",
+      "name": "Label",
+      "look": {
+        "text": "Leave group",
+        "textColor": "#FFFFFF",
+        "fontSize": 16,
+        "x": 590,
+        "y": 288,
+        "width": 97,
+        "height": 20,
+        "fontWeight": 600
+      },
+      "rig": {
+        "parent": "leave"
+      },
+      "pin": {
+        "x": "both",
+        "y": "center"
+      }
+    }
+  ]
+}

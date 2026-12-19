@@ -9,6 +9,10 @@
 import { loadTeqli } from "./teqli.js";
 
 const FONT = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+// Apple's system font misplaces marks stacked on a letter, as in Yoruba ọ̀, so such text does without it.
+const MARKS_FONT = "Inter, Roboto, 'Segoe UI', Arial, 'Noto Sans', sans-serif";
+/** The fonts to try for some text, best first, as CSS. */
+export const fontStack = (text, own) => `${own ? `'${own}', ` : ""}${/\p{M}/u.test(String(text ?? "").normalize("NFC")) ? MARKS_FONT : FONT}`;
 const DEFAULT_TEXT = "#1d1b29";
 
 // Documents can come from anywhere, so nothing from one reaches the markup
@@ -151,7 +155,7 @@ export function shapeSvg(node, doc, paint) {
       .map((t, i) => `<tspan x="${x}" y="${num((i - (lines.length - 1) / 2) * gap + size * 0.35)}">${esc(t)}</tspan>`)
       .join("");
     const own = family(k.font);
-    out += `<text text-anchor="${anchor}" font-family="${own ? `'${own}', ` : ""}${FONT}" font-size="${size}" font-weight="${num(k.fontWeight, 400)}" fill="${paint?.text ?? color(k.textColor, DEFAULT_TEXT)}">${spans}</text>`;
+    out += `<text text-anchor="${anchor}" font-family="${fontStack(k.text, own)}" font-size="${size}" font-weight="${num(k.fontWeight, 400)}" fill="${paint?.text ?? color(k.textColor, DEFAULT_TEXT)}">${spans}</text>`;
   }
   return out;
 }

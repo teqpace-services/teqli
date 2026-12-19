@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:teqli/teqli.dart';
 
 
-
 void main() => runApp(const TeqliDemoApp());
 
 class TeqliDemoApp extends StatelessWidget {
@@ -47,7 +46,7 @@ class _DemoTabs extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) => const SafeArea(
         bottom: false,
-        child: TabBar(tabs: [Tab(text: 'Curious blob'), Tab(text: 'Shy Delete'), Tab(text: 'From editor')]),
+        child: TabBar(tabs: [Tab(text: 'Curious blob'), Tab(text: 'Shy Delete'), Tab(text: 'Examples')]),
       );
 }
 
@@ -444,6 +443,18 @@ class FileDemo extends StatefulWidget {
 class _FileDemoState extends State<FileDemo> {
   final stats = TeqliStats();
   final events = ValueNotifier<String>('none yet');
+  final controller = TeqliController();
+  String file = 'button-and-mascot';
+
+  /// What the examples' apps would set.
+  static const inputs = {
+    'saved-message': 'show', 'notification-bell': 'unread', 'shy-delete': 'confirmed', 'button-and-mascot': 'happy',
+  };
+  static const files = [
+    'button-and-mascot', 'toggle-switch', 'like-button', 'notification-bell', 'saved-message', 'profile-card',
+    'button-set', 'loading-dots', 'living-gradient', 'mascot', 'cat', 'curious-blob', 'shy-delete',
+  ];
+  late final on = <String>{'notification-bell'};
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -451,8 +462,31 @@ class _FileDemoState extends State<FileDemo> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: TeqliView.asset('assets/button-and-mascot.teq.json', stats: stats, onEvent: (e) => events.value = e),
+            child: TeqliView.asset(
+              'assets/$file.teq.json',
+              key: ValueKey(file),
+              controller: controller,
+              stats: stats,
+              inputs: {?inputs[file]: on.contains(file)},
+              onEvent: (e) => events.value = e,
+            ),
           ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final f in files)
+                ChoiceChip(label: Text(f), selected: f == file, onSelected: (_) => setState(() => file = f)),
+            ],
+          ),
+          if (inputs[file] case final id?)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(id),
+              value: on.contains(file),
+              onChanged: (v) => setState(() => v ? on.add(file) : on.remove(file)),
+            ),
           const SizedBox(height: 10),
           StatsLine(stats: stats),
           const SizedBox(height: 10),

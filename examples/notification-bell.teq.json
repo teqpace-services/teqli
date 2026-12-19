@@ -1,0 +1,205 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.3",
+  "name": "Notification bell",
+  "board": {
+    "id": "board",
+    "type": "component",
+    "width": 400,
+    "height": 300,
+    "background": "#FFFFFF"
+  },
+  "inputs": [
+    {
+      "id": "unread",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "id": "ring",
+      "type": "trigger"
+    }
+  ],
+  "timelines": [
+    {
+      "id": "ringing",
+      "duration": 1.1
+    }
+  ],
+  "nodes": [
+    {
+      "id": "bell",
+      "type": "teqon",
+      "name": "Bell",
+      "look": {
+        "x": 200,
+        "y": 150,
+        "width": 128,
+        "height": 128,
+        "fill": "#011B33",
+        "stroke": "#BC2229",
+        "icon": {
+          "name": "bell",
+          "style": "duotone",
+          "box": [
+            -1,
+            -1,
+            26,
+            26
+          ],
+          "layers": [
+            {
+              "path": "M12 3.2C15.6 3.2 18 5.9 18 9.7C18 11.7 18.1 12.7 19.1 14.1C20.2 15.6 19.6 17 17.6 17L6.4 17C4.4 17 3.8 15.6 4.9 14.1C5.9 12.7 6 11.7 6 9.7C6 5.9 8.4 3.2 12 3.2Z",
+              "fill": "primary",
+              "strokeWidth": 1.75,
+              "stroke": "primary"
+            },
+            {
+              "path": "M9.3 9.4C9.3 7.7 10.1 6.7 11.4 6.5",
+              "stroke": "#FFFFFF",
+              "strokeWidth": 1.75
+            },
+            {
+              "path": "M10.2 20.7C11.3 21.2 12.7 21.2 13.8 20.7",
+              "stroke": "secondary",
+              "strokeWidth": 1.75
+            }
+          ]
+        }
+      },
+      "behavior": {
+        "personality": {
+          "preset": "playful"
+        },
+        "behaviors": [
+          {
+            "type": "breathe",
+            "amount": 0.5
+          },
+          {
+            "type": "squash"
+          }
+        ],
+        "rules": [
+          {
+            "when": {
+              "input": "ring",
+              "is": true
+            },
+            "then": [
+              {
+                "play": "ringing"
+              },
+              {
+                "pop": 0.6
+              }
+            ]
+          },
+          {
+            "when": {
+              "press": true
+            },
+            "then": [
+              {
+                "play": "ringing"
+              },
+              {
+                "pop": 1
+              },
+              {
+                "emit": "opened"
+              }
+            ]
+          }
+        ]
+      },
+      "tracks": [
+        {
+          "timeline": "ringing",
+          "property": "rotation",
+          "keys": [
+            {
+              "t": 0,
+              "v": 0,
+              "ease": "inOut"
+            },
+            {
+              "t": 0.12,
+              "v": 18,
+              "ease": "inOut"
+            },
+            {
+              "t": 0.3,
+              "v": -15,
+              "ease": "inOut"
+            },
+            {
+              "t": 0.48,
+              "v": 11,
+              "ease": "inOut"
+            },
+            {
+              "t": 0.66,
+              "v": -8,
+              "ease": "inOut"
+            },
+            {
+              "t": 0.86,
+              "v": 4,
+              "ease": "inOut"
+            },
+            {
+              "t": 1.1,
+              "v": 0,
+              "ease": "inOut"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "badge",
+      "type": "ellipse",
+      "name": "Badge",
+      "look": {
+        "x": 244,
+        "y": 108,
+        "width": 40,
+        "height": 40,
+        "fill": "#BC2229",
+        "stroke": "#FFFFFF",
+        "strokeWidth": 4,
+        "text": "3",
+        "textColor": "#FFFFFF",
+        "fontSize": 18,
+        "fontWeight": 700
+      },
+      "rig": {
+        "parent": "bell"
+      },
+      "states": {
+        "read": {
+          "scale": 0,
+          "opacity": 0,
+          "duration": 0.2,
+          "ease": "in"
+        }
+      },
+      "behavior": {
+        "rules": [
+          {
+            "when": {
+              "input": "unread",
+              "is": false
+            },
+            "then": [
+              {
+                "state": "read"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
