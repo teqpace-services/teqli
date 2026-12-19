@@ -163,7 +163,7 @@ ${plain.map((t) => `            KeyframeTrack(\\.${field[t.property]}) {\n${legs
     const spec = (t: Track) => `keyframes {\n            durationMillis = ${ms(m.seconds)}\n${legs(t.keys, m.seconds).map((l) => `            ${F(+l.from)} at ${ms(l.at)} using ${l.curve ? `CubicBezierEasing(${l.curve.map(F).join(", ")})` : "Easing { if (it < 1f) 0f else 1f }"}`).join("\n")}\n            ${F(+t.keys.at(-1)!.v)} at ${ms(m.seconds)}\n        }`;
     const layer: Record<string, string> = { x: "translationX = x.value.dp.toPx()", y: "translationY = y.value.dp.toPx()", rotation: "rotationZ = rotation.value", opacity: "alpha = opacity.value" };
     const has = (p: string) => plain.some((t) => t.property === p);
-    const scales = (["scaleX", "scaleY"] as const).map((p) => { const by = ["scale", p].filter(has).map((x) => `${x}.value`); return by.length ? `${p} = ${by.join(" * ")}` : ""; }).filter(Boolean);
+    const scales = (["scaleX", "scaleY"] as const).map((p) => { const by = ["scale", p].filter(has).map((x) => `${x}.value`); return by.length ? `this.${p} = ${by.join(" * ")}` : ""; }).filter(Boolean);
     const apply = [...plain.filter((t) => layer[t.property]).map((t) => layer[t.property]), ...scales].join("\n        ");
     return m.loop
       ? `${note("//")}@Composable

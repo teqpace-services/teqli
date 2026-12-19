@@ -1,0 +1,79 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import SwiftUI
+import XCTest
+@testable import Teqli
+
+final class TeqliTests: XCTestCase {
+    static let examples = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../examples").standardized
+    func load(_ name: String, dark: Bool = false) throws -> TeqliScene { try TeqliScene(json: Data(contentsOf: Self.examples.appendingPathComponent("\(name).teq.json")), dark: dark) }
+    func picture(_ s: TeqliScene, _ k: CGFloat = 2) -> CGContext {
+        let w = Int(s.size.width * k), h = Int(s.size.height * k)
+        let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.translateBy(x: 0, y: CGFloat(h)); c.scaleBy(x: k, y: -k)
+        s.draw(in: c, scale: k)
+        return c
+    }
+
+    func testEveryExampleIsDrawn() throws {
+        let shots = ProcessInfo.processInfo.environment["SHOTS"].map { URL(fileURLWithPath: $0) }
+        let files = try FileManager.default.contentsOfDirectory(atPath: Self.examples.path).filter { $0.hasSuffix(".teq.json") }
+        XCTAssertGreaterThan(files.count, 10)
+        for file in files {
+            let name = file.replacingOccurrences(of: ".teq.json", with: ""), scene = try load(name)
+            if name == "saved-message" { scene.setInput("show", true); scene.advance(steps: 120) } // empty until it has something to say
+            let c = picture(scene), p = c.data!.assumingMemoryBound(to: UInt8.self)
+            let first = (p[0], p[1], p[2])
+            XCTAssertTrue(stride(from: 0, to: c.width * c.height * 4, by: 4).contains { (p[$0], p[$0 + 1], p[$0 + 2]) != first }, "\(name) is blank")
+            if let shots, let out = CGImageDestinationCreateWithURL(shots.appendingPathComponent("\(name).png") as CFURL, "public.png" as CFString, 1, nil) {
+                CGImageDestinationAddImage(out, c.makeImage()!, nil); CGImageDestinationFinalize(out)
+            }
+        }
+    }
+    func testAPressIsHeardAndChangesTheState() throws {
+        let s = try load("like-button"), i = s.nodeIndex("heart")!
+        XCTAssertEqual(s.press(CGPoint(x: 200, y: 150)), ["heart:liked"])
+        s.advance(steps: 240)
+        XCTAssertEqual(s.state(i), "on")
+        XCTAssertEqual(s.node(i).fill.components![0], 0xBC / 255, accuracy: 0.01)
+    }
+    func testItSettlesAndWakes() throws {
+        let s = try load("shy-delete")
+        s.setInput("reduceMotion", true)
+        XCTAssertTrue((0..<1200).contains { _ in !s.step(1 / 60) }, "it never came to rest")
+        s.setInput("reduceMotion", false)
+        s.setPointer(CGPoint(x: s.size.width / 2, y: s.size.height / 2))
+        XCTAssertTrue((0..<10).contains { _ in s.step(1 / 60) })
+    }
+    func testABadFileSaysWhy() {
+        XCTAssertThrowsError(try TeqliScene(json: Data("{\"format\":\"nope\"}".utf8))) { XCTAssertFalse($0.localizedDescription.isEmpty) }
+    }
+    func testOddValuesAreSafe() throws {
+        let json = #"{"format":"teq","formatVersion":"0.0.4","board":{"id":"b","width":100,"height":100},"nodes":[{"id":"a","type":"path","look":{"x":1,"y":1,"width":10,"height":10,"path":"L 3 3 C 1","fill":"red","dash":[0],"gradient":{"stops":7},"shadow":{},"blur":-4,"textPath":"M0 0","text":"x"}}]}"#
+        _ = picture(try TeqliScene(json: Data(json.utf8)))
+    }
+
+    #if os(macOS)
+    /// In a window that is never put on screen.
+    @MainActor func testTheSwiftUIViewPlaysAndHearsAPress() throws {
+        let controller = TeqliController(), data = try Data(contentsOf: Self.examples.appendingPathComponent("like-button.teq.json"))
+        var heard = [String]()
+        let host = NSHostingView(rootView: TeqliView(data: data, controller: controller) { heard.append($0) }.aspectRatio(400 / 300, contentMode: .fit))
+        host.frame = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        let scene = try XCTUnwrap(controller.scene)
+        func find(_ v: NSView) -> TeqliCanvas? { v as? TeqliCanvas ?? v.subviews.lazy.compactMap(find).first }
+        let canvas = try XCTUnwrap(find(host))
+        XCTAssertEqual(canvas.bounds.width, 400, accuracy: 1)
+        canvas.mouseDown(with: NSEvent.mouseEvent(with: .leftMouseDown, location: CGPoint(x: 200, y: 150), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        XCTAssertEqual(heard, ["heart:liked"])
+        XCTAssertEqual(scene.state(scene.nodeIndex("heart")!), "on")
+    }
+    #endif
+}

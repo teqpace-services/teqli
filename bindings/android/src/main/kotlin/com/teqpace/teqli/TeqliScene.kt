@@ -1,0 +1,125 @@
+// Teqli for Android: the core's C ABI (bindings/ffi/include/teqli.h), made safe. MIT OR Apache-2.0.
+package com.teqpace.teqli
+
+import android.graphics.Canvas
+import android.graphics.Color
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.File
+
+internal object Native {
+    init { System.loadLibrary("teqli_android") }
+    external fun load(json: ByteArray): Long
+    external fun error(): ByteArray
+    external fun free(h: Long)
+    external fun step(h: Long, dt: Float): Boolean
+    external fun advance(h: Long, steps: Int)
+    external fun pointer(h: Long, x: Float, y: Float, here: Boolean)
+    external fun press(h: Long, x: Float, y: Float)
+    external fun input(h: Long, id: ByteArray, v: Double): Boolean
+    external fun play(h: Long, id: ByteArray): Boolean
+    external fun stop(h: Long, id: ByteArray): Boolean
+    external fun index(h: Long, id: ByteArray): Int
+    external fun count(h: Long): Int
+    external fun stride(): Int
+    external fun output(h: Long, into: FloatArray)
+    external fun event(h: Long): ByteArray?
+    external fun state(h: Long, i: Int): ByteArray
+}
+
+/** A `.teq` file the engine wouldn't open, with its reason. */
+class TeqliException(message: String) : Exception(message)
+
+/**
+ * A running design. Use it from one thread at a time, and [close] it when done.
+ * With [dark], the design's dark colours are used where it has them. Fonts inside the
+ * design need [cache], a folder to unpack them in.
+ */
+class TeqliScene(json: String, dark: Boolean = false, internal val cache: File? = null) : AutoCloseable {
+    val document: JSONObject = try { JSONObject(json) } catch (e: JSONException) { throw TeqliException(e.message ?: "not JSON") }
+    private var h: Long
+    val nodeCount: Int
+    val width: Float get() = document.obj("board").num("width")
+    val height: Float get() = document.obj("board").num("height")
+    internal val nodes: List<JSONObject>
+    private val stride = Native.stride()
+    private val live: FloatArray
+    private val drawing by lazy { Drawing(this) }
+
+    init {
+        val themed = dark && document.has("tokens")
+        if (themed) darken(document)
+        h = Native.load((if (themed) document.toString() else json).toByteArray())
+        if (h == 0L) throw TeqliException(String(Native.error()))
+        nodeCount = Native.count(h)
+        nodes = document.optJSONArray("nodes").objects()
+        live = FloatArray(nodeCount * stride)
+    }
+
+    private fun darken(doc: JSONObject) {
+        val values = doc.optJSONArray("tokens").objects().associate { it.optString("id") to (it.opt("dark") ?: it.opt("value")) }
+        fun put(to: JSONObject?, from: JSONObject?) { if (to != null) from?.keys()?.forEach { k -> values[from.optString(k)]?.let { to.put(k, it) } } }
+        doc.optJSONObject("board")?.let { put(it, it.optJSONObject("tokens")) }
+        doc.optJSONArray("nodes").objects().forEach { put(it.optJSONObject("look"), it.optJSONObject("tokens")) }
+    }
+
+    /** Advance by [dt] seconds. False once everything has settled. */
+    fun step(dt: Float): Boolean = h != 0L && Native.step(h, dt)
+    /** Run exactly this many steps of 1/120 second. */
+    fun advance(steps: Int) { if (h != 0L) Native.advance(h, steps) }
+    fun setPointer(x: Float, y: Float, present: Boolean = true) { if (h != 0L) Native.pointer(h, x, y, present) }
+    /** A press. Returns the events it caused, as "nodeId:event". */
+    fun press(x: Float, y: Float): List<String> { if (h != 0L) Native.press(h, x, y); return events() }
+    /** The events waiting since the last call. Rules can send them between presses. */
+    fun events(): List<String> = if (h == 0L) emptyList() else generateSequence { Native.event(h)?.let { String(it) } }.toList()
+    fun setInput(id: String, value: Number): Boolean = h != 0L && Native.input(h, id.toByteArray(), value.toDouble())
+    fun setInput(id: String, value: Boolean): Boolean = setInput(id, if (value) 1 else 0)
+    fun play(timeline: String): Boolean = h != 0L && Native.play(h, timeline.toByteArray())
+    fun stop(timeline: String): Boolean = h != 0L && Native.stop(h, timeline.toByteArray())
+    /** Index of a node, or -1. */
+    fun nodeIndex(id: String): Int = if (h == 0L) -1 else Native.index(h, id.toByteArray())
+    fun state(node: Int): String = if (h == 0L) "" else String(Native.state(h, node))
+
+    /** One node's live values, as the core worked them out. */
+    fun node(i: Int): TeqliNode { if (h != 0L) Native.output(h, live); return TeqliNode(live, i * stride) }
+    internal fun liveNodes(): List<TeqliNode> { if (h != 0L) Native.output(h, live); return List(nodeCount) { TeqliNode(live, it * stride) } }
+
+    /** Draw it as it is now, in board units. [scale] is how many pixels one of them covers. */
+    fun draw(canvas: Canvas, scale: Float = 2f) { if (h != 0L) drawing.paint(canvas, scale) }
+
+    override fun close() { if (h != 0L) Native.free(h); h = 0L }
+}
+
+class TeqliNode internal constructor(f: FloatArray, at: Int) {
+    val x = f[at]; val y = f[at + 1]; val scaleX = f[at + 2]; val scaleY = f[at + 3]
+    /** In radians. */
+    val rotation = f[at + 4]
+    val lookX = f[at + 5]; val lookY = f[at + 6]; val blink = f[at + 7]; val interest = f[at + 8]
+    val awake = f[at + 9] != 0f
+    /** Includes the opacity of everything it's attached to. */
+    val opacity = f[at + 10]
+    val fill = color(f, at + 11); val stroke = color(f, at + 15); val textColor = color(f, at + 19)
+
+    private fun color(f: FloatArray, i: Int): Int {
+        fun c(j: Int) = (f[i + j].coerceIn(0f, 1f) * 255 + 0.5f).toInt()
+        return Color.argb(c(3), c(0), c(1), c(2))
+    }
+}
+
+// ---- reading a document ---------------------------------------------------------
+// Nothing in a file can be trusted to be the type it should be.
+
+internal fun JSONObject.num(key: String, or: Float = 0f): Float = number(opt(key), or)
+internal fun number(v: Any?, or: Float = 0f): Float = (v as? Number)?.toFloat()?.takeIf { it.isFinite() } ?: or
+internal fun JSONObject.obj(key: String): JSONObject = optJSONObject(key) ?: JSONObject()
+internal fun JSONObject.text(key: String): String? = opt(key) as? String
+internal fun JSONArray?.items(): List<Any?> = if (this == null) emptyList() else List(length()) { opt(it) }
+internal fun JSONArray?.objects(): List<JSONObject> = items().filterIsInstance<JSONObject>()
+/** `#RRGGBB` or `#RRGGBBAA`. */
+internal fun hex(v: Any?, or: Int = Color.BLACK): Int {
+    val s = v as? String ?: return or
+    if (s.firstOrNull() != '#' || (s.length != 7 && s.length != 9)) return or
+    val n = s.substring(1).toLongOrNull(16) ?: return or
+    return if (s.length == 7) (0xFF000000L or n).toInt() else (((n and 0xFF) shl 24) or (n shr 8)).toInt()
+}
