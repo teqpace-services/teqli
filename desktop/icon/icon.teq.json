@@ -1,0 +1,8 @@
+{"format":"teq","formatVersion":"0.0.3","name":"Teqli app icon","board":{"id":"b","type":"component","width":1024,"height":1024},"nodes":[
+{"id":"tile","type":"rect","name":"Tile","look":{"x":512,"y":512,"width":824,"height":824,"cornerRadius":186,"gradient":{"type":"linear","angle":90,"stops":[{"at":0,"color":"#0A3358"},{"at":1,"color":"#011B33"}]}}},
+{"id":"body","type":"path","name":"Blob","look":{"x":512,"y":532,"width":520,"height":480,"fill":"#BC2229","path":"M0 -240C150 -240 260 -130 260 20C260 170 150 240 0 240C-150 240 -260 170 -260 20C-260 -130 -150 -240 0 -240Z"}},
+{"id":"el","type":"ellipse","name":"Left eye","look":{"x":424,"y":486,"width":124,"height":136,"fill":"#FFFFFF"},"rig":{"parent":"body"}},
+{"id":"er","type":"ellipse","name":"Right eye","look":{"x":600,"y":486,"width":124,"height":136,"fill":"#FFFFFF"},"rig":{"parent":"body"}},
+{"id":"pl","type":"ellipse","name":"Left pupil","look":{"x":440,"y":474,"width":60,"height":66,"fill":"#011B33"},"rig":{"parent":"el"}},
+{"id":"pr","type":"ellipse","name":"Right pupil","look":{"x":616,"y":474,"width":60,"height":66,"fill":"#011B33"},"rig":{"parent":"er"}}
+]}

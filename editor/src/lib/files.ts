@@ -11,12 +11,24 @@ import { clone, type Doc } from "./model";
 const slug = (doc: Doc) =>
   (doc.name ?? "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "design";
 
-function download(name: string, blob: Blob) {
+type Invoke = <T>(command: string, args?: unknown, options?: { headers: Record<string, string> }) => Promise<T>;
+/** Set when running as the desktop app. Its commands are in desktop/src-tauri/src/main.rs. */
+export const desktop: Invoke | null = (globalThis as any).__TAURI__?.core.invoke ?? null;
+let path = ""; // the file being worked on, in the desktop app
+/** Set once a file has really opened, so saving never goes over one that didn't. */
+export const workingOn = (file: string) => { path = file; };
+
+async function download(name: string, blob: Blob, to = ""): Promise<string | null> {
+  if (desktop) {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return desktop<string | null>("save_file", bytes, { headers: { name: encodeURIComponent(name), path: encodeURIComponent(to) } });
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  return name;
 }
 
 /** The document without pictures nothing uses any more. */
@@ -29,8 +41,14 @@ export function tidy(doc: Doc): Doc {
   return out;
 }
 
-export const saveTeq = (doc: Doc) =>
-  download(`${slug(doc)}.teq.json`, new Blob([JSON.stringify(tidy(doc), null, 2) + "\n"], { type: "application/json" }));
+const asFile = (doc: Doc) => new Blob([JSON.stringify(tidy(doc), null, 2) + "\n"], { type: "application/json" });
+/** In the desktop app, saving again goes to the same file. Returns where it went, or null if cancelled. */
+export async function saveTeq(doc: Doc, as = false) {
+  const to = await download(`${slug(doc)}.teq.json`, asFile(doc), as ? "" : path);
+  if (to) path = to;
+  return to;
+}
+export const exportTeq = (doc: Doc) => download(`${slug(doc)}.teq.json`, asFile(doc));
 
 export const saveSvg = (doc: Doc) =>
   download(`${slug(doc)}.svg`, new Blob([documentSvg(doc)], { type: "image/svg+xml" }));
@@ -47,7 +65,7 @@ export async function savePicture(doc: Doc, type: "png" | "jpg", scale = 2) {
   pen.drawImage(img, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type === "png" ? "image/png" : "image/jpeg", 0.92));
   if (!blob) throw new Error("This board is too large to save as a picture.");
-  download(`${slug(doc)}@${scale}x.${type}`, blob);
+  await download(`${slug(doc)}@${scale}x.${type}`, blob);
 }
 
 /** The exporter and its fonts are 2 MB, so they load the first time a PDF is made. */
@@ -64,7 +82,7 @@ export async function savePdf(doc: Doc) {
   renderer.catch(() => (renderer = null));
   const { documentFonts } = await import("../../../bindings/render/render.js"), r = await renderer;
   documentFonts(doc).forEach((f) => r.addFont(f));
-  download(`${slug(doc)}.pdf`, new Blob([r.render(documentSvg(doc), "pdf") as BlobPart], { type: "application/pdf" }));
+  await download(`${slug(doc)}.pdf`, new Blob([r.render(documentSvg(doc), "pdf") as BlobPart], { type: "application/pdf" }));
 }
 
 export function embedCode(doc: Doc) {
@@ -84,4 +102,10 @@ export function pickFiles(accept: string, many = false): Promise<File[]> {
     input.click();
   });
 }
-export const openFile = async () => (await pickFiles(".json,.teq,application/json"))[0]?.text() ?? null;
+export async function openFile(): Promise<{ path: string; text: string } | null> {
+  if (!desktop) {
+    const [f] = await pickFiles(".json,.teq,application/json");
+    return f ? { path: "", text: await f.text() } : null;
+  }
+  return desktop("open_teq");
+}

@@ -1,0 +1,28 @@
+[package]
+name = "teqli-desktop"
+version = "0.0.1"
+description = "The Teqli editor as a desktop app"
+license = "MPL-2.0"
+edition = "2021"
+publish = false
+
+# On its own, so building the engine never pulls in a window toolkit.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+
+[features]
+# Runs hidden, checks the page works in this system's web view, and quits. For tests only.
+smoke = []
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

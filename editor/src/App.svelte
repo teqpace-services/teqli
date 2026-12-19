@@ -5,7 +5,7 @@
   import BehavePanel from "./lib/BehavePanel.svelte";
   import DesignPanel from "./lib/DesignPanel.svelte";
   import { editor, type Tool } from "./lib/editor.svelte";
-  import { embedCode, openFile, savePdf, savePicture, saveSvg, saveTeq } from "./lib/files";
+  import { desktop, embedCode, exportTeq, openFile, savePdf, savePicture, saveSvg, saveTeq, workingOn } from "./lib/files";
   import Icon from "./lib/Icon.svelte";
   import InsertPanel from "./lib/InsertPanel.svelte";
   import Layers from "./lib/Layers.svelte";
@@ -30,11 +30,12 @@
     addEventListener("pagehide", editor.flush);
   });
 
-  async function load(json: string | null) {
+  async function load(json: string | null | undefined, path = "") {
     closeMenus();
     if (!json) return;
     try {
       await editor.open(json);
+      workingOn(path);
       stage?.fit();
     } catch (e) {
       editor.say(`That file couldn't be opened: ${e instanceof Error ? e.message : e}`);
@@ -44,6 +45,8 @@
     if (menu) menu.open = false;
     if (exportMenu) exportMenu.open = false;
   }
+  const open = async () => { const f = await openFile(); await load(f?.text, f?.path); };
+  const save = () => run(async () => { if ((await saveTeq(editor.doc)) && desktop) editor.say("Saved."); });
   async function run(job: () => unknown, done = "") {
     closeMenus();
     try {
@@ -60,8 +63,8 @@
     const cmd = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
     const act = (f: () => unknown) => { e.preventDefault(); f(); };
-    if (cmd && k === "s") return act(() => saveTeq(editor.doc));
-    if (cmd && k === "o") return act(async () => load(await openFile()));
+    if (cmd && k === "s") return act(save);
+    if (cmd && k === "o") return act(() => run(open));
     if (cmd && k === "enter") return act(() => (editor.playing = !editor.playing));
     if (k === "escape") {
       if (menu?.open || exportMenu?.open) return closeMenus();
@@ -128,13 +131,14 @@
       <summary class="btn"><b>teqli</b></summary>
       <div class="menu">
         <button onclick={() => load(JSON.stringify(blankDoc()))}>New</button>
-        <button onclick={async () => load(await openFile())}>Open…</button>
-        <button onclick={() => run(() => saveTeq(editor.doc))}>Save .teq file</button>
+        <button onclick={() => run(open)}>Open…</button>
+        <button onclick={save}>Save .teq file</button>
+        {#if desktop}<button onclick={() => run(() => saveTeq(editor.doc, true))}>Save as…</button>{/if}
         <hr />
         <button onclick={() => load(blob)}>Example: mascot</button>
         <button onclick={() => load(shy)}>Example: shy Delete button</button>
         <hr />
-        <a href="https://github.com/teqpace-services/teqli" target="_blank" rel="noreferrer">Source on GitHub</a>
+        <a href="https://github.com/teqpace-services/teqli" target="_blank" rel="noreferrer" onclick={(e) => { if (desktop) { e.preventDefault(); run(() => desktop!("open_link", { url: "https://github.com/teqpace-services/teqli" })); } }}>Source on GitHub</a>
       </div>
     </details>
     <input class="title" aria-label="Design name" value={editor.doc.name ?? ""} onchange={(e) => { const name = e.currentTarget.value.trim() || "Untitled"; editor.change((d) => { d.name = name; }); }} />
@@ -153,7 +157,7 @@
     <details class="right" bind:this={exportMenu}>
       <summary class="btn">Export</summary>
       <div class="menu">
-        <button onclick={() => run(() => saveTeq(editor.doc))}>.teq file, live</button>
+        <button onclick={() => run(() => exportTeq(editor.doc))}>.teq file, live</button>
         <button onclick={() => run(() => savePicture(editor.doc, "png"))}>PNG picture, 2×</button>
         <button onclick={() => run(() => savePicture(editor.doc, "jpg"))}>JPG picture, 2×</button>
         <button onclick={() => run(() => saveSvg(editor.doc))}>SVG picture</button>

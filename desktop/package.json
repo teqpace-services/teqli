@@ -1,0 +1,14 @@
+{
+  "name": "teqli-desktop",
+  "private": true,
+  "version": "0.0.1",
+  "license": "MPL-2.0",
+  "scripts": {
+    "icons": "node ../cli/teqli.js render icon/icon.teq.json -o icon/icon.png --scale 1 && tauri icon icon/icon.png -o src-tauri/icons",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}
