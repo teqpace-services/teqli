@@ -4,13 +4,15 @@
 //   c  black mask markup that makes gaps    lc       the same for Line/Mono        m  use the gaps in Line/Mono too
 //   k  outer parts sit behind the body      t        a thin sign                   g  no gap around the accent (Aurora)
 //   w  the body is a thick stroke of this width      a  accent stroke width        f  Frost disc [x, y, r]
+//   x  colours for Sticker and Duo outline: body, accent, details, tint and badge, one letter each (icons/colours.mjs)
+//   y  where the corner badge or slash starts in o (when something comes before it)
 // packages/flutter/lib/teqons.dart is a port of this file: change both together.
 
 export const DEFAULTS = Object.freeze({
   size: 24,
   primary: '#011B33',   // Teqpace navy
   secondary: '#BC2229', // Teqpace red
-  style: 'line',        // line | mono | solid | duo | aurora | frost | gel  (old names still work, see VALUES)
+  style: 'line',        // line | mono | solid | duo | duo-outline | sticker | sticker-duo | aurora | frost | gel  (old names still work, see VALUES)
   tile: false,          // put the icon on a rounded tile
   weight: 'regular',    // thin | regular | bold, or a number (2 = regular)
   corners: 'round',     // round | sharp
@@ -18,16 +20,17 @@ export const DEFAULTS = Object.freeze({
   id: undefined,        // prefix for the ids inside the SVG; unique automatically, set it for server rendering
 });
 
-export const STYLES = ['line', 'mono', 'solid', 'duo', 'aurora', 'frost', 'gel'];
+export const STYLES = ['line', 'mono', 'solid', 'duo', 'duo-outline', 'sticker', 'sticker-duo', 'aurora', 'frost', 'gel'];
+export const STYLE_SHORT = { line: 'l', mono: 'm', solid: 's', duo: 'd', 'duo-outline': 'do', sticker: 'st', 'sticker-duo': 'sd', aurora: 'a', frost: 'f', gel: 'g' };
 export const WEIGHTS = { thin: 1.5, regular: 2, bold: 2.5 };
 const W = 1.75; // stroke width of the drawings at regular weight
 
 // Every option has a long and a short name: { variant | style | v, tile | t, size | sz, primary | p, secondary | s,
-// weight | w, corners | c, title | l }. Short values work too: v 'l' 'm' 's' 'd' 'a' 'f' 'g', w 't' 'r' 'b', c 'r' 's'.
+// weight | w, corners | c, title | l }. Short values work too: v 'l' 'm' 's' 'd' 'do' 'st' 'sd' 'a' 'f' 'g', w 't' 'r' 'b', c 'r' 's'.
 const SHORT = { v: 'style', variant: 'style', t: 'tile', sz: 'size', p: 'primary', s: 'secondary', w: 'weight', c: 'corners', l: 'title', label: 'title' };
 const VALUES = {
   // 'soft3d', '3d', 'duotone' and 'puffy' are names from earlier versions.
-  style: { l: 'line', m: 'mono', s: 'solid', d: 'duo', a: 'aurora', f: 'frost', g: 'gel', '3d': 'gel', soft3d: 'gel', duotone: 'line', puffy: 'line' },
+  style: { ...Object.fromEntries(Object.entries(STYLE_SHORT).map(([k, v]) => [v, k])), '3d': 'gel', soft3d: 'gel', duotone: 'line', puffy: 'line' },
   weight: { t: 'thin', r: 'regular', b: 'bold' },
   corners: { r: 'round', s: 'sharp' },
 };
@@ -77,6 +80,12 @@ function tone(colour, base, shade) {
   const h = toHsl(c);
   return fromHsl([h[0] + s[0] - b[0], clamp(h[1] * (s[1] / b[1])), clamp(s[2] + (h[2] - b[2]) * 0.4)]);
 }
+
+// Sticker colours. 'n' is the outline colour (primary).
+const PAL = { r: '#E23A41', o: '#FF8A1F', y: '#FFB81C', g: '#34A866', t: '#1E9FC2', b: '#3B7BEA', v: '#7B61E0', p: '#F0588F', w: '#C07A3E', c: '#FFF0C7', k: '#BFE0F5', s: '#B4C3D3', h: '#ffffff', d: '#4A5F78' };
+// Soft shapes behind Duo outline.
+const TINTS = { p: '#FCE1EA', o: '#FFE8D1', y: '#FFF3C4', g: '#DDF3E6', k: '#DCEEF6', v: '#EDE6F7' };
+const BLOB = 'M12 -.9C18.500 -1.300 24.300 3.900 24.900 11.500C25.300 18.800 19.500 24.500 12 24.900C4.800 25.200 -.6 19.500 -.9 12.300C-1.100 4.800 4.800 -.6 12 -.9Z';
 
 // ---- SVG pieces ----
 const ALL = 'x="-1" y="-1" width="26" height="26"';
@@ -129,6 +138,34 @@ export function renderTeqon(d, options = {}) {
     defs = body(); art = stack(paint(P, id), outer(S), inner());
   } else if (style === 'duo') {
     defs = body(); art = stack(paint(p('#C9D3E0'), id), outer(S), inner(S));
+  } else if (style === 'duo-outline' || style === 'sticker' || style === 'sticker-duo') {
+    const [xb, xa, xi, xt, xm] = d.x || 'tohk', pick = (c) => PAL[c] || P, full = style === 'sticker';
+    // grow (or shrink) every stroke in a piece of markup by g, whatever the weight
+    const part = (m, c, g) => ln(m.replace(/ ?opacity="[^"]*"/g, '').replace(/stroke-width="([\d.]+)"/g, (_, v) => `stroke-width="${n(+v + g / k)}"`), c, aw + g / k);
+    const round = (c, g) => (d.w
+      ? `<path d="${d.l}" fill="none" stroke="${c}" stroke-width="${n(d.w * k + g)}" ${ends}/>`
+      : `<path d="${d.b}" fill="${c}" stroke="${c}" stroke-width="${n(W + g)}" ${ends}/>`);
+    if (style === 'duo-outline') {
+      // Thin lines on a soft shape. Filled accents get an outline, accent lines stay plain.
+      const tint = TINTS[xt], cuts = d.m && cut, solids = d.o.replace(/<(path|circle)(?![^>]*data-solid)[^>]*\/>/g, '');
+      if (cuts) defs = mask(id, `<rect ${ALL} fill="#fff"/>${d.lc || cut}`);
+      const main = `<g${cuts ? ` mask="url(#${id})"` : ''}>${d.b && !d.w ? `<path d="${d.b}" fill="${tint}"/>` : ''}<path d="${d.l || d.b}" fill="none" stroke="${P}" stroke-width="${n(1.55 * k)}" ${ends}/></g>`;
+      const acc = (/data-solid/.test(solids) ? part(solids, P, 0) : '') + part(d.o, S, -0.3).replaceAll(` fill="${S}"`, ` fill="${S}" stroke="none"`);
+      const det = ln(d.li ?? d.i, P, 1.5);
+      art = `${tile ? '' : `<path d="${BLOB}" fill="${tint}"/>`}<g transform="translate(12 12) scale(${tile ? 1 : 0.8}) translate(-12 -12)">${stack(main, acc, cuts && det ? `<g mask="url(#${id})">${det}</g>` : det)}</g>`;
+    } else {
+      // Every part is a wide stroke in the outline colour with its own colour on top.
+      const line = 1.5 * k, rim = line + 2.5, sil = (c) => round(c, rim) + part(d.o, c, rim);
+      const piece = (m, c) => part(m, P, line) + part(m, c, -0.1), cutAt = xm && d.y ? d.y : 0;
+      const acc = full ? (cutAt ? piece(d.o.slice(0, cutAt), pick(xa)) : '') + piece(d.o.slice(cutAt), pick(xm || xa)) : piece(d.o, s('#E23A41'));
+      defs = mask(id, round('#fff', -0.1) + `<g transform="translate(-1.1 -1.3)">${round('#000', -0.1)}</g>`);
+      const main = round(P, line) + round(full ? pick(xb) : p('#DCE6F1'), -0.1) + `<g opacity=".16">${paint(P, id)}</g>`;
+      // A cut with no accent in it (a crack, a hole) is drawn dark.
+      const crack = cut && !d.o ? `<g mask="url(#${id}c)">${cut.replaceAll('#000', P)}</g>` : '';
+      if (crack) defs += mask(`${id}c`, round('#fff', 0));
+      const det = ln(d.i, full ? pick(xi) : P) + crack;
+      art = `<g transform="translate(12 12) scale(${tile ? 0.98 : 0.81}) rotate(-5) translate(-12 -12)"><g transform="translate(.7 1.1)"><g opacity=".18">${sil(P)}</g></g>${sil('#fff')}${stack(main, acc, det)}</g>`;
+    }
   } else if (style === 'aurora') {
     const u = tile ? '#fff' : `url(#${id}g)`;
     defs = body(d.t && !d.g ? ln(d.o, '#000', aw + (d.w ? 1.5 : 0.8)) : '');
@@ -182,6 +219,7 @@ export function renderTeqon(d, options = {}) {
     defs += grad(`${id}t`, [[0, s('#FF4D5E')], [0.5, s('#8B5CF6')], [1, s('#22B8FF')]], corner); ground = `${back}${t}"/>${sheen}`;
   } else if (style === 'gel') {
     defs += grad(`${id}t`, [[0, mix(P, '#ffffff', 0.18)], [1, mix(P, '#000000', 0.25)]], corner); ground = `${back}${t}"/>${sheen}`;
-  } else ground = `${back}${mix(S, '#ffffff', 0.86)}"/>`;
+  } else if (style === 'duo-outline' || style === 'sticker') ground = `${back}${TINTS[(d.x || 'tohk')[3]]}"/>`;
+  else ground = `${back}${mix(S, '#ffffff', 0.86)}"/>`;
   return svg('0 0 32 32', defs, `${ground}<g transform="translate(5 5) scale(.9167)">${art}</g>`);
 }

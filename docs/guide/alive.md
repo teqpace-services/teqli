@@ -1,19 +1,24 @@
 # Bringing it to life
 
-Select a layer and open the **Behave** tab.
+Select a layer and open **Life**, beside **Look**.
 
-## Start with one click
+## Try one on
 
-| Choice | What you get |
+Point at a choice and your own layer does it, there on the canvas. Nothing changes until you click. **Keep it still** takes
+its life away again. A movement you made yourself on the timeline stays.
+
+| Kind | Choices |
 | --- | --- |
-| Bouncy button | Breathes, and squashes when pressed |
-| Curious character | Watches and follows the pointer |
-| Shy | Runs away from the pointer |
-| Just breathing | Quietly alive, stays put |
+| Around people | Playful, Shy, Bouncy, Curious |
+| At rest | Breathing, Floating, Swaying, Pulsing, Turning |
+| Comes in | Bounce in, Slide up, Slide in, Fade in, Drop |
+| For this icon | What suits the icon: a bell rings, a heart pops, a bin shakes |
 
-**Add eyes** attaches two eyes that look where the character looks, and blink.
+With nothing selected, **Life** brings the whole design in, one layer after another.
 
-## Personality
+**Give it eyes** attaches two eyes that look where the character looks, and blink.
+
+## Character
 
 Five sliders change how everything else feels. Start from a preset, then adjust.
 
@@ -23,7 +28,7 @@ Five sliders change how everything else feels. Start from a preset, then adjust.
 - **Playfulness**: how much it bounces, squashes and fidgets
 - **Calm**: how quickly it settles
 
-## Behaviors
+## What it does by itself
 
 | Behavior | What it does |
 | --- | --- |
@@ -38,17 +43,18 @@ Five sliders change how everything else feels. Start from a preset, then adjust.
 
 ## Parts that swing
 
-In the **Design** tab, **Attached to** joins a layer to another, so it moves and squashes with it. Give it some
+In **Look**, **Attached to** joins a layer to another, so it moves and squashes with it. Give it some
 **Swing** and it lags behind, overshoots and settles, like an ear or an earring. **Joined at** sets the side it hangs from.
 
 Attach one swinging part to the next for a tail or an antenna. See the [cat](../examples/#cat).
 
-## Reactions
+## What happens
 
-A reaction says: *when this happens, if these hold, then do that.*
+Each reaction is a sentence you can read and change: *When **pressed** it **pops** and **changes to** active.*
 
+- **Add a sentence** starts one, **And also** adds another thing that happens, **Only when** adds a condition.
 - **When:** it's pressed, the pointer is over it, it's in a state or a mood, or an app input has a value.
-- **Then:** go to a state, play or stop a timeline, pop, push, turn a behavior on or off, or tell the app.
+- **It:** changes to another look, play or stop a timeline, pop, push, turn a behavior on or off, or tell the app.
 
 Reactions to an input, a state, a mood or the pointer last as long as the reason does. When it ends, the layer goes back to how it
 was. A press happens once.
@@ -63,10 +69,10 @@ Moods rise and fall with what happens, and change how the layer moves while they
 | Bored | Half a minute alone | Slower and calmer, but quick to notice someone |
 | Tired | A lot of excitement | Slow and heavy, until it has rested |
 
-Each slider sets how strongly that mood can take hold. A reaction can wait for one: *when it gets bored, go to the state
+Each slider sets how strongly that mood can take hold. A reaction can wait for one: *when it gets bored, it changes to
 "asleep"*. See the [moody mascot](../examples/#moody).
 
-## App inputs
+## What the app tells it
 
 Inputs are how an app talks to a design: **on/off**, a **number**, or a **trigger** that is on for a moment. Change them
 while playing to see what happens.

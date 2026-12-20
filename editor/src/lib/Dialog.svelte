@@ -13,12 +13,12 @@
 </dialog>
 
 <style>
-  dialog { border: 0; border-radius: 12px; padding: 0; width: min(440px, 94vw); max-height: 88vh; color: var(--ink); box-shadow: 0 20px 60px rgb(1 27 51 / 0.35); }
-  dialog.wide { width: min(760px, 94vw); }
-  dialog::backdrop { background: rgb(1 27 51 / 0.45); }
-  .in { padding: 18px 20px 20px; }
-  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-  h2 { font-size: 16px; margin: 0; }
-  dialog :global(.btn.main) { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
-  dialog :global(.btn.main:hover:not(:disabled)) { background: #a11c22; }
+  dialog { border: 0; border-radius: 28px; padding: 0; width: min(480px, 94vw); max-height: 88vh; color: var(--ink); background: var(--dialog); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+  dialog.wide { width: min(840px, 94vw); }
+  dialog::backdrop { background: var(--scrim); backdrop-filter: blur(6px); }
+  dialog[open] { animation: rise 0.28s cubic-bezier(0.2, 1.2, 0.4, 1); }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+  .in { padding: 26px 28px 28px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  h2 { font-size: 24px; margin: 0; }
 </style>

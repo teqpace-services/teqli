@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from "./Section.svelte";
   import { atRest, EASES, statesOf } from "./animate";
   import ColorField from "./ColorField.svelte";
   import { editor } from "./editor.svelte";
@@ -52,13 +53,12 @@
   }
 </script>
 
-<section class="section">
-  <h2>States</h2>
+<Section title="Other looks" id="states" folded={names.length < 2}>
   <div class="chips">
     {#each names as s (s)}
       <button class="btn" class:on={open === s} aria-pressed={open === s} onclick={() => (editor.stateShown = open === s ? "" : s)}>{s}</button>
     {/each}
-    <button class="btn" onclick={add}>Add state</button>
+    <button class="btn" onclick={add}>Add a look</button>
   </div>
   {#if arrows.length}
     <ul class="graph" aria-label="How states change">
@@ -66,7 +66,7 @@
     </ul>
   {/if}
   {#if open}
-    <p class="hint">The canvas shows it in "{open}". {open === "idle" ? "It starts here." : 'Use a reaction with "set its state to" to get here.'}</p>
+    <p class="hint">The canvas shows it in "{open}". {open === "idle" ? "It starts here." : 'Use a sentence with "changes to" to get here.'}</p>
     <div class="grid2">
       {#if open !== "idle"}<label class="field full"><span>Name</span><input aria-label="State name" value={open} onchange={(e) => rename(e.currentTarget.value)} /></label>{/if}
       <NumberField label="Move X" value={look.x ?? 0} set={(v) => set({ x: v || undefined })} />
@@ -85,13 +85,13 @@
       {/each}
     </div>
   {/if}
-</section>
+</Section>
 
 <style>
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .graph { list-style: none; margin: 0 0 8px; padding: 0; }
   .graph li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-  .graph b { font-weight: 600; background: var(--field); border-radius: 12px; padding: 2px 10px; }
+  .graph b { font-weight: 600; background: var(--soft); border-radius: 12px; padding: 3px 12px; }
   .graph i { flex: 1; font-style: normal; color: var(--muted); border-bottom: 1px solid var(--line); position: relative; text-align: center; font-size: 12px; }
   .graph i::after { content: ""; position: absolute; right: 0; bottom: -4px; border: 3.5px solid transparent; border-left-color: var(--muted); border-right: 0; }
   .full { grid-column: 1 / -1; }

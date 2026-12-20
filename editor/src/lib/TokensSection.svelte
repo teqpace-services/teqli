@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from "./Section.svelte";
   import ColorField from "./ColorField.svelte";
   import { editor } from "./editor.svelte";
   import Icon from "./Icon.svelte";
@@ -16,8 +17,7 @@
   const remove = (id: string) => editor.change((d) => { d.tokens = d.tokens!.filter((t) => t.id !== id); });
 </script>
 
-<section class="section">
-  <h2>Shared values</h2>
+<Section title="Shared values">
   {#each tokens as t (t.id)}
     <div class="token">
       <div class="row">
@@ -34,7 +34,7 @@
   <div class="row"><button class="btn" onclick={() => add("color")}>Add a colour</button><button class="btn" onclick={() => add("number")}>Add a number</button></div>
   {#if tokens.some((t) => t.dark !== undefined)}<label class="row"><input type="checkbox" bind:checked={editor.dark} /> Show the dark colours</label>{/if}
   <p class="hint">Change one and everything that follows it changes. Players use the dark colours when the phone or page is dark.</p>
-</section>
+</Section>
 
 <style>
   .token { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }

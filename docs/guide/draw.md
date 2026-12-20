@@ -1,5 +1,19 @@
 # Drawing
 
+## Finding your way
+
+The menu on the left stays where it is. Everything else floats and can be arranged to suit you:
+
+- **Move** a panel by dragging its top. Near the left or right side it lines up there, anywhere else it floats.
+- **Resize** it by its side, bottom or corner. Double-click an edge for the usual size.
+- **Fold** it with **–**. It becomes a small button, and one click opens it again. ⌘\ hides all panels at once.
+- **Put panels back**, in the **teqli** menu, undoes all of that.
+
+Select something and a small bar appears beside it with what you need most. Right-click anything, also a field or a panel, for
+everything it can do. ⌘K finds any tool, layer, colour or setting by name.
+
+**Simple** shows less, **Pro** shows everything. The design is the same in both. On a phone, the menu is at the bottom.
+
 ## Tools
 
 | Key | Tool | Key | Tool |
@@ -20,6 +34,8 @@ On Windows and Linux, use Ctrl where this guide shows ⌘.
 | ⇧A | Auto-layout |
 | [ and ] | Send backward, bring forward |
 | Arrows, ⇧ with arrows | Move by 1 or 10 |
+| ⌘K | Find and do anything |
+| ⌘\ | Hide or show the panels |
 | ⌘0 | Fit the board |
 | ⌘Enter | Play, or go back to editing |
 
@@ -33,7 +49,8 @@ Select two or more shapes to **Unite**, **Subtract**, **Intersect** or **Exclude
 ## Colour
 
 A layer has a plain colour or a gradient: **Linear**, **Radial** or **Angular**, with as many colours as you need. Eight
-hex digits, such as `#BC222980`, make a colour see-through.
+hex digits, such as `#BC222980`, make a colour see-through, and so does the **How solid** slider. **In this design** lists the colours already used: change
+one there and it changes everywhere.
 
 ## Text
 
@@ -42,12 +59,12 @@ inside the design, so it looks the same everywhere. Check that the font's licenc
 
 ## Pictures and SVG
 
-Drop files on the canvas, paste them, or use **Insert → Add image or SVG…**. SVG files come in as shapes you can edit.
+Drop files on the canvas, paste them, or use **Insert → Add a picture**. SVG files come in as shapes you can edit.
 Anything that was left out, such as scripts, is listed after the import.
 
 ## Icons
 
-The **Insert** tab has 982 Teqons, Teqpace's icon set, in several styles and weights. Their two colours can change with a
+**Insert** has 986 Teqons, Teqpace's icon set, in several styles and weights. Their two colours can change with a
 state or a timeline like any other layer's.
 
 ## Frames and auto-layout

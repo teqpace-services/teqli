@@ -1,0 +1,36 @@
+<script lang="ts">
+  import { applyBrand, type Brand } from "./brand";
+  import { editor } from "./editor.svelte";
+  import type { Doc } from "./model";
+  import { pins } from "./pins.svelte";
+  import { build, type Size, SIZES, type Template } from "./templates";
+  import { thumb } from "./thumb";
+
+  interface Props { t: Template; size?: Size | ""; brand?: Brand | null; tall?: number; use: (doc: Doc) => void }
+  const { t, size = "", brand = null, tall = 148, use }: Props = $props();
+  const s = $derived(SIZES[size || t.size]);
+  const make = async () => { const doc = await build(t, size || t.size); if (brand) applyBrand(doc, brand); return doc; };
+  const attempt = async (job: (doc: Doc) => void) => { try { job(await make()); } catch { editor.say("That template couldn't be made. Check your connection."); } };
+  function menu(e: MouseEvent) {
+    e.preventDefault(); e.stopPropagation();
+    editor.menuAt = { x: e.clientX, y: e.clientY, under: [], items: [
+      [{ name: "Open as a new design", icon: "file", run: () => attempt(use) }, ...(editor.choosing ? [] : [{ name: "Add to this design", icon: "plus" as const, run: () => attempt((doc) => editor.addDoc(doc, t.name)) }])],
+      [{ name: pins.has(t.id) ? "Don't keep at the top" : "Keep at the top", icon: "up", run: () => pins.turn(t.id) }],
+    ] };
+  }
+</script>
+
+<button class="card" onclick={() => attempt(use)} oncontextmenu={menu}>
+  <span class="frame" style:height="{tall}px"><img alt="" use:thumb={{ key: `${t.id}${size}${brand ? JSON.stringify([brand.main, brand.accent, brand.paper, brand.ink]) : ""}`, make }} style:aspect-ratio="{s[1]} / {s[2]}" style:max-height="{tall - 20}px" style:height={s[2] >= s[1] ? `${tall - 20}px` : undefined} style:width={s[2] < s[1] ? "100%" : undefined} /></span>
+  <b>{t.name}</b><small>{s[0]}</small>
+</button>
+
+<style>
+  .card { border: 0; background: none; padding: 0; text-align: left; display: grid; min-width: 0; border-radius: 18px; align-content: start; }
+  .frame { display: grid; place-items: center; background: var(--soft); border-radius: 18px; padding: 10px; margin-bottom: 7px; overflow: hidden; transition: background 0.2s, box-shadow 0.2s; }
+  .card:hover .frame { background: var(--softer); box-shadow: 0 0 0 2px var(--accent); }
+  img { display: block; max-width: 100%; object-fit: contain; border-radius: 5px; transition: transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  .card:hover img { transform: scale(1.05) rotate(-0.6deg); }
+  b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 2px; }
+  small { color: var(--muted); font-size: 12.5px; padding-left: 2px; }
+</style>

@@ -29,4 +29,4 @@ design.addEventListener("teqli", (e) => {
 
 ## Other pictures
 
-**Export** also saves PNG, JPG, SVG and PDF files of the design at rest. In a PDF, text stays text.
+**Share** also saves PNG, JPG, SVG and PDF files of the design at rest. In a PDF, text stays text.

@@ -8,7 +8,7 @@ Teqli is an open-source, all-in-one design tool by [Teqpace](https://teqpace.com
 
 - **Think of it as:** Figma's components and layout + Canva's templates + CorelDraw's vectors and print + a short list of Photoshop's image tools + Rive-style live motion, in one engine.
 - **File format:** `.teq`
-- **Icons:** Teqons, built in (982 duotone icons, recolourable and animatable)
+- **Icons:** Teqons, built in (986 duotone icons, recolourable and animatable)
 - **License:** fully open source (runtimes MIT OR Apache-2.0, editor MPL-2.0, spec CC-BY-4.0, examples CC0). Everything outside `editor/`, `desktop/` and `plugins/` is MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)), except the Inter font used for exports (SIL Open Font License).
 - **Website (for now):** teqli.teqpace.com
 - **Formerly:** Moteq (renamed 17 Dec 2026 when the scope grew from a motion tool into a full design tool)

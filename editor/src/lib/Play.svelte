@@ -45,12 +45,12 @@
 </div>
 
 <style>
-  .play { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--stage); }
+  .play { position: absolute; inset: 0; display: flex; flex-direction: column; }
   .fit { flex: 1; min-height: 0; display: grid; place-items: center; padding: 24px; container-type: size; }
-  teqli-player { width: min(100cqw, calc(100cqh * var(--r)), calc(var(--w) * 2)); box-shadow: 0 1px 3px rgb(1 27 51 / 0.18); }
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-height: 46px; padding: 8px 16px; background: var(--panel); border-top: 1px solid var(--line); }
+  teqli-player { width: min(100cqw, calc(100cqh * var(--r)), calc(var(--w) * 2)); box-shadow: 0 30px 70px -30px rgb(0 8 18 / 0.7); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-height: 54px; padding: 10px 20px; margin: 0 14px 14px; border-radius: 20px; background: var(--panel); }
   label { display: flex; align-items: center; gap: 6px; }
-  .n { width: 70px; border: 0; border-radius: 6px; background: var(--field); padding: 5px 8px; }
+  .n { width: 70px; border: 0; border-radius: 10px; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); padding: 6px 10px; }
   .log { display: flex; gap: 12px; overflow: hidden; white-space: nowrap; }
   .log span + span { opacity: 0.5; }
   .quiet { color: var(--muted); }

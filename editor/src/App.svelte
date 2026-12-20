@@ -2,19 +2,28 @@
   import { onMount, untrack } from "svelte";
   import blob from "../../examples/mascot.teq.json?raw";
   import shy from "../../examples/shy-delete.teq.json?raw";
-  import BehavePanel from "./lib/BehavePanel.svelte";
   import BrandPanel from "./lib/BrandPanel.svelte";
   import CodeDialog from "./lib/CodeDialog.svelte";
   import DesignPanel from "./lib/DesignPanel.svelte";
   import VideoDialog from "./lib/VideoDialog.svelte";
-  import Templates from "./lib/Templates.svelte";
-  import AlivePanel from "./lib/AlivePanel.svelte";
+  import Start from "./lib/Start.svelte";
+  import TemplatesPanel from "./lib/TemplatesPanel.svelte";
+  import LifePanel from "./lib/LifePanel.svelte";
+  import Panel from "./lib/Panel.svelte";
+  import { EDGE, FOOT, GAP, type PanelId, panels, type Spot } from "./lib/panels.svelte";
+  import ColourPicker from "./lib/ColourPicker.svelte";
+  import PhoneBar from "./lib/PhoneBar.svelte";
+  import QuickBar from "./lib/QuickBar.svelte";
+  import Thumb from "./lib/Thumb.svelte";
   import { editor, SIMPLE_TOOLS, type Tool } from "./lib/editor.svelte";
   import { desktop, exportTeq, openFile, pickFiles, savePdf, savePicture, saveSvg, saveTeq, workingOn } from "./lib/files";
-  import Icon from "./lib/Icon.svelte";
+  import Icon, { type IconName } from "./lib/Icon.svelte";
   import InsertPanel from "./lib/InsertPanel.svelte";
   import Layers from "./lib/Layers.svelte";
-  import { blankDoc, holderOf } from "./lib/model";
+  import BlobIcon from "./lib/BlobIcon.svelte";
+  import { look, type Look, wear } from "./lib/look";
+  import Mascot from "./lib/Mascot.svelte";
+  import { blankDoc } from "./lib/model";
   import { isLottie, readLottie } from "./lib/lottie-in";
   import MergeDialog from "./lib/MergeDialog.svelte";
   import PluginBox from "./lib/PluginBox.svelte";
@@ -24,21 +33,66 @@
   import ShareDialog from "./lib/ShareDialog.svelte";
   import PrintDialog from "./lib/PrintDialog.svelte";
   import Play from "./lib/Play.svelte";
+  import { commands } from "./lib/commands";
+  import type { Entry } from "./lib/menus";
+  import ContextMenu from "./lib/ContextMenu.svelte";
+  import Finder from "./lib/Finder.svelte";
+  import Tips from "./lib/Tips.svelte";
+  import { keyText } from "./lib/tools";
+  import ToolDock from "./lib/ToolDock.svelte";
   import Stage from "./lib/Stage.svelte";
   import TimelineDock from "./lib/TimelineDock.svelte";
 
   let stage = $state<Stage>();
-  let dock = $state<TimelineDock>();
   let menu = $state<HTMLDetailsElement>();
   let dialog = $state<"" | "video" | "print" | "merge" | "code" | "share" | "plugins">("");
   let plugin = $state.raw<Plugin | null>(null);
   let exportMenu = $state<HTMLDetailsElement>();
-  const TOOLS: [Tool, string, string][] = [
-    ["select", "Select", "V"], ["frame", "Frame", "F"], ["rect", "Rectangle", "R"], ["ellipse", "Ellipse", "O"], ["pen", "Pen", "P"],
-    ["line", "Line", "L"], ["arrow", "Arrow", "⇧L"], ["polygon", "Polygon", "Y"], ["star", "Star", "S"], ["text", "Text", "T"],
-  ];
-  const tools = $derived(editor.simple ? TOOLS.filter(([t]) => SIMPLE_TOOLS.includes(t)) : TOOLS);
-  const keys: Record<string, Tool> = { v: "select", r: "rect", o: "ellipse", t: "text", f: "frame", p: "pen", l: "line", y: "polygon", s: "star" };
+  const keys: Record<string, Tool> = { v: "select", h: "hand", r: "rect", o: "ellipse", t: "text", f: "frame", p: "pen", l: "line", y: "polygon", s: "star" };
+
+  const DRAWERS = [["templates", "Templates"], ["layers", "Layers"], ["insert", "Insert"], ["brand", "Brand"]] as const;
+  const NAMES: Record<PanelId, () => string> = { drawer: () => DRAWERS.find(([id]) => id === editor.drawer)?.[1] ?? "Layers", look: () => "Look and Life", time: () => "Timeline" };
+  const LOOK_ICONS = { device: "device", dark: "moon", light: "sun" } as const;
+  const turnLook = () => { worn = LOOKS[worn][0]; wear(worn); };
+  const LOOKS: Record<Look, [Look, string]> = { device: ["dark", "Auto"], dark: ["light", "Dark"], light: ["device", "Light"] };
+  let worn = $state(look());
+  const narrow = matchMedia("(max-width: 860px)");
+  panels.phone = narrow.matches;
+  narrow.addEventListener("change", () => { panels.phone = narrow.matches; editor.sheet = false; if (narrow.matches) editor.drawer = ""; });
+  editor.drawer = innerWidth < 1100 || editor.simple ? "" : "layers";
+  // On a phone one sheet is open at a time, and picking something closes what was being chosen from.
+  $effect(() => { if (editor.selection.length) untrack(() => { if (panels.phone) editor.drawer = ""; }); });
+
+  // ---- what floats, and how much of the canvas it leaves free -----------------------
+  let canvas = $state<HTMLElement>();
+  const shown = $derived<PanelId[]>(editor.playing || editor.bare ? [] : [...(editor.drawer ? ["drawer" as const] : []), ...(!panels.phone || editor.sheet ? ["look" as const] : []), ...(editor.animating && !editor.simple && !panels.phone ? ["time" as const] : [])]);
+  const on = (at: Spot) => shown.filter((id) => panels.places[id].at === at).sort((a, b) => panels.places[a].order - panels.places[b].order);
+  const wide = (at: Spot) => Math.max(0, ...on(at).filter((id) => !panels.places[id].folded).map((id) => panels.places[id].w));
+  const line = $derived(on("bottom").some((id) => !panels.places[id].folded) ? Math.min(panels.places.time.h, Math.max(160, panels.area.height - 260)) : 0);
+  const lineRight = $derived(wide("right") ? wide("right") + EDGE * 2 : EDGE);
+  const room = $derived.by(() => {
+    if (panels.phone) return { l: 0, r: 0, t: 0, b: Math.round(panels.area.height * (editor.drawer || editor.sheet ? 0.64 : editor.picking ? 0.58 : 0)), side: 10 };
+    if (editor.bare) return { l: 0, r: 0, t: 0, b: 0, side: 40 };
+    let l = wide("left") ? wide("left") + EDGE : 0, r = wide("right") ? wide("right") + EDGE : 0;
+    if (panels.area.width - l - r < 300) l = 0;
+    if (panels.area.width - l - r < 300) r = 0;
+    const pills = (at: Spot) => on(at).length > 0 && on(at).every((id) => panels.places[id].folded);
+    return { l, r, t: pills("right") || pills("left") ? 122 : 66, b: line ? line + 76 : 60, side: 30 };
+  });
+  $effect(() => { editor.room = room; });
+  $effect(() => {
+    if (!canvas) return;
+    const seen = new ResizeObserver(() => (panels.area = { width: canvas!.clientWidth, height: canvas!.clientHeight }));
+    seen.observe(canvas);
+    return () => seen.disconnect();
+  });
+  function turnTo(id: (typeof DRAWERS)[number][0]) {
+    const open = editor.drawer === id && !panels.places.drawer.folded && !editor.bare && !editor.choosing;
+    editor.bare = editor.sheet = editor.choosing = false;
+    editor.drawer = open ? "" : id;
+    if (!open && panels.places.drawer.folded) panels.fold("drawer", false);
+  }
+  function life() { editor.openLife(); }
 
   onMount(async () => {
     const example = new URLSearchParams(location.search).get("example");
@@ -57,19 +111,21 @@
       if (file) { await load(file); if (kept) editor.say("Opened your copy. Undo brings back the design you were working on."); }
       else editor.say("That link is damaged. It may have been cut short.");
     }
-    if (!editor.doc.nodes?.length && !kept) await load(blob);
+    if (!editor.doc.nodes?.length && !kept) { await load(blob); editor.begin(); if (!example) editor.choosing = true; }
     addEventListener("pagehide", editor.flush);
   });
 
   $effect(() => { if (editor.refitted) untrack(() => stage?.fit()); });
 
-  async function load(json: string | null | undefined, path = "") {
+  $effect(() => { if (editor.closer) untrack(() => stage?.zoomTo()); });
+
+  async function load(json: string | null | undefined, path = "", id = "") {
     closeMenus();
     if (!json) return;
     try {
       const raw = JSON.parse(json);
       if (isLottie(raw)) return await openLottie(new TextEncoder().encode(json));
-      await editor.open(json);
+      await editor.open(json, id);
       workingOn(path);
       stage?.fit();
     } catch (e) {
@@ -99,6 +155,14 @@
     }
   }
 
+  const all = commands({
+    fit: () => stage?.fit(), zoomTo: () => stage?.zoomTo(), zoomBy: (k) => stage?.zoomBy(k), zoomFull: () => stage?.zoomBy(1 / editor.zoom),
+    copy: () => { editor.copy(); navigator.clipboard?.writeText(MARK).catch(() => {}); },
+    addPicture: () => run(async () => editor.addFiles(await pickFiles("image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg", true))),
+    save, open: () => run(open), blank: () => load(JSON.stringify(blankDoc())), dialog: (d) => (dialog = d),
+    picture: (type) => run(() => savePicture(editor.doc, type)), svg: () => run(() => saveSvg(editor.doc)), pdf: () => run(() => savePdf(editor.doc)), teq: () => run(() => exportTeq(editor.doc)),
+  });
+
   function onkeydown(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
     const inField = !!el.closest?.("input:not([type=checkbox]):not([type=range]), textarea, select");
@@ -107,8 +171,12 @@
     const act = (f: () => unknown) => { e.preventDefault(); f(); };
     if (cmd && k === "s") return act(save);
     if (cmd && k === "o") return act(() => run(open));
+    if (dialog) return;
+    if (cmd && k === "k") return act(() => { if (!editor.playing && !editor.choosing) editor.finding = true; });
+    if (cmd && k === "\\") return act(() => (editor.bare = !editor.bare));
     if (cmd && k === "enter") return act(() => (editor.playing = !editor.playing));
     if (k === "escape") {
+      if (editor.picking) return void (editor.picking = null);
       if (editor.choosing) return void (editor.choosing = false);
       if (menu?.open || exportMenu?.open) return closeMenus();
       if (editor.playing) return void (editor.playing = false);
@@ -120,27 +188,64 @@
       return editor.select([]);
     }
     if (inField || editor.playing || editor.choosing) return;
+    if (cmd && e.altKey && e.code === "KeyC") return act(() => editor.copyStyle());
+    if (cmd && e.altKey && e.code === "KeyV") return act(() => editor.pasteStyle());
+    if (cmd && e.shiftKey && k === "h") return act(() => editor.toggleHidden());
+    if (cmd && e.shiftKey && k === "l") return act(() => editor.toggleLock());
+    if (e.altKey && !cmd && /^Digit[1234]$/.test(e.code)) {
+      const to = (["templates", "layers", "insert", "brand"] as const)[+e.code[5] - 1];
+      return act(() => { if (to !== "layers" || !editor.simple) turnTo(to); });
+    }
+    if (e.shiftKey && !cmd && e.code === "Digit1") return act(() => stage?.fit());
+    if (e.shiftKey && !cmd && e.code === "Digit2") return act(() => stage?.zoomTo());
+    if (e.shiftKey && !cmd && e.code === "Digit0") return act(() => stage?.zoomBy(1 / editor.zoom));
     if (cmd) {
       if (k === "z") return act(e.shiftKey ? editor.redo : editor.undo);
       if (k === "y") return act(editor.redo);
       if (k === "d") return act(editor.duplicate);
       if (k === "g") return act(() => (e.shiftKey ? editor.ungroup() : editor.group("group")));
-      if (k === "a") return act(() => editor.select((editor.doc.nodes ?? []).filter((n) => (holderOf(editor.doc, n)?.id ?? "") === editor.inside).map((n) => n.id)));
+      if (k === "a") return act(() => editor.selectAll());
       if (k === "=" || k === "+") return act(() => stage?.zoomBy(1.25));
       if (k === "-") return act(() => stage?.zoomBy(0.8));
       if (k === "0") return act(() => stage?.fit());
       return;
     }
     if (k === "enter" && stage?.drawing()) return act(() => stage?.endPen());
+    if (k === "enter" && !el.closest("button, a, summary, [role=tab]") && editor.one && ["rect", "ellipse", "text"].includes(editor.one.type)) return act(() => editor.write(true));
     if (k === "delete" || k === "backspace") return act(() => stage?.deletePoint() || editor.remove());
     if (k === "a" && e.shiftKey && !editor.simple) return act(() => editor.addLayout());
     if (k === "l" && e.shiftKey && !editor.simple) return void (editor.tool = "arrow");
     const far = e.shiftKey ? 10 : 1;
     const arrows: Record<string, [number, number]> = { arrowleft: [-far, 0], arrowright: [far, 0], arrowup: [0, -far], arrowdown: [0, far] };
     if (arrows[k] && !el.closest("input")) return act(() => editor.nudge(...arrows[k]));
-    if (k === "]") return editor.order("up");
-    if (k === "[") return editor.order("down");
-    if (keys[k] && !e.altKey && tools.some(([t]) => t === keys[k])) { editor.tool = keys[k]; editor.points = ""; }
+    if (e.code === "BracketRight") return editor.order(e.shiftKey ? "top" : "up");
+    if (e.code === "BracketLeft") return editor.order(e.shiftKey ? "bottom" : "down");
+    if (keys[k] && !e.altKey && (!editor.simple || SIMPLE_TOOLS.includes(keys[k]))) { editor.tool = keys[k]; editor.points = ""; }
+  }
+
+  /** Our own menu everywhere. What has one of its own has answered already; here are words, and the rest of the app. */
+  function oncontextmenu(e: MouseEvent) {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    const usual = (e.target as Element).closest?.<HTMLInputElement | HTMLTextAreaElement>('textarea, input:not([type="checkbox"], [type="range"], [type="radio"])');
+    const at = { x: e.clientX, y: e.clientY, under: [] };
+    if (usual) {
+      const el = usual;
+      el.focus();
+      const from = el.selectionStart, to = el.selectionEnd, some = from === null || from !== to;
+      const back = (job: () => unknown) => () => { el.focus(); try { el.setSelectionRange(from, to); } catch { /* number fields can't */ } return job(); };
+      const own = el.id === "node-text" ? editor.one : null;
+      const groups: Entry[][] = [
+        [...(some ? [{ name: "Cut", icon: "cut" as const, keys: "mod X", run: back(() => document.execCommand("cut")) }, { name: "Copy", icon: "copy" as const, keys: "mod C", run: back(() => document.execCommand("copy")) }] : []),
+          { name: "Paste", icon: "paste", keys: "mod V", run: back(async () => { const text = await navigator.clipboard?.readText().catch(() => ""); if (text) document.execCommand("insertText", false, text); else editor.say("There are no words to paste."); }) },
+          { name: "Select all", icon: "all", keys: "mod A", run: () => { el.focus(); el.select(); } }],
+        own ? [{ name: (own.look.fontWeight ?? 400) >= 600 ? "Not bold" : "Bold", icon: "bold", run: () => editor.set({ fontWeight: (own.look.fontWeight ?? 400) >= 600 ? 400 : 700 }) }] : [],
+      ];
+      editor.menuAt = { ...at, field: true, items: groups };
+    } else if (!editor.playing && !editor.choosing && !dialog) editor.menuAt = { ...at, items: [
+      [{ name: editor.bare ? "Show the panels" : "Hide the panels", icon: "focus", keys: "mod \\", run: () => (editor.bare = !editor.bare) }, ...(panels.changed ? [{ name: "Put panels back", icon: "undo" as const, run: () => panels.reset() }] : [])],
+      [{ name: "Find anything", icon: "search", keys: "mod K", run: () => (editor.finding = true) }, { name: "Start screen", icon: "home", run: () => (editor.choosing = true) }],
+    ] };
   }
 
   // Copying layers also marks the system clipboard, so pasting knows which was copied last.
@@ -166,146 +271,269 @@
   }
 </script>
 
-<svelte:window {onkeydown} {oncopy} {oncut} {onpaste} onpointerdown={(e) => { if (!(e.target as Element).closest("details")) closeMenus(); }} />
+<svelte:window {onkeydown} {oncontextmenu} {oncopy} {oncut} {onpaste} onpointerdown={(e) => { if (!(e.target as Element).closest("details")) closeMenus(); }} />
 
-<div class="app" class:simple={editor.simple} class:animating={editor.animating && !editor.playing}>
-  <header>
-    <details bind:this={menu}>
-      <summary class="btn"><b>teqli</b></summary>
-      <div class="menu">
-        <button onclick={() => load(JSON.stringify(blankDoc()))}>New</button>
-        <button onclick={() => { closeMenus(); editor.playing = false; editor.choosing = true; }}>New from a template…</button>
-        <button onclick={() => run(open)}>Open…</button>
-        <button onclick={() => run(async () => { const [f] = await pickFiles(".lottie,.json"); if (f) await openLottie(new Uint8Array(await f.arrayBuffer())); })}>Open a Lottie file…</button>
-        <button onclick={save}>Save .teq file</button>
-        {#if desktop}<button onclick={() => run(() => saveTeq(editor.doc, true))}>Save as…</button>{/if}
-        {#if !editor.simple && !desktop}<button onclick={() => { closeMenus(); editor.playing = false; dialog = "plugins"; }}>Plugins…</button>{/if}
-        <hr />
-        <button onclick={() => load(blob)}>Example: mascot</button>
-        <button onclick={() => load(shy)}>Example: shy Delete button</button>
-        <hr />
-        {#each [["More examples", "https://teqli.teqpace.com/examples/"], ["Guide", "https://teqli.teqpace.com/docs/"], ["Source on GitHub", "https://github.com/teqpace-services/teqli"]] as [label, url]}
-          <a href={url} target="_blank" rel="noreferrer" onclick={(e) => { if (desktop) { e.preventDefault(); run(() => desktop!("open_link", { url })); } }}>{label}</a>
-        {/each}
-      </div>
-    </details>
-    <input class="title" aria-label="Design name" value={editor.doc.name ?? ""} onchange={(e) => { const name = e.currentTarget.value.trim() || "Untitled"; editor.change((d) => { d.name = name; }); }} />
+<div class="app" class:playing={editor.playing}>
+  {#if !panels.phone}
+    <nav class="rail" aria-label="Menu">
+      {@render files()}
+      {#if !editor.playing}{@render drawers()}{/if}
+      <button class="item look" aria-label="Look: {LOOKS[worn][1]}" title="Dark, light, or the same as this device" onclick={turnLook}><BlobIcon name={worn} />{LOOKS[worn][1]}</button>
+    </nav>
+  {:else}
+    <header class="phone">
+      {#if editor.playing}<span class="playing-note">Playing live. Touch it.</span>{:else}
+        {@render files()}
+        {@render steps()}
+        <span class="gap"></span>
+        {@render share()}
+      {/if}
+      {@render play()}
+    </header>
+  {/if}
 
-    <div class="tools" role="toolbar" aria-label="Tools">
-      {#each tools as [tool, name, key]}
-        <button class="btn icon" class:on={editor.tool === tool} aria-pressed={editor.tool === tool} aria-label={name} title="{name} ({key})" disabled={editor.playing} onclick={() => (editor.tool = tool)}><Icon name={tool} /></button>
-      {/each}
-      <span class="gap"></span>
-      <button class="btn icon" aria-label="Undo" title="Undo" disabled={!editor.canUndo || editor.playing} onclick={editor.undo}><Icon name="undo" /></button>
-      <button class="btn icon" aria-label="Redo" title="Redo" disabled={!editor.canRedo || editor.playing} onclick={editor.redo}><Icon name="redo" /></button>
-    </div>
-
-    <div class="mode" role="radiogroup" aria-label="How much to show">
-      {#each [["Simple", true], ["Pro", false]] as const as [name, on]}<button role="radio" aria-checked={editor.simple === on} disabled={editor.playing} onclick={() => editor.setSimple(on)}>{name}</button>{/each}
-    </div>
-    {#if !editor.simple}<button class="btn" class:on={editor.animating} aria-pressed={editor.animating} disabled={editor.playing} onclick={() => editor.animate(!editor.animating)}>Animate</button>{/if}
-    <button class="btn play" class:stop={editor.playing} onclick={() => (editor.playing = !editor.playing)}>{editor.playing ? "Back to editing" : "Play"}</button>
-    <details class="right" bind:this={exportMenu}>
-      <summary class="btn">Export</summary>
-      <div class="menu">
-        <button onclick={() => { closeMenus(); dialog = "share"; }}>Share a link…</button>
-        <hr />
-        <button onclick={() => run(() => exportTeq(editor.doc))}>.teq file, live</button>
-        <button onclick={() => run(() => savePicture(editor.doc, "png"))}>PNG picture, 2×</button>
-        <button onclick={() => run(() => savePicture(editor.doc, "jpg"))}>JPG picture, 2×</button>
-        <button onclick={() => run(() => saveSvg(editor.doc))}>SVG picture</button>
-        <button onclick={() => run(() => savePdf(editor.doc))}>PDF</button>
-        <button onclick={() => { closeMenus(); dialog = "print"; }}>PDF for a print shop…</button>
-        <button onclick={() => { closeMenus(); dialog = "video"; }}>Video, GIF or Lottie…</button>
-        <button onclick={() => { closeMenus(); dialog = "merge"; }}>One for each row of a list…</button>
-        <hr />
-        <button onclick={() => { closeMenus(); dialog = "code"; }}>Code for developers…</button>
-      </div>
-    </details>
-  </header>
-
-  {#if !editor.playing && !editor.simple}<aside class="layers"><Layers /></aside>{/if}
-
-  <main class:full={editor.playing}>
+  <main bind:this={canvas} style:--left-foot="{line ? line + 28 : FOOT}px" style:--line="{line}px" style:--line-right="{lineRight}px" style:--dock-foot="{line ? line + 26 : 16}px" style:--dock-at={line ? `calc((100% - ${lineRight - EDGE}px) / 2)` : "50%"}
+    style:--zoom-foot="{line && lineRight === EDGE ? line + 26 : 16}px" style:--edge="{EDGE}px" style:--gap="{GAP}px" class:full={panels.phone && (editor.drawer || editor.sheet)}>
     {#if editor.playing}
       <Play />
+      {#if !panels.phone}<div class="isle right">{@render play()}</div>{/if}
     {:else}
       <Stage bind:this={stage} />
-      <div class="zoom">
-        <button class="btn" aria-label="Zoom out" onclick={() => stage?.zoomBy(0.8)}>−</button>
-        <button class="btn" title="Fit the board" onclick={() => stage?.fit()}>{Math.round(editor.zoom * 100)}%</button>
-        <button class="btn" aria-label="Zoom in" onclick={() => stage?.zoomBy(1.25)}>+</button>
-      </div>
+      {#if editor.bare && !panels.phone}
+        <div class="isle right"><button class="btn" title="Show the panels ({keyText('mod \\')})" onclick={() => (editor.bare = false)}><Icon name="focus" />Show panels</button>{@render play()}</div>
+      {:else}
+        {#if !panels.phone}
+          <div class="isle left">
+            <div class="name">
+              <input class="title" aria-label="Design name" value={editor.doc.name ?? ""} onchange={(e) => { const name = e.currentTarget.value.trim() || "Untitled"; editor.change((d) => { d.name = name; }); }} />
+              <span>Saved on this device</span>
+            </div>
+            {@render steps()}
+          </div>
+          <div class="isle right">
+            <div class="switch" role="radiogroup" aria-label="How much to show">
+              {#each [["Simple", true], ["Pro", false]] as const as [name, on]}<button role="radio" aria-checked={editor.simple === on} onclick={() => editor.setSimple(on)}>{name}</button>{/each}
+            </div>
+            {@render share()}{@render play()}
+          </div>
+        {/if}
+        {#if !panels.moving && !editor.animating && !panels.phone}<QuickBar {life} />{/if}
+        {#if !panels.phone || (!editor.selection.length && !editor.drawer && !editor.sheet)}<ToolDock />{/if}
+        {#if !panels.phone}
+          <div class="zoom">
+            {#if !editor.simple}<button class="only" class:on={editor.animating} aria-pressed={editor.animating} aria-label="Timeline" title="Timeline: move things over time" onclick={() => { editor.animate(!editor.animating); if (editor.animating) panels.fold("time", false); }}><Icon name="timeline" /></button><hr />{/if}
+            <button class="only" aria-label="Zoom out" onclick={() => stage?.zoomBy(0.8)}><Icon name="minus" /></button>
+            <button class="much" title="See the whole design (⇧1)" onclick={() => stage?.fit()}>{Math.round(editor.zoom * 100)}%</button>
+            <button class="only" aria-label="Zoom in" onclick={() => stage?.zoomBy(1.25)}><Icon name="plus" /></button>
+            <button class="only" aria-label="Hide the panels" title="Hide everything but the design ({keyText('mod \\')})" onclick={() => (editor.bare = true)}><Icon name="focus" /></button>
+          </div>
+        {/if}
+        {#each ["left", "right", "bottom", "free"] as const as at (at)}
+          <div class="side {at}" class:over={panels.moving && panels.places[panels.moving.id].at === at}>
+            {#each on(at) as id (id)}{@render panel(id)}{/each}
+            {#if panels.moving?.to === at && at !== "free"}<div class="slot">Let go to put {NAMES[panels.moving.id]()} here</div>{/if}
+          </div>
+        {/each}
+      {/if}
     {/if}
     {#if editor.message}<div class="message" role="status">{editor.message}</div>{/if}
   </main>
 
-  {#if !editor.playing}
-    <aside class="panel">
-      <div class="tabs" role="tablist">
-        {#each [["design", "Design"], ["behave", editor.simple ? "Alive" : "Behave"], ["insert", "Insert"], ["brand", "Brand"]] as const as [id, name]}
-          <button role="tab" aria-selected={editor.panel === id} onclick={() => (editor.panel = id)}>{name}</button>
-        {/each}
-      </div>
-      {#if editor.panel === "design"}<DesignPanel />{:else if editor.panel === "behave"}{#if editor.simple}<AlivePanel />{:else}<BehavePanel />{/if}{:else if editor.panel === "insert"}<InsertPanel />{:else}<BrandPanel />{/if}
-    </aside>
-    {#if editor.animating && !editor.simple}<div class="dock"><TimelineDock bind:this={dock} /></div>{/if}
+  {#if panels.phone && !editor.playing}
+    {#if !editor.drawer && !editor.sheet}<PhoneBar {life} />{/if}
+    <nav class="rail" aria-label="Menu">{@render drawers()}</nav>
   {/if}
+
   {#if dialog === "video"}<VideoDialog close={() => (dialog = "")} />{:else if dialog === "print"}<PrintDialog close={() => (dialog = "")} />{:else if dialog === "merge"}<MergeDialog close={() => (dialog = "")} />{:else if dialog === "share"}<ShareDialog close={() => (dialog = "")} />{:else if dialog === "plugins"}<PluginsDialog close={() => (dialog = "")} run={(p) => { dialog = ""; plugin = p; }} />{:else if dialog === "code"}<CodeDialog close={() => (dialog = "")} />{/if}
   {#if plugin && !editor.playing}{#key plugin}<PluginBox {plugin} close={() => (plugin = null)} />{/key}{/if}
-  {#if editor.choosing}<Templates use={async (doc) => { editor.choosing = false; await load(JSON.stringify(doc)); }} />{/if}
+  {#if editor.picking && !editor.playing}{#key editor.picking}<ColourPicker />{/key}{/if}
+  {#if editor.menuAt && !editor.playing}{#key editor.menuAt}<ContextMenu {all} {life} />{/key}{/if}
+  {#if editor.finding}<Finder {all} load={(doc) => load(JSON.stringify(doc))} />{/if}
+  {#if editor.choosing}<Start use={async (doc, id) => { editor.choosing = false; await load(JSON.stringify(doc), "", id); }} />{/if}
+  <Tips />
 </div>
 
+{#snippet panel(id: PanelId)}
+  {#if id === "drawer"}
+    <Panel id="drawer" name={NAMES.drawer()} close={() => (editor.drawer = "")}>
+      {#snippet art()}<BlobIcon name={editor.drawer || "layers"} size={26} />{/snippet}
+      {#if editor.drawer === "layers"}<Layers />{:else if editor.drawer === "insert"}<InsertPanel />{:else if editor.drawer === "templates"}<TemplatesPanel use={(doc) => load(JSON.stringify(doc))} />{:else}<BrandPanel />{/if}
+    </Panel>
+  {:else if id === "look"}
+    <Panel id="look" name="Settings" folded="Look and Life" close={() => (editor.sheet = false)}>
+      {#snippet art()}{#if editor.one}<Thumb doc={editor.doc} node={editor.one} size={26} />{:else}<Icon name="sliders" />{/if}{/snippet}
+      <div class="tabs" data-grab>
+        <div class="switch" role="tablist" aria-label="Settings">
+          {#each [["design", "Look"], ["behave", "Life"]] as const as [id, name]}<button role="tab" aria-selected={editor.panel === id} onclick={() => (editor.panel = id)}>{#if id === "behave"}<i></i>{/if}{name}</button>{/each}
+        </div>
+        {#if !panels.phone}<button class="tiny" aria-label="Fold this panel away" title="Fold this panel away" onclick={() => panels.fold("look")}><Icon name="minus" /></button>{/if}
+      </div>
+      {#if editor.panel === "design"}<DesignPanel />{:else}<LifePanel />{/if}
+    </Panel>
+  {:else}
+    <Panel id="time" name="Timeline">
+      {#snippet art()}<Icon name="timeline" />{/snippet}
+      <TimelineDock />
+    </Panel>
+  {/if}
+{/snippet}
+
+{#snippet drawers()}
+  <div class="drawers" role="tablist" aria-label="Add and arrange">
+    {#each DRAWERS as [id, name]}{#if id !== "layers" || !editor.simple || panels.phone}
+      <button class="item" role="tab" aria-selected={editor.drawer === id && !editor.bare && !editor.choosing} title={editor.drawer === id ? `Close ${name}` : name} onclick={() => turnTo(id)}><BlobIcon name={id} />{name}</button>
+    {/if}{/each}
+  </div>
+{/snippet}
+{#snippet steps()}
+  <div class="steps">
+    <button class="tiny" aria-label="Undo" title="Undo ({keyText('mod Z')})" disabled={!editor.canUndo} onclick={editor.undo}><Icon name="undo" /></button>
+    <button class="tiny" aria-label="Redo" title="Redo ({keyText('mod shift Z')})" disabled={!editor.canRedo} onclick={editor.redo}><Icon name="redo" /></button>
+  </div>
+{/snippet}
+{#snippet play()}
+  <button class="btn play" class:main={!editor.playing} onclick={() => { editor.message = ""; editor.playing = !editor.playing; }}>{#if !editor.playing}<Icon name="play" />{/if}{editor.playing ? "Back to editing" : "Play"}</button>
+{/snippet}
+{#snippet row(icon: IconName, name: string, run: () => unknown)}
+  <button onclick={() => { closeMenus(); run(); }}><Icon name={icon} two />{name}</button>
+{/snippet}
+{#snippet share()}
+  <details class="share" bind:this={exportMenu}>
+    <summary class="btn">Share</summary>
+    <div class="menu">
+      {@render row("share", "Share a link…", () => (dialog = "share"))}
+      <hr />
+      {@render row("life", ".teq file, live", () => run(() => exportTeq(editor.doc)))}
+      {@render row("image", "PNG picture, 2×", () => run(() => savePicture(editor.doc, "png")))}
+      {@render row("image", "JPG picture, 2×", () => run(() => savePicture(editor.doc, "jpg")))}
+      {@render row("path", "SVG picture", () => run(() => saveSvg(editor.doc)))}
+      {@render row("pdf", "PDF", () => run(() => savePdf(editor.doc)))}
+      {@render row("print", "PDF for a print shop…", () => (dialog = "print"))}
+      {@render row("video", "Video, GIF or Lottie…", () => (dialog = "video"))}
+      {@render row("list", "One for each row of a list…", () => (dialog = "merge"))}
+      <hr />
+      {@render row("code", "Code for developers…", () => (dialog = "code"))}
+    </div>
+  </details>
+{/snippet}
+{#snippet files()}
+  <details class="files" bind:this={menu}>
+    {#if panels.phone}<summary title="File menu" aria-label="File menu"><Icon name="home" /></summary>{:else}<summary title="File menu"><Mascot /><b>teqli</b></summary>{/if}
+    <div class="menu">
+      {@render row("home", "Start screen", () => { editor.playing = false; editor.choosing = true; })}
+      {@render row("file", "New", () => load(JSON.stringify(blankDoc())))}
+      {@render row("layout", "New from a template…", () => { editor.playing = false; editor.choosing = true; })}
+      {@render row("open", "Open…", () => run(open))}
+      {@render row("video", "Open a Lottie file…", () => run(async () => { const [f] = await pickFiles(".lottie,.json"); if (f) await openLottie(new Uint8Array(await f.arrayBuffer())); }))}
+      {@render row("save", "Save .teq file", save)}
+      {#if desktop}{@render row("save", "Save as…", () => run(() => saveTeq(editor.doc, true)))}{/if}
+      {#if !editor.simple && !desktop}{@render row("plug", "Plugins…", () => { editor.playing = false; dialog = "plugins"; })}{/if}
+      {#if panels.phone}<hr />{@render row("sliders", editor.simple ? "Switch to Pro" : "Switch to Simple", () => editor.setSimple(!editor.simple))}{@render row(LOOK_ICONS[worn], `Look: ${LOOKS[worn][1]}`, turnLook)}
+      {:else if panels.changed}<hr />{@render row("undo", "Put panels back", () => panels.reset())}{/if}
+      <hr />
+      {@render row("select", "Example: mascot", () => load(blob))}
+      {@render row("button", "Example: shy Delete button", () => load(shy))}
+      <hr />
+      {#each [["More examples", "https://teqli.teqpace.com/examples/", "star"], ["Guide", "https://teqli.teqpace.com/docs/", "book"], ["Source on GitHub", "https://github.com/teqpace-services/teqli", "branch"]] as const as [label, url, icon]}
+        <a href={url} target="_blank" rel="noreferrer" onclick={(e) => { closeMenus(); if (desktop) { e.preventDefault(); run(() => desktop!("open_link", { url })); } }}><Icon name={icon} two />{label}</a>
+      {/each}
+    </div>
+  </details>
+{/snippet}
+
 <style>
-  .app { height: 100%; display: grid; grid-template: 48px minmax(0, 1fr) / 210px minmax(0, 1fr) 296px; }
-  .app.animating { grid-template-rows: 48px minmax(0, 1fr) 260px; }
-  .app.simple { grid-template-columns: minmax(0, 1fr) 296px; }
-  .mode { display: flex; border: 1px solid rgb(255 255 255 / 0.35); border-radius: 6px; overflow: hidden; }
-  .mode button { border: 0; background: none; color: #fff; padding: 4px 10px; }
-  .mode [aria-checked="true"] { background: #fff; color: var(--navy); font-weight: 600; }
-  .dock { grid-column: 1 / -1; min-width: 0; }
-  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--navy); z-index: 5; }
-  header .btn { background: transparent; border-color: transparent; color: #fff; }
-  header .btn:hover:not(:disabled), header .btn.on { background: rgb(255 255 255 / 0.16); }
-  header .play { background: var(--red); padding-inline: 18px; font-weight: 600; }
-  header .play:hover:not(:disabled) { background: #a11c22; }
-  header .play.stop { background: #fff; color: var(--navy); }
-  header :focus-visible { outline-color: #fff; }
-  summary b { font-size: 15px; letter-spacing: -0.02em; }
-  .title { color: #fff; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 5px 8px; width: 170px; min-width: 60px; }
-  .title:hover, .title:focus { border-color: rgb(255 255 255 / 0.35); }
-  .tools { display: flex; gap: 3px; flex: 1; justify-content: center; }
-  .gap { width: 14px; }
-  aside { background: var(--panel); overflow: auto; }
-  .layers { border-right: 1px solid var(--line); }
-  .panel { border-left: 1px solid var(--line); }
-  main { position: relative; overflow: hidden; }
-  main.full { grid-column: 1 / -1; }
-  .tabs { display: flex; position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 1; padding: 0 8px; }
-  .tabs button { flex: 1; border: 0; background: none; padding: 12px 0 10px; border-bottom: 2px solid transparent; color: var(--muted); }
-  .tabs [aria-selected="true"] { color: var(--navy); font-weight: 650; border-color: var(--red); }
-  .zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 4px; }
-  .zoom .btn { min-width: 34px; font-variant-numeric: tabular-nums; }
-  .message { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 8px; max-width: 80%; }
+  .app { height: 100%; display: flex; gap: 12px; padding: 12px; background: var(--ground); }
+  main { flex: 1 1 0; position: relative; overflow: hidden; border-radius: 24px; background: var(--stage); min-width: 0; min-height: 0; }
+
+  .rail { flex: none; width: 72px; background: var(--menu); border-radius: 26px; padding: 12px 5px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 6; }
+  .files summary { flex-direction: column; gap: 3px; padding: 2px 8px 8px; border-radius: 18px; }
+  .files summary b { font: 700 17px/1.1 var(--head); letter-spacing: -0.03em; }
+  .rail summary:hover :global(svg) { transform: scale(1.06) rotate(-4deg); }
+  .rail summary :global(svg) { transition: transform 0.3s cubic-bezier(0.2, 2, 0.4, 1); }
+  .drawers { display: contents; }
+  .item { border: 0; background: none; width: 62px; height: 62px; padding: 0; border-radius: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 600; color: var(--muted); transition: background 0.15s, color 0.15s; }
+  .item:hover { color: var(--bright); }
+  .item:hover :global(svg) { transform: translateY(-2px); }
+  .item :global(svg) { transition: transform 0.25s cubic-bezier(0.2, 2, 0.4, 1); }
+  .item[aria-selected="true"] { background: var(--soft); color: var(--bright); font-weight: 700; }
+  .look { margin-top: auto; }
+
+  .isle { position: absolute; top: var(--edge); height: 58px; display: flex; align-items: center; gap: 6px; padding: 0 9px; border-radius: 20px; background: var(--dialog); box-shadow: 0 0 0 1px var(--line), var(--shadow); z-index: 4; }
+  .isle.left { left: var(--edge); width: 254px; padding-left: 9px; }
+  .isle.right { right: var(--edge); min-width: 0; justify-content: space-between; }
+  .isle.right:has(.switch) { width: 318px; }
+  .isle .btn { min-height: 40px; padding: 0 16px; }
+  .isle .btn:not(.play) :global(svg) { margin-right: 7px; }
+  .isle > .btn:not(.play) { display: inline-flex; align-items: center; }
+  .play { display: inline-flex; align-items: center; gap: 7px; padding: 0 18px 0 13px !important; font-weight: 700; }
+  .play:not(.main) { background: var(--on); color: var(--on-ink); padding: 0 18px !important; }
+  .play:not(.main):hover { background: var(--on) !important; filter: brightness(1.12); }
+  .play :global(svg) { width: 18px; height: 18px; }
+  .name { display: grid; flex: 1; min-width: 0; }
+  .name span { color: var(--muted); font-size: 12px; line-height: 1.25; padding-left: 7px; white-space: nowrap; }
+  .title { width: 100%; font: 700 17px/1.2 var(--head); letter-spacing: -0.015em; color: var(--bright); background: none; border: 0; border-radius: 8px; padding: 1px 7px; text-overflow: ellipsis; }
+  .title:hover { background: var(--soft); }
+  .steps { display: flex; }
+  .steps .tiny { width: 34px; height: 34px; color: var(--bright); }
+  .steps .tiny:disabled { color: var(--muted); opacity: 0.55; }
+
+  .switch { display: flex; background: var(--menu); border-radius: 999px; padding: 4px; gap: 2px; }
+  .switch button { flex: 1; border: 0; background: none; border-radius: 999px; padding: 0 12px; min-height: 32px; font-weight: 600; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.15s, color 0.15s; }
+  .switch button:hover:not([aria-checked="true"], [aria-selected="true"]) { color: var(--bright); }
+  .switch [aria-checked="true"], .switch [aria-selected="true"] { background: var(--on); color: var(--on-ink); }
+  .switch i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
+
+  .side { position: absolute; display: flex; flex-direction: column; gap: var(--gap); pointer-events: none; z-index: 3; }
+  .side.left { left: var(--edge); top: 82px; bottom: var(--left-foot); align-items: flex-start; }
+  .side.right { right: var(--edge); top: 82px; bottom: 80px; align-items: flex-end; }
+  .side.left:has(.slot) { min-width: 254px; } .side.right:has(.slot) { min-width: 318px; }
+  .side.free { inset: 0; display: block; }
+  .side.bottom { left: var(--edge); right: var(--line-right); bottom: var(--edge); height: var(--line); flex-direction: row; align-items: flex-end; }
+  .side.bottom:has(.slot) { height: 240px; align-items: stretch; }
+  .side.over { z-index: 8; }
+  .slot { flex: 1 1 200px; min-height: 140px; align-self: stretch; border-radius: 20px; border: 2px dashed var(--accent); background: rgb(255 122 92 / 0.1); display: grid; place-items: center; text-align: center; padding: 12px; color: var(--link); font-weight: 600; max-height: 340px; animation: slot 0.15s ease-out; }
+  @keyframes slot { from { opacity: 0; transform: scale(0.96); } }
+  .tabs { position: sticky; top: 0; z-index: 3; padding: 12px 8px 8px 12px; background: var(--dialog); display: flex; align-items: center; gap: 4px; }
+  .tabs .switch { flex: 1; }
+
+  .zoom { position: absolute; right: 16px; bottom: var(--zoom-foot); display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 18px; background: var(--dialog); box-shadow: 0 0 0 1px var(--line); z-index: 2; }
+  .zoom button { border: 0; background: none; border-radius: 12px; height: 38px; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; padding: 0; }
+  .zoom .only { width: 36px; display: grid; place-items: center; color: var(--muted); }
+  .zoom .only.on { background: var(--softer); color: var(--accent); }
+  .zoom .much { min-width: 46px; }
+  .zoom :global(svg) { width: 19px; height: 19px; }
+  .zoom button:hover { background: var(--soft); color: var(--bright); }
+  .zoom hr { border: 0; width: 1px; height: 22px; background: var(--line); margin: 0 3px; }
+  .message { position: absolute; left: 50%; bottom: calc(var(--dock-foot) + 64px); transform: translateX(-50%); background: var(--on); color: var(--on-ink); font-weight: 600; padding: 11px 20px; border-radius: 18px; max-width: 86%; width: max-content; box-shadow: var(--shadow); animation: pop 0.35s cubic-bezier(0.2, 1.7, 0.4, 1); z-index: 12; }
+  @keyframes pop { from { opacity: 0; transform: translateX(-50%) translateY(16px) scale(0.92); } }
+
   details { position: relative; }
   summary { list-style: none; cursor: pointer; display: flex; align-items: center; }
   summary::-webkit-details-marker { display: none; }
-  .menu { position: absolute; top: 38px; left: 0; width: 230px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px; box-shadow: 0 8px 24px rgb(1 27 51 / 0.2); }
-  .right .menu { left: auto; right: 0; }
-  .menu button, .menu a { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 5px; color: var(--ink); text-decoration: none; }
-  .menu button:hover, .menu a:hover { background: var(--field); }
-  .menu :focus-visible { outline-color: var(--focus); }
-  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+  .menu { position: absolute; top: 0; left: calc(100% + 12px); width: 268px; max-height: calc(100vh - 60px); overflow: auto; background: var(--dialog); border-radius: 20px; padding: 6px; box-shadow: 0 0 0 1px var(--line), var(--shadow); animation: rise 0.18s ease-out; z-index: 30; }
+  @keyframes rise { from { opacity: 0; transform: translateY(-8px); } }
+  .share .menu { top: 52px; left: auto; right: -70px; }
+  .menu button, .menu a { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 11px; border-radius: 12px; color: var(--bright); text-decoration: none; }
+  .menu :global(svg) { width: 19px; height: 19px; color: var(--steel); flex: none; }
+  .menu button:hover, .menu a:hover { background: var(--soft); }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 11px; }
+
   @media (max-width: 860px) {
-    .app { grid-template: 48px minmax(0, 1fr) 42vh / minmax(0, 1fr); }
-    .app.simple { grid-template-columns: minmax(0, 1fr); }
-    .layers { display: none; }
-    .app.animating { grid-template-rows: 48px minmax(0, 1fr) 26vh 34vh; }
-    .tools { overflow-x: auto; }
-    .panel { border: 0; border-top: 1px solid var(--line); }
-    .title, .gap { display: none; }
-    .tools { justify-content: flex-start; gap: 0; }
-    header { gap: 4px; padding: 0 4px; }
-    header .play { padding-inline: 12px; }
+    .app { flex-direction: column; gap: 8px; padding: 8px; }
+    .phone { display: flex; align-items: center; gap: 6px; height: 48px; flex: none; z-index: 7; }
+    .phone .gap { flex: 1; }
+    .playing-note { flex: 1; color: var(--muted); padding-left: 10px; }
+    .phone .btn { min-height: 44px; padding: 0 17px; }
+    .files summary { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 14px; color: var(--bright); }
+    .files summary :global(svg) { width: 21px; height: 21px; }
+    .phone .steps .tiny { width: 44px; height: 44px; }
+    .phone .menu { top: 52px; left: 0; max-height: 74vh; }
+    .phone .share .menu { left: auto; right: -70px; }
+    .menu button, .menu a { min-height: 44px; }
+    .rail { width: auto; flex-direction: row; padding: 5px; border-radius: 22px; justify-content: space-around; }
+    .item { flex: 1; height: 60px; gap: 2px; }
+    .item :global(svg) { width: 30px !important; height: 30px !important; }
+    .side.left, .side.right { left: 0; right: 0; top: auto; bottom: 0; height: 64%; align-items: stretch; }
+    .side.free, .side.bottom { display: none; }
   }
 </style>

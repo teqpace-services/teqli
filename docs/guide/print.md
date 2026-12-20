@@ -4,7 +4,7 @@ Teqli makes PDFs a print shop can use: CMYK inks, spot colours, bleed and crop m
 
 ## Start with the right size
 
-In **Design → Board → Preset**, choose a paper size, or start from a print template. The board then knows how wide it is in
+In **Look → Board → Preset**, choose a paper size, or start from a print template. The board then knows how wide it is in
 millimetres, and shows two lines: the outer one is the **bleed**, the inner one the **safe area**.
 
 - Run backgrounds and pictures out to the bleed line. Paper is never cut exactly on the edge.
@@ -12,7 +12,7 @@ millimetres, and shows two lines: the outer one is the **bleed**, the inner one 
 
 ## Save it
 
-**Export → PDF for a print shop…**
+**Share → PDF for a print shop…**
 
 | Choice | When |
 | --- | --- |

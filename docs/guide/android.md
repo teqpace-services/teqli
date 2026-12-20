@@ -38,4 +38,4 @@ The view keeps the design's shape, sleeps when nothing moves, and follows the ph
 
 - `TeqliDocument(json)` plays a design you have as text. `TeqliScene` draws on any Android canvas, without Compose.
 - Before Android 10, only the screen, overlay, darken and lighten blends are drawn. The others show plainly.
-- For a small movement you don't need the player: **Export → Code for developers** gives plain Compose code.
+- For a small movement you don't need the player: **Share → Code for developers** gives plain Compose code.

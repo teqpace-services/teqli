@@ -1,10 +1,12 @@
 <script lang="ts">
   import { bleedMm, unitMm } from "../../../bindings/render/print.js";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { ALIVE, enliven } from "./alive";
+  import { loadTeqli, type LiveNode } from "../../../bindings/web/teqli.js";
   import { blendStyle, clippers, livePaint, liveTransform, masks, outlineSvg, restTransform, shapeSvg, themed } from "../../../bindings/web/player.js";
   import { instanceOf, outermost, putIn, resizeTo, rotateTo, setLook, settle, snapshot } from "./compose";
   import { editor } from "./editor.svelte";
-  import { boxOf, clone, createNode, find, holderOf, holds, partsOf, type Rect, resized, snap, type TeqNode, uid, union, withParts } from "./model";
+  import { boxOf, clone, createNode, find, holderOf, holds, isHidden, isLocked, partsOf, type Rect, resized, snap, type TeqNode, uid, union, withParts } from "./model";
   import { type Anchor, fromBoard, parse, pointToNode, shape, type Sub, write } from "./paths";
   import { Preview } from "./preview";
 
@@ -18,6 +20,7 @@
   let pen = $state<Anchor[]>([]); // the outline being drawn with the pen, in board pixels
   let penAt = $state<[number, number] | null>(null);
   let picked = $state<[number, number] | null>(null); // the point being edited: which outline, which point
+  let sizing = $state(false); // a handle is being dragged: show the numbers
   let landing = $state(""); // the frame a dragged layer would go into
   let drag: ((x: number, y: number, e: PointerEvent) => void) | null = null;
   let finish: (() => void) | null = null;
@@ -33,7 +36,40 @@
   preview.ready.then(() => (ready = true));
   const live = $derived.by(() => {
     const state = editor.stateShown && editor.one ? { node: editor.one.id, name: editor.stateShown } : undefined;
+    if (tried && !editor.animating) return tried;
     return ready && (editor.animating || state) ? preview.at(editor.doc, editor.timeline, editor.time, state) : null;
+  });
+
+  // Trying a life on: the picked layer really does it, on a copy, with a pretend pointer.
+  let tried = $state.raw<(LiveNode | undefined)[] | null>(null);
+  $effect(() => {
+    const preset = ALIVE.find((a) => a.id === editor.trying), id = editor.one?.id;
+    if (!preset || !id) return;
+    const doc = clone($state.snapshot(editor.doc)) as typeof editor.doc, own = new Set(withParts(doc, [id]).map((n) => n.id));
+    for (const n of doc.nodes!) if (n.id !== id) { delete n.behavior; delete n.tracks; }
+    enliven(doc, id, preset);
+    const json = JSON.stringify(doc), look = find(doc, id)!.look, order = doc.nodes!.map((n) => own.has(n.id));
+    const about = preset.group === "Around people", again = preset.move?.auto && !preset.move.loop ? preset.move.seconds + 1.1 : 0, presses = !!preset.behavior;
+    let stop = false, frame = 0, scene: Awaited<ReturnType<typeof loadTeqli>> extends { load(j: string): infer S } ? S | null : never = null;
+    loadTeqli().then((engine) => {
+      if (stop) return;
+      scene = engine.load(json);
+      let last = performance.now(), t = 0, next = 0.7;
+      const wide = Math.max(look.width, look.height) * 0.5 + 70;
+      const tick = (now: number) => {
+        if (stop) return;
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now; t += dt;
+        if (again && t > again) { scene!.free(); scene = engine.load(json); t = 0; }
+        if (about) scene!.setPointer(look.x + Math.cos(t * 1.5) * wide, look.y + Math.sin(t * 1.5) * wide * 0.7, true);
+        if (presses && t > next) { next = t + 2.1; const [x, y] = [look.x, look.y]; if (preset.id !== "shy") { scene!.setPointer(x, y, true); scene!.pointerDown(x, y); } }
+        scene!.step(dt); scene!.events();
+        tried = order.map((on, i) => (on ? scene!.node(i) : undefined));
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    }, () => {});
+    return () => { stop = true; cancelAnimationFrame(frame); scene?.free(); tried = null; };
   });
   const place = (n: TeqNode, i = nodes.indexOf(n)) => (live?.[i] ? liveTransform(live[i]) : restTransform(n));
   const alpha = (n: TeqNode, i: number) => {
@@ -65,8 +101,12 @@
     return () => { seen.disconnect(); host.removeEventListener("wheel", wheel); };
   });
 
+  // When a panel opens, folds or moves, the design finds the middle of what's left.
+  $effect(() => { void editor.room; untrack(() => { if (host && fitted && fitted === view()) fit(); }); });
+
   export function fit() { editor.fit(host.clientWidth, host.clientHeight); fitted = view(); }
-  export function zoomBy(k: number) { editor.zoomAt(host.clientWidth / 2, host.clientHeight / 2, k); }
+  export function zoomTo() { const b = union(editor.selected.map(boxOf)); if (b) editor.frame(b, host.clientWidth, host.clientHeight); }
+  export function zoomBy(k: number) { editor.zoomAt(...editor.middle(), k); }
 
   function point(e: { clientX: number; clientY: number }): [number, number] {
     const r = host.getBoundingClientRect();
@@ -80,7 +120,8 @@
     (document.activeElement as HTMLElement | null)?.blur?.(); // commit any field being typed in
     host.setPointerCapture(e.pointerId);
     const [x0, y0] = point(e);
-    if (e.button === 1 || spaceHeld) return startPan(e);
+    editor.hover = "";
+    if (e.button === 1 || spaceHeld || editor.tool === "hand") return startPan(e);
     if (editor.tool === "pen") return startPen(x0, y0, e);
     if (editor.tool === "line" || editor.tool === "arrow") return startLine(x0, y0);
     if (editor.tool !== "select") return startDraw(x0, y0);
@@ -156,8 +197,7 @@
       if (tool === "frame") node.clip = true;
       editor.add(node, frameAt(x0, y0) || editor.inside);
       editor.tool = "select";
-      if (tool === "text") editor.panel = "design";
-      if (tool === "text") setTimeout(() => { const t = document.getElementById("node-text") as HTMLTextAreaElement | null; t?.focus(); t?.select(); });
+      if (tool === "text") editor.write(true);
     };
   }
 
@@ -298,7 +338,7 @@
       const b = band;
       const hit = nodes.filter((n) => {
         const holder = holderOf(editor.doc, n)?.id ?? "";
-        if (holder !== editor.inside) return false;
+        if (holder !== editor.inside || isLocked(editor.doc, n) || isHidden(editor.doc, n)) return false;
         const o = boxOf(n);
         // A frame is picked when the box starts outside it and reaches it; its contents aren't.
         return o.x < b.x + b.width && o.x + o.width > b.x && o.y < b.y + b.height && o.y + o.height > b.y;
@@ -382,6 +422,7 @@
     if (!node || editor.locked(node.id)) return;
     const end = editor.gesture(), from = snapshot(editor.doc, node.id), [hx, hy] = HANDLES[i];
     drag = (x, y, e) => {
+      sizing = true;
       const to = resized(from[0].look, hx, hy, x - x0, y - y0, e.shiftKey), now = find(editor.doc, node.id)!;
       if (now.type === "text" && hx) now.look.wrap = true; // it has a width of its own from here on
       if (now.layout) now.layout.hug = false;
@@ -421,11 +462,36 @@
   function move(e: PointerEvent) {
     const [x, y] = point(e);
     if (editor.tool === "pen" && pen.length && !drag) penAt = [x, y];
-    drag?.(x, y, e);
+    if (drag) { drag(x, y, e); if (!panning) editor.busy = true; }
+    if (drag || e.pointerType === "touch") return;
+    const hit = editor.tool === "select" && !editor.points ? (e.target as Element).closest<SVGElement>("[data-id]")?.dataset.id : "";
+    const over = !hit ? "" : e.metaKey || e.ctrlKey ? hit : editor.pick(hit);
+    if (over !== editor.hover) editor.hover = over;
   }
+
+  /** A right click: pick what's there, unless it's already picked, and show what can be done with it. */
+  function menu(e: MouseEvent) {
+    e.preventDefault();
+    if (pen.length || drag) return;
+    const [x, y] = point(e), hit = (e.target as Element).closest<SVGElement>("[data-id]")?.dataset.id;
+    const under = [...nodes].reverse().filter((n) => {
+      const [lx, ly] = pointToNode(n.look, x, y);
+      return Math.abs(lx) <= n.look.width / 2 && Math.abs(ly) <= n.look.height / 2 && !isHidden(editor.doc, n);
+    }).map((n) => n.id);
+    const id = hit && editor.pick(hit);
+    if (!id) editor.select([]);
+    else if (!editor.selection.includes(id) && !editor.selection.includes(hit)) editor.select([id]);
+    editor.menuAt = { x: e.clientX, y: e.clientY, under, on: [x, y] };
+  }
+  /** Where a point on the board is on the screen. */
+  const onScreen = (x: number, y: number) => [x * editor.zoom + editor.pan.x, y * editor.zoom + editor.pan.y];
+  const around = $derived(editor.animating ? null : union(editor.selected.map(boxOf)));
+  const hovered = $derived(editor.hover && !editor.selection.includes(editor.hover) ? find(editor.doc, editor.hover) : undefined);
+  const frames = $derived(editor.simple ? [] : nodes.filter((n) => n.type === "frame" && !n.rig && !n.look.rotation && !isHidden(editor.doc, n)));
   function up() {
     const done = finish;
     drag = finish = null;
+    editor.busy = sizing = false;
     done?.();
     band = null;
   }
@@ -438,8 +504,7 @@
     if (!id || editor.tool !== "select") return;
     if (editor.enter(id)) return;
     if (find(editor.doc, id)?.type === "path" && editor.points !== id) return void editor.editPoints(id);
-    editor.panel = "design";
-    setTimeout(() => document.getElementById("node-text")?.focus());
+    editor.write();
   }
 
   async function drop(e: DragEvent) {
@@ -465,8 +530,8 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class="stage" class:drawing={editor.tool !== "select"} class:hand={spaceHeld} class:panning class:dropping
-  bind:this={host} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} ondblclick={doubleClick}
+  class="stage" class:drawing={editor.tool !== "select"} class:hand={spaceHeld || editor.tool === "hand"} class:panning class:dropping
+  bind:this={host} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} ondblclick={doubleClick} oncontextmenu={menu} onpointerleave={() => (editor.hover = "")}
   ondragover={(e) => { e.preventDefault(); dropping = true; }} ondragleave={() => (dropping = false)} ondrop={drop}
 >
   <svg width="100%" height="100%" role="group" aria-label="Canvas">
@@ -482,7 +547,7 @@
         {@const clip = clipFrames.length ? clippers(nodes, i).at(-1) : undefined}
         {#if n.type !== "group"}
           <g style={blendStyle(n.look).slice(8, -1) || undefined} clip-path={clip === undefined ? undefined : `url(#clip${clip})`}>
-            <g data-id={n.id} transform={place(n, i)} opacity={alpha(n, i)}>
+            <g data-id={n.id} class:through={isLocked(editor.doc, n) || !alpha(n, i)} transform={place(n, i)} opacity={alpha(n, i)}>
               {#if n.type !== "path"}<rect x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} fill="transparent" />
               {:else if n.look.stroke}<path d={n.look.path} fill="none" stroke="transparent" stroke-width={Math.max(n.look.strokeWidth ?? 1, 12 / editor.zoom)} />{/if}
               {#if !hidden.has(n.id)}{@html shapeSvg(shown.nodes![i], shown, live?.[i] && !editor.dark ? livePaint(live[i]) : undefined)}{/if}
@@ -495,6 +560,7 @@
         {#if n}<rect class="inside" transform={place(n)} x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} stroke-width={1.5 / editor.zoom} stroke-dasharray="{5 / editor.zoom} {4 / editor.zoom}" />{/if}
       {/each}
 
+      {#if hovered}<rect class="hovered" transform={place(hovered)} x={-hovered.look.width / 2} y={-hovered.look.height / 2} width={hovered.look.width} height={hovered.look.height} stroke-width={2 / editor.zoom} />{/if}
       {#each editor.selected as n (n.id)}
         {@const z = editor.zoom}
         <g transform={place(n)} class="marks" class:component={!!n.component || !!instanceOf(editor.doc, n)}>
@@ -517,8 +583,8 @@
               <line y1={-n.look.height / 2} y2={-n.look.height / 2 - 22 / z} stroke-width={1.5 / z} />
               <circle class="handle" data-handle="rotate" style:cursor="grab" cy={-n.look.height / 2 - 22 / z} r={5 / z} stroke-width={1.5 / z} />
               {#if !editor.animating}{#each HANDLES as [hx, hy], i}
-                <rect class="handle" data-handle={i} style:cursor={CURSORS[(i + Math.round((n.look.rotation ?? 0) / 45) + 8) % 4]}
-                  x={(hx * n.look.width) / 2 - 4 / z} y={(hy * n.look.height) / 2 - 4 / z} width={8 / z} height={8 / z} stroke-width={1.5 / z} />
+                {#if (hx || n.look.width * z > 34) && (hy || n.look.height * z > 34)}<rect class="handle" data-handle={i} style:cursor={CURSORS[(i + Math.round((n.look.rotation ?? 0) / 45) + 8) % 4]}
+                  x={(hx * n.look.width) / 2 - 4 / z} y={(hy * n.look.height) / 2 - 4 / z} width={8 / z} height={8 / z} rx={2.5 / z} stroke-width={1.5 / z} />{/if}
               {/each}{/if}
             {/if}
           {/if}
@@ -544,28 +610,42 @@
       {#if band}<rect class="band" {...band} stroke-width={1 / editor.zoom} />{/if}
       {#if stroke}<line class="line" x1={stroke[0]} y1={stroke[1]} x2={stroke[2]} y2={stroke[3]} stroke-width="4" stroke-linecap="round" />{/if}
     </g>
+    {#each frames as n (n.id)}
+      {@const [x, y] = onScreen(n.look.x - n.look.width / 2, n.look.y - n.look.height / 2)}
+      <text class="label" class:on={editor.selection.includes(n.id)} data-id={n.id} {x} y={y - 7}>{n.name}</text>
+    {/each}
   </svg>
+  {#if around && sizing}
+    {@const [x, y] = onScreen(around.x + around.width / 2, around.y + around.height)}
+    <div class="size" class:made={!!editor.one && (!!editor.one.component || !!instanceOf(editor.doc, editor.one))} style:left="{x}px" style:top="{y + 12}px" aria-hidden="true">{Math.round(editor.one?.look.width ?? around.width)} × {Math.round(editor.one?.look.height ?? around.height)}</div>
+  {/if}
 </div>
 
 <style>
   .bleed, .safe { fill: none; pointer-events: none; stroke: #bc2229; opacity: 0.6; }
   .safe { stroke: #2d6cdf; }
-  .stage { position: absolute; inset: 0; background: var(--stage); touch-action: none; overflow: hidden; }
-  .dropping { outline: 3px solid var(--focus); outline-offset: -3px; }
+  .stage { position: absolute; inset: 0; background: radial-gradient(circle, var(--dots) 1px, transparent 1.4px) 0 0 / 22px 22px; touch-action: none; overflow: hidden; }
+  .dropping { outline: 3px solid var(--mark); outline-offset: -3px; }
   svg { display: block; user-select: none; -webkit-user-select: none; }
   .drawing { cursor: crosshair; }
   .drawing [data-id], .drawing .handle { pointer-events: none; }
   .hand { cursor: grab; }
   .panning { cursor: grabbing; }
-  .paper { filter: drop-shadow(0 1px 3px rgb(1 27 51 / 0.18)); }
-  .marks { fill: none; stroke: var(--focus); }
+  .paper { filter: drop-shadow(0 18px 30px rgb(0 8 18 / 0.28)); }
+  .marks { fill: none; stroke: var(--mark); }
   .marks.component { stroke: #7b3fc4; }
   .box { pointer-events: none; }
-  .inside { fill: none; stroke: var(--muted); pointer-events: none; }
+  .through { pointer-events: none; }
+  .hovered { fill: none; stroke: var(--mark); pointer-events: none; }
+  .label { font-size: 12px; font-weight: 600; fill: var(--muted); }
+  .label.on { fill: var(--mark); }
+  .size { position: absolute; transform: translateX(-50%); background: var(--mark); color: #fff; font-size: 13px; font-weight: 600; line-height: 1; padding: 6px 10px; border-radius: 9px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .size.made { background: #7b3fc4; }
+  .inside { fill: none; stroke: var(--steel); pointer-events: none; }
   .handle { fill: #fff; }
-  .handle.on { fill: var(--focus); }
-  .pin { fill: var(--focus); stroke: none; pointer-events: none; }
-  .guide { stroke: var(--red); pointer-events: none; }
-  .line { stroke: var(--navy); pointer-events: none; }
-  .band { fill: rgb(23 105 194 / 0.1); stroke: var(--focus); pointer-events: none; }
+  .handle.on { fill: var(--mark); }
+  .pin { fill: var(--mark); stroke: none; pointer-events: none; }
+  .guide { stroke: #e0389a; pointer-events: none; }
+  .line { stroke: var(--mark); pointer-events: none; }
+  .band { fill: rgb(47 123 246 / 0.12); stroke: var(--mark); pointer-events: none; }
 </style>

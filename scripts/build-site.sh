@@ -9,6 +9,7 @@ rm -rf _site
 mkdir -p _site/demos _site/bindings/web _site/examples
 cp site/index.html site/site.css _site/
 cp -R site/media site/play _site/
+mkdir -p _site/fonts && cp editor/src/fonts/* _site/fonts/
 cp -R editor/dist _site/editor
 cp -R demos/web _site/demos/
 cp bindings/web/*.js bindings/web/teqli.wasm _site/bindings/web/

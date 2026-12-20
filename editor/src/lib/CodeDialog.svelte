@@ -33,5 +33,5 @@
   .row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 12px; }
   .row .btn { margin-right: -8px; }
   .row .main { margin: 0; }
-  pre { background: var(--navy); color: #e8eef4; border-radius: 8px; padding: 14px; margin: 0 0 12px; overflow: auto; max-height: 46vh; font-size: 12px; line-height: 1.5; }
+  pre { background: #140e1b; color: #e9dfe8; border-radius: 16px; padding: 18px; margin: 0 0 12px; overflow: auto; max-height: 46vh; font-size: 12px; line-height: 1.5; }
 </style>

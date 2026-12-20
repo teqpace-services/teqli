@@ -2,7 +2,7 @@
 
 ## A link
 
-**Export → Share a link…** makes a link to the live design. Whoever opens it can watch it move, press it, and open a copy to
+**Share → Share a link…** makes a link to the live design. Whoever opens it can watch it move, press it, and open a copy to
 change, without an account.
 
 The whole design is inside the link. Nothing is uploaded, and the part that holds it is never sent to a server. A design with
@@ -10,7 +10,7 @@ pictures makes a long link, which some chat apps cut short: send the .teq file i
 
 ## One for each person on a list
 
-**Export → One for each row of a list…** makes name badges, certificates or invitations from one design.
+**Share → One for each row of a list…** makes name badges, certificates or invitations from one design.
 
 1. Paste cells from a spreadsheet, headings included, or use a .csv file.
 2. Choose which text each column fills. To fill part of a text, type the column's name in it: `Dear {{Name}}`.
@@ -20,7 +20,7 @@ A long name is made smaller to fit its space.
 
 ## Video, GIF and Lottie
 
-**Export → Video, GIF or Lottie…** records the design, with someone visiting it or a timeline playing.
+**Share → Video, GIF or Lottie…** records the design, with someone visiting it or a timeline playing.
 
 Lottie plays in apps that already use it, but only as a recording: it can't answer people. Shadows, blurs and picture colours
 don't exist in Lottie, and the window tells you what was left out.

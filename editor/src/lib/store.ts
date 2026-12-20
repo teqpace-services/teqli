@@ -27,6 +27,10 @@ export const store = {
       await big("readwrite", (s) => s.put(text, key));
     }
   },
+  /** Always in the bigger place: for things there may be many of. */
+  keep: (key: string, text: string) => big("readwrite", (s) => s.put(text, key)),
+  get: (key: string): Promise<string | null> => big("readonly", (s) => s.get(key)),
+  drop: (key: string) => big("readwrite", (s) => s.delete(key)).catch(() => {}),
   async load(key: string): Promise<string | null> {
     return localStorage.getItem(key) ?? (await big("readonly", (s) => s.get(key)).catch(() => null)) ?? null;
   },

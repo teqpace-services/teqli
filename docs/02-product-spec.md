@@ -95,7 +95,7 @@ Phase in brackets: P1 = Teqli 0.1, P2, P3, P4 = 1.0.
 - Scripting (sandboxed) [P4+]
 
 ### Teqons
-- Built-in icon panel with search across 982 icons [P1]
+- Built-in icon panel with search across 986 icons [P1]
 - Live recolour from brand/tokens; styles line, mono, soft3d; tile; weights; corners [P1]
 - Behavior presets per icon (e.g. bell rings on new data, heart pops on like) [P2]
 See [06-teqons-integration.md](06-teqons-integration.md).

@@ -59,6 +59,10 @@ export interface TeqNode {
   clip?: boolean; layout?: Layout; pin?: Pin; component?: Component; instance?: Instance;
   /** On a main component: the library it came from, and which edition. */
   from?: { library: string; made: number };
+  /** Kept still in the editor: clicks on the canvas go through it. */
+  lock?: boolean;
+  /** How opaque a hidden layer was, when it wasn't fully. Hidden means an opacity of 0. */
+  shown?: number;
   /** The node whose outline cuts this one. */
   mask?: string;
   /** Which token a look property follows, by property name. `gap` is the auto-layout gap. */
@@ -316,6 +320,28 @@ export function align(doc: Doc, ids: string[], how: Align) {
   }
 }
 
+/** Even gaps between nodes. The two at the ends stay where they are. */
+export function distribute(doc: Doc, ids: string[], axis: "x" | "y") {
+  const size = axis === "x" ? "width" : "height";
+  const row = ids.map((id) => find(doc, id)!).map((n) => ({ id: n.id, box: boxOf(n) })).sort((a, b) => a.box[axis] + a.box[size] / 2 - b.box[axis] - b.box[size] / 2);
+  if (row.length < 3) return;
+  const first = row[0].box, last = row.at(-1)!.box;
+  const gap = (last[axis] + last[size] - first[axis] - row.reduce((sum, r) => sum + r.box[size], 0)) / (row.length - 1);
+  let at = first[axis];
+  for (const { id, box } of row) {
+    const by = at - box[axis];
+    moveNodes(doc, [id], axis === "x" ? by : 0, axis === "y" ? by : 0);
+    at += box[size] + gap;
+  }
+}
+
+const chain = (doc: Doc, n: TeqNode | undefined, is: (n: TeqNode) => boolean) => {
+  for (let i = 0; n && i < 99; n = find(doc, n.rig?.parent), i++) if (is(n)) return true;
+  return false;
+};
+export const isHidden = (doc: Doc, n?: TeqNode) => chain(doc, n, (x) => x.look.opacity === 0);
+export const isLocked = (doc: Doc, n?: TeqNode) => chain(doc, n, (x) => !!x.lock);
+
 /** Two eyes with pupils, sized for a body and attached to it. */
 export function makeFace(body: TeqNode): TeqNode[] {
   const { x, y, width: w, height: h } = body.look;
@@ -335,38 +361,6 @@ export function makeFace(body: TeqNode): TeqNode[] {
   }
   return [...eyes, ...pupils];
 }
-
-export interface Recipe { id: string; name: string; about: string; block: () => BehaviorBlock }
-
-/** One-click starting points for the Behave panel. */
-export const RECIPES: Recipe[] = [
-  {
-    id: "bouncy", name: "Bouncy button", about: "Breathes, and squashes when pressed",
-    block: () => ({
-      personality: { preset: "playful" }, behaviors: [{ type: "breathe" }, { type: "squash" }],
-      rules: [{ when: { press: true }, then: [{ pop: 1 }, { emit: "pressed" }] }],
-    }),
-  },
-  {
-    id: "curious", name: "Curious character", about: "Watches and follows the pointer",
-    block: () => ({
-      personality: { preset: "curious" }, bounds: "board",
-      behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }, { type: "follow" }, { type: "squash" }],
-      rules: [{ when: { press: true }, then: [{ pop: 1 }] }],
-    }),
-  },
-  {
-    id: "shy", name: "Shy", about: "Runs away from the pointer",
-    block: () => ({
-      personality: { preset: "shy" }, bounds: "board",
-      behaviors: [{ type: "breathe" }, { type: "avoid" }, { type: "squash" }],
-    }),
-  },
-  {
-    id: "calm", name: "Just breathing", about: "Quietly alive, stays put",
-    block: () => ({ personality: { preset: "sleepy" }, behaviors: [{ type: "breathe" }] }),
-  },
-];
 
 /** Rename an input everywhere it's used. Returns false if the name is taken or empty. */
 export function renameInput(doc: Doc, from: string, to: string): boolean {

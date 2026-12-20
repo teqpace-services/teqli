@@ -29,8 +29,8 @@
 </section>
 
 <style>
-  .box { position: fixed; right: 312px; top: 64px; width: 300px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 36px rgb(1 27 51 / 0.25); overflow: hidden; z-index: 6; }
-  header { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); cursor: move; touch-action: none; }
-  iframe { display: block; border: 0; width: 100%; height: 300px; }
+  .box { position: fixed; right: 336px; top: 90px; width: 300px; background: var(--dialog); border-radius: 22px; box-shadow: 0 0 0 1px var(--line), var(--shadow); overflow: hidden; z-index: 6; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 10px 10px 10px 18px; border-bottom: 1px solid var(--line); cursor: move; touch-action: none; }
+  iframe { display: block; border: 0; background: #fff; width: 100%; height: 300px; }
   @media (max-width: 860px) { .box { right: 8px; } }
 </style>

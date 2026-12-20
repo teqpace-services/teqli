@@ -1,10 +1,12 @@
 // A brand kit: colours, a font and logos that stay on this computer and can be put on any design.
+import { ALIVE, enliven } from "./alive";
+import { outermost } from "./compose";
 import { contrast } from "./looks";
 import { type Asset, type Doc, type Font, readableOn, type Token, uid } from "./model";
 import { store } from "./store";
 import { ROLES } from "./templates";
 
-export interface Brand { name: string; main: string; accent: string; paper: string; ink: string; font?: Font[]; logos: Asset[] }
+export interface Brand { name: string; main: string; accent: string; paper: string; ink: string; font?: Font[]; logos: Asset[]; /** How its buttons live and how things arrive: ids from alive.ts. */ life?: string; enter?: string }
 const KEY = "teqli.brand";
 export const START: Brand = { name: "My brand", main: "#BC2229", accent: "#011B33", paper: "#FFFFFF", ink: "#011B33", logos: [] };
 
@@ -35,6 +37,17 @@ export function applyBrand(doc: Doc, b: Brand) {
     doc.fonts = [...(doc.fonts ?? []).filter((f) => f.family !== family), ...b.font];
     for (const n of doc.nodes ?? []) if (n.look.text) n.look.font = family;
   }
+}
+
+/** Give a design the brand's way of moving. What lives already keeps its own. */
+export function applyMoves(doc: Doc, b: Brand) {
+  const life = ALIVE.find((a) => a.id === b.life), enter = ALIVE.find((a) => a.id === b.enter), still = (id: string) => { const n = doc.nodes!.find((x) => x.id === id)!; return !n.behavior && !n.tracks?.length; };
+  const tops = outermost(doc, (doc.nodes ?? []).map((n) => n.id)).filter((n) => !n.rig && still(n.id)), { width, height } = doc.board;
+  // A layer that fills the board is its background: it stays put.
+  const moving = tops.filter((n) => n.look.width < width * 0.95 || n.look.height < height * 0.95).map((n) => n.id);
+  const buttons = (doc.nodes ?? []).filter((n) => n.type === "rect" && n.look.text && still(n.id)).map((n) => n.id);
+  if (enter) moving.filter((id) => !life || !buttons.includes(id)).forEach((id, i, all) => enliven(doc, id, enter, i * Math.min(1, 12 / all.length)));
+  if (life) for (const id of buttons) enliven(doc, id, life);
 }
 
 export function addLogo(doc: Doc, logo: Asset): string {

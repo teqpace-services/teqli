@@ -33,4 +33,4 @@ reduced motion.
 
 - Without SwiftUI, use `TeqliCanvas` and give it a `TeqliScene(json:)`.
 - The simulator build is for Macs with Apple silicon.
-- For a small movement you don't need the player: **Export → Code for developers** gives plain SwiftUI code.
+- For a small movement you don't need the player: **Share → Code for developers** gives plain SwiftUI code.

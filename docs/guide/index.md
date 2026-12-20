@@ -2,13 +2,13 @@
 
 Ten minutes, nothing to install. You'll draw a button and a character, bring both to life and put them on a web page.
 
-1. Open the [editor](../editor/). Choose **Pro** at the top, then **teqli → New**.
-2. Press **R** and drag out a rectangle. In the **Design** tab, type `Say hi` under **Text**.
-3. Open the **Behave** tab. Under **Bring it to life**, choose **Bouncy button**.
-4. Press **O** and draw an ellipse. Back in **Behave**, choose **Curious character**, then **Add eyes**.
+1. Open the [editor](../editor/). Choose **Blank board**, then **Pro** at the top right.
+2. Press **R** and drag out a rectangle. Press **Enter** or double-click it and type `Say hi`, or use **Words** in the **Look** panel.
+3. Open **Life**. Point at the choices under **Try one on**: your button does each one. Click **Bouncy** to keep it.
+4. Press **O** and draw an ellipse. In **Life**, choose **Curious**, then **Give it eyes**.
 5. Press **Play**. Move your pointer around the character, then press the button.
-6. Press **Back to editing**. Drag the **Personality** sliders and play again: the same design now has another temper.
-7. Choose **Export → .teq file, live**, then **Export → Code for developers…** and paste the web code into a page next to the file.
+6. Press **Back to editing**. Open **Character**, drag the sliders and play again: the same design now has another temper.
+7. Choose **Share → .teq file, live**, then **Share → Code for developers…** and paste the web code into a page next to the file.
 
 Nothing in that design is keyframed. Each layer is a spring with a personality, worked out 120 times a second, so it
 answers what people do instead of repeating a recording.

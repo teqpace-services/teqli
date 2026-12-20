@@ -21,7 +21,7 @@ const rest = (name: string, seconds: number, beats: Beats): Move => ({ name, sec
 const alive = (amount?: number): BehaviorBlock => ({ personality: { preset: "playful" }, behaviors: [{ type: "breathe", ...(amount ? { amount } : {}) }, { type: "squash" }] });
 
 export const ALIVE: Alive[] = [
-  { id: "bounce-in", name: "Bounce in", about: "Pops up when the design starts", group: "Comes in", move: arrive({ scale: [[0, 0, "back"], [0.6, 1]], opacity: [[0, 0, "out"], [0.2, 1]] }) },
+  { id: "bounce-in", name: "Bounce in", about: "Pops up at the start", group: "Comes in", move: arrive({ scale: [[0, 0, "back"], [0.6, 1]], opacity: [[0, 0, "out"], [0.2, 1]] }) },
   { id: "slide-up", name: "Slide up", about: "Rises into its place", group: "Comes in", move: arrive({ y: [[0, 90, "out"], [0.7, 0]], opacity: [[0, 0, "out"], [0.5, 1]] }) },
   { id: "slide-in", name: "Slide in", about: "Arrives from the left", group: "Comes in", move: arrive({ x: [[0, -160, "out"], [0.7, 0]], opacity: [[0, 0, "out"], [0.4, 1]] }) },
   { id: "fade-in", name: "Fade in", about: "Appears quietly", group: "Comes in", move: arrive({ opacity: [[0, 0, "inOut"], [0.9, 1]] }, 0.9) },
@@ -29,14 +29,14 @@ export const ALIVE: Alive[] = [
 
   { id: "breathing", name: "Breathing", about: "Quietly alive, stays put", group: "At rest", behavior: () => ({ personality: { preset: "sleepy" }, behaviors: [{ type: "breathe" }] }) },
   { id: "floating", name: "Floating", about: "Drifts up and down", group: "At rest", move: rest("float", 4, { y: [[0, 0], [2, -14], [4, 0]], rotation: [[0, -1.5], [2, 1.5], [4, -1.5]] }) },
-  { id: "swaying", name: "Swaying", about: "Leans from side to side", group: "At rest", move: rest("sway", 3.2, { rotation: [[0, -5], [1.6, 5], [3.2, -5]] }) },
+  { id: "swaying", name: "Swaying", about: "Leans side to side", group: "At rest", move: rest("sway", 3.2, { rotation: [[0, -5], [1.6, 5], [3.2, -5]] }) },
   { id: "pulsing", name: "Pulsing", about: "Asks to be pressed", group: "At rest", move: rest("pulse", 1.6, { scale: [[0, 1], [0.25, 1.08], [0.6, 1], [1.6, 1]] }) },
   { id: "turning", name: "Turning", about: "Goes round and round", group: "At rest", move: rest("turn", 9, { rotation: [[0, 0, "linear"], [9, 360]] }) },
 
-  { id: "playful", name: "Playful", about: "Watches and follows the pointer", group: "Around people", behavior: () => ({ personality: { preset: "playful" }, bounds: "board", behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }, { type: "follow" }, { type: "squash" }], rules: [{ when: { press: true }, then: [{ pop: 1 }] }] }) },
-  { id: "shy", name: "Shy", about: "Runs away from the pointer", group: "Around people", behavior: () => ({ personality: { preset: "shy" }, bounds: "board", behaviors: [{ type: "breathe" }, { type: "avoid" }, { type: "squash" }] }) },
-  { id: "bouncy", name: "Bouncy button", about: "Breathes, and squashes when pressed", group: "Around people", behavior: () => ({ ...alive(), rules: [{ when: { press: true }, then: [{ pop: 1 }, { emit: "pressed" }] }] }) },
-  { id: "curious", name: "Curious", about: "Leans toward you but stays near", group: "Around people", behavior: () => ({ personality: { preset: "curious" }, behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }] }) },
+  { id: "playful", name: "Playful", about: "Follows the pointer", group: "Around people", behavior: () => ({ personality: { preset: "playful" }, bounds: "board", behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }, { type: "follow" }, { type: "squash" }], rules: [{ when: { press: true }, then: [{ pop: 1 }] }] }) },
+  { id: "shy", name: "Shy", about: "Runs from the pointer", group: "Around people", behavior: () => ({ personality: { preset: "shy" }, bounds: "board", behaviors: [{ type: "breathe" }, { type: "avoid" }, { type: "squash" }] }) },
+  { id: "bouncy", name: "Bouncy", about: "Squashes when pressed", group: "Around people", behavior: () => ({ ...alive(), rules: [{ when: { press: true }, then: [{ pop: 1 }, { emit: "pressed" }] }] }) },
+  { id: "curious", name: "Curious", about: "Leans towards you", group: "Around people", behavior: () => ({ personality: { preset: "curious" }, behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }] }) },
 
   { id: "icon-ring", name: "Bell rings", about: "Rings when something new comes", group: "For icons", icons: /bell|alarm|phone|call|megaphone/, when: "news", behavior: () => alive(0.5), move: press("ringing", 1.1, { rotation: [[0, 0], [0.12, 18], [0.3, -15], [0.48, 11], [0.66, -8], [0.86, 4], [1.1, 0]] }) },
   { id: "icon-like", name: "Heart pops", about: "Fills with colour when liked", group: "For icons", icons: /heart|^like|thumb/, behavior: () => alive(0.5), move: press("pop", 0.5, { scale: [[0, 1, "out"], [0.12, 0.8, "back"], [0.5, 1]] }), turns: { fill: "#E0314B", says: ["liked", "unliked"] } },
@@ -60,11 +60,26 @@ export const ALIVE: Alive[] = [
   { id: "icon-down", name: "Arrow drops in", about: "Falls as the file arrives", group: "For icons", icons: /download|arrow-down|save|import/, when: "done", behavior: () => alive(0.4), move: press("fall", 0.8, { y: [[0, 0, "in"], [0.25, 40, "hold"], [0.28, -40, "out"], [0.8, 0]], opacity: [[0, 1], [0.25, 0, "hold"], [0.28, 0], [0.55, 1]] }) },
 ];
 
+/** What to call the way a layer lives: the preset it still matches, or just "Alive". Empty when it's still. */
+export function lifeName(n: TeqNode): string {
+  const b = n.behavior, tracks = (n.tracks ?? []).filter((t) => ours(t.timeline));
+  if (!b && !tracks.length) return n.tracks?.length ? "Moves" : "";
+  const types = (x?: BehaviorBlock) => (x?.behaviors ?? []).map((k) => k.type).sort().join();
+  const same = ALIVE.filter((a) => {
+    const own = a.behavior?.(), moves = !!a.move && tracks.length > 0 && tracks.every((t) => t.timeline.replace(/ \d+$/, "") === a.move!.name) && Object.keys(a.move.beats).sort().join() === tracks.map((t) => t.property).sort().join();
+    return !!own === !!b && (a.move ? moves : !tracks.length) && own?.personality?.preset === b?.personality?.preset && types(own) === types(b);
+  });
+  return same[0]?.name ?? (b?.personality?.preset ? b.personality.preset[0].toUpperCase() + b.personality.preset.slice(1) : b ? "Alive" : "Moves");
+}
+
 /** The presets made for an icon first, then the rest of them. */
 export const iconPresets = (name: string) => {
   const all = ALIVE.filter((a) => a.group === "For icons"), fits = all.filter((a) => a.icons!.test(name));
   return { fits, rest: all.filter((a) => !fits.includes(a)) };
 };
+
+/** The movements the presets make. Any other was made by hand, so changing a layer's life leaves it alone. */
+const ours = (timeline: string) => ALIVE.some((a) => a.move?.name === timeline.replace(/ \d+$/, ""));
 
 /** Take away everything that makes a layer move. */
 export function still(doc: Doc, id: string) {
@@ -72,16 +87,22 @@ export function still(doc: Doc, id: string) {
   if (!n) return;
   const used = new Set((n.tracks ?? []).map((t) => t.timeline));
   delete n.behavior; delete n.tracks; delete n.states;
-  // Timelines nothing else is on go too.
+  dropUnused(doc, used);
+}
+/** Timelines nothing is on any more go too. */
+function dropUnused(doc: Doc, used: Set<string>) {
   const left = new Set((doc.nodes ?? []).flatMap((o) => (o.tracks ?? []).map((t) => t.timeline)));
   doc.timelines = (doc.timelines ?? []).filter((t) => !used.has(t.id) || left.has(t.id));
 }
 
 /** Bring a layer to life with one of the presets. Distances suit the layer's size. `nth` staggers several arriving together. */
 export function enliven(doc: Doc, id: string, preset: Alive, nth = 0) {
-  still(doc, id);
   const n: TeqNode | undefined = find(doc, id);
   if (!n) return;
+  const old = new Set((n.tracks ?? []).map((t) => t.timeline).filter(ours)), kept = (n.tracks ?? []).filter((t) => !old.has(t.timeline));
+  delete n.behavior;
+  if (kept.length) n.tracks = kept; else { delete n.tracks; delete n.states; }
+  dropUnused(doc, old);
   if (preset.behavior) n.behavior = preset.behavior();
   const m = preset.move;
   if (!m) return;
@@ -90,16 +111,16 @@ export function enliven(doc: Doc, id: string, preset: Alive, nth = 0) {
   for (let i = 2; taken.has(name); i++) name = `${m.name} ${i}`;
   doc.timelines = [...(doc.timelines ?? []), { id: name, duration: +(m.seconds + wait).toFixed(2), ...(m.loop ? { loop: true } : {}), ...(m.auto ? { autoplay: true } : {}) }];
   const size = Math.min(2.5, Math.max(0.4, Math.min(n.look.width, n.look.height) / 110));
-  n.tracks = Object.entries(m.beats).map(([property, keys]) => ({
+  n.tracks = [...kept, ...Object.entries(m.beats).map(([property, keys]) => ({
     timeline: name, property: property as Property,
     keys: [...(wait ? [{ t: 0, v: keys![0][1], ease: "hold" as Ease }] : []), ...keys!.map(([t, v, ease]): Key => ({ t: +(t + wait).toFixed(2), v: property === "x" || property === "y" ? Math.round(v * size) : v, ...(ease ? { ease } : {}) }))],
-  }));
+  }))];
   if (m.auto) return;
 
   const b = (n.behavior ??= {}), rules = (b.rules = [...(b.rules ?? [])]);
   if (preset.turns) {
     const { says, ...look } = preset.turns;
-    n.states = { on: { ...look, duration: 0.15 } };
+    n.states = { ...n.states, on: { ...look, duration: 0.15 } };
     rules.push({ when: { press: true }, if: [{ state: "idle" }], then: [{ state: "on" }, { play: name }, { emit: says[0] }] });
     rules.push({ when: { press: true }, if: [{ state: "on" }], then: [{ state: "idle" }, { pop: 0.6 }, { emit: says[1] }] });
   } else rules.push({ when: { press: true }, then: [{ play: name }, { pop: 0.6 }, { emit: "pressed" }] });

@@ -95,20 +95,20 @@
 <style>
   .two { display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; margin-bottom: 16px; }
   @media (max-width: 700px) { .two { grid-template-columns: 1fr; } }
-  h3 { font-size: 13px; margin: 0 0 8px; }
+  h3 { font-size: 16px; margin: 0 0 8px; }
   section h3:not(:first-child) { margin-top: 18px; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
   .shop { margin-top: 10px; grid-template-columns: auto 1fr; }
   .shop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tick { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
   ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-  .note { border: 0; background: #fff6e3; color: inherit; text-align: left; padding: 7px 10px; border-radius: 6px; width: 100%; font: inherit; cursor: pointer; }
-  .note:hover { background: #ffedc7; }
-  .ok { color: #1f6b4f; margin: 0; }
+  .note { border: 0; background: var(--warn-soft); color: var(--ink); text-align: left; padding: 10px 14px; border-radius: 14px; width: 100%; font: inherit; cursor: pointer; }
+  .note:hover { box-shadow: 0 0 0 1px var(--warn); }
+  .ok { color: var(--good); margin: 0; }
   .inks { display: grid; gap: 5px; max-height: 340px; overflow: auto; }
   .ink { display: grid; grid-template-columns: 34px repeat(4, 42px) 1fr 32px; gap: 4px; align-items: center; }
-  .ink i { height: 24px; border-radius: 5px; border: 1px solid var(--line); }
-  .ink input { width: 100%; min-width: 0; padding: 4px; border: 1px solid var(--line); border-radius: 5px; font: inherit; font-size: 12px; text-align: right; appearance: textfield; }
+  .ink i { height: 24px; border-radius: 8px; }
+  .ink input { width: 100%; min-width: 0; padding: 5px; border: 0; box-shadow: inset 0 0 0 1px var(--field-line); background: var(--field); border-radius: 8px; font: inherit; font-size: 12px; text-align: right; appearance: textfield; }
   .ink input.spot { text-align: left; }
-  .ink input.own { font-weight: 650; border-color: var(--navy); }
+  .ink input.own { font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--link); }
 </style>

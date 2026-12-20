@@ -1,26 +1,30 @@
 import { fontStack, loadFonts } from "../../../bindings/web/player.js";
 import { loadTeqli } from "../../../bindings/web/teqli.js";
-import { addTimeline, current, setKey } from "./animate";
+import { addTimeline, current, renameTimeline, setKey } from "./animate";
 import {
-  addVariant, defaultLayout, detach, instanceOf, makeComponent, outermost, placeInstance, putIn, rotateTo, setLook, setMeasure, settle, unwrap, wrap,
+  addVariant, defaultLayout, detach, instanceOf, makeComponent, moveBeside, outermost, placeInstance, putIn, rotateTo, setLook, setMeasure, settle, snapshot, unwrap, wrap,
 } from "./compose";
 import { pictureOf, readImage } from "./media";
 import {
-  align, type Align, type Asset, blankDoc, boxOf, clone, copyNodes, type Doc, find, type Font, FORMAT_VERSION, holderOf, holds, type Look, type Mesh, makeFace, moveNodes,
+  align, type Align, type Asset, blankDoc, boxOf, clone, copyNodes, distribute, type Doc, find, type Font, FORMAT_VERSION, holderOf, holds, isHidden, isLocked, type Look, type Mesh, makeFace, moveNodes,
   type Property, removeNodes, reorder, type TeqNode, uid, union, withParts,
 } from "./model";
 import { combine, type Combine, fromBoard, outlineOf, recentre, type ShapeKind, simplify, toBoard } from "./paths";
+import { resizeTo } from "./compose";
 import { blend } from "./blend";
 import { withoutBackground } from "./media";
 import { meshPicture, startMesh } from "./mesh";
+import { panels } from "./panels.svelte";
+import { recent } from "./recent";
 import { refit } from "./refit";
+import type { Entry } from "./menus";
 import { store } from "./store";
 import { importSvg } from "./svg-import";
 import { type Size, SIZES } from "./templates";
 import { DEFAULT_COLOURS, type IconOptions, iconSvg, isPicture, makeIcon } from "./teqons";
 
-export type Tool = "select" | "rect" | "ellipse" | "text" | "frame" | "pen" | ShapeKind;
-export const SIMPLE_TOOLS: Tool[] = ["select", "rect", "ellipse", "line", "text"];
+export type Tool = "select" | "hand" | "rect" | "ellipse" | "text" | "frame" | "pen" | ShapeKind;
+export const SIMPLE_TOOLS: Tool[] = ["select", "hand", "rect", "ellipse", "line", "text"];
 if (typeof document !== "undefined") {
   const pen = document.createElement("canvas").getContext("2d")!;
   setMeasure((text, k) => {
@@ -28,17 +32,46 @@ if (typeof document !== "undefined") {
     return pen.measureText(text).width;
   });
 }
+const STYLE = ["fill", "gradient", "stroke", "strokeWidth", "dash", "opacity", "shadow", "blur", "blend", "textColor", "textStroke", "textStrokeWidth", "font", "fontSize", "fontWeight", "letterSpacing", "lineHeight"] as const satisfies (keyof Look)[];
+/** Any part of a copy, so `locked` explains why it can't change. */
+const partsIn = (doc: Doc, copy: TeqNode) => doc.nodes?.find((n) => n.rig?.parent === copy.id)?.id ?? copy.id;
 const SAVED = "teqli.editor.doc";
 const MODE = "teqli.mode";
 const CLIP = "teqli.editor.clipboard";
+
+/** A colour being picked. `kinds` are the other sorts of fill it could be instead. */
+export interface Picking {
+  label: string; x: number; y: number; value: () => string | undefined; set: (v: string | undefined) => void;
+  solid?: boolean; kinds?: { id: "plain" | "gradient" | "soft" | "picture"; name: string; on: boolean; run: () => unknown }[];
+}
 
 class Editor {
   doc = $state<Doc>(blankDoc());
   selection = $state<string[]>([]);
   tool = $state<Tool>("select");
-  panel = $state<"design" | "behave" | "insert" | "brand">("design");
+  panel = $state<"design" | "behave">("design");
+  /** What the drawer by the menu shows. Empty when it's closed. */
+  drawer = $state<"" | "templates" | "layers" | "insert" | "brand">("layers");
+  /** On a phone, the sheet with Look and Life is up. */
+  sheet = $state(false);
+  /** What floats over the canvas takes this much from each side. */
+  room = $state({ l: 0, r: 0, t: 0, b: 0, side: 30 });
+  /** Something is being dragged on the canvas: the bar beside it waits. */
+  busy = $state(false);
+  /** A life being tried on by the picked layer, before it is chosen. */
+  trying = $state("");
+  /** The colour picker: where it is and what it changes. */
+  picking = $state.raw<Picking | null>(null);
   /** Fewer tools and plainer words, over the very same file. */
   simple = $state(typeof localStorage !== "undefined" && localStorage.getItem(MODE) === "simple");
+  /** The layer under the pointer, on the canvas or in the list. */
+  hover = $state("");
+  /** Only the canvas and the tools. */
+  bare = $state(false);
+  /** The box that finds and does anything. */
+  finding = $state(false);
+  /** A right-click menu: where it is, and the layers under the pointer there. */
+  menuAt = $state.raw<{ x: number; y: number; under: string[]; items?: Entry[][]; on?: [number, number]; field?: boolean } | null>(null);
   /** The template gallery is open. */
   choosing = $state(false);
   /** The group or frame being worked inside: clicks pick its contents. */
@@ -66,8 +99,10 @@ class Editor {
   one = $derived(this.selected.length === 1 ? this.selected[0] : null);
   line = $derived(this.doc.timelines?.find((t) => t.id === this.timeline) ?? null);
 
-  #undo: string[] = [];
-  #redo: string[] = [];
+  #undo: [string, string][] = [];
+  #redo: [string, string][] = [];
+  /** Which of the designs kept on this device this is. */
+  #id = recent.now();
   #tag = "";
   #tagAt = 0;
   #saveTimer = 0;
@@ -101,21 +136,26 @@ class Editor {
   }
 
   #remember(json: string) {
-    this.#undo.push(json);
+    this.#undo.push([json, this.#id]);
     if (this.#undo.length > 200) this.#undo.shift();
     this.#redo = [];
     this.#flags();
   }
+
+  /** Nothing to go back to: for the design shown before anyone has made one. */
+  begin() { this.#undo = []; this.#redo = []; this.#flags(); }
 
   #flags() {
     this.canUndo = this.#undo.length > 0;
     this.canRedo = this.#redo.length > 0;
   }
 
-  #travel(from: string[], to: string[]) {
-    const json = from.pop();
-    if (!json) return;
-    to.push(pack(this.doc));
+  #travel(from: [string, string][], to: [string, string][]) {
+    const last = from.pop();
+    if (!last) return;
+    const [json, id] = last;
+    to.push([pack(this.doc), this.#id]);
+    this.#id = id;
     this.doc = unpack(json);
     this.selection = this.selection.filter((id) => find(this.doc, id));
     if (!find(this.doc, this.points)) this.points = "";
@@ -138,6 +178,7 @@ class Editor {
   flush = () => {
     store.save(SAVED, JSON.stringify(this.doc)).catch(() =>
       this.say("This browser couldn't keep a copy of your work. Save the file to keep it."));
+    if (this.doc.nodes?.length) recent.keep(this.#id, $state.snapshot(this.doc) as Doc);
   };
 
   async restore(): Promise<boolean> {
@@ -152,9 +193,11 @@ class Editor {
   }
 
   /** Open a document, after the engine has agreed it's valid. Undo brings the old one back. */
-  async open(json: string) {
+  async open(json: string, id = "") {
     const doc = await parse(json);
+    this.flush();
     this.#remember(pack(this.doc));
+    this.#id = id || recent.fresh();
     this.#show(doc);
     this.#save();
   }
@@ -174,8 +217,22 @@ class Editor {
 
   setSimple(on: boolean) {
     this.simple = on;
+    this.drawer = on ? "" : "layers";
+    panels.fold("look", on);
     if (on) { this.animate(false); this.points = ""; if (!SIMPLE_TOOLS.includes(this.tool)) this.tool = "select"; }
     try { localStorage.setItem(MODE, on ? "simple" : "pro"); } catch { /* it just won't be remembered */ }
+  }
+
+  /** Show how the picked layer lives. */
+  openLife() { this.bare = false; this.panel = "behave"; this.drawer = panels.phone ? "" : this.drawer; this.sheet = true; panels.fold("look", false); }
+  openLook() { this.bare = false; this.panel = "design"; this.drawer = panels.phone ? "" : this.drawer; this.sheet = true; panels.fold("look", false); }
+
+  /** The words box in the bar beside a layer is open. */
+  writing = $state(false);
+  /** Go to the words of the picked layer: in its panel, or right beside it when there is no panel. */
+  write(all = false) {
+    if (this.simple || panels.phone || this.bare) this.writing = true; else this.openLook();
+    setTimeout(() => { const t = document.getElementById("node-text") as HTMLTextAreaElement | null; t?.focus(); if (all) t?.select(); }, 30);
   }
 
   say(text: string) {
@@ -190,7 +247,8 @@ class Editor {
     this.selection = add
       ? [...this.selection.filter((i) => !ids.includes(i)), ...ids.filter((i) => !this.selection.includes(i))]
       : ids;
-    this.stateShown = "";
+    this.stateShown = this.trying = "";
+    this.writing = false;
     if (!ids.includes(this.points)) this.points = "";
   }
 
@@ -313,12 +371,15 @@ class Editor {
     const assets = Object.fromEntries(Object.entries(this.doc.assets ?? {}).filter(([id]) => used.has(id)));
     store.save(CLIP, JSON.stringify({ nodes, assets })).catch(() => this.say("That's too large to copy."));
   };
-  paste = async () => {
+  /** Put what was copied back, with its middle at `to` when a place was pointed at. */
+  paste = async (to?: [number, number]) => {
     try {
       const { nodes, assets } = JSON.parse((await store.load(CLIP)) ?? "{}") as { nodes?: TeqNode[]; assets?: Record<string, Asset> };
       if (!nodes?.length) return;
       if (Object.keys(assets ?? {}).length) this.doc.assets = { ...assets, ...this.doc.assets };
-      this.#insert(nodes, 20);
+      const b = to && union(nodes.map(boxOf));
+      if (b) for (const n of nodes) { n.look.x += Math.round(to![0] - b.x - b.width / 2); n.look.y += Math.round(to![1] - b.y - b.height / 2); }
+      this.#insert(nodes, b ? 0 : 20);
     } catch { /* nothing usable on the clipboard */ }
   };
 
@@ -329,6 +390,54 @@ class Editor {
   }
   order(to: "up" | "down" | "top" | "bottom") {
     if (this.selection.length) this.change((d) => reorder(d, this.selection, to));
+  }
+  distribute(axis: "x" | "y") {
+    const ids = outermost(this.doc, this.selection).map((n) => n.id);
+    if (!ids.some((id) => this.locked(id))) this.change((d) => distribute(d, ids, axis));
+  }
+  /** Drop layers next to another in the list, or inside it. */
+  drop(ids: string[], target: string, where: "front" | "behind" | "into") {
+    const to = find(this.doc, target), copy = instanceOf(this.doc, to);
+    if (ids.some((id) => this.locked(id)) || (copy && (where === "into" || copy !== to) && this.locked(partsIn(this.doc, copy)))) return;
+    let done = false;
+    this.change((d) => { done = moveBeside(d, ids, target, where); });
+    if (!done && !ids.includes(target)) this.say("That layer is attached to another. Detach it first, in Attached to.");
+  }
+  /** Hide, or show again. */
+  toggleHidden(ids = this.selection) {
+    const nodes = ids.map((id) => find(this.doc, id)).filter((n): n is TeqNode => !!n), hide = nodes.some((n) => n.look.opacity !== 0);
+    this.change((d) => {
+      for (const { id } of nodes) {
+        const n = find(d, id)!, now = n.look.opacity ?? 1;
+        if (hide && now === 0) continue;
+        if (hide && now < 1) n.shown = now;
+        const back = n.shown;
+        if (!hide) delete n.shown;
+        setLook(d, [id], { opacity: hide ? 0 : back });
+      }
+    });
+  }
+  toggleLock(ids = this.selection) {
+    const lock = ids.some((id) => !find(this.doc, id)?.lock);
+    this.change((d) => { for (const id of ids) { const n = find(d, id); if (!n) continue; if (lock) n.lock = true; else delete n.lock; } });
+  }
+  selectAll() {
+    this.select((this.doc.nodes ?? []).filter((n) => (holderOf(this.doc, n)?.id ?? "") === this.inside && !isLocked(this.doc, n) && !isHidden(this.doc, n)).map((n) => n.id));
+  }
+  /** Colours, outline, effects and lettering, to put on something else. */
+  #style: Partial<Look> | null = null;
+  copyStyle() {
+    const k = this.selected[0]?.look;
+    if (!k) return;
+    this.#style = Object.fromEntries(STYLE.map((p) => [p, k[p] === undefined ? undefined : clone(k[p])]));
+    this.say("Style copied. Select something else and paste it.");
+  }
+  pasteStyle() {
+    if (!this.#style) return this.say("Copy a style from another layer first.");
+    for (const n of this.selected) {
+      const keep = STYLE.filter((p) => (n.type === "text" ? p !== "fill" && p !== "gradient" && p !== "stroke" && p !== "strokeWidth" : n.look.text || !/^(text|font|letter|line)/.test(p)));
+      this.set(Object.fromEntries(keep.map((p) => [p, this.#style![p]])), [n.id]);
+    }
   }
   align(how: Align) {
     this.change((d) => align(d, this.selection, how));
@@ -406,10 +515,12 @@ class Editor {
   // ---- adding things --------------------------------------------------------------
 
   #size = { width: 800, height: 560 };
+  /** The middle of the canvas that nothing floats over, in screen pixels. */
+  middle(): [number, number] { const { l, r, t, b } = this.room; return [l + (this.#size.width - l - r) / 2, t + (this.#size.height - t - b) / 2]; }
   /** The middle of what's on screen, or of the board when that is off screen. */
   centre() {
     const { width, height } = this.doc.board;
-    const x = (this.#size.width / 2 - this.pan.x) / this.zoom, y = (this.#size.height / 2 - this.pan.y) / this.zoom;
+    const [cx, cy] = this.middle(), x = (cx - this.pan.x) / this.zoom, y = (cy - this.pan.y) / this.zoom;
     const on = x > 0 && x < width && y > 0 && y < height;
     return on ? { x: Math.round(x), y: Math.round(y) } : { x: width / 2, y: height / 2 };
   }
@@ -441,6 +552,31 @@ class Editor {
   async addFont(font: Font) {
     await loadFonts({ fonts: [font] });
     this.change((d) => { d.fonts = [...(d.fonts ?? []).filter((f) => f.family !== font.family || f.weight !== font.weight), font]; });
+  }
+  /** Put another whole design on this board, as one group. `paper` brings its background too. */
+  addDoc(from: Doc, name: string, paper = true) {
+    const doc = clone($state.snapshot(from) as Doc);
+    settle(doc);
+    const taken = new Set((this.doc.timelines ?? []).map((t) => t.id));
+    for (const t of [...(doc.timelines ?? [])]) if (taken.has(t.id)) { let i = 2; while (taken.has(`${t.id} ${i}`)) i++; renameTimeline(doc, t.id, `${t.id} ${i}`); }
+    for (const n of doc.nodes ?? []) { delete n.component; delete n.instance; delete n.from; delete n.tokens; }
+    const { width, height, background } = doc.board;
+    const nodes = copyNodes([...(paper && background ? [{ id: uid(), type: "rect", name: "Page", look: { x: width / 2, y: height / 2, width, height, fill: background } } as TeqNode] : []), ...(doc.nodes ?? [])], 0);
+    if (!nodes.length) return;
+    const b = union(nodes.map(boxOf))!, at = this.centre(), k = Math.min(1, (this.doc.board.width * 0.9) / b.width, (this.doc.board.height * 0.9) / b.height);
+    let id = nodes.find((n) => !n.rig)!.id;
+    this.change((d) => {
+      d.assets = { ...doc.assets, ...d.assets };
+      if (doc.fonts?.length) d.fonts = [...(d.fonts ?? []), ...doc.fonts.filter((f) => !d.fonts?.some((x) => x.family === f.family))];
+      if (doc.inputs?.length) d.inputs = [...(d.inputs ?? []), ...doc.inputs.filter((f) => !d.inputs?.some((x) => x.id === f.id))];
+      if (doc.timelines?.length) d.timelines = [...(d.timelines ?? []), ...doc.timelines];
+      for (const n of nodes) { n.look.x += Math.round(at.x - b.x - b.width / 2); n.look.y += Math.round(at.y - b.y - b.height / 2); }
+      d.nodes = [...(d.nodes ?? []), ...nodes];
+      if (nodes.filter((n) => !n.rig).length > 1) { id = wrap(d, nodes.map((n) => n.id), "group"); }
+      find(d, id)!.name = name;
+      if (k < 1) resizeTo(d, snapshot(d, id), { width: b.width * k, height: b.height * k });
+    });
+    this.select([id]);
   }
   addSvg(text: string, name: string, at = this.centre()) {
     const { nodes, assets, skipped } = importSvg(text);
@@ -484,6 +620,7 @@ class Editor {
     return id;
   }
   /** Icons that are pictures, or have a tinted tile, are drawn again when their colours change. */
+  repaint(ids: string[]) { this.#repaintIcons(ids); }
   #repaintTimer = 0;
   #repaintIcons(ids: string[]) {
     const which = ids.filter((id) => { const i = find(this.doc, id)?.look.icon; return i && (isPicture(i.style) || i.tile); });
@@ -553,13 +690,33 @@ class Editor {
     });
     // Anything else becomes the window the colours are seen through.
     const picture: TeqNode = { id: uid(), type: "image", name: "Soft colours", look: { x: n.look.x, y: n.look.y, width: n.look.width, height: n.look.height, ...(n.look.rotation && { rotation: n.look.rotation }), mesh, image: key, fit: "fill" } };
+    this.#seenThrough(n, picture, key, asset);
+  }
+  /** Show a picture in the shape of a layer, with its words kept on top. */
+  async pictureFill(id: string, file: File) {
+    const n = find(this.doc, id);
+    if (!n) return;
+    if (n.look.text) return this.say("Make the words their own text layer first. A shape filled with a picture can't hold them.");
+    const asset = await readImage(file, file.name), key = uid("img");
+    if (n.type === "rect" && !n.states && !n.tracks?.some((t) => t.property === "fill")) return this.change((d) => {
+      const x = find(d, id)!;
+      d.assets = { ...d.assets, [key]: asset };
+      x.type = "image";
+      setLook(d, [id], { image: key, fit: "cover", gradient: undefined, fill: undefined });
+      if (x.tokens?.fill) { const { fill: _, ...rest } = x.tokens; x.tokens = rest; }
+    });
+    const picture: TeqNode = { id: uid(), type: "image", name: "Picture", look: { x: n.look.x, y: n.look.y, width: n.look.width, height: n.look.height, image: key, fit: "cover" } };
+    this.#seenThrough(n, picture, key, asset);
+  }
+  /** Anything that isn't a plain box becomes the window a picture is seen through. */
+  #seenThrough(n: TeqNode, picture: TeqNode, key: string, asset: Asset) {
     this.change((d) => {
-      const at = d.nodes!.findIndex((x) => x.id === id), holder = holderOf(d, n)?.id;
+      const at = d.nodes!.findIndex((x) => x.id === n.id), holder = holderOf(d, n)?.id;
       d.assets = { ...d.assets, [key]: asset };
       d.nodes!.splice(at, 0, picture);
       if (holder) putIn(d, [picture.id], holder);
     });
-    this.select([picture.id, id]);
+    this.select([picture.id, n.id]);
     this.mask();
     this.select([picture.id]);
   }
@@ -637,6 +794,8 @@ class Editor {
   }
   /** Goes up when the board changed size, so the stage can show all of it. */
   refitted = $state(0);
+  /** Counts the times something asked to see what's picked up close. */
+  closer = $state(0);
 
   // ---- view -----------------------------------------------------------------
 
@@ -649,8 +808,13 @@ class Editor {
   sized(width: number, height: number) { this.#size = { width, height }; }
   fit(width: number, height: number) {
     const b = this.doc.board;
-    this.zoom = Math.max(0.1, Math.min(2, (width - 80) / b.width, (height - 80) / b.height));
-    this.pan = { x: (width - b.width * this.zoom) / 2, y: (height - b.height * this.zoom) / 2 };
+    this.frame({ x: 0, y: 0, width: b.width, height: b.height }, width, height, 2);
+  }
+  /** Fill the canvas with a part of the board. */
+  frame(b: { x: number; y: number; width: number; height: number }, width: number, height: number, most = 8) {
+    const { l, r, t, b: foot, side } = this.room, w = width - l - r, h = height - t - foot;
+    this.zoom = Math.max(0.05, Math.min(most, (w - side * 2) / b.width, (h - side * 1.4) / b.height));
+    this.pan = { x: l + (w - b.width * this.zoom) / 2 - b.x * this.zoom, y: t + (h - b.height * this.zoom) / 2 - b.y * this.zoom };
   }
   bounds() {
     return union(this.selected.map(boxOf));

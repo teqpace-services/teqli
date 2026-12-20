@@ -5,8 +5,10 @@
   import type { Adjust, Look } from "./model";
   import NumberField from "./NumberField.svelte";
   import { LOOKS } from "./looks";
+  import Icon from "./Icon.svelte";
+  import Section from "./Section.svelte";
 
-  let { look, colours = false }: { look: Look; colours?: boolean } = $props();
+  let { look, colours = false, full = true }: { look: Look; colours?: boolean; full?: boolean } = $props();
   const set = (patch: Partial<Look>) => editor.set(patch);
   const shadow = (patch: Partial<NonNullable<Look["shadow"]>>) => set({ shadow: { ...look.shadow!, ...patch } });
   function adjust(patch: Partial<Adjust>) {
@@ -20,23 +22,17 @@
   let open = $state(false);
 </script>
 
-<section class="section">
-  <h2>Effects</h2>
-  {#if look.shadow}
-    <ColorField label="Shadow" optional value={look.shadow.color} set={(c) => (c ? shadow({ color: c }) : set({ shadow: undefined }))} />
-    <div class="grid3">
-      <NumberField label="X" name="Shadow across" value={look.shadow.x} set={(x) => shadow({ x })} />
-      <NumberField label="Y" name="Shadow down" value={look.shadow.y} set={(y) => shadow({ y })} />
-      <NumberField label="Soft" name="Shadow softness" min={0} max={200} value={look.shadow.blur} set={(blur) => shadow({ blur })} />
-    </div>
-  {:else}
-    <div class="row"><span class="name">Shadow</span><button class="btn" onclick={() => set({ shadow: { x: 0, y: 6, blur: 8, color: "#01152959" } })}>Add shadow</button></div>
+<Section title="Appearance">
+  <label class="row"><span class="name">Opacity</span>
+    <input type="range" min="0" max="1" step="0.01" aria-label="Opacity" value={look.opacity ?? 1} oninput={(e) => set({ opacity: +e.currentTarget.value })} />
+    <span class="num">{Math.round((look.opacity ?? 1) * 100)}%</span></label>
+  {#if full}
+    <label class="row"><span class="name">Blur</span><input type="range" min="0" max="40" step="0.5" aria-label="Blur" value={look.blur ?? 0} oninput={(e) => set({ blur: +e.currentTarget.value || undefined })} /><span class="num">{look.blur ?? 0}</span></label>
+    <label class="row"><span class="name">Mix</span><span class="field wide"><select aria-label="Blend mode" value={look.blend ?? "normal"} onchange={(e) => set({ blend: e.currentTarget.value === "normal" ? undefined : e.currentTarget.value })}>
+      {#each BLENDS as b}<option value={b}>{b[0].toUpperCase() + b.slice(1).replace("-", " ")}</option>{/each}
+    </select></span></label>
   {/if}
-  <label class="row"><span class="name">Blur</span><input type="range" min="0" max="40" step="0.5" aria-label="Blur" value={look.blur ?? 0} oninput={(e) => set({ blur: +e.currentTarget.value || undefined })} /><span class="num">{look.blur ?? 0}</span></label>
-  <label class="row"><span class="name">Mix</span><span class="field wide"><select aria-label="Blend mode" value={look.blend ?? "normal"} onchange={(e) => set({ blend: e.currentTarget.value === "normal" ? undefined : e.currentTarget.value })}>
-    {#each BLENDS as b}<option value={b}>{b[0].toUpperCase() + b.slice(1).replace("-", " ")}</option>{/each}
-  </select></span></label>
-  {#if colours}
+  {#if colours && full}
     <button class="more" aria-expanded={open || !!look.adjust} onclick={() => (open = !open)}>Picture colours</button>
     {#if open || look.adjust}
       <div class="looks">{#each LOOKS as [name, a]}<button class="btn" onclick={() => set({ adjust: a ? { ...a } : undefined })}>{name}</button>{/each}</div>
@@ -46,20 +42,35 @@
       {/each}
       {#if look.adjust?.duotone}
         {@const [dark, light] = look.adjust.duotone}
-        <ColorField label="Darks" value={dark} set={(c) => adjust({ duotone: [c!, light] })} />
-        <ColorField label="Lights" value={light} set={(c) => adjust({ duotone: [dark, c!] })} />
+        <ColorField label="Darks" solid value={dark} set={(c) => adjust({ duotone: [c!, light] })} />
+        <ColorField label="Lights" solid value={light} set={(c) => adjust({ duotone: [dark, c!] })} />
         <button class="btn gap" onclick={() => adjust({ duotone: undefined })}>Remove the two colours</button>
       {:else}<button class="btn gap" onclick={() => adjust({ duotone: ["#011B33", "#F6E7CF"] })}>Two colours only</button>{/if}
     {/if}
   {/if}
-</section>
+</Section>
+
+{#if full}
+  <Section title="Shadow" empty={!look.shadow}>
+    {#snippet actions()}{#if !look.shadow}<button class="tiny" aria-label="Add shadow" title="Add shadow" onclick={() => set({ shadow: { x: 0, y: 6, blur: 8, color: "#01152959" } })}><Icon name="plus" /></button>{/if}{/snippet}
+    {#if look.shadow}
+      <ColorField label="Shadow" bare optional value={look.shadow.color} set={(c) => (c ? shadow({ color: c }) : set({ shadow: undefined }))} />
+      <div class="grid3">
+        <NumberField label="X" name="Shadow across" value={look.shadow.x} set={(x) => shadow({ x })} />
+        <NumberField label="Y" name="Shadow down" value={look.shadow.y} set={(y) => shadow({ y })} />
+        <NumberField label="Soft" name="Shadow softness" min={0} max={200} value={look.shadow.blur} set={(blur) => shadow({ blur })} />
+      </div>
+    {/if}
+  </Section>
+{/if}
+
 
 <style>
-  .name { width: 74px; flex: none; }
-  .num { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .name { width: 80px; flex: none; }
+  .num { width: 42px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
   .wide { flex: 1; }
   .gap { margin-top: 8px; }
   .grid3 { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; margin: 8px 0; }
   .looks { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
-  .more { border: 0; background: none; padding: 10px 0 6px; font-weight: 600; color: var(--focus); }
+  .more { border: 0; background: none; padding: 10px 0 6px; font-weight: 600; color: var(--link); }
 </style>

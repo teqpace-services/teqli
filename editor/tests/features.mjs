@@ -32,7 +32,10 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.location().url) && errors.push(m.text()));
   await page.goto(`http://127.0.0.1:${server.address().port}/editor/dist/`);
-  await page.getByRole("button", { name: "Left pupil" }).waitFor();
+  // The first visit asks what to make, over the mascot.
+  await page.getByRole("dialog", { name: "Start" }).waitFor();
+  await page.getByRole("button", { name: "Back to the design" }).click();
+  await page.getByRole("button", { name: "Left pupil", exact: true }).waitFor();
 
   const shot = (name) => page.screenshot({ path: join(shots, `${name}.png`) });
   const at = async (x, y) => {
@@ -52,13 +55,14 @@ try {
   };
   const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, expected about ${b}`);
   const button = (name) => page.getByRole("button", { name, exact: true });
-  const tab = (name) => page.getByRole("tab", { name }).click();
+  const empty = async () => { await tab("Layers"); await page.getByText("Nothing here yet").waitFor(); };
+  const tab = async (name) => { const t = page.getByRole("tab", { name, exact: true }); if ((await t.getAttribute("aria-selected")) !== "true") await t.click(); };
   const fresh = async () => {
     await page.locator("summary").first().click(); await button("New").click();
-    await page.getByText("Nothing here yet").waitFor();
+    await empty();
   };
   const named = (d, name) => d.nodes.find((n) => n.name === name);
-  const layer = async (name, o) => page.getByRole("complementary").first().getByRole("button", { name: new RegExp(`^${name}( Alive)?$`) }).click(o);
+  const layer = async (name, o) => { await tab("Layers"); return page.getByRole("complementary").first().getByRole("button", { name: new RegExp(`^${name}( Alive)?$`) }).click(o); };
 
   // ---- shapes
   await fresh();
@@ -98,7 +102,7 @@ try {
   const pic = Buffer.from(await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 300; c.height = 200; const x = c.getContext("2d"); x.fillStyle = "#e6a23c"; x.fillRect(0, 0, 300, 200); x.fillStyle = "#fff"; x.beginPath(); x.arc(220, 70, 40, 0, 7); x.fill(); return c.toDataURL("image/png").split(",")[1]; }), "base64");
   await tab("Insert");
   const choose = async (files) => {
-    const [c] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: /Add image or SVG/ }).click()]);
+    const [c] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Add a picture" }).click()]);
     await c.setFiles(files);
   };
   await choose({ name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
@@ -114,7 +118,7 @@ try {
   await choose({ name: "photo.png", mimeType: "image/png", buffer: pic });
   d = await saved(); n = named(d, "photo");
   assert.equal(d.assets[n.look.image].width, 300);
-  await tab("Design");
+  await tab("Look");
   await page.getByLabel("Width", { exact: true }).fill("120"); await page.keyboard.press("Tab");
   await page.getByLabel("Crop across").fill("1");
   await page.getByLabel("Corner radius").fill("24"); await page.keyboard.press("Tab");
@@ -124,13 +128,14 @@ try {
   // ---- icons in every style
   await tab("Insert");
   await page.getByLabel("Search icons").fill("bell");
+  await button("How icons look").click();
   const styles = ["line", "mono", "solid", "duo", "aurora", "frost", "gel"];
   for (const [i, style] of styles.entries()) {
-    await click(780, 550); // nothing selected, so this adds instead of swapping
+    await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); // nothing selected, so this adds instead of swapping
     await page.getByLabel("Icon style").selectOption(style);
     await page.locator(".icons").getByRole("button", { name: "bell", exact: true }).click();
     await page.waitForFunction((k) => JSON.parse(localStorage.getItem("teqli.editor.doc")).nodes.filter((n) => n.look.icon).length === k, i + 1);
-    await tab("Design");
+    await tab("Look");
     await page.getByLabel("Centre X").fill(String(80 + i * 100)); await page.keyboard.press("Tab");
     await page.getByLabel("Centre Y").fill("490"); await page.keyboard.press("Tab");
     await tab("Insert");
@@ -140,7 +145,7 @@ try {
   await shot("1-shapes");
   const pictures = async () => {
     const save = async (name, file) => {
-      await page.getByText("Export", { exact: true }).click();
+      await page.getByText("Share", { exact: true }).click();
       const [x] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name, exact: name === "PDF" }).click()]);
       await x.saveAs(join(shots, file));
       return readFileSync(join(shots, file));
@@ -170,7 +175,7 @@ try {
   const w0 = named(d, "Frame 1").look.width;
   near(w0, 16 * 2 + 12 + 40 + named(d, "Text 1").look.width, 1, "the frame hugs what's in it");
   await layer("Text 1");
-  await page.getByRole("textbox", { name: "Text", exact: true }).fill("Save everything");
+  await page.getByRole("textbox", { name: "Words", exact: true }).fill("Save everything");
   d = await saved();
   assert.ok(named(d, "Frame 1").look.width > w0 + 40, "and grows with its text");
   await layer("Frame 1");
@@ -183,8 +188,8 @@ try {
   d = await saved();
   await button("Add variant").count();
   const label = d.nodes.find((x) => x.id === `${copy.id}.${named(d, "Text 1").id}`);
-  await page.getByRole("complementary").first().getByRole("button", { name: "Text 1" }).first().click();
-  await page.getByRole("textbox", { name: "Text", exact: true }).fill("Delete");
+  await tab("Layers"); await page.getByRole("complementary").first().getByRole("button", { name: "Text 1" }).first().click();
+  await page.getByRole("textbox", { name: "Words", exact: true }).fill("Delete");
   await layer("Frame 1", { position: { x: 60, y: 10 } }).catch(() => page.getByRole("complementary").first().getByRole("button", { name: "Frame 1", exact: true }).last().click());
   d = await saved();
   assert.equal(d.nodes.find((x) => x.id === label.id).look.text, "Delete", "the copy has its own text");
@@ -195,8 +200,8 @@ try {
   // ---- keys, a state, and playing both
   await fresh();
   await page.keyboard.press("r"); await drag(60, 240, 160, 320);
-  await page.getByRole("button", { name: "Animate" }).click();
-  await button("New timeline").click();
+  await page.getByRole("button", { name: "Timeline", exact: true }).click();
+  await button("New movement").click();
   const ruler = await page.locator(".ruler .inner").boundingBox();
   await page.mouse.click(ruler.x + ruler.width / 2, ruler.y + 10);
   assert.match(await page.locator(".time").innerText(), /0\.50/);
@@ -214,13 +219,13 @@ try {
   await page.keyboard.press("Control+z");
   assert.equal(named(await saved(), "Rectangle 1").tracks, undefined, "a whole drag is one undo");
   await page.keyboard.press("Control+Shift+z");
-  await page.getByRole("button", { name: "Animate" }).click();
+  await page.getByRole("button", { name: "Timeline", exact: true }).click();
 
   await layer("Rectangle 1");
-  await tab("Behave");
-  await page.getByRole("button", { name: /Bouncy button/ }).click();
-  await page.getByLabel("Action", { exact: true }).last().selectOption({ label: "set its state to…" });
-  await button("Add state").click(); // "active" exists already, so this makes another
+  await tab("Life");
+  await page.getByRole("button", { name: /^Bouncy/ }).click();
+  await page.getByLabel("Action", { exact: true }).last().selectOption({ label: "changes to" });
+  await button("Add a look").click(); // "active" exists already, so this makes another
   await button("active").click();
   await page.getByLabel("State scale").fill("1.5"); await page.keyboard.press("Tab");
   await button("Add fill").click();
@@ -228,8 +233,8 @@ try {
   d = await saved();
   assert.deepEqual(named(d, "Rectangle 1").states.active, { scale: 1.5, fill: "#BC2229" });
   const reactions = named(d, "Rectangle 1").behavior.rules.length;
-  await button("Add reaction").click();
-  await page.getByRole("button", { name: "Add condition" }).last().click();
+  await button("Add a sentence").click();
+  await page.getByRole("button", { name: "Only when" }).last().click();
   assert.equal(named(await saved(), "Rectangle 1").behavior.rules[reactions].if.length, 1);
   await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z");
   await page.getByLabel("Fill hex code").fill("#00AA55"); await page.keyboard.press("Tab");
@@ -247,7 +252,7 @@ try {
   // ---- effects, masks and shared values
   await button("Back to editing").click();
   await fresh();
-  await tab("Design");
+  await tab("Look");
   await page.keyboard.press("r"); await drag(200, 100, 400, 220);
   await button("Add shadow").click();
   await page.getByLabel("Shadow down").fill("12"); await page.keyboard.press("Tab");
@@ -288,17 +293,20 @@ try {
   // ---- simple mode: template, words, brand, life, another size
   await page.getByRole("radio", { name: "Simple" }).click();
   await page.locator("summary").first().click(); await button("New from a template…").click();
-  await page.getByRole("dialog", { name: "Templates" }).waitFor();
+  await page.getByRole("dialog", { name: "Start" }).waitFor();
   await page.waitForTimeout(900); await shot("8-templates");
   await page.getByLabel("Search templates").fill("wedding");
   await page.getByRole("button", { name: /^Wedding invitation/ }).click();
   const couple = page.getByText(/Tobi and/).first(); // a wide system font breaks the names over two lines
   await couple.waitFor();
-  assert.equal(await page.getByRole("complementary").count(), 1, "no layers list in Simple");
+  assert.equal(await page.getByRole("tab", { name: "Layers" }).count(), 0, "no layers list in Simple");
   await shot("9-simple");
   await couple.click();
+  await button("Change the words").click(); // no panel in Simple: the words open beside them
   await page.locator("#node-text").fill("Ngozi and Sam");
-  await tab("Alive"); await page.getByRole("button", { name: /^Bounce in/ }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^Its life/ }).click();
+  await button("Comes in").click(); await page.getByRole("button", { name: /^Bounce in/ }).click();
   d = await saved();
   const title = d.nodes.find((n) => n.look.text === "Ngozi and Sam");
   assert.ok(title.tracks.length && d.timelines[0].autoplay);
@@ -307,7 +315,7 @@ try {
   await button("Put my brand on this design").click();
   d = await saved();
   assert.equal(d.nodes.find((n) => n.id === title.id).look.textColor, "#5B2A86");
-  await tab("Design"); await page.getByLabel("Fit the design to").selectOption("story");
+  await tab("Look"); await page.getByLabel("Fit the design to").selectOption("story");
   d = await saved();
   assert.deepEqual([d.board.width, d.board.height], [1080, 1920]);
   await shot("10-story");
@@ -318,7 +326,7 @@ try {
 
 
   // ---- films and code
-  const exportItem = async (name) => { await page.locator("summary", { hasText: "Export" }).click(); await button(name).click(); };
+  const exportItem = async (name) => { await page.locator("summary", { hasText: "Share" }).click(); await button(name).click(); };
   for (const [kind, head] of [["mp4", "ftyp"], ["webm", "webm"], ["gif", "GIF89a"]]) {
     await exportItem("Video, GIF or Lottie…");
     await page.getByLabel("Video kind").selectOption(kind);
@@ -341,7 +349,7 @@ try {
 
   // ---- print
   await page.keyboard.press("Escape");
-  await tab("Design"); await page.getByLabel("Fit the design to").selectOption("card");
+  await tab("Look"); await page.getByLabel("Fit the design to").selectOption("card");
   d = await saved();
   assert.deepEqual([d.board.type, d.board.print], ["print", { width: 90 }]);
   await shot("13-print-guides");
@@ -386,7 +394,7 @@ try {
 
   // ---- soft colours, blends, cut-outs
   await page.locator("summary", { hasText: "teqli" }).click(); await button("New").first().click();
-  await page.getByText("Nothing here yet").waitFor();
+  await empty();
   const drawn = async (tool, x, y) => { await page.keyboard.press(tool); const [a, b] = await at(x, y), [c, e] = await at(x + 100, y + 100); await page.mouse.move(a, b); await page.mouse.down(); await page.mouse.move(c, e, { steps: 4 }); await page.mouse.up(); };
   await drawn("r", 40, 60); await button("Soft colours").click();
   d = await saved();
@@ -407,17 +415,17 @@ try {
   const photo = Buffer.from(await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 80; const p = c.getContext("2d"); p.fillStyle = "#fff"; p.fillRect(0, 0, 80, 80); p.fillStyle = "#0a5"; p.beginPath(); p.arc(40, 40, 25, 0, 7); p.fill(); return c.toDataURL().split(",")[1]; }), "base64");
   writeFileSync(join(shots, "photo.png"), photo);
   await page.keyboard.press("Escape"); await tab("Insert");
-  const [pick] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: /Add image or SVG/ }).click()]);
+  const [pick] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Add a picture" }).click()]);
   await pick.setFiles(join(shots, "photo.png"));
-  await tab("Design"); await button("Cut out plain background").click();
+  await tab("Look"); await button("Cut out plain background").click();
   await page.getByText("Background taken away").waitFor();
 
   // ---- moods
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
-  await page.locator(`[data-id="${ends[0].id}"]`).first().click(); await tab("Behave");
-  if (await page.getByText("Bring it to life").isVisible()) await page.locator(".recipe").first().click();
+  await page.locator(`[data-id="${ends[0].id}"]`).first().click(); await tab("Life");
+  await page.getByRole("button", { name: /^Bouncy/ }).click();
   await page.getByLabel("Can get bored").fill("1");
-  await button("Add reaction").click();
+  await button("Add a sentence").click();
   await page.getByLabel("When", { exact: true }).last().selectOption({ label: "it gets bored" });
   assert.ok((await saved()).nodes.some((n) => n.behavior?.moods?.bored === 1 && n.behavior.rules.some((r) => r.when.mood === "bored")));
   await shot("18-moods");
@@ -449,18 +457,84 @@ try {
 
   // ---- a library for other designs
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
-  await drawn("r", 600, 380); await tab("Design"); await button("Make component").click(); await tab("Insert");
+  await drawn("r", 600, 380); await tab("Look"); await button("Make component").click(); await tab("Insert");
   await button("Use these in other designs").click();
   await page.getByText(/^Saved "/).waitFor();
   const lib = (await saved()).library;
   await page.locator("summary", { hasText: "teqli" }).click(); await button("New").first().click();
-  await page.getByText("Nothing here yet").waitFor(); await tab("Insert");
-  await page.locator(".lib summary").click(); await page.locator(".lib .wide").first().click();
+  await empty(); await tab("Insert");
+  await page.locator(".lib summary").click(); await page.locator(".lib .card").first().click();
   d = await saved();
   assert.ok(d.nodes[0].component && d.nodes[0].from.library === lib);
-  await page.locator(".lib .wide").first().click();
+  await page.locator(".lib .card").first().click();
   assert.ok((await saved()).nodes.some((n) => n.instance), "the second one is a copy of the first");
   await shot("20-library");
+
+  // ---- finding, hiding, locking and moving layers
+  await fresh();
+  await page.keyboard.press("r"); await drag(60, 60, 180, 160);
+  await page.keyboard.press("o"); await drag(260, 60, 360, 160);
+  await page.keyboard.press("f"); await drag(60, 240, 360, 440);
+  await tab("Look");
+  const width = page.getByLabel("Width", { exact: true });
+  await width.fill("100*2+50%"); await page.keyboard.press("Enter");
+  near(named(await saved(), "Frame 1").look.width, 350, 1, "a field works out a sum");
+  await width.press("ArrowUp");
+  near(named(await saved(), "Frame 1").look.width, 351, 1, "and goes up with the arrow key");
+  await tab("Layers");
+  const row = (name) => page.locator("[data-layer]", { hasText: name });
+  const carry = async (name, to, part) => {
+    const a = await row(name).boundingBox(), b = await row(to).boundingBox();
+    await page.mouse.move(a.x + 80, a.y + a.height / 2); await page.mouse.down();
+    await page.mouse.move(b.x + 80, b.y + b.height / 2 + 6); await page.mouse.move(b.x + 80, b.y + b.height * part, { steps: 3 }); await page.mouse.up();
+  };
+  await carry("Rectangle 1", "Frame 1", 0.5);
+  d = await saved();
+  assert.equal(named(d, "Rectangle 1").rig.parent, named(d, "Frame 1").id, "dropped into the frame");
+  await carry("Ellipse 1", "Frame 1", 0.1);
+  d = await saved();
+  assert.equal(d.nodes.at(-1).name, "Ellipse 1", "dropped in front");
+  await carry("Rectangle 1", "Ellipse 1", 0.1);
+  d = await saved();
+  assert.equal(named(d, "Rectangle 1").rig, undefined, "taken out of the frame");
+  assert.equal(d.nodes.at(-1).name, "Rectangle 1");
+  await row("Rectangle 1").hover(); await button("Hide Rectangle 1").click();
+  assert.equal(named(await saved(), "Rectangle 1").look.opacity, 0);
+  await button("Show Rectangle 1").click();
+  assert.equal(named(await saved(), "Rectangle 1").look.opacity, undefined);
+  await row("Rectangle 1").hover(); await button("Lock Rectangle 1").click();
+  await page.keyboard.press("Escape"); await click(120, 110);
+  assert.equal(await page.locator("[data-layer].on").count(), 0, "clicks go through a locked layer");
+  await button("Unlock Rectangle 1").click();
+  await page.getByLabel("Find a layer").fill("ellip");
+  assert.equal(await page.locator("[data-layer]").count(), 1);
+  await page.getByLabel("Find a layer").fill("");
+
+  // ---- finding and doing anything
+  await click(120, 110);
+  const find = async (words) => { await page.keyboard.press("Meta+k"); await page.getByRole("combobox", { name: "Find anything" }).fill(words); await page.keyboard.press("Enter"); };
+  await find("#00f");
+  assert.equal(named(await saved(), "Rectangle 1").look.fill, "#0000FF");
+  await find("shy");
+  assert.ok(named(await saved(), "Rectangle 1").behavior, "made alive by name");
+  await page.keyboard.press("Meta+Alt+c");
+  await click(310, 110); await page.keyboard.press("Meta+Alt+v");
+  assert.equal(named(await saved(), "Ellipse 1").look.fill, "#0000FF", "the style was copied");
+  await page.keyboard.press("Escape");
+  await button("#0000FF, used 2 times").click();
+  await page.getByLabel("Hex code", { exact: true }).fill("#ff8800"); await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  d = await saved();
+  assert.deepEqual([named(d, "Rectangle 1").look.fill, named(d, "Ellipse 1").look.fill], ["#FF8800", "#FF8800"], "a colour changes everywhere");
+  await click(310, 110, { button: "right" });
+  await page.getByRole("menuitem", { name: "Send to back" }).click();
+  assert.equal((await saved()).nodes[0].name, "Ellipse 1");
+  await click(310, 110, { button: "right" });
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  assert.equal(named(await saved(), "Ellipse 1"), undefined);
+  await page.keyboard.press("Meta+\\");
+  assert.equal(await page.getByRole("complementary").count(), 0, "the panels hide");
+  await button("Show panels").click();
 
   // ---- a link with the design in it
   await exportItem("Share a link…");
@@ -468,16 +542,79 @@ try {
   assert.match(link, /^https:\/\/teqli\.teqpace\.com\/play\/#[\w-]{40,}$/);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await page.locator("summary", { hasText: "teqli" }).click(); await button("New").first().click();
-  await page.getByText("Nothing here yet").waitFor();
+  await empty();
   await page.goto(`${page.url().split("#")[0]}#${link.split("#")[1]}`); await page.reload();
   await page.getByText("Opened your copy").waitFor();
-  assert.equal((await saved()).nodes.length, 4);
+  assert.equal((await saved()).nodes.length, 2);
+
+  // ---- panels: move, size, fold; try a life on; our own menus; a phone
+  const desk = await (await browser.newContext({ viewport: { width: 1400, height: 860 } })).newPage();
+  desk.on("pageerror", (e) => errors.push(e.message));
+  await desk.goto(page.url().split("#")[0]);
+  await desk.getByRole("button", { name: "Back to the design" }).click();
+  assert.ok(await desk.getByRole("button", { name: "Undo", exact: true }).isDisabled(), "nothing to undo on a first visit");
+  await desk.getByRole("radio", { name: "Pro" }).click();
+  const layers = desk.getByRole("complementary", { name: "Layers", exact: true });
+  const pull = async (x, y, dx, dy) => { await desk.mouse.move(x, y); await desk.mouse.down(); await desk.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 }); await desk.mouse.move(x + dx, y + dy, { steps: 3 }); await desk.mouse.up(); await desk.waitForTimeout(300); };
+  const grip = await layers.locator("[data-grab] h2").boundingBox();
+  let was = await layers.boundingBox();
+  await pull(grip.x + 10, grip.y + 8, 380, 160);
+  let is = await layers.boundingBox();
+  near(is.x - was.x, 380, 12, "a panel goes where it's dragged"); near(is.y - was.y, 160, 12, "and down");
+  const corner = await layers.locator(".corner").boundingBox(), edge = await layers.locator(".edge.across").boundingBox();
+  was = is;
+  await pull(edge.x + 5, edge.y + 60, 60, 0);
+  near((await layers.boundingBox()).width - was.width, 60, 3, "its side makes it wider");
+  await pull(corner.x + 10 + 60, corner.y + 12, 0, 70);
+  near((await layers.boundingBox()).height - was.height, 70, 4, "its corner makes it taller");
+  is = await layers.boundingBox();
+  await desk.getByRole("button", { name: "Fold Layers away" }).click();
+  assert.equal(await layers.count(), 0, "it folds");
+  await desk.getByRole("button", { name: "Open Layers" }).click(); await desk.waitForTimeout(350);
+  near((await layers.boundingBox()).height, is.height, 2, "and comes back as it was");
+  await desk.reload(); await layers.waitFor(); await desk.waitForTimeout(350);
+  near((await layers.boundingBox()).x, is.x, 2, "also after closing the page");
+  await desk.getByRole("button", { name: /^Body/ }).first().click();
+  await desk.getByRole("tab", { name: "Life" }).click();
+  const kept = () => desk.evaluate(() => localStorage.getItem("teqli.editor.doc"));
+  await desk.waitForTimeout(400);
+  const before = await kept();
+  await desk.getByRole("button", { name: /^Shy/ }).hover(); await desk.waitForTimeout(700);
+  assert.equal(await kept(), before, "trying a life on changes nothing");
+  await desk.getByRole("button", { name: /^Shy/ }).click(); await desk.waitForTimeout(500);
+  assert.notEqual(await kept(), before, "clicking keeps it");
+  // Nowhere shows the browser's own menu.
+  for (const spot of [".paper", "nav", "aside", "textarea, input"]) {
+    const ours = desk.evaluate(() => new Promise((r) => addEventListener("contextmenu", (e) => setTimeout(() => r(e.defaultPrevented)), { capture: true, once: true })));
+    await desk.locator(spot).first().click({ button: "right", position: { x: 12, y: 12 } });
+    assert.ok(await ours, `${spot} opens our menu`);
+    await desk.getByRole("menu").first().waitFor();
+    await desk.keyboard.press("Escape");
+  }
+  await desk.screenshot({ path: join(shots, "21-panels.png") });
+  await desk.context().close();
+
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+  phone.on("pageerror", (e) => errors.push(e.message));
+  await phone.goto(page.url().split("#")[0]);
+  await phone.getByRole("button", { name: "Back to the design" }).tap();
+  await phone.locator("[data-id]").first().tap();
+  await phone.getByRole("button", { name: "Life", exact: true }).tap();
+  await phone.getByRole("button", { name: /^Shy/ }).tap();
+  await phone.getByRole("button", { name: "Done" }).tap();
+  await phone.getByRole("toolbar", { name: "For what's selected" }).waitFor(); await phone.waitForTimeout(300);
+  assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing sticks out on a phone");
+  const small = await phone.evaluate(() => [...document.querySelectorAll("button, summary, [role=tab]")].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => [b.getAttribute("aria-label") || b.textContent.trim(), b.getBoundingClientRect()]).filter(([, r]) => r.width && (r.height < 40 || r.width < 30)).map(([n, r]) => `${n} ${r.width | 0}x${r.height | 0}`));
+  assert.deepEqual(small, [], "big enough for a thumb");
+  await phone.screenshot({ path: join(shots, "22-phone.png") });
+  await phone.context().close();
 
   assert.equal(await page.title(), "Teqli editor");
   assert.deepEqual(errors, [], "errors on the page");
-  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code, print, lists, Lottie, soft colours, blends, cut-outs, moods, plugins, libraries and links");
+  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code, print, lists, Lottie, soft colours, blends, cut-outs, moods, plugins, libraries, links, layers, finding anything, panels, trying on, menus, and a phone");
 } catch (e) {
   failed = true;
+  await page?.screenshot({ path: join(shots, "failed.png") }).catch(() => {});
   await page.screenshot({ path: join(shots, "failed.png") }).catch(() => {});
   console.error(e, errors);
 } finally {

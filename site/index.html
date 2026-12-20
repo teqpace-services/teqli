@@ -5,33 +5,61 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Teqli: design that comes alive</title>
   <meta name="description" content="An open-source design tool whose elements move and react with physics and personality. Try the editor and the demos.">
-  <link rel="stylesheet" href="demos/web/style.css">
-  <style>
-    .home { max-width: 860px; margin: 0 auto; padding: 64px 24px; }
-    .home h1 { font-size: clamp(34px, 6vw, 54px); line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 16px; }
-    .home h1 b { color: var(--accent); }
-    .home > p { font-size: 18px; line-height: 1.55; color: var(--muted); max-width: 60ch; }
-    .home .go { display: inline-block; padding: 12px 22px; border-radius: 10px; background: #BC2229; color: white; font-weight: 650; text-decoration: none; }
-    .home video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; border: 1px solid var(--line); margin-top: 28px; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 36px 0; }
-    .cards a { display: block; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: white; color: inherit; text-decoration: none; }
-    .cards a:hover, .cards a:focus-visible { border-color: var(--accent); }
-    .cards h2 { font-size: 20px; margin: 0 0 8px; }
-    .cards p { margin: 0; color: var(--muted); line-height: 1.5; }
-  </style>
+  <link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <div class="home">
-    <h1><b>Teqli</b><br>Design that comes alive.</h1>
-    <p>An open-source design tool, in early development, where every element can move and react as if it has a mind of its own. The editor runs in your browser: draw something, give it a personality, press Play.</p>
-    <p><a class="go" href="editor/">Open the editor</a> &nbsp; <a href="docs/">Read the guide</a></p>
-    <video src="media/teqli-demo.mp4" poster="media/teqli-demo.jpg" controls muted playsinline preload="metadata" aria-label="20-second demo: a Delete button that dodges the pointer until DELETE is typed, then a mascot made in the editor that follows the pointer"></video>
-    <div class="cards">
-      <a href="examples/"><h2>Examples</h2><p>Switches, buttons, icons and characters to try, then open in the editor and take apart.</p></a>
-      <a href="demos/web/shy-delete.html"><h2>Shy Delete button</h2><p>It won't let you press it until you really mean it.</p></a>
-      <a href="demos/web/index.html"><h2>Curious blob</h2><p>It watches you, follows you and gets bored. Change its personality live.</p></a>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header class="bar">
+    <a class="logo" href="./"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#ff7a5c" d="M50 6C76 4 95 22 94 50 93 78 74 95 48 94 22 93 5 76 6 49 7 23 25 8 50 6z"/><g class="eyes"><ellipse cx="34" cy="44" rx="12" ry="14" fill="#fff"/><ellipse cx="66" cy="44" rx="12" ry="14" fill="#fff"/><circle cx="36" cy="46" r="6" fill="#1c1524"/><circle cx="68" cy="46" r="6" fill="#1c1524"/></g></svg>teqli</a>
+    <nav aria-label="Site">
+      <a href="docs/">Guide</a>
+      <a href="examples/">Examples</a>
+      <a href="https://github.com/teqpace-services/teqli">GitHub</a>
+      <a class="go" href="editor/">Open the editor</a>
+    </nav>
+  </header>
+  <main id="main" class="home">
+    <div class="hero">
+      <div class="sky" aria-hidden="true"><i style="--in:12%;--t:60s"></i><i style="--in:24%;--t:40s"></i><i style="--in:36%;--t:26s"></i></div>
+      <h1>Design that <em>comes alive</em></h1>
+      <p class="lead">Draw something, give it a personality, press Play. It breathes, looks around and reacts to people, as if it had a mind of its own.</p>
+      <p class="actions"><a class="go" href="editor/">Open the editor</a><a class="go ghost" href="examples/">Play with examples</a></p>
+      <p class="small">Free and open source. Runs in your browser, no account. Still in early development.</p>
+      <div class="lit"><img src="media/editor.jpg" width="1440" height="900" alt="The Teqli editor, with a wedding invitation on the canvas and a list of ways to bring it to life"></div>
     </div>
-    <p><a href="https://github.com/teqpace-services/teqli">Source on GitHub</a></p>
-  </div>
+
+    <section class="try">
+      <div>
+        <h2>Go on, move your pointer</h2>
+        <p>This isn't a video. It's a design made in the editor, playing live on this page. It follows you, and it blinks when it feels like it.</p>
+        <p><a href="editor/">Take it apart in the editor</a></p>
+      </div>
+      <teqli-player src="examples/mascot.teq.json" role="img" aria-label="A green character whose eyes follow your pointer"></teqli-player>
+    </section>
+
+    <section class="block">
+      <h2>From a blank page to something that moves</h2>
+      <div class="cards">
+        <div><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#3d3050" d="M50 5C75 3 95 22 93 48 91 75 72 95 46 93 21 91 5 72 7 48 9 23 27 7 50 5z"/><g transform="translate(50 50) scale(.56) translate(-50 -50)" stroke="#3d3050" stroke-width="6" stroke-linejoin="round" paint-order="stroke"><path fill="#a58fc0" d="M16 14h30v72H16z"/><path fill="#ff7a5c" d="M54 14h30v32H54zM54 54h30v32H54z"/></g></svg><h3>Start from a template</h3><p>Over a hundred, for church, business, birthdays, school and more. Change the words and put your own colours on it.</p></div>
+        <div><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#3d3050" d="M50 5C75 3 95 22 93 48 91 75 72 95 46 93 21 91 5 72 7 48 9 23 27 7 50 5z"/><g transform="translate(50 50) scale(.56) translate(-50 -50)" stroke="#3d3050" stroke-width="6" stroke-linejoin="round" paint-order="stroke"><path fill="#a58fc0" d="M14 14h42v42H14z"/><path fill="#ff7a5c" d="M66 42a22 22 0 100 44 22 22 0 000-44z"/></g></svg><h3>Draw it yourself</h3><p>Shapes, a pen, text, pictures, components, auto-layout and hundreds of icons. Simple mode hides what you don't need.</p></div>
+        <div><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#3d3050" d="M50 5C75 3 95 22 93 48 91 75 72 95 46 93 21 91 5 72 7 48 9 23 27 7 50 5z"/><g transform="translate(50 50) scale(.56) translate(-50 -50)" stroke="#3d3050" stroke-width="6" stroke-linejoin="round" paint-order="stroke"><path fill="#a58fc0" d="M50 10a40 40 0 100 80 40 40 0 000-80z"/><path fill="#ff7a5c" d="M40 30l32 20-32 20z"/></g></svg><h3>Give it a life</h3><p>Pick a movement or a personality: playful, shy, sleepy. Or set the rules yourself.</p></div>
+        <div><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#3d3050" d="M50 5C75 3 95 22 93 48 91 75 72 95 46 93 21 91 5 72 7 48 9 23 27 7 50 5z"/><g transform="translate(50 50) scale(.56) translate(-50 -50)" stroke="#3d3050" stroke-width="6" stroke-linejoin="round" paint-order="stroke"><path fill="#a58fc0" d="M14 40h72v46H14z"/><path fill="#ff7a5c" d="M50 8l24 24H60v30H40V32H26z"/></g></svg><h3>Take it anywhere</h3><p>A link, PNG, PDF for a print shop, video, GIF or Lottie. Or the living design itself, inside a website or an app.</p></div>
+        <div><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#3d3050" d="M50 5C75 3 95 22 93 48 91 75 72 95 46 93 21 91 5 72 7 48 9 23 27 7 50 5z"/><g transform="translate(50 50) scale(.56) translate(-50 -50)" stroke="#3d3050" stroke-width="6" stroke-linejoin="round" paint-order="stroke"><path fill="#a58fc0" d="M50 10C66 30 80 44 80 60a30 30 0 01-60 0C20 44 34 30 50 10z"/><path fill="#ff7a5c" d="M50 46c8 10 14 16 14 23a14 14 0 01-28 0c0-7 6-13 14-23z"/></g></svg><h3>Keep your brand close</h3><p>Save your colours, fonts and logos once and put them on any design in one click.</p></div>
+        <div><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#3d3050" d="M50 5C75 3 95 22 93 48 91 75 72 95 46 93 21 91 5 72 7 48 9 23 27 7 50 5z"/><g transform="translate(50 50) scale(.56) translate(-50 -50)" stroke="#3d3050" stroke-width="6" stroke-linejoin="round" paint-order="stroke"><path fill="#a58fc0" d="M50 40l38 19-38 19-38-19z"/><path fill="#ff7a5c" d="M50 14l38 19-38 19-38-19z"/></g></svg><h3>Yours to keep</h3><p>Designs stay on your device. The file format is open, and so is the code.</p></div>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>See it misbehave</h2>
+      <div class="lit" style="margin-top:30px"><video src="media/teqli-demo.mp4" poster="media/teqli-demo.jpg" controls muted playsinline preload="metadata" aria-label="20-second demo: a Delete button that dodges the pointer until DELETE is typed, then a mascot made in the editor that follows the pointer"></video></div>
+      <div class="cards">
+        <a href="demos/web/shy-delete.html"><h3>Shy Delete button</h3><p>It won't let you press it until you really mean it.</p></a>
+        <a href="demos/web/index.html"><h3>Curious blob</h3><p>It watches you, follows you and gets bored. Change its personality live.</p></a>
+        <a href="examples/"><h3>All examples</h3><p>Switches, buttons, icons and characters to try and take apart.</p></a>
+      </div>
+    </section>
+  </main>
+  <footer class="foot"><span>Teqli, by Teqpace</span><a href="docs/">Guide</a><a href="examples/">Examples</a><a href="https://github.com/teqpace-services/teqli">Source on GitHub</a></footer>
+  <script type="module" src="bindings/web/player.js"></script>
 </body>
 </html>

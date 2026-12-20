@@ -301,6 +301,25 @@ export function putIn(doc: Doc, ids: string[], holder?: string) {
   doc.nodes = [...rest.slice(0, at), ...all, ...rest.slice(at)];
 }
 
+/** Put nodes just in front of another, just behind it, or inside it. False when they can't go there. */
+export function moveBeside(doc: Doc, ids: string[], target: string, where: "front" | "behind" | "into"): boolean {
+  const tops = outermost(doc, ids), to = find(doc, target);
+  if (!to || withParts(doc, ids).includes(to)) return false;
+  const holder = where === "into" ? to : holderOf(doc, to), changes = tops.some((n) => holderOf(doc, n) !== holder);
+  if (changes) {
+    // Parts stuck on something that isn't a group or frame, like eyes, stay stuck to it.
+    if (!tops.every((n) => !n.rig || holds(find(doc, n.rig.parent)))) return false;
+    putIn(doc, tops.map((n) => n.id), holder?.id);
+  }
+  if (where === "into") return true;
+  const block = (n: TeqNode) => (holds(n) || changes ? withParts(doc, [n.id]) : [n]);
+  const moving = new Set(tops.flatMap(block)), rest = doc.nodes!.filter((n) => !moving.has(n));
+  const around = new Set(holds(to) ? withParts(doc, [target]) : [to]);
+  const at = where === "front" ? rest.findLastIndex((n) => around.has(n)) + 1 : rest.findIndex((n) => around.has(n));
+  doc.nodes = [...rest.slice(0, at), ...doc.nodes!.filter((n) => moving.has(n)), ...rest.slice(at)];
+  return true;
+}
+
 // ---- components -----------------------------------------------------------------------------
 
 /** The instance a node belongs to: itself, or the one it sits in. */

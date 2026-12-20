@@ -2,11 +2,11 @@
 import { type Doc, type Ease, find, type Key, type Property, type TeqNode, type Timeline, type Track } from "./model";
 
 export const PROPERTIES: [Property, string][] = [
-  ["x", "Move X"], ["y", "Move Y"], ["rotation", "Turn"], ["scale", "Scale"], ["scaleX", "Stretch X"], ["scaleY", "Stretch Y"],
-  ["opacity", "Opacity"], ["fill", "Fill"], ["stroke", "Outline"], ["textColor", "Text colour"],
+  ["x", "Across"], ["y", "Down"], ["rotation", "Turn"], ["scale", "Size"], ["scaleX", "Stretch across"], ["scaleY", "Stretch down"],
+  ["opacity", "Opacity"], ["fill", "Fill"], ["stroke", "Outline"], ["textColor", "Colour of the words"],
 ];
 export const EASES: [string, string][] = [
-  ["inOut", "Smooth"], ["linear", "Steady"], ["in", "Start slow"], ["out", "End slow"], ["back", "Overshoot"], ["hold", "Jump"],
+  ["inOut", "Soft"], ["linear", "Even"], ["in", "Starts slowly"], ["out", "Ends slowly"], ["back", "Springy"], ["hold", "Jumps"],
 ];
 export const isColour = (p: Property) => p === "fill" || p === "stroke" || p === "textColor";
 const CURVES: Record<string, [number, number, number, number]> = {

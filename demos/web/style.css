@@ -1,16 +1,14 @@
+@font-face { font-family: "Bricolage"; src: url(../../fonts/Bricolage-700.ttf); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Public Sans"; src: url(../../fonts/PublicSans-400.ttf); font-weight: 400; font-display: swap; }
 :root {
-  --ink: #1d1b29;
-  --muted: #6b6880;
-  --line: #e4e1f0;
-  --accent: #7c5cff;
-  --bg: #fbfaff;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: var(--ink);
-  background: var(--bg);
+  --ink: #f7f0f4; --muted: #a99cb0; --line: #3a2f48; --accent: #ff7a5c; --bg: #1c1524; --panel: #281f33; --soft: #3a2e48;
+  font-family: "Public Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink); background: var(--bg); color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
 body { margin: 0; }
+a { color: #ff9a82; }
 
 header {
   display: flex;
@@ -19,7 +17,7 @@ header {
   padding: 18px 24px 8px;
   flex-wrap: wrap;
 }
-header h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+header h1 { font: 700 26px Bricolage, sans-serif; margin: 0; letter-spacing: -0.01em; }
 header h1 b { color: var(--accent); }
 header p { margin: 0; color: var(--muted); font-size: 14px; }
 header nav { margin-left: auto; display: flex; gap: 14px; font-size: 14px; }
@@ -40,9 +38,8 @@ main {
 .stage {
   position: relative;
   container-type: inline-size;
-  border-radius: 16px;
+  border-radius: 24px;
   overflow: hidden;
-  border: 1px solid var(--line);
   touch-action: none;
 }
 .stage canvas { display: block; width: 100%; }
@@ -52,8 +49,12 @@ aside {
   flex-direction: column;
   gap: 14px;
   font-size: 14px;
+  background: var(--panel);
+  border-radius: 24px;
+  padding: 18px;
+  align-self: start;
 }
-aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 6px 0 0; }
+aside h2 { font: 700 17px Bricolage, sans-serif; margin: 4px 0 0; }
 
 .presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .presets button {
@@ -61,11 +62,12 @@ aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; c
   font-size: 13px;
   padding: 6px 10px;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: white;
+  border: 0;
+  color: var(--ink);
+  background: var(--soft);
   cursor: pointer;
 }
-.presets button[aria-pressed="true"] { background: var(--ink); color: white; border-color: var(--ink); }
+.presets button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
 label.slider { display: grid; grid-template-columns: 92px 1fr 34px; align-items: center; gap: 8px; }
 label.slider output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }

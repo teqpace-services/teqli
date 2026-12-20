@@ -115,16 +115,16 @@
 <style>
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
   @media (max-width: 700px) { .two { grid-template-columns: 1fr; } }
-  h3 { font-size: 13px; margin: 0 0 6px; } h3:not(:first-child) { margin-top: 16px; }
-  textarea { width: 100%; font: 12px ui-monospace, monospace; white-space: pre; border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-bottom: 6px; }
+  h3 { font-size: 16px; margin: 0 0 8px; } h3:not(:first-child) { margin-top: 16px; }
+  textarea { width: 100%; font: 12px ui-monospace, monospace; white-space: pre; margin-bottom: 6px; }
   .use { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: center; margin-bottom: 5px; }
   .use span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .use select { padding: 5px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
-  .use em { font-style: normal; color: #1f6b4f; }
-  img { display: block; max-width: 100%; max-height: 320px; margin: 0 auto; border: 1px solid var(--line); }
+  .use select { padding: 7px 10px; border: 0; box-shadow: inset 0 0 0 1px var(--field-line); border-radius: 11px; background-color: var(--field) !important; background-position: right 8px center !important; }
+  .use em { font-style: normal; color: var(--good); }
+  img { display: block; max-width: 100%; max-height: 320px; margin: 0 auto; border-radius: 8px; }
   .step { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 10px; }
-  .empty { color: var(--soft, #5b6775); background: #eef1f4; border-radius: 8px; padding: 60px 24px; text-align: center; margin: 0; }
-  .bad { color: #a11c22; }
+  .empty { color: var(--muted); background: var(--field); border-radius: 18px; padding: 60px 24px; text-align: center; margin: 0; }
+  .bad { color: var(--danger); }
   .end { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-top: 18px; }
-  progress { flex: 1; accent-color: var(--red); }
+  progress { flex: 1; }
 </style>

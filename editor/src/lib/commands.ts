@@ -1,0 +1,102 @@
+// Everything the editor can do, by name. The right-click menu and the box that
+// finds anything both read from here.
+import { editor } from "./editor.svelte";
+import type { IconName } from "./Icon.svelte";
+import { outermost } from "./compose";
+import { type Align, holds, withParts } from "./model";
+import { TOOLS } from "./tools";
+import type { Tool } from "./editor.svelte";
+import { panels } from "./panels.svelte";
+import { ALIVE, enliven } from "./alive";
+
+export interface Command { id: string; name: string; group: string; icon?: IconName; keys?: string; words?: string; pro?: boolean; when?: () => boolean; run: () => unknown }
+/** What only the app itself can do. */
+export interface App {
+  fit(): void; zoomTo(): void; zoomBy(k: number): void; zoomFull(): void; copy(): void;
+  save(): void; open(): void; blank(): void; dialog(d: "video" | "print" | "merge" | "code" | "share" | "plugins"): void;
+  addPicture(): void; picture(type: "png" | "jpg"): void; svg(): void; pdf(): void; teq(): void;
+}
+
+const some = () => editor.selected.length > 0;
+const many = () => editor.selected.length > 1;
+const holder = () => editor.selected.some((n) => holds(n) && !n.instance && !n.component);
+/** They come in one after the other. */
+function oneByOne() {
+  const p = ALIVE.find((a) => a.id === "slide-up")!, tops = outermost(editor.doc, editor.selection).map((x) => x.id);
+  editor.change((d) => tops.forEach((id, i) => enliven(d, id, p, i)));
+  editor.say("They come in one after the other. Press Play to see it.");
+}
+const show = (id: typeof editor.drawer) => { editor.bare = false; editor.drawer = id; panels.fold("drawer", false); };
+const masked = () => withParts(editor.doc, editor.selection).some((p) => p.mask || editor.doc.nodes!.some((x) => x.mask === p.id));
+
+export function commands(app: App): Command[] {
+  const c = (group: string) => (id: string, name: string, run: () => unknown, more: Partial<Command> = {}): Command => ({ id, name, group, run, ...more });
+  const layer = c("Layer"), arrange = c("Arrange"), view = c("View"), file = c("File"), draw = c("Draw");
+  const line = (how: Align, name: string) => arrange(how, name, () => editor.align(how), { icon: how, when: some });
+  return [
+    layer("copy", "Copy", app.copy, { icon: "copy", keys: "mod C", when: some }),
+    layer("paste", "Paste", () => editor.paste(), { icon: "paste", keys: "mod V" }),
+    layer("duplicate", "Duplicate", editor.duplicate, { icon: "copy", keys: "mod D", when: some, words: "repeat again" }),
+    layer("style", "Copy style", () => editor.copyStyle(), { icon: "style", keys: "mod alt C", when: some, words: "properties look format painter" }),
+    layer("unstyle", "Paste style", () => editor.pasteStyle(), { icon: "style", keys: "mod alt V", when: some, words: "properties look format painter" }),
+    layer("hide", "Hide or show", () => editor.toggleHidden(), { icon: "eye", keys: "mod shift H", when: some, words: "visible visibility" }),
+    layer("lock", "Lock or unlock", () => editor.toggleLock(), { icon: "lock", keys: "mod shift L", when: some }),
+    layer("remove", "Delete", editor.remove, { icon: "trash", keys: "⌫", when: some, words: "remove" }),
+    layer("group", "Group", () => editor.group("group"), { icon: "group", keys: "mod G", when: some }),
+    layer("ungroup", "Ungroup", () => editor.ungroup(), { icon: "ungroup", keys: "mod shift G", when: holder }),
+    layer("frame", "Put in a frame", () => editor.group("frame"), { icon: "frame", when: some, pro: true }),
+    layer("layout", "Auto-layout", () => editor.addLayout(), { icon: "layout", keys: "shift A", when: some, pro: true, words: "flex stack row column" }),
+    layer("component", "Make component", () => editor.makeComponent(), { icon: "component", when: () => !!editor.one && !editor.one.component && !editor.one.instance, pro: true, words: "symbol reusable" }),
+    layer("detach", "Detach from its component", () => editor.detach(), { icon: "detach", when: () => !!editor.one?.instance, pro: true }),
+    layer("mask", "Mask with the front one", () => editor.mask(), { icon: "mask", when: many, pro: true, words: "clip crop" }),
+    layer("unmask", "Remove mask", () => editor.unmask(), { icon: "unmask", when: masked, pro: true }),
+    layer("points", "Edit points", () => editor.editPoints(editor.selection[0]), { icon: "points", when: () => ["rect", "ellipse", "path"].includes(editor.one?.type ?? ""), pro: true, words: "vector path nodes" }),
+    ...(["unite", "subtract", "intersect", "exclude"] as const).map((how) => layer(how, { unite: "Unite shapes", subtract: "Subtract shapes", intersect: "Intersect shapes", exclude: "Exclude shapes" }[how], () => editor.combine(how), { icon: how, when: many, pro: true, words: "boolean combine" })),
+    layer("each", "Bring them in one by one", oneByOne, { icon: "life", when: many, words: "stagger cascade enter" }),
+    layer("all", "Select all", () => editor.selectAll(), { icon: "all", keys: "mod A" }),
+    layer("undo", "Undo", editor.undo, { icon: "undo", keys: "mod Z", when: () => editor.canUndo }),
+    layer("redo", "Redo", editor.redo, { icon: "redo", keys: "mod shift Z", when: () => editor.canRedo }),
+
+    arrange("up", "Bring forward", () => editor.order("up"), { icon: "up", keys: "]", when: some }),
+    arrange("top", "Bring to front", () => editor.order("top"), { icon: "up", keys: "shift ]", when: some }),
+    arrange("down", "Send backward", () => editor.order("down"), { icon: "down", keys: "[", when: some }),
+    arrange("bottom-most", "Send to back", () => editor.order("bottom"), { icon: "down", keys: "shift [", when: some }),
+    line("left", "Align left"), line("center", "Align centre"), line("right", "Align right"), line("top", "Align top"), line("middle", "Align middle"), line("bottom", "Align bottom"),
+    arrange("spread-x", "Even gaps, side to side", () => editor.distribute("x"), { icon: "spreadX", when: () => editor.selected.length > 2, words: "distribute horizontal spacing tidy" }),
+    arrange("spread-y", "Even gaps, up and down", () => editor.distribute("y"), { icon: "spreadY", when: () => editor.selected.length > 2, words: "distribute vertical spacing tidy" }),
+
+    ...(Object.entries(TOOLS) as [Tool, (typeof TOOLS)[Tool]][]).map(([t, [name, key, icon]]) => draw(`tool-${t}`, name, () => { editor.tool = t; editor.points = ""; }, { icon, keys: key, words: "tool draw", pro: !["select", "hand", "rect", "ellipse", "line", "text"].includes(t) })),
+
+    view("play", "Play", () => (editor.playing = true), { icon: "play", keys: "mod ↵", words: "preview run" }),
+    view("fit", "See the whole design", app.fit, { icon: "fit", keys: "shift 1", words: "zoom fit" }),
+    view("zoom-to", "Zoom to what's selected", app.zoomTo, { icon: "search", keys: "shift 2", when: some }),
+    view("zoom-full", "Zoom to 100%", app.zoomFull, { icon: "ratio", keys: "shift 0" }),
+    view("in", "Zoom in", () => app.zoomBy(1.25), { icon: "zoomIn", keys: "mod +" }),
+    view("out", "Zoom out", () => app.zoomBy(0.8), { icon: "zoomOut", keys: "mod −" }),
+    view("bare", "Hide or show the panels", () => (editor.bare = !editor.bare), { icon: "focus", keys: "mod \\", words: "focus distraction minimise ui full" }),
+    view("animate", "Timeline: move things over time", () => { editor.bare = false; editor.animate(!editor.animating); panels.fold("time", false); }, { icon: "timeline", pro: true, words: "keyframes motion" }),
+    view("mode", "Switch between Simple and Pro", () => editor.setSimple(!editor.simple), { icon: "sliders", words: "mode easy advanced" }),
+    view("reset", "Put panels back", () => panels.reset(), { icon: "undo", when: () => panels.changed, words: "reset layout default" }),
+    view("templates", "Open Templates", () => show("templates"), { icon: "layout", keys: "alt 1" }),
+    view("layers", "Open Layers", () => show("layers"), { icon: "group", pro: true, keys: "alt 2" }),
+    view("insert", "Open Insert: pictures, icons, components", () => show("insert"), { icon: "plus", keys: "alt 3" }),
+    view("brand", "Open your brand", () => show("brand"), { icon: "follow", keys: "alt 4", words: "logo colours fonts" }),
+
+    file("picture", "Add a picture…", app.addPicture, { icon: "image", words: "photo import svg" }),
+    file("home", "Start screen", () => (editor.choosing = true), { icon: "home", words: "recent" }),
+    file("new", "New design", app.blank, { icon: "file", words: "blank empty" }),
+    file("template", "New from a template…", () => (editor.choosing = true), { icon: "layout" }),
+    file("open", "Open a file…", app.open, { icon: "open", keys: "mod O" }),
+    file("save", "Save .teq file", app.save, { icon: "save", keys: "mod S" }),
+    file("share", "Share a link…", () => app.dialog("share"), { icon: "share", words: "send url" }),
+    file("png", "Export PNG picture", () => app.picture("png"), { icon: "image", words: "image download" }),
+    file("jpg", "Export JPG picture", () => app.picture("jpg"), { icon: "image", words: "image download" }),
+    file("svg", "Export SVG", app.svg, { icon: "download", words: "vector download" }),
+    file("pdf", "Export PDF", app.pdf, { icon: "pdf", words: "download document" }),
+    file("print", "Export for a print shop…", () => app.dialog("print"), { icon: "print", words: "cmyk bleed pdf" }),
+    file("video", "Export a video, GIF or Lottie…", () => app.dialog("video"), { icon: "video", words: "mp4 webm movie animation" }),
+    file("merge", "Make one for each row of a list…", () => app.dialog("merge"), { icon: "list", words: "bulk mail merge csv certificates badges" }),
+    file("code", "Code for developers…", () => app.dialog("code"), { icon: "code", words: "css swift kotlin flutter react embed" }),
+  ];
+}
+export const usable = (c: Command) => (!c.pro || !editor.simple) && (!c.when || c.when());

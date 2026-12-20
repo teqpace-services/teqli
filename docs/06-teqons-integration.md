@@ -1,6 +1,6 @@
 # 06 · Teqons inside Teqli
 
-Teqons (`../teqons`) is Teqpace's open-source icon set: 982 icons in 30 sections, two colours, styles `line` (default), `mono` and `soft3d`, an optional `tile`, weights `thin` / `regular` / `bold`, and `round` or `sharp` corners. Default colours are Teqpace navy `#011B33` and red `#BC2229`.
+Teqons (`../teqons`) is Teqpace's open-source icon set: 986 icons in 30 sections, two colours, styles `line` (default), `mono` and `soft3d`, an optional `tile`, weights `thin` / `regular` / `bold`, and `round` or `sharp` corners. Default colours are Teqpace navy `#011B33` and red `#BC2229`.
 
 ## How it appears in Teqli
 

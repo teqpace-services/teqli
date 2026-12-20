@@ -1,28 +1,45 @@
 <script lang="ts">
-  import { editor } from "./editor.svelte";
+  import { lifeName } from "./alive";
+    import { editor } from "./editor.svelte";
   import Icon from "./Icon.svelte";
-  import { find, holderOf, holds, type TeqNode } from "./model";
+  import { find, holderOf, holds, isHidden, isLocked, type TeqNode, withParts } from "./model";
+  import type { Entry } from "./menus";
+  import PanelHead from "./PanelHead.svelte";
+  import Thumb from "./Thumb.svelte";
 
-  let renaming = $state("");
-  let closed = $state<string[]>([]);
+  let renaming = $state(""), closed = $state<string[]>([]), search = $state("");
+  let list = $state<HTMLUListElement>();
+
   /** Front first, like the stack looks, with what's in a group under it. */
   const rows = $derived.by(() => {
+    const words = search.trim().toLowerCase();
+    if (words) return [...(editor.doc.nodes ?? [])].reverse().filter((n) => about(n).includes(words));
     const kids = new Map<string, TeqNode[]>(), out: TeqNode[] = [];
     for (const n of editor.doc.nodes ?? []) {
-      const key = holderOf(editor.doc, n)?.id ?? "";
+      const key = find(editor.doc, n.rig?.parent)?.id ?? "";
       kids.set(key, [n, ...(kids.get(key) ?? [])]);
     }
     const add = (key: string) => { for (const n of kids.get(key) ?? []) { out.push(n); if (!closed.includes(n.id)) add(n.id); } };
     add("");
     return out;
   });
-  const kind = (n: TeqNode) => (n.component ? "component" : n.instance ? "instance" : n.look.icon ? "teqon" : n.type);
-  function choose(e: MouseEvent, n: TeqNode) {
-    if (!e.shiftKey) editor.inside = holderOf(editor.doc, n)?.id ?? "";
-    editor.select([n.id], e.shiftKey || e.metaKey || e.ctrlKey);
-  }
+  const alive = (n: TeqNode) => !!(n.behavior || n.tracks?.length);
+  const about = (n: TeqNode) => [n.name, n.type, n.look.text, n.component && "component", n.instance && "copy", alive(n) && "alive", n.look.opacity === 0 && "hidden", n.lock && "locked"].filter(Boolean).join(" ").toLowerCase();
+  const parents = $derived(new Set((editor.doc.nodes ?? []).map((n) => n.rig?.parent)));
+  const holders = $derived((editor.doc.nodes ?? []).filter((n) => parents.has(n.id)).map((n) => n.id));
 
+  let last = "";
+  function choose(e: MouseEvent, n: TeqNode) {
+    if (moved) return;
+    const from = rows.findIndex((r) => r.id === last), to = rows.indexOf(n);
+    if (e.shiftKey && from >= 0 && editor.selection.length) return editor.select([...new Set([...editor.selection, ...rows.slice(Math.min(from, to), Math.max(from, to) + 1).map((r) => r.id)])]);
+    last = n.id;
+    const add = e.metaKey || e.ctrlKey || e.shiftKey;
+    if (!add) editor.inside = holderOf(editor.doc, n)?.id ?? "";
+    editor.select([n.id], add);
+  }
   function depth(n: TeqNode) {
+    if (search.trim()) return 0;
     let d = 0;
     for (let p = n.rig && find(editor.doc, n.rig.parent); p && d < 6; p = p.rig && find(editor.doc, p.rig.parent)) d++;
     return d;
@@ -34,52 +51,129 @@
     if (name && name !== n.name) editor.change((d) => { find(d, n.id)!.name = name; });
   }
   const focus = (el: HTMLInputElement) => el.select();
+
+  // What's picked on the canvas is brought into view here.
+  $effect(() => {
+    const id = editor.one?.id;
+    if (!id) return;
+    last = id;
+    for (let p = find(editor.doc, find(editor.doc, id)?.rig?.parent); p; p = find(editor.doc, p.rig?.parent)) { const up = p.id; if (closed.includes(up)) closed = closed.filter((c) => c !== up); }
+    requestAnimationFrame(() => list?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" }));
+  });
+
+  function menu(e: MouseEvent, n: TeqNode) {
+    if ((e.target as Element).closest("input")) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!editor.selection.includes(n.id)) editor.select([n.id]);
+    if (editor.selection.length > 1) return void (editor.menuAt = { x: e.clientX, y: e.clientY, under: [] });
+    const gone = n.look.opacity === 0, kin = new Set(withParts(editor.doc, [n.id]).map((p) => p.id));
+    for (let p = find(editor.doc, n.rig?.parent); p; p = find(editor.doc, p.rig?.parent)) kin.add(p.id);
+    const others = (editor.doc.nodes ?? []).filter((o) => !kin.has(o.id) && !o.rig && o.look.opacity !== 0).map((o) => o.id);
+    const items: Entry[][] = [
+      [{ name: lifeName(n) ? "Change its life" : "Bring it to life", icon: "life", run: () => editor.openLife() }],
+      [{ name: "Rename", icon: "pencil", keys: "F2", run: () => (renaming = n.id) }, { name: gone ? "Show" : "Hide", icon: gone ? "eye" : "shut", keys: "mod shift H", run: () => editor.toggleHidden([n.id]) },
+        ...(others.length ? [{ name: "Hide all the others", icon: "shut" as const, run: () => editor.toggleHidden(others) }] : []),
+        { name: n.lock ? "Unlock" : "Lock", icon: n.lock ? "unlock" : "lock", keys: "mod shift L", run: () => editor.toggleLock([n.id]) }],
+      [{ name: "Duplicate", icon: "copy", keys: "mod D", run: editor.duplicate }, { name: "Zoom to it", icon: "search", keys: "shift 2", run: () => editor.closer++ }, { name: "Delete", icon: "trash", keys: "⌫", run: editor.remove }],
+    ];
+    editor.menuAt = { x: e.clientX, y: e.clientY, under: [], items };
+  }
+
+  // ---- dragging to another place --------------------------------------------------
+  let moved = $state(false), moving = $state<string[]>([]), over = $state<{ id: string; where: "front" | "behind" | "into" } | null>(null);
+  function grab(e: PointerEvent, n: TeqNode) {
+    moved = false;
+    if (e.button || e.pointerType === "touch" || search.trim() || (e.target as Element).closest(".acts, .fold, input")) return;
+    const y0 = e.clientY, ids = editor.selection.includes(n.id) ? [...editor.selection] : [n.id];
+    const move = (m: PointerEvent) => {
+      if (!moved && Math.abs(m.clientY - y0) < 5) return;
+      moved = true; moving = ids;
+      const row = document.elementFromPoint(m.clientX, m.clientY)?.closest<HTMLElement>("[data-layer]"), id = row?.dataset.layer;
+      if (!row || !id || ids.includes(id)) return void (over = null);
+      const r = row.getBoundingClientRect(), at = (m.clientY - r.top) / r.height, into = holds(find(editor.doc, id));
+      over = { id, where: into && at > 0.28 && at < 0.72 ? "into" : at < 0.5 ? "front" : "behind" };
+    };
+    const end = (u: Event) => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
+      if (moved && over && u.type === "pointerup") { editor.drop(ids, over.id, over.where); editor.select(ids); }
+      moving = []; over = null;
+      setTimeout(() => (moved = false));
+    };
+    addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
+  }
 </script>
 
-<div class="head">
-  <h2>Layers</h2>
-  <button class="btn icon" title="Bring forward (])" aria-label="Bring forward" disabled={!editor.selection.length} onclick={() => editor.order("up")}><Icon name="up" /></button>
-  <button class="btn icon" title="Send backward ([)" aria-label="Send backward" disabled={!editor.selection.length} onclick={() => editor.order("down")}><Icon name="down" /></button>
-</div>
+<PanelHead title="Layers">
+  {#if holders.length}{@const all = holders.every((h) => closed.includes(h))}
+    <button class="tiny" aria-label={all ? "Open every group" : "Fold every group"} title={all ? "Open every group" : "Fold every group"} onclick={() => (closed = all ? [] : holders)}><Icon name="fold" /></button>{/if}
+  <button class="tiny" title="Bring forward (])" aria-label="Bring forward" disabled={!editor.selection.length} onclick={() => editor.order("up")}><Icon name="up" /></button>
+  <button class="tiny" title="Send backward ([)" aria-label="Send backward" disabled={!editor.selection.length} onclick={() => editor.order("down")}><Icon name="down" /></button>
+  {#snippet below()}{#if editor.doc.nodes?.length}<label class="field"><Icon name="search" /><input type="search" aria-label="Find a layer" placeholder="Find a layer" bind:value={search} /></label>{/if}{/snippet}
+</PanelHead>
 {#if rows.length}
-  <ul>
+  <ul bind:this={list} class:moving={moving.length} onpointerleave={() => (editor.hover = "")}>
     {#each rows as n (n.id)}
-      <li class:on={editor.selection.includes(n.id)} style:padding-left="{8 + depth(n) * 14}px">
+      {@const d = depth(n)}{@const off = isHidden(editor.doc, n)}{@const held = isLocked(editor.doc, n)}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <li data-layer={n.id} class:on={editor.selection.includes(n.id)} class:within={!editor.selection.includes(n.id) && !search && editor.selection.includes(n.rig?.parent ?? "-")} class:hover={editor.hover === n.id} class:off class:taken={moving.includes(n.id)}
+        class:front={over?.id === n.id && over.where === "front"} class:behind={over?.id === n.id && over.where === "behind"} class:into={over?.id === n.id && over.where === "into"} style:--d={d}
+        onpointerdown={(e) => grab(e, n)} onpointerenter={() => (editor.hover = n.id)} oncontextmenu={(e) => menu(e, n)}>
+        {#each { length: d } as _, i}<s style:left="{17 + i * 15}px"></s>{/each}
         {#if renaming === n.id}
           <!-- svelte-ignore a11y_autofocus -->
           <input aria-label="Layer name" value={n.name ?? n.id} autofocus use:focus onblur={(e) => rename(n, e.currentTarget.value)}
             onkeydown={(e) => { if (e.key === "Enter") rename(n, e.currentTarget.value); if (e.key === "Escape") renaming = ""; }} />
         {:else}
-          {#if holds(n)}<button class="fold" class:shut={closed.includes(n.id)} aria-label="{closed.includes(n.id) ? 'Show' : 'Hide'} what's in {n.name}" onclick={() => (closed = closed.includes(n.id) ? closed.filter((c) => c !== n.id) : [...closed, n.id])}><Icon name="down" /></button>{/if}
-          <button aria-pressed={editor.selection.includes(n.id)} class:made={n.component || n.instance} onclick={(e) => choose(e, n)}
+          {#if parents.has(n.id) && !search}<button class="fold" class:shut={closed.includes(n.id)} aria-label="{closed.includes(n.id) ? 'Show' : 'Hide'} what's in {n.name}" onclick={() => (closed = closed.includes(n.id) ? closed.filter((c) => c !== n.id) : [...closed, n.id])}><Icon name="caret" /></button>{/if}
+          <button class="pickit" aria-pressed={editor.selection.includes(n.id)} class:made={n.component || n.instance} onclick={(e) => choose(e, n)}
             ondblclick={() => (renaming = n.id)} onkeydown={(e) => e.key === "F2" && (renaming = n.id)}>
-            <Icon name={kind(n)} /><span>{n.name ?? n.id}</span>
-            {#if n.behavior || n.tracks}<i title="Alive: has a behavior or keys" aria-label="Alive"></i>{/if}
+            <Thumb doc={editor.doc} node={n} size={22} /><span>{n.name ?? n.id}</span>
+            {#if alive(n)}<i title="Alive: it moves by itself" aria-label="Alive"></i>{/if}
           </button>
+          <div class="acts" class:stay={n.lock || n.look.opacity === 0}>
+            <button class:stay={n.lock} class:held aria-pressed={!!n.lock} aria-label="{n.lock ? 'Unlock' : 'Lock'} {n.name}" title={n.lock ? "Unlock" : "Lock, so clicks go through it"} onclick={() => editor.toggleLock([n.id])}><Icon name={n.lock ? "locked" : "unlock"} /></button>
+            <button class:stay={n.look.opacity === 0} aria-pressed={n.look.opacity === 0} aria-label="{n.look.opacity === 0 ? 'Show' : 'Hide'} {n.name}" title={n.look.opacity === 0 ? "Show" : "Hide"} onclick={() => editor.toggleHidden([n.id])}><Icon name={n.look.opacity === 0 ? "shut" : "eye"} /></button>
+          </div>
         {/if}
       </li>
     {/each}
   </ul>
+{:else if search}
+  <p class="hint">No layer matches “{search}”.</p>
 {:else}
-  <p class="hint">Nothing here yet. Pick a shape above and drag on the canvas.</p>
+  <p class="hint">Nothing here yet. Pick a shape under the canvas and drag to draw it.</p>
 {/if}
 
 <style>
-  .head { display: flex; align-items: center; gap: 4px; padding: 10px 10px 6px 16px; }
-  h2 { font-size: 13px; font-weight: 650; margin: 0; flex: 1; }
-  ul { list-style: none; margin: 0; padding: 0 8px 12px; }
-  li { border-radius: 6px; position: relative; }
-  .fold { position: absolute; border: 0; background: none; padding: 7px 2px; margin-left: -8px; width: 16px !important; z-index: 1; opacity: 0.7; }
-  .fold :global(svg) { width: 11px !important; height: 11px !important; }
-  .fold.shut { transform: rotate(-90deg); }
-  .made, .made :global(svg) { color: #7b3fc4 !important; }
-  li:has(.fold) button:not(.fold) { padding-left: 10px; }
-  li:hover { background: var(--field); }
-  li.on { background: #dce8f5; }
-  button:not(.btn, .fold) { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 6px 0; text-align: left; }
-  button:not(.btn, .fold) :global(svg) { width: 15px; height: 15px; flex: none; color: var(--muted); }
+  ul { list-style: none; margin: 0; padding: 0 8px 20px; }
+  li { --in: calc(6px + var(--d) * 15px); display: flex; align-items: center; border-radius: 10px; position: relative; min-width: 0; padding-left: calc(var(--in) + 14px); height: 34px; user-select: none; -webkit-user-select: none; }
+  s { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  li.hover, li:hover { background: var(--soft); }
+  li.within { background: color-mix(in srgb, var(--soft) 55%, transparent); border-radius: 0; }
+  li.on { background: var(--softer); }
+  li.on span { color: var(--bright); font-weight: 600; }
+  li.off .pickit { opacity: 0.45; }
+  li.taken { opacity: 0.4; }
+  li.into { box-shadow: inset 0 0 0 2px var(--mark); }
+  li.front::before, li.behind::before { content: ""; position: absolute; left: var(--in); right: 4px; height: 2px; border-radius: 2px; background: var(--mark); top: -1px; z-index: 2; }
+  li.behind::before { top: auto; bottom: -1px; }
+  .moving, .moving * { cursor: grabbing !important; }
+  .fold { position: absolute; left: calc(var(--in) - 3px); border: 0; background: none; width: 18px; height: 34px; padding: 0; z-index: 1; color: var(--muted); }
+  .fold :global(svg) { width: 14px; height: 14px; display: block; margin: auto; transition: transform 0.15s; }
+  .fold.shut :global(svg) { transform: rotate(-90deg); }
+  .pickit { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; border: 0; background: none; padding: 0; text-align: left; }
+  .made span { color: var(--part) !important; }
   span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-  i { width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-right: 8px; flex: none; }
-  input { width: 100%; border: 0; border-radius: 4px; padding: 5px 4px; }
-  .hint { padding: 4px 16px; }
+  i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--glow); margin-right: 10px; flex: none; animation: alive 2.6s ease-in-out infinite; }
+  @keyframes alive { 50% { transform: scale(0.6); } }
+  .acts { display: flex; padding-right: 4px; }
+  .acts button { border: 0; background: none; width: 0; height: 28px; padding: 0; overflow: hidden; border-radius: 8px; color: var(--muted); display: grid; place-items: center; }
+  .acts button.stay, li:hover .acts button, .acts:focus-within button { width: 24px; }
+  .acts button:hover { color: var(--bright); background: var(--softer); }
+  li.on .acts button:hover { background: var(--dialog); }
+  .acts .stay { color: var(--bright); }
+  .acts :global(svg) { width: 16px; height: 16px; }
+  @media (hover: none) { .acts button { width: 26px; } }
+  li input { width: 100%; border: 0; border-radius: 8px; padding: 5px 8px; margin-right: 6px; background: var(--field); color: var(--bright); }
+  .hint { padding: 2px 18px 16px; }
 </style>

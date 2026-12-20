@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ALIVE, enliven, lifeName } from "../src/lib/alive";
 import {
   align, blankDoc, boxOf, copyNodes, createNode, type Doc, makeFace, moveNodes, possibleParents, PRESETS,
-  readableOn, RECIPES, removeInput, removeNodes, renameInput, reorder, resized, sliders, snap, withParts,
+  readableOn, removeInput, removeNodes, renameInput, reorder, resized, sliders, snap, withParts,
 } from "../src/lib/model";
 
 function mascot() {
@@ -88,9 +89,31 @@ it("uses the same personality presets as the core", () => {
     expect(m![1].split(",").map(Number).slice(0, 5)).toEqual(Object.values(p));
   }
   expect(sliders({ preset: "shy", calm: 1 })).toMatchObject({ shyness: 0.9, calm: 1 });
-  for (const r of RECIPES) expect(PRESETS).toHaveProperty(r.block().personality!.preset!);
+  for (const a of ALIVE) if (a.behavior) expect(PRESETS).toHaveProperty(a.behavior().personality!.preset!);
 });
 
 it("picks a label colour that can be read", () => {
   expect(["#BC2229", "#2E7D5B", "#FFFFFF", "#FFD84D"].map(readableOn)).toEqual(["#FFFFFF", "#FFFFFF", "#011B33", "#011B33"]);
+});
+
+it("knows what to call the way a layer lives", () => {
+  for (const a of ALIVE) {
+    const doc = blankDoc(), n = createNode(doc, "rect", { x: 0, y: 0, width: 100, height: 40 });
+    doc.nodes = [n];
+    expect(lifeName(n)).toBe("");
+    enliven(doc, n.id, a);
+    expect(lifeName(n)).toBe(a.name);
+  }
+});
+
+it("keeps a movement made by hand when the life changes", () => {
+  const doc = blankDoc(), n = createNode(doc, "rect", { x: 0, y: 0, width: 100, height: 40 });
+  doc.nodes = [n];
+  doc.timelines = [{ id: "intro", duration: 1 }];
+  n.tracks = [{ timeline: "intro", property: "x", keys: [{ t: 0, v: 0 }, { t: 1, v: 50 }] }];
+  enliven(doc, n.id, ALIVE.find((a) => a.id === "floating")!);
+  enliven(doc, n.id, ALIVE.find((a) => a.id === "bouncy")!);
+  expect(n.tracks!.map((t) => t.timeline)).toEqual(["intro"]);
+  expect(doc.timelines.map((t) => t.id)).toEqual(["intro"]);
+  expect(lifeName(n)).toBe("Bouncy");
 });

@@ -59,5 +59,5 @@
 <style>
   fieldset { border: 0; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
   .tick { display: flex; gap: 8px; align-items: center; }
-  progress { width: 100%; margin-bottom: 10px; accent-color: var(--red); }
+  progress { width: 100%; margin-bottom: 10px; }
 </style>

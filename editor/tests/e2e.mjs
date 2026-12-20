@@ -36,8 +36,9 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.location().url) && errors.push(m.text()));
   await page.goto(`${url}/editor/dist/`);
-  await page.getByRole("button", { name: "Left pupil" }).waitFor(); // first visit opens the mascot
+  await page.getByRole("button", { name: /^Left pupil( Alive)?$/ }).waitFor(); // first visit opens the mascot, under the start screen
   await page.screenshot({ path: join(shots, "1-first-visit.png") });
+  await page.getByRole("button", { name: "Back to the design" }).click();
 
   const menu = async (name) => { await page.locator("summary").first().click(); await page.getByRole("button", { name, exact: true }).click(); };
   await menu("New");
@@ -61,29 +62,29 @@ try {
   await drag(80, 420, 260, 480);
   near(await value("Width"), 180, 2, "drawn width");
   near(await value("Centre X"), 170, 2, "drawn centre");
-  await page.getByRole("textbox", { name: "Text", exact: true }).fill("Say hi");
-  await page.getByRole("tab", { name: "Behave" }).click();
-  await page.getByRole("button", { name: /Bouncy button/ }).click();
+  await page.getByRole("textbox", { name: "Words", exact: true }).fill("Say hi");
+  await page.getByRole("tab", { name: "Life" }).click();
+  await page.getByRole("button", { name: /^Bouncy/ }).click();
 
   // A mascot with eyes.
   await page.keyboard.press("o");
   await drag(340, 160, 520, 330);
-  await page.getByRole("button", { name: /Curious character/ }).click();
-  await page.getByRole("button", { name: "Add eyes" }).click();
+  await page.getByRole("button", { name: /^Playful/ }).click();
+  await page.getByRole("button", { name: "Give it eyes" }).click();
   await page.screenshot({ path: join(shots, "2-behave.png") });
 
   // Drag the mascot: its parts come too. Undo puts it back in one step.
-  await page.getByRole("tab", { name: "Design" }).click();
+  await page.getByRole("tab", { name: "Look" }).click();
   const x0 = await value("Centre X");
   await drag(430, 310, 560, 310);
   near(await value("Centre X"), x0 + 130, 8, "moved");
-  await page.getByRole("button", { name: "Left eye" }).click();
+  await page.getByRole("button", { name: /^Left eye( Alive)?$/ }).click();
   near(await value("Centre X"), x0 + 130 - 180 * 0.17, 9, "eye came along");
   await page.keyboard.press("Control+z");
   near(await value("Centre X"), x0 - 180 * 0.17, 2, "undo moved the eye back");
 
   // Resize and turn with the handles.
-  await page.getByRole("button", { name: "Rectangle 1" }).click();
+  await page.getByRole("button", { name: /^Rectangle 1( Alive)?$/ }).click();
   await drag(260, 480, 300, 500);
   near(await value("Width"), 220, 3, "resized");
   near(await value("Centre X"), 190, 3, "other corner stayed put");
@@ -91,11 +92,12 @@ try {
   near(await value("Width"), 180, 2, "undo resize");
 
   // An app input and a reaction that waits for it.
-  await page.getByRole("tab", { name: "Behave" }).click();
+  await page.getByRole("tab", { name: "Life" }).click();
+  await page.getByRole("button", { name: "What the app tells it" }).click();
   await page.getByRole("button", { name: "Add on/off" }).click();
   await page.getByLabel("Input name").fill("happy"); await page.keyboard.press("Tab");
-  await page.getByRole("button", { name: "Add reaction" }).click();
-  await page.getByLabel("When").nth(1).selectOption({ label: "happy is on" });
+  await page.getByRole("button", { name: "Add a sentence" }).click();
+  await page.getByLabel("When", { exact: true }).nth(1).selectOption({ label: "happy is on" });
   await page.screenshot({ path: join(shots, "3-reactions.png") });
 
   // Play: the mascot leans in, the button reports presses.
@@ -131,7 +133,7 @@ try {
 
   // Export everything, then use the .teq file in a page that isn't the editor.
   const save = async (name, file) => {
-    await page.getByText("Export", { exact: true }).click();
+    await page.getByText("Share", { exact: true }).click();
     const [d] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name }).click()]);
     await d.saveAs(join(shots, file));
     return readFileSync(join(shots, file));
@@ -147,11 +149,11 @@ try {
 
   // Closing and coming back keeps the work; a bad file is refused and changes nothing.
   await page.reload();
-  await page.getByRole("button", { name: "Rectangle 1" }).waitFor();
+  await page.getByRole("button", { name: /^Rectangle 1( Alive)?$/ }).waitFor();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), menu("Open…")]);
   await chooser.setFiles({ name: "bad.json", mimeType: "application/json", buffer: Buffer.from('{"format":"nope"}') });
   await page.getByText(/couldn't be opened/).waitFor();
-  assert.equal(await page.getByRole("button", { name: "Rectangle 1" }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: /^Rectangle 1( Alive)?$/ }).count(), 1);
 
   await page.setViewportSize({ width: 390, height: 780 });
   await page.screenshot({ path: join(shots, "5-narrow.png") });
