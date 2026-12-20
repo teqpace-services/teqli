@@ -672,6 +672,61 @@ try {
   assert.equal(every(await file()).length, 5, "back from the bin, whole");
   await walk.context().close();
 
+  // History: versions kept by themselves and by name, looked at, compared, brought back, and a copy to try.
+  const past = await (await browser.newContext({ viewport: { width: 1400, height: 860 }, acceptDownloads: true })).newPage();
+  past.on("pageerror", (e) => errors.push(e.message));
+  await past.clock.install();
+  await past.goto(page.url().split("#")[0]);
+  await past.getByRole("button", { name: /^An app/ }).click();
+  await past.getByRole("button", { name: "Get started", exact: true }).first().waitFor();
+  const now = async () => { await past.clock.runFor(900); await past.waitForTimeout(60); await past.clock.runFor(900); return past.evaluate(() => JSON.parse(localStorage.getItem("teqli.editor.doc"))); };
+  const pip = (d) => d.nodes.find((n) => n.name === "Pip"), panel = past.getByRole("complementary", { name: "History" }), start = await now();
+  const layerOf = (id) => past.locator(`[data-id="${id}"]`).first(), openHistory = () => past.getByRole("button", { name: "History", exact: true }).click();
+  const nudge = async (key, n) => { await layerOf(pip(start).id).click({ force: true }); for (let i = 0; i < n; i++) await past.keyboard.press(`Shift+${key}`); await past.keyboard.press("Escape"); return now(); };
+  await nudge("ArrowDown", 3);
+  await openHistory();
+  await panel.getByText("Moved Pip").waitFor(); await panel.getByText("Kept when you pause").waitFor();
+  await past.clock.runFor(26_000);
+  await panel.getByText("Where this began").waitFor(); await panel.getByText("Kept when you pause").waitFor({ state: "detached" });
+  await panel.getByRole("button", { name: "Name this" }).click(); await past.keyboard.type("Sent to client"); await past.keyboard.press("Enter");
+  await panel.getByText("Sent to client").waitFor();
+  await nudge("ArrowRight", 2); await past.clock.runFor(26_000); await panel.locator(".version").nth(2).waitFor();
+  await past.reload();
+  await openHistory();
+  assert.equal(await panel.locator(".version").count(), 3, "versions are still there after a reload");
+  await panel.getByRole("button", { name: /Sent to client/ }).first().click();
+  await past.getByText("Looking at “Sent to client”").waitFor();
+  await past.locator(".past .sheet").click({ position: await past.locator(".past .sheet").evaluate((el, n) => ({ x: (n.x / 390) * el.clientWidth, y: ((n.y + n.height * 0.4) / 844) * el.clientHeight }), pip(await now()).look) });
+  await past.screenshot({ path: join(shots, "23-history.png") });
+  await past.getByRole("button", { name: "Bring back only this" }).click();
+  assert.equal(pip(await now()).look.x, pip(start).look.x, "one layer comes back");
+  assert.equal(pip(await now()).look.y, pip(start).look.y + 30);
+  await past.keyboard.press("Meta+z");
+  assert.equal(pip(await now()).look.x, pip(start).look.x + 20, "and undo takes that back");
+  await panel.getByRole("button", { name: "More for Where this began" }).click(); await past.getByRole("menuitem", { name: "Compare with now" }).click();
+  const beside = past.getByRole("region", { name: "Compare two versions" });
+  await beside.getByText("Moved 20 right and 30 down").waitFor();
+  await beside.getByRole("button", { name: /One over/ }).click(); await beside.getByRole("button", { name: /Play both/ }).click();
+  assert.equal(await beside.locator("teqli-player").count(), 2);
+  await beside.getByRole("button", { name: "Done" }).click();
+  await panel.getByRole("button", { name: "More for Where this began" }).click(); await past.getByRole("menuitem", { name: "Bring it back" }).click();
+  await panel.getByText("Back to Where this began").waitFor();
+  assert.deepEqual((await now()).nodes, start.nodes, "the whole design as it was");
+  await panel.getByRole("button", { name: "Try something" }).click(); await past.keyboard.type("Higher Pip"); await past.keyboard.press("Enter");
+  await past.getByText("A copy of My app").waitFor();
+  const high = await nudge("ArrowUp", 4);
+  assert.equal(high.name, "Higher Pip");
+  await openHistory();
+  await panel.getByRole("button", { name: "Bring it in…" }).click();
+  await past.getByRole("button", { name: "Bring in 1 change" }).click();
+  await past.getByText("1 change brought in.").waitFor();
+  const joined = await now();
+  assert.deepEqual([joined.name, pip(joined).look.y], ["My app", pip(start).look.y - 40], "what was tried is in the real one");
+  await openHistory(); await panel.getByRole("button", { name: "More for History" }).click();
+  const [folder] = await Promise.all([past.waitForEvent("download"), past.getByRole("menuitem", { name: "Save as a Git folder" }).click()]);
+  assert.match(folder.suggestedFilename(), /\.git\.zip$/);
+  await past.context().close();
+
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
   phone.on("pageerror", (e) => errors.push(e.message));
   await phone.goto(page.url().split("#")[0]);
@@ -689,7 +744,7 @@ try {
 
   assert.equal(await page.title(), "Teqli editor");
   assert.deepEqual(errors, [], "errors on the page");
-  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code, print, lists, Lottie, soft colours, blends, cut-outs, moods, plugins, libraries, links, layers, finding anything, panels, trying on, menus, projects, and a phone");
+  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code, print, lists, Lottie, soft colours, blends, cut-outs, moods, plugins, libraries, links, layers, finding anything, panels, trying on, menus, projects, history, and a phone");
 } catch (e) {
   failed = true;
   await page?.screenshot({ path: join(shots, "failed.png") }).catch(() => {});

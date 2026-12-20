@@ -8,7 +8,7 @@
   interface Props { id: PanelId; name: string; folded?: string; art: Snippet; close?: () => void; children: Snippet }
   const { id, name, folded = name, art, close, children }: Props = $props();
   const p = $derived(panels.places[id]);
-  const least = $derived(id === "look" ? 286 : LEAST.w);
+  const least = $derived(id === "look" || id === "past" ? 286 : LEAST.w);
   let el = $state<HTMLElement>(), held = $state<{ x: number; y: number; w: number; h: number } | null>(null), sizing = $state<{ w: number; h: number } | null>(null);
   /** The side that faces the canvas is the one that stretches. */
   const side = $derived(p.at === "right" || (p.at === "free" && p.x + p.w / 2 > panels.area.width / 2) ? "left" : "right");
@@ -86,7 +86,7 @@
       [...(id !== "time" ? [...(p.at !== "left" ? [{ name: "Move to the left side", icon: "left" as const, run: () => panels.dock(id, "left") }] : []), ...(p.at !== "right" ? [{ name: "Move to the right side", icon: "right" as const, run: () => panels.dock(id, "right") }] : [])] : p.at !== "bottom" ? [{ name: "Move to the bottom", icon: "bottom" as const, run: () => panels.dock(id, "bottom") }] : []),
         ...(p.at !== "free" ? [{ name: "Let it float", icon: "free" as const, run: () => { const b = el!.getBoundingClientRect(), m = el!.closest("main")!.getBoundingClientRect(); panels.set(id, { at: "free", w: Math.round(b.width), ...panels.within(b.left - m.left + (p.at === "right" ? -60 : 60), Math.min(b.top - m.top + 30, panels.area.height - 300), b.width) }); } }] : []),
         { name: "Fold it away", icon: "minus", run: () => panels.fold(id) }],
-      [{ name: "Its usual size", icon: "ratio", run: () => panels.set(id, { w: id === "look" ? 318 : 254, h: id === "time" ? 262 : 0 }) }, { name: "Put panels back", icon: "undo", run: () => panels.reset() }],
+      [{ name: "Its usual size", icon: "ratio", run: () => panels.set(id, { w: id === "look" || id === "past" ? 318 : 254, h: id === "time" ? 262 : 0 }) }, { name: "Put panels back", icon: "undo", run: () => panels.reset() }],
     ] };
   }
   const style = $derived.by(() => {
@@ -109,14 +109,14 @@
       {#if p.at !== "bottom"}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div class="edge across {side}" role="separator" aria-orientation="vertical" aria-label="Width of {name}" aria-valuenow={p.w} aria-valuemin={least} aria-valuemax={MOST.w} tabindex="0"
-          onpointerdown={(e) => stretch(e, true, false)} ondblclick={() => panels.set(id, { w: id === "look" ? 318 : 254 })} onkeydown={(e) => nudge(e, true)}></div>
+          onpointerdown={(e) => stretch(e, true, false)} ondblclick={() => panels.set(id, { w: id === "look" || id === "past" ? 318 : 254 })} onkeydown={(e) => nudge(e, true)}></div>
       {/if}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div class="edge down" class:above={p.at === "bottom"} role="separator" aria-orientation="horizontal" aria-label="Height of {name}" aria-valuenow={p.h} aria-valuemin="0" aria-valuemax={MOST.h} tabindex="0"
         title="Drag for another height. Double-click to fit what's in it" onpointerdown={(e) => stretch(e, false, true)} ondblclick={() => panels.set(id, { h: id === "time" ? 262 : 0 })} onkeydown={(e) => nudge(e, false)}></div>
       {#if p.at !== "bottom"}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="edge corner {side}" onpointerdown={(e) => stretch(e, true, true)} ondblclick={() => panels.set(id, { w: id === "look" ? 318 : 254, h: 0 })}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M12 5C12 9.5 9.5 12 5 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></div>
+        <div class="edge corner {side}" onpointerdown={(e) => stretch(e, true, true)} ondblclick={() => panels.set(id, { w: id === "look" || id === "past" ? 318 : 254, h: 0 })}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M12 5C12 9.5 9.5 12 5 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></div>
       {/if}
       {#if sizing}<span class="tag {side}" aria-hidden="true">{Math.round(sizing.w)} × {Math.round(sizing.h)}</span>{/if}
     {/if}

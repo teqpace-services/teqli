@@ -8,6 +8,7 @@
   import ColorField from "./ColorField.svelte";
   import { contrast } from "./looks";
   import { editor } from "./editor.svelte";
+  import { history } from "./history.svelte";
   import { pickFiles } from "./files";
   import { readFont, readImage } from "./media";
   import { clone, readableOn } from "./model";
@@ -35,6 +36,7 @@
   const apply = () => attempt(async () => {
     const b = clone($state.snapshot(brand) as Brand);
     for (const f of b.font ?? []) await editor.addFont(f);
+    history.keep("Before the new colours");
     editor.changeAll((d) => { applyBrand(d, b); applyMoves(d, b); });
     editor.say(editor.doc.nodes?.some((n) => n.tokens) ? editor.many ? "Your brand is on every screen." : "Your brand is on this design." : "Your colours are ready: choose one under any colour to use it.");
   });

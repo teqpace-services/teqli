@@ -321,6 +321,13 @@ This is where version control matters most, because one change reaches many desi
 **Try first, before building on it:** a small test of Git in the browser, for speed and space with a design full of photos.
 If it fails, the web editor keeps the same screens with simpler storage, and Git stays in the desktop app.
 
+**Tried on 20 Dec 2026, and it works.** With 16 MB of photos the first version takes about 0.2 seconds and later ones under
+0.01. Fifty versions take 16.1 MB, because each photo is stored once. Teqli writes Git's own format itself (1.3 KB) instead of
+adding a 72 KB library, and real Git reads the result.
+
+**Not built yet:** the desktop app keeping a real Git folder, GitHub, `teqli diff` and `teqli merge`, and versions of a style.
+Copies to try are separate projects, not branches in the saved Git folder.
+
 ## 3.7 What waits
 
 Seeing who changed what across a team, review and approval, and working together live need accounts or a shared place to
@@ -375,18 +382,45 @@ flow in their own style without help.
 
 ---
 
+# The website
+
+Asked for on 20 Dec 2026. The look of teqli.teqpace.com is right and stays. Its structure, sections and contents are not
+there yet: today it is a headline, one thing to try, three steps and three examples. It must be very professional.
+
+Suggested, to agree on the canvas before anything is built:
+
+| Section | What it must do |
+|---|---|
+| Top | Say what Teqli is and who it is for in one line, with one main button and something alive to touch |
+| What you can make | Buttons and icons, whole apps, websites, print. Each one real and working on the page |
+| How it works | Draw, bring it to life, play, ship, shown with the real editor |
+| What makes it different | Layers that answer people instead of replaying a recording, felt side by side |
+| Style, library and History | One part each, added as each is finished |
+| For developers | Web, Flutter, Android, iPhone and React Native, with the real code for each |
+| Examples | Opened in the editor with one press |
+| Open source | The licence, what is free, GitHub and how to take part |
+| Questions | Price, privacy, where work is kept, bringing in from Figma, who owns the designs |
+| Foot | Guide, examples, file format, changes, licence, contact |
+
+- **Pages of their own:** Features, Examples, Developers, Guide, What's new.
+- **Only what is true:** nothing is shown that isn't built, and no made-up numbers, logos or quotes. Designers' own words
+  go in only with their permission.
+- **Also checked:** phones, dark look, keyboard and screen readers, reduced motion, speed, and how links look when shared.
+
 # Order of work
 
 1. Draw the first version on the canvas, with its phone screens (**done**, 20 Dec 2026)
 2. The living q everywhere, and dark icon tiles in Insert (**done**, 20 Dec 2026)
 3. Projects with pages and many screens (**done**, 20 Dec 2026)
 4. Test Git in the browser, then build History on it, so every later change to a design can be undone
+   (**built**, 20 Dec 2026)
 5. Style, and moving existing brands and shared values across
 6. Real fields, dragging, and values that fill bars
 7. The 12 elements in three looks, the Library panel, real content tests and accessibility checks
 8. Loaders, arriving and leaving, and the sign-up flow
-9. **The first version goes to the designers**
-10. What they say comes first. Then: bringing in from Figma, GitHub, scrolling and background blur, the other looks and
+9. **The website**, structured and written again ([plan](#the-website)). Drawn on the canvas first
+10. **The first version goes to the designers**
+11. What they say comes first. Then: bringing in from Figma, GitHub, scrolling and background blur, the other looks and
     elements group by group, vibration and sounds, community pieces, living things and decoration
 
 # Choices

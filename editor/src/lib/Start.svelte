@@ -46,7 +46,7 @@
     if (days === 1) return "yesterday";
     return days < 7 ? `on ${new Date(at).toLocaleDateString("en", { weekday: "long" })}` : new Date(at).toLocaleDateString("en", { day: "numeric", month: "long" });
   }
-  const about = (r: Recent) => (r.screens ? `${things(r.pages ?? 1, "page")}, ${things(r.screens.length, "screen")}. ` : "") + `Changed ${when(r.at)}`;
+  const about = (r: Recent) => (r.from ? `A copy to try, from ${r.from.name}. ` : "") + (r.screens && !r.from ? `${things(r.pages ?? 1, "page")}, ${things(r.screens.length, "screen")}. ` : "") + `Changed ${when(r.at)}`;
   const again = () => { list = recent.list(); bin = recent.bin(); };
   async function go(id: string) {
     if (id === editor.id) return void (editor.choosing = false);
@@ -112,7 +112,7 @@
               <button class="frame" aria-label="Open {r.name}" onclick={() => go(r.id)}><Cover key="{r.id}{r.at}" make={() => recent.open(r.id)} /></button>
               <div class="line"><span class="told">
                 {#if renaming === r.id}<!-- svelte-ignore a11y_autofocus --><input aria-label="Project name" value={r.name} autofocus use:select onblur={(e) => rename(r, e.currentTarget.value)} onkeydown={(e) => { if (e.key === "Enter") rename(r, e.currentTarget.value); if (e.key === "Escape") { e.stopPropagation(); renaming = ""; } }} />
-                {:else}<b>{r.name}{#if r.alive}<i title="Alive"></i>{/if}</b>{/if}
+                {:else}<b>{r.name}{#if r.from}<Icon name="aside" />{/if}{#if r.alive}<i title="Alive"></i>{/if}</b>{/if}
                 <small>{words && !r.name.toLowerCase().includes(words) ? `Has the screen ${hit(r)}` : about(r)}</small></span>
                 <button class="tiny" aria-label="More for {r.name}" onclick={(e) => menu(e, r, true)}><Icon name="more" /></button></div>
             </div>
@@ -178,7 +178,7 @@
   .card { min-width: 0; }
   .frame { display: block; width: 100%; aspect-ratio: 1.68; border: 0; padding: 0; border-radius: 22px; overflow: hidden; background: var(--soft); transition: box-shadow 0.2s; isolation: isolate; }
   .card:hover > button.frame { box-shadow: 0 0 0 2.5px var(--accent); }
-  .line { display: flex; align-items: flex-start; gap: 6px; padding: 10px 0 0 4px; } .told { flex: 1; min-width: 0; display: grid; }
+  .line { display: flex; align-items: flex-start; gap: 6px; padding: 10px 0 0 4px; } .told { flex: 1; min-width: 0; display: grid; } .told b :global(svg) { display: inline-block; width: 17px; height: 17px; margin-left: 7px; vertical-align: -3px; color: var(--part); }
   .line b { font: 700 17px/1.25 var(--head); letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .line i { width: 7px; height: 7px; margin: 0 4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--glow); flex: none; }
   .line input { border: 0; border-radius: 8px; padding: 3px 8px; margin: -3px 0 -3px -8px; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); color: var(--bright); font: 700 17px/1.25 var(--head); min-width: 0; }

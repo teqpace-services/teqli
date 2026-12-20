@@ -24,3 +24,15 @@ export function coloursIn(doc: Doc, most = 12): string[] {
   for (const { look: k, type } of doc.nodes ?? []) { if (type !== "text" && !k.gradient) add(k.fill); if (k.strokeWidth) add(k.stroke); if (k.text) add(k.textColor); k.gradient?.stops.forEach((s) => add(s.color)); }
   return [...n].sort((a, b) => b[1] - a[1]).slice(0, most).map(([c]) => c);
 }
+/** A colour in plain words: "pale green", "dark blue", "white". */
+export function colourWord(hex: string): string {
+  if (!/^#[0-9a-f]{6}/i.test(hex)) return "a colour";
+  const [h, s, v, a] = toHsv(hex);
+  if (a < 0.02) return "see-through";
+  const light = v * (1 - s / 2);
+  if (light > 0.97) return "white";
+  if (v < 0.1) return "black";
+  if (s < 0.09) return light > 0.8 ? "pale grey" : light < 0.35 ? "dark grey" : "grey";
+  const hue = (h < 12 || h >= 345 ? "red" : h < 38 ? (v < 0.6 ? "brown" : "orange") : h < 68 ? "yellow" : h < 165 ? "green" : h < 195 ? "teal" : h < 255 ? "blue" : h < 290 ? "purple" : "pink");
+  return `${light > 0.86 ? "pale " : light > 0.72 ? "light " : v < 0.45 ? "dark " : ""}${hue}`;
+}

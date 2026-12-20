@@ -1,9 +1,10 @@
 // The designs worked on lately, kept on this device only.
 import type { Doc } from "./model";
 import { store } from "./store";
+import { forget } from "./versions";
 
-/** `screens` are the names of its screens, when it has more than one. `gone` is when it went in the bin. */
-export interface Recent { id: string; name: string; at: number; alive: boolean; pages?: number; screens?: string[]; gone?: number }
+/** `screens` are the names of its screens, when it has more than one. `gone` is when it went in the bin. `from` is the project a copy to try came from. */
+export interface Recent { id: string; name: string; from?: { id: string; name: string }; at: number; alive: boolean; pages?: number; screens?: string[]; gone?: number }
 const LIST = "teqli.recent.designs", NOW = "teqli.editor.id";
 const read = (): Recent[] => { try { return JSON.parse(localStorage.getItem(LIST) ?? "[]"); } catch { return []; } };
 const write = (list: Recent[]) => { try { localStorage.setItem(LIST, JSON.stringify(list)); } catch { /* not remembered */ } };
@@ -18,9 +19,9 @@ export const recent = {
   /** The one being worked on when the page was last open. */
   now() { try { return localStorage.getItem(NOW) || recent.fresh(); } catch { return recent.fresh(); } },
   fresh() { return `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; },
-  keep(id: string, doc: Doc) {
+  keep(id: string, doc: Doc, from = read().find((r) => r.id === id)?.from) {
     const parts = [doc, ...(doc.screens ?? [])], alive = parts.some((p) => p.nodes?.some((n) => n.behavior || n.tracks?.length)), list = read().filter((r) => r.id !== id);
-    list.unshift({ id, name: doc.name || "Untitled", at: Date.now(), alive, ...(parts.length > 1 && { pages: doc.pages?.length ?? 1, screens: parts.map((p) => p.board.name ?? "") }) });
+    list.unshift({ id, name: doc.name || "Untitled", at: Date.now(), alive, ...(from && { from }), ...(parts.length > 1 && { pages: doc.pages?.length ?? 1, screens: parts.map((p) => p.board.name ?? "") }) });
     write(list);
     try { localStorage.setItem(NOW, id); } catch { /* not remembered */ }
     store.keep(key(id), JSON.stringify(doc)).catch(() => {});
@@ -39,8 +40,10 @@ export const recent = {
     await store.keep(key(to), JSON.stringify({ ...doc, name }));
     write([{ ...was, id: to, name, at: Date.now() }, ...read()]);
   },
+  /** The copies to try made of a project. */
+  copiesOf: (id: string) => read().filter((r) => !r.gone && r.from?.id === id),
   throwAway(id: string) { mark(id, { gone: Date.now() }); },
   back(id: string) { mark(id, { gone: undefined }); },
   /** For good. */
-  forget(id: string) { write(read().filter((r) => r.id !== id)); store.drop(key(id)); },
+  forget(id: string) { write(read().filter((r) => r.id !== id)); store.drop(key(id)); forget(id); },
 };

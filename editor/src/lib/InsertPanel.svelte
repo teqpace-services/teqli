@@ -24,6 +24,7 @@
   import ColorField from "./ColorField.svelte";
   import { components, variantsOf } from "./compose";
   import { editor } from "./editor.svelte";
+  import { history } from "./history.svelte";
   import { pickFiles } from "./files";
   import { asLibrary, behind, bring, type Library, loadLibraries, saveLibraries, update } from "./library";
   import { boxOf, clone, find, union } from "./model";
@@ -175,7 +176,7 @@
     {@const old = editor.doc.library === lib.id ? [] : behind(editor.doc, lib)}
     <details class="lib" open={opened === lib.id || old.length > 0} ontoggle={(e) => { if (e.currentTarget.open) opened = lib.id; else if (opened === lib.id) opened = ""; }}>
       <summary>{lib.name}<span class="hint">{mains(lib).length}</span></summary>
-      {#if old.length}<button class="btn new" onclick={() => { editor.change((d) => update(d, lib)); editor.say("Brought up to date. Undo goes back."); }}>Bring {old.length === 1 ? "1 component" : `${old.length} components`} up to date</button>{/if}
+      {#if old.length}<button class="btn new" onclick={() => { history.keep(`Before updating ${lib.name}`); editor.change((d) => update(d, lib)); editor.say("Brought up to date. Undo goes back."); }}>Bring {old.length === 1 ? "1 component" : `${old.length} components`} up to date</button>{/if}
       {#if editor.doc.library === lib.id}<p class="hint">This design is where it's made.</p>{:else}
         <div class="cards">{#each mains(lib) as n (n.id)}{@render card(lib.doc, n, label(lib, n), "", () => use(lib, n.id))}{/each}</div>
       {/if}

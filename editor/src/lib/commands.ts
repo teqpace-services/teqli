@@ -6,6 +6,7 @@ import { outermost } from "./compose";
 import { type Align, holds, withParts } from "./model";
 import { TOOLS } from "./tools";
 import type { Tool } from "./editor.svelte";
+import { history } from "./history.svelte";
 import { panels } from "./panels.svelte";
 import { ALIVE, enliven } from "./alive";
 
@@ -68,6 +69,7 @@ export function commands(app: App): Command[] {
     ...(Object.entries(TOOLS) as [Tool, (typeof TOOLS)[Tool]][]).map(([t, [name, key, icon]]) => draw(`tool-${t}`, name, () => { editor.tool = t; editor.points = ""; }, { icon, keys: key, words: "tool draw", pro: !["select", "hand", "rect", "ellipse", "line", "text"].includes(t) })),
 
     view("play", "Play", () => (editor.playing = true), { icon: "play", keys: "mod ↵", words: "preview run" }),
+    view("history", "History", () => history.open(), { icon: "history", keys: "mod alt H", words: "versions back earlier git compare restore" }),
     view("fit", "See the whole design", app.fit, { icon: "fit", keys: "shift 1", words: "zoom fit" }),
     view("zoom-to", "Zoom to what's selected", app.zoomTo, { icon: "search", keys: "shift 2", when: some }),
     view("zoom-full", "Zoom to 100%", app.zoomFull, { icon: "ratio", keys: "shift 0" }),

@@ -18,6 +18,7 @@ answers what people do instead of repeating a recording.
 - [Drawing](draw.html): shapes, pictures, icons, layout and components
 - [Bringing it to life](alive.html): personality, behaviors and reactions
 - [Projects, pages and screens](projects.html): a whole app, linked and played
+- [History](history.html): versions, going back, comparing, and copies to try
 - [States and timelines](motion.html): changing looks, and keyframes when you want them
 - [Sharing, importing and saving](share.html), and [print](print.html)
 - For apps: [web](web.html), [Flutter](flutter.html), [Android](android.html), [iPhone](ios.html), [React Native](react-native.html) and the [command line](cli.html)

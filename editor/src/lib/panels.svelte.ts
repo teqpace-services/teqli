@@ -1,6 +1,6 @@
 // Where each floating panel is, how big it is, and whether it's folded away.
 // Remembered on this device.
-export type PanelId = "drawer" | "look" | "time";
+export type PanelId = "drawer" | "look" | "past" | "time";
 export type Spot = "left" | "right" | "bottom" | "free";
 export interface Place {
   at: Spot;
@@ -20,6 +20,7 @@ export const EDGE = 14, GAP = 12, TOP = 82, FOOT = 80;
 const usual = (): Record<PanelId, Place> => ({
   drawer: { at: "left", x: 0, y: 0, w: 254, h: 0, folded: false, order: 0 },
   look: { at: "right", x: 0, y: 0, w: 318, h: 0, folded: false, order: 1 },
+  past: { at: "right", x: 0, y: 0, w: 318, h: 0, folded: false, order: 1 },
   time: { at: "bottom", x: 0, y: 0, w: 900, h: 262, folded: false, order: 2 },
 });
 export const LEAST = { w: 230, h: 150 }, MOST = { w: 480, h: 1200 };

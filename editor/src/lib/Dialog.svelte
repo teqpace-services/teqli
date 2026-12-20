@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
-  const { title, close, wide = false, children }: { title: string; close: () => void; wide?: boolean; children: Snippet } = $props();
+  const { title, close, wide = false, width, children }: { title: string; close: () => void; wide?: boolean; width?: number; children: Snippet } = $props();
   let box: HTMLDialogElement;
   onMount(() => { box.showModal(); return () => box.close(); });
 </script>
 
-<dialog bind:this={box} class:wide aria-label={title} oncancel={(e) => { e.preventDefault(); close(); }} onkeydown={(e) => e.stopPropagation()} onclick={(e) => { if (e.target === box) close(); }}>
+<dialog bind:this={box} class:wide style:width={width ? `min(${width}px, 94vw)` : undefined} aria-label={title} oncancel={(e) => { e.preventDefault(); close(); }} onkeydown={(e) => e.stopPropagation()} onclick={(e) => { if (e.target === box) close(); }}>
   <div class="in">
     <header><h2>{title}</h2><button class="btn" onclick={close}>Close</button></header>
     {@render children()}

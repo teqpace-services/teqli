@@ -15,6 +15,7 @@ import { blend } from "./blend";
 import { withoutBackground } from "./media";
 import { meshPicture, startMesh } from "./mesh";
 import { panels } from "./panels.svelte";
+import { history } from "./history.svelte";
 import { freeName, join, type Page, type Part, partOf, placeBeside, rectOf, sharedOf, split, troubles, unlink } from "./project";
 import { recent } from "./recent";
 import { refit } from "./refit";
@@ -185,6 +186,7 @@ class Editor {
     if (!last) return;
     const was = rectOf(this.doc), page = this.page?.id, id = this.#id;
     to.push(this.#step());
+    if (last.id !== this.#id) history.keep();
     this.#id = last.id;
     this.doc = unpack(last.doc);
     this.others = last.others;
@@ -196,6 +198,7 @@ class Editor {
     if (!this.doc.timelines?.some((t) => t.id === this.timeline)) this.timeline = this.doc.timelines?.[0]?.id ?? "";
     this.#tag = "";
     this.#stay(was, id !== this.#id || page !== this.page?.id);
+    if (id !== this.#id) history.begin(this.#id, this.file());
     this.#flags();
     this.#save();
   }
@@ -215,7 +218,7 @@ class Editor {
       this.say("This browser couldn't keep a copy of your work. Save the file to keep it."));
     try { localStorage.setItem(SCREEN, this.at); } catch { /* it opens on the first screen */ }
     // What is shown before anyone has made a thing isn't theirs yet.
-    if ((this.doc.nodes?.length || this.many) && (this.canUndo || recent.has(this.#id))) recent.keep(this.#id, file);
+    if ((this.doc.nodes?.length || this.many) && (this.canUndo || recent.has(this.#id))) { recent.keep(this.#id, file); history.note(file); }
   };
   /** The whole project as one document: what is saved, shared and sent. */
   file(): Doc {
@@ -235,6 +238,7 @@ class Editor {
       let at = "";
       try { at = localStorage.getItem(SCREEN) ?? ""; } catch { /* the first one */ }
       this.#show(await parse(json), at);
+      history.begin(this.#id, this.file());
       return true;
     } catch {
       return false;
@@ -245,9 +249,11 @@ class Editor {
   async open(json: string, id = "") {
     const doc = await parse(json);
     this.flush();
+    history.keep();
     this.#remember(this.#step());
     this.#id = id || recent.fresh();
     this.#show(doc);
+    history.begin(this.#id, this.file());
     this.#save();
   }
 
@@ -255,8 +261,25 @@ class Editor {
   putDown() {
     this.#id = recent.fresh();
     this.#show(blankDoc());
+    history.begin(this.#id, this.file());
     this.begin();
     this.flush();
+  }
+
+  /** The whole project becomes another version of itself, on the same screen. One step to undo. */
+  async become(file: Doc) {
+    const doc = await parse(JSON.stringify(file)), { shared, pages, parts, home } = split(doc), was = rectOf(this.doc);
+    for (const [id, part] of Object.entries(parts)) { const d = { ...clone(shared), ...part } as Doc; settle(d); parts[id] = partOf(d); if (id === home) Object.assign(shared, sharedOf(d)); }
+    const at = parts[this.at] ? this.at : home, { [at]: part, ...others } = parts, far = at !== this.at;
+    this.#remember(this.#step());
+    this.#tag = "";
+    this.pages = pages; this.home = home; this.others = others;
+    this.doc = { ...shared, ...part } as Doc;
+    this.selection = this.selection.filter((id) => find(this.doc, id));
+    if (far) this.#fresh(); else { this.points = this.inside = ""; if (!this.doc.timelines?.some((t) => t.id === this.timeline)) this.timeline = this.doc.timelines?.[0]?.id ?? ""; }
+    this.#stay(was, far);
+    this.#save();
+    if (doc.fonts?.length) loadFonts(clone(doc));
   }
 
   #show(file: Doc, at = "") {
@@ -399,6 +422,7 @@ class Editor {
     const page = this.pageOf(id);
     if (!this.many || !page) return this.say("A project needs at least one screen.");
     const i = page.screens.indexOf(id), left = page.screens.filter((s) => s !== id), next = left[Math.max(0, i - 1)] ?? this.pages.find((p) => p !== page)!.screens[0];
+    history.keep(`Before taking out ${this.nameOf(id)}`);
     this.#drop([id], next);
     this.say("Screen taken out. Undo brings it back.");
   }
@@ -430,6 +454,7 @@ class Editor {
   removePage(id: string) {
     const page = this.pages.find((p) => p.id === id), other = this.pages.find((p) => p.id !== id);
     if (!page || !other) return this.say("A project needs at least one page.");
+    history.keep(`Before taking out ${page.name}`);
     this.#drop(page.screens, other.screens[0]);
     this.say(`${page.name} and its ${page.screens.length === 1 ? "screen" : `${page.screens.length} screens`} taken out. Undo brings them back.`);
   }
@@ -1043,6 +1068,7 @@ class Editor {
     try {
       const doc = await refit(clone(this.doc), size);
       if (pack(this.doc) !== was) return;
+      history.keep("Before the resize");
       const before = rectOf(this.doc), { id, name, x, y } = this.doc.board;
       this.change((d) => {
         Object.assign(d, { board: { ...doc.board, id, ...(name && { name }), ...(x !== undefined && { x, y }) }, nodes: doc.nodes, madeFrom: doc.madeFrom });

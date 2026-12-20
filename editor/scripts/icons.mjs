@@ -12,6 +12,7 @@ const LINE = {
   mask: "mask", unmask: "mask-off", unite: "union", subtract: "subtract", intersect: "intersect", exclude: "exclude",
   undo: "undo", redo: "redo", up: "arrow-up", down: "arrow-down", caret: "chevron-down", back: "chevron-left", next: "chevron-right", copy: "copy", cut: "scissors", paste: "clipboard", trash: "trash", plus: "plus", minus: "minus", more: "dots", close: "close", check: "check",
   eye: "eye", shut: "eye-off", lock: "lock", unlock: "unlock", play: "play", pause: "pause", file: "file-add", open: "folder-open", save: "save", download: "download", share: "link", code: "code", pdf: "pdf", print: "print", video: "clapperboard", list: "table", plug: "plug", book: "book-open", branch: "git-branch",
+  history: "history", named: "bookmark", aside: "git-branch", over: "flip-horizontal", compare: "git-compare", merge: "git-merge",
   style: "paint-roller", search: "search", zoomIn: "search-plus", zoomOut: "search-minus", all: "selection", fold: "collapse-arrows", focus: "fullscreen", unfocus: "fullscreen-exit", fit: "expand-arrows", tidy: "refresh",
   gradient: "gradient", soft: "blend", follow: "palette", pick: "color-picker", drop: "magic-wand", crop: "crop", swap: "swap", flip: "flip-horizontal", ratio: "aspect-ratio",
   left: "align-objects-left", center: "align-h-center", right: "align-objects-right", top: "align-objects-top", middle: "align-v-center", bottom: "align-objects-bottom", spreadX: "distribute-h", spreadY: "distribute-v",
