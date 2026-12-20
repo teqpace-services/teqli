@@ -7,7 +7,7 @@
   import NumberField from "./NumberField.svelte";
 
   const tokens = $derived(editor.doc.tokens ?? []);
-  const uses = (id: string) => (editor.doc.nodes ?? []).filter((n) => Object.values(n.tokens ?? {}).includes(id)).length + (Object.values(editor.doc.board.tokens ?? {}).includes(id) ? 1 : 0);
+  const uses = (id: string) => editor.all().reduce((sum, p) => sum + (p.nodes ?? []).filter((n) => Object.values(n.tokens ?? {}).includes(id)).length + (Object.values(p.board.tokens ?? {}).includes(id) ? 1 : 0), 0);
   const edit = (id: string, patch: Partial<Token>) => editor.change((d) => { const t = d.tokens!.find((x) => x.id === id)!; for (const [k, v] of Object.entries(patch)) v === undefined ? delete (t as any)[k] : ((t as any)[k] = v); }, `token ${id} ${Object.keys(patch)}`);
   const add = (type: Token["type"]) => editor.change((d) => {
     const n = (d.tokens ?? []).filter((t) => t.type === type).length + 1;

@@ -83,9 +83,10 @@ export function commands(app: App): Command[] {
     view("brand", "Open your brand", () => show("brand"), { icon: "follow", keys: "alt 4", words: "logo colours fonts" }),
 
     file("picture", "Add a picture…", app.addPicture, { icon: "image", words: "photo import svg" }),
-    file("home", "Start screen", () => (editor.choosing = true), { icon: "home", words: "recent" }),
-    file("new", "New design", app.blank, { icon: "file", words: "blank empty" }),
-    file("template", "New from a template…", () => (editor.choosing = true), { icon: "layout" }),
+    file("addscreen", "Add a screen", () => editor.addScreen(), { icon: "phone", words: "page artboard new frame" }), file("copyscreen", "Copy this screen", () => editor.copyScreen(), { icon: "copy", words: "duplicate page" }), file("addpage", "Add a page", () => editor.addPage(), { icon: "book", words: "screens" }),
+  file("home", "Your projects", () => (editor.choosing = "projects"), { icon: "home", words: "start screen recent home all" }),
+    file("new", "New project", app.blank, { icon: "file", words: "blank empty" }),
+    file("template", "New from a template…", () => (editor.choosing = "templates"), { icon: "layout" }),
     file("open", "Open a file…", app.open, { icon: "open", keys: "mod O" }),
     file("save", "Save .teq file", app.save, { icon: "save", keys: "mod S" }),
     file("share", "Share a link…", () => app.dialog("share"), { icon: "share", words: "send url" }),

@@ -12,6 +12,7 @@
   import Panel from "./lib/Panel.svelte";
   import { EDGE, FOOT, GAP, type PanelId, panels, type Spot } from "./lib/panels.svelte";
   import ColourPicker from "./lib/ColourPicker.svelte";
+  import Overview from "./lib/Overview.svelte";
   import PhoneBar from "./lib/PhoneBar.svelte";
   import QuickBar from "./lib/QuickBar.svelte";
   import Thumb from "./lib/Thumb.svelte";
@@ -44,6 +45,8 @@
   import TimelineDock from "./lib/TimelineDock.svelte";
 
   let stage = $state<Stage>();
+  /** On a phone, all of a page's screens are up. */
+  const over = $derived(panels.phone && editor.many && editor.overview && !editor.playing);
   let menu = $state<HTMLDetailsElement>();
   let dialog = $state<"" | "video" | "print" | "merge" | "code" | "share" | "plugins">("");
   let plugin = $state.raw<Plugin | null>(null);
@@ -71,7 +74,7 @@
   const line = $derived(on("bottom").some((id) => !panels.places[id].folded) ? Math.min(panels.places.time.h, Math.max(160, panels.area.height - 260)) : 0);
   const lineRight = $derived(wide("right") ? wide("right") + EDGE * 2 : EDGE);
   const room = $derived.by(() => {
-    if (panels.phone) return { l: 0, r: 0, t: 0, b: Math.round(panels.area.height * (editor.drawer || editor.sheet ? 0.64 : editor.picking ? 0.58 : 0)), side: 10 };
+    if (panels.phone) return { l: 0, r: 0, t: 0, b: Math.round(panels.area.height * (editor.drawer || editor.sheet ? 0.64 : editor.picking ? 0.58 : 0)) || 74, side: 10 };
     if (editor.bare) return { l: 0, r: 0, t: 0, b: 0, side: 40 };
     let l = wide("left") ? wide("left") + EDGE : 0, r = wide("right") ? wide("right") + EDGE : 0;
     if (panels.area.width - l - r < 300) l = 0;
@@ -111,7 +114,7 @@
       if (file) { await load(file); if (kept) editor.say("Opened your copy. Undo brings back the design you were working on."); }
       else editor.say("That link is damaged. It may have been cut short.");
     }
-    if (!editor.doc.nodes?.length && !kept) { await load(blob); editor.begin(); if (!example) editor.choosing = true; }
+    if (!editor.doc.nodes?.length && !kept) { await load(blob); editor.begin(); if (!example) editor.choosing = "projects"; }
     addEventListener("pagehide", editor.flush);
   });
 
@@ -144,7 +147,7 @@
     if (exportMenu) exportMenu.open = false;
   }
   const open = async () => { const f = await openFile(); await load(f?.text, f?.path); };
-  const save = () => run(async () => { if ((await saveTeq(editor.doc)) && desktop) editor.say("Saved."); });
+  const save = () => run(async () => { if ((await saveTeq(editor.file())) && desktop) editor.say("Saved."); });
   async function run(job: () => unknown, done = "") {
     closeMenus();
     try {
@@ -160,7 +163,7 @@
     copy: () => { editor.copy(); navigator.clipboard?.writeText(MARK).catch(() => {}); },
     addPicture: () => run(async () => editor.addFiles(await pickFiles("image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg", true))),
     save, open: () => run(open), blank: () => load(JSON.stringify(blankDoc())), dialog: (d) => (dialog = d),
-    picture: (type) => run(() => savePicture(editor.doc, type)), svg: () => run(() => saveSvg(editor.doc)), pdf: () => run(() => savePdf(editor.doc)), teq: () => run(() => exportTeq(editor.doc)),
+    picture: (type) => run(() => savePicture(editor.alone(), type)), svg: () => run(() => saveSvg(editor.alone())), pdf: () => run(() => savePdf(editor.alone())), teq: () => run(() => exportTeq(editor.file())),
   });
 
   function onkeydown(e: KeyboardEvent) {
@@ -194,7 +197,7 @@
     if (cmd && e.shiftKey && k === "l") return act(() => editor.toggleLock());
     if (e.altKey && !cmd && /^Digit[1234]$/.test(e.code)) {
       const to = (["templates", "layers", "insert", "brand"] as const)[+e.code[5] - 1];
-      return act(() => { if (to !== "layers" || !editor.simple) turnTo(to); });
+      return act(() => { if (to !== "layers" || !editor.simple || editor.many) turnTo(to); });
     }
     if (e.shiftKey && !cmd && e.code === "Digit1") return act(() => stage?.fit());
     if (e.shiftKey && !cmd && e.code === "Digit2") return act(() => stage?.zoomTo());
@@ -244,7 +247,7 @@
       editor.menuAt = { ...at, field: true, items: groups };
     } else if (!editor.playing && !editor.choosing && !dialog) editor.menuAt = { ...at, items: [
       [{ name: editor.bare ? "Show the panels" : "Hide the panels", icon: "focus", keys: "mod \\", run: () => (editor.bare = !editor.bare) }, ...(panels.changed ? [{ name: "Put panels back", icon: "undo" as const, run: () => panels.reset() }] : [])],
-      [{ name: "Find anything", icon: "search", keys: "mod K", run: () => (editor.finding = true) }, { name: "Start screen", icon: "home", run: () => (editor.choosing = true) }],
+      [{ name: "Find anything", icon: "search", keys: "mod K", run: () => (editor.finding = true) }, { name: "Your projects", icon: "home", run: () => (editor.choosing = "projects") }],
     ] };
   }
 
@@ -283,9 +286,9 @@
   {:else}
     <header class="phone">
       {#if editor.playing}<span class="playing-note">Playing live. Touch it.</span>{:else}
-        {@render files()}
+        {#if editor.many && !editor.overview}<button class="tiny" aria-label="All screens" onclick={() => { editor.select([]); editor.drawer = ""; editor.sheet = false; editor.overview = true; }}><Icon name="layout" /></button>{:else}{@render files()}{/if}
         {@render steps()}
-        <span class="gap"></span>
+        {#if editor.many}<b class="where">{editor.overview ? editor.doc.name || "Untitled" : editor.nameOf(editor.at)}</b>{:else}<span class="gap"></span>{/if}
         {@render share()}
       {/if}
       {@render play()}
@@ -299,6 +302,7 @@
       {#if !panels.phone}<div class="isle right">{@render play()}</div>{/if}
     {:else}
       <Stage bind:this={stage} />
+      {#if over}<Overview />{/if}
       {#if editor.bare && !panels.phone}
         <div class="isle right"><button class="btn" title="Show the panels ({keyText('mod \\')})" onclick={() => (editor.bare = false)}><Icon name="focus" />Show panels</button>{@render play()}</div>
       {:else}
@@ -306,7 +310,7 @@
           <div class="isle left">
             <div class="name">
               <input class="title" aria-label="Design name" value={editor.doc.name ?? ""} onchange={(e) => { const name = e.currentTarget.value.trim() || "Untitled"; editor.change((d) => { d.name = name; }); }} />
-              <span>Saved on this device</span>
+              <span>{editor.pages.length > 1 ? `Page: ${editor.page?.name}` : "Saved on this device"}</span>
             </div>
             {@render steps()}
           </div>
@@ -318,7 +322,7 @@
           </div>
         {/if}
         {#if !panels.moving && !editor.animating && !panels.phone}<QuickBar {life} />{/if}
-        {#if !panels.phone || (!editor.selection.length && !editor.drawer && !editor.sheet)}<ToolDock />{/if}
+        {#if !over && (!panels.phone || (!editor.selection.length && !editor.drawer && !editor.sheet))}<ToolDock />{/if}
         {#if !panels.phone}
           <div class="zoom">
             {#if !editor.simple}<button class="only" class:on={editor.animating} aria-pressed={editor.animating} aria-label="Timeline" title="Timeline: move things over time" onclick={() => { editor.animate(!editor.animating); if (editor.animating) panels.fold("time", false); }}><Icon name="timeline" /></button><hr />{/if}
@@ -340,7 +344,7 @@
   </main>
 
   {#if panels.phone && !editor.playing}
-    {#if !editor.drawer && !editor.sheet}<PhoneBar {life} />{/if}
+    {#if !editor.drawer && !editor.sheet && !over}<PhoneBar {life} />{/if}
     <nav class="rail" aria-label="Menu">{@render drawers()}</nav>
   {/if}
 
@@ -349,7 +353,7 @@
   {#if editor.picking && !editor.playing}{#key editor.picking}<ColourPicker />{/key}{/if}
   {#if editor.menuAt && !editor.playing}{#key editor.menuAt}<ContextMenu {all} {life} />{/key}{/if}
   {#if editor.finding}<Finder {all} load={(doc) => load(JSON.stringify(doc))} />{/if}
-  {#if editor.choosing}<Start use={async (doc, id) => { editor.choosing = false; await load(JSON.stringify(doc), "", id); }} />{/if}
+  {#if editor.choosing}<Start open={() => run(async () => { const f = await openFile(); if (f) { editor.choosing = false; await load(f.text, f.path); } })} use={async (doc, id) => { editor.choosing = false; await load(JSON.stringify(doc), "", id); }} />{/if}
   <Tips />
 </div>
 
@@ -380,7 +384,7 @@
 
 {#snippet drawers()}
   <div class="drawers" role="tablist" aria-label="Add and arrange">
-    {#each DRAWERS as [id, name]}{#if id !== "layers" || !editor.simple || panels.phone}
+    {#each DRAWERS as [id, name]}{#if id !== "layers" || !editor.simple || editor.many || panels.phone}
       <button class="item" role="tab" aria-selected={editor.drawer === id && !editor.bare && !editor.choosing} title={editor.drawer === id ? `Close ${name}` : name} onclick={() => turnTo(id)}><BlobIcon name={id} />{name}</button>
     {/if}{/each}
   </div>
@@ -403,11 +407,11 @@
     <div class="menu">
       {@render row("share", "Share a link…", () => (dialog = "share"))}
       <hr />
-      {@render row("life", ".teq file, live", () => run(() => exportTeq(editor.doc)))}
-      {@render row("image", "PNG picture, 2×", () => run(() => savePicture(editor.doc, "png")))}
-      {@render row("image", "JPG picture, 2×", () => run(() => savePicture(editor.doc, "jpg")))}
-      {@render row("path", "SVG picture", () => run(() => saveSvg(editor.doc)))}
-      {@render row("pdf", "PDF", () => run(() => savePdf(editor.doc)))}
+      {@render row("life", ".teq file, live", () => run(() => exportTeq(editor.file())))}
+      {@render row("image", "PNG picture, 2×", () => run(() => savePicture(editor.alone(), "png")))}
+      {@render row("image", "JPG picture, 2×", () => run(() => savePicture(editor.alone(), "jpg")))}
+      {@render row("path", "SVG picture", () => run(() => saveSvg(editor.alone())))}
+      {@render row("pdf", "PDF", () => run(() => savePdf(editor.alone())))}
       {@render row("print", "PDF for a print shop…", () => (dialog = "print"))}
       {@render row("video", "Video, GIF or Lottie…", () => (dialog = "video"))}
       {@render row("list", "One for each row of a list…", () => (dialog = "merge"))}
@@ -420,13 +424,13 @@
   <details class="files" bind:this={menu}>
     {#if panels.phone}<summary title="File menu" aria-label="File menu"><Icon name="home" /></summary>{:else}<summary title="File menu" aria-label="File menu"><Mascot /></summary>{/if}
     <div class="menu">
-      {@render row("home", "Start screen", () => { editor.playing = false; editor.choosing = true; })}
+      {@render row("home", "Your projects", () => { editor.playing = false; editor.choosing = "projects"; })}
       {@render row("file", "New", () => load(JSON.stringify(blankDoc())))}
-      {@render row("layout", "New from a template…", () => { editor.playing = false; editor.choosing = true; })}
+      {@render row("layout", "New from a template…", () => { editor.playing = false; editor.choosing = "templates"; })}
       {@render row("open", "Open…", () => run(open))}
       {@render row("video", "Open a Lottie file…", () => run(async () => { const [f] = await pickFiles(".lottie,.json"); if (f) await openLottie(new Uint8Array(await f.arrayBuffer())); }))}
       {@render row("save", "Save .teq file", save)}
-      {#if desktop}{@render row("save", "Save as…", () => run(() => saveTeq(editor.doc, true)))}{/if}
+      {#if desktop}{@render row("save", "Save as…", () => run(() => saveTeq(editor.file(), true)))}{/if}
       {#if !editor.simple && !desktop}{@render row("plug", "Plugins…", () => { editor.playing = false; dialog = "plugins"; })}{/if}
       {#if panels.phone}<hr />{@render row("sliders", editor.simple ? "Switch to Pro" : "Switch to Simple", () => editor.setSimple(!editor.simple))}{@render row(LOOK_ICONS[worn], `Look: ${LOOKS[worn][1]}`, turnLook)}
       {:else if panels.changed}<hr />{@render row("undo", "Put panels back", () => panels.reset())}{/if}
@@ -503,7 +507,7 @@
   .zoom :global(svg) { width: 19px; height: 19px; }
   .zoom button:hover { background: var(--soft); color: var(--bright); }
   .zoom hr { border: 0; width: 1px; height: 22px; background: var(--line); margin: 0 3px; }
-  .message { position: absolute; left: 50%; bottom: calc(var(--dock-foot) + 64px); transform: translateX(-50%); background: var(--on); color: var(--on-ink); font-weight: 600; padding: 11px 20px; border-radius: 18px; max-width: 86%; width: max-content; box-shadow: var(--shadow); animation: pop 0.35s cubic-bezier(0.2, 1.7, 0.4, 1); z-index: 12; }
+  .message { position: absolute; left: 50%; bottom: calc(var(--dock-foot) + 64px); transform: translateX(-50%); background: var(--on); color: var(--on-ink); font-weight: 600; padding: 11px 20px; border-radius: 18px; max-width: 86%; width: max-content; box-shadow: var(--shadow); animation: pop 0.35s cubic-bezier(0.2, 1.7, 0.4, 1); z-index: 25; }
   @keyframes pop { from { opacity: 0; transform: translateX(-50%) translateY(16px) scale(0.92); } }
 
   details { position: relative; }
@@ -520,7 +524,7 @@
   @media (max-width: 860px) {
     .app { flex-direction: column; gap: 8px; padding: 8px; }
     .phone { display: flex; align-items: center; gap: 6px; height: 48px; flex: none; z-index: 7; }
-    .phone .gap { flex: 1; }
+    .phone .gap { flex: 1; } .where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 16px var(--head); }
     .playing-note { flex: 1; color: var(--muted); padding-left: 10px; }
     .phone .btn { min-height: 44px; padding: 0 17px; }
     .files summary { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 14px; color: var(--bright); }

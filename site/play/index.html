@@ -42,6 +42,7 @@
         const player = document.createElement("teqli-player");
         player.style.setProperty("--shape", String(+doc.board.width / +doc.board.height || 1));
         document.getElementById("main").append(player);
+        player.addEventListener("screen", (e) => player.style.setProperty("--shape", String(e.detail.width / e.detail.height || 1)));
         await player.load(doc);
         note.textContent = "";
         if (doc.name) { document.title = `${doc.name} · Teqli`; document.getElementById("name").replaceChildren(`${doc.name}. Made with `, Object.assign(document.createElement("a"), { href: "../", textContent: "Teqli" })); }

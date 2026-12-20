@@ -26,7 +26,19 @@ export function loadFonts(doc: any): Promise<void>;
 export class TeqliPlayer extends HTMLElement {
   readonly theme: "light" | "dark";
   readonly scene: TeqliScene | null;
-  load(doc: string | object): Promise<void>;
+  /** The id of the screen of a project being shown, or null. */
+  readonly screen: string | null;
+  /** The size of what is shown: less than the whole board when it scrolls. */
+  readonly size: { width: number; height: number; top: number } | null;
+  /** The ids of the screens gone through to get here. */
+  readonly trail: string[];
+  /** How fast it runs: 1 is as designed. */
+  speed: number;
+  /** A project opens on its first screen, or on the one with the id `at`, and follows its links. */
+  load(doc: string | object, at?: string): Promise<void>;
+  /** Go to another screen of the project. Each arrival sends a "screen" event: { id, name, width, height, first }. */
+  open(id: string, link?: { how?: "slide" | "rise" | "fade" | "grow" | "none"; time?: number; reverse?: false }): Promise<boolean>;
+  back(): Promise<boolean>;
   setInput(id: string, value: boolean | number): boolean;
   play(timeline: string): boolean;
   stop(timeline: string): boolean;

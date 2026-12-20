@@ -379,7 +379,7 @@ flow in their own style without help.
 
 1. Draw the first version on the canvas, with its phone screens (**done**, 20 Dec 2026)
 2. The living q everywhere, and dark icon tiles in Insert (**done**, 20 Dec 2026)
-3. Projects with pages and many screens
+3. Projects with pages and many screens (**done**, 20 Dec 2026)
 4. Test Git in the browser, then build History on it, so every later change to a design can be undone
 5. Style, and moving existing brands and shared values across
 6. Real fields, dragging, and values that fill bars

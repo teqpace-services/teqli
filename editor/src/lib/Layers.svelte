@@ -5,6 +5,7 @@
   import { find, holderOf, holds, isHidden, isLocked, type TeqNode, withParts } from "./model";
   import type { Entry } from "./menus";
   import PanelHead from "./PanelHead.svelte";
+  import { nameField, openMenu, pageMenu, pickAll, screenMenu } from "./screen-menu";
   import Thumb from "./Thumb.svelte";
 
   let renaming = $state(""), closed = $state<string[]>([]), search = $state("");
@@ -110,6 +111,22 @@
   <button class="tiny" title="Send backward ([)" aria-label="Send backward" disabled={!editor.selection.length} onclick={() => editor.order("down")}><Icon name="down" /></button>
   {#snippet below()}{#if editor.doc.nodes?.length}<label class="field"><Icon name="search" /><input type="search" aria-label="Find a layer" placeholder="Find a layer" bind:value={search} /></label>{/if}{/snippet}
 </PanelHead>
+<div class="title"><h3>Pages</h3><button class="tiny" aria-label="Add a page" title="Add a page" onclick={() => editor.addPage()}><Icon name="plus" /></button></div>
+<ul class="pages">
+  {#each editor.pages as p (p.id)}<li class:on={p === editor.page}>
+    {#if editor.naming === p.id}<input use:pickAll aria-label="Page name" value={p.name} {...nameField((v) => editor.renamePage(p.id, v))} />
+    {:else}<button class="pickit" aria-current={p === editor.page ? "page" : undefined} onclick={() => editor.goPage(p.id)} ondblclick={() => (editor.naming = p.id)} oncontextmenu={(e) => openMenu(e, pageMenu(p.id))}><Icon name="book" /><span>{p.name}</span><small>{p.screens.length}</small></button>{/if}
+  </li>{/each}
+</ul>
+<div class="title"><h3>Screens</h3><button class="tiny" aria-label="Add a screen" title="Add a screen" onclick={() => editor.addScreen()}><Icon name="plus" /></button></div>
+<ul class="pages">
+  {#each editor.screens as s (s.board.id)}{@const id = s.board.id}<li class:on={id === editor.at && !editor.selection.length} class:here={id === editor.at}>
+    {#if editor.naming === id}<input use:pickAll aria-label="Screen name" value={editor.nameOf(id)} {...nameField((v) => editor.renameScreen(id, v))} />
+    {:else}<button class="pickit" aria-current={id === editor.at || undefined} aria-label="Screen {editor.nameOf(id)}" onclick={() => { if (!editor.go(id)) { editor.inside = ""; editor.select([]); } }} ondblclick={() => (editor.naming = id)} oncontextmenu={(e) => openMenu(e, screenMenu(id))}><Icon name={s.board.width > s.board.height ? "site" : "phone"} /><span>{editor.nameOf(id)}</span>{#if editor.many && editor.home === id}<em title="The app opens here"><Icon name="home" /></em>{/if}</button>{/if}
+  </li>
+  {#if id === editor.at}<li class="within">{@render layers()}</li>{/if}{/each}
+</ul>
+{#snippet layers()}
 {#if rows.length}
   <ul bind:this={list} class:moving={moving.length} onpointerleave={() => (editor.hover = "")}>
     {#each rows as n (n.id)}
@@ -143,8 +160,13 @@
 {:else}
   <p class="hint">Nothing here yet. Pick a shape under the canvas and drag to draw it.</p>
 {/if}
+{/snippet}
 
 <style>
+  .title { display: flex; align-items: center; padding: 6px 10px 2px 18px; } h3 { flex: 1; margin: 0; font-size: 14px; }
+  .pages { padding-bottom: 6px; } .pages > li:not(.within) { padding-left: 10px; } .pages > .within { display: block; height: auto; padding: 0 0 0 12px; background: none !important; } .pages .within > :global(ul) { padding: 0 0 6px; }
+  .pages .pickit > :global(svg) { width: 19px; height: 19px; color: var(--steel); flex: none; } .pages small { color: var(--muted); padding-right: 12px; } .here > .pickit span { color: var(--bright); font-weight: 700; }
+  em { padding-right: 10px; } em :global(svg) { width: 16px; height: 16px; display: block; color: var(--accent); }
   ul { list-style: none; margin: 0; padding: 0 8px 20px; }
   li { --in: calc(6px + var(--d) * 15px); display: flex; align-items: center; border-radius: 10px; position: relative; min-width: 0; padding-left: calc(var(--in) + 14px); height: 34px; user-select: none; -webkit-user-select: none; }
   s { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
@@ -175,5 +197,5 @@
   .acts :global(svg) { width: 16px; height: 16px; }
   @media (hover: none) { .acts button { width: 26px; } }
   li input { width: 100%; border: 0; border-radius: 8px; padding: 5px 8px; margin-right: 6px; background: var(--field); color: var(--bright); }
-  .hint { padding: 2px 18px 16px; }
+  .hint { padding: 2px 12px 12px 6px; }
 </style>

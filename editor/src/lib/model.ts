@@ -65,9 +65,14 @@ export interface TeqNode {
   shown?: number;
   /** The node whose outline cuts this one. */
   mask?: string;
+  /** In a project: the screen that pressing this opens, or back to the one before. */
+  link?: Link;
   /** Which token a look property follows, by property name. `gap` is the auto-layout gap. */
   tokens?: Record<string, string>;
 }
+export type How = "slide" | "rise" | "fade" | "grow" | "none";
+/** `time` is in seconds. Going back plays it in reverse unless `reverse` is false. */
+export interface Link { to?: string; back?: true; how?: How; time?: number; reverse?: false }
 export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "hold" | [number, number, number, number];
 export interface StateLook {
   x?: number; y?: number; rotation?: number; scale?: number; opacity?: number;
@@ -94,8 +99,13 @@ export interface Input { id: string; type: "boolean" | "number" | "trigger"; def
 export interface Doc {
   format: "teq"; formatVersion: string; name?: string;
   board: { id: string; type?: string; width: number; height: number; background?: string; tokens?: Record<string, string>;
+    /** In a project: what this screen is called and where it is on its page. `scroll` is how much of a taller one shows at once. */
+    name?: string; x?: number; y?: number; scroll?: number;
     /** For print: the finished width in millimetres, and how far colours run past the cut. */
     print?: { width: number; bleed?: number } };
+  /** In a project: its pages, and every screen but the one the app opens on, which is this document itself. See project.ts. */
+  pages?: { id: string; name: string; screens: string[] }[];
+  screens?: Pick<Doc, "board" | "nodes" | "inputs" | "timelines" | "madeFrom">[];
   inks?: Ink[];
   tokens?: Token[];
   /** The library this design is the source of. */

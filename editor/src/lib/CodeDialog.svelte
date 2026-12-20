@@ -7,7 +7,7 @@
   const { close }: { close: () => void } = $props();
   const node = editor.one, moves = node ? movements(editor.doc, node) : [];
   let part = $state(false), platform = $state<Platform>("web"), kind = $state<MoveKind>("css"), timeline = $state(moves[0]?.name ?? "");
-  const text = $derived(part && node ? moveCode(editor.doc, node.id, timeline, kind) : playerCode(editor.doc, platform, fileName(editor.doc), playerUrl()));
+  const text = $derived(part && node ? moveCode(editor.doc, node.id, timeline, kind) : playerCode(editor.doc, platform, fileName(editor.file()), playerUrl()));
   let copied = $state(false);
   const copy = async () => { try { await navigator.clipboard.writeText(text); copied = true; setTimeout(() => (copied = false), 2000); } catch { editor.say("The browser didn't allow copying. Select the code and copy it."); } };
 </script>

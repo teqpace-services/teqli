@@ -594,6 +594,84 @@ try {
   await desk.screenshot({ path: join(shots, "21-panels.png") });
   await desk.context().close();
 
+  // ---- projects: home, pages, screens, links, and walking through them
+  const walk = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  walk.on("pageerror", (e) => errors.push(e.message));
+  await walk.goto(page.url().split("#")[0]);
+  await walk.getByRole("button", { name: /^An app/ }).click();
+  const file = async () => { await walk.waitForTimeout(450); return walk.evaluate(() => JSON.parse(localStorage.getItem("teqli.editor.doc"))); };
+  const every = (d) => [d, ...(d.screens ?? [])], called = (d, name) => every(d).find((s) => s.board.name === name), tag = (name) => walk.locator(".stage [data-screen]", { hasText: name });
+  /** A point on a screen, on the window. */
+  const onto = async (name, x, y) => { const b = await tag(name).boundingBox(), z = (await walk.locator(".paper").boundingBox()).width / 390; return [b.x + x * z, b.y + 30 + y * z]; };
+  const dragTo = async (from, to) => { await walk.mouse.move(...from); await walk.mouse.down(); await walk.mouse.move(to[0] - 5, to[1] - 5, { steps: 4 }); await walk.mouse.move(...to); await walk.mouse.up(); };
+  await walk.waitForTimeout(500);
+  let d2 = await file();
+  assert.deepEqual(every(d2).map((s) => s.board.name), ["Welcome", "Sign up", "Code", "Home"], "an app starts with four screens");
+  await walk.mouse.click(...await onto("Home", 111, 277));
+  await walk.getByLabel("Name of this layer").waitFor();
+  assert.equal(await walk.getByLabel("Name of this layer").inputValue(), "Say hello", "one press goes to a screen and picks what's there");
+  const dot = await walk.locator("[data-link] circle").last().boundingBox();
+  await dragTo([dot.x + dot.width / 2, dot.y + dot.height / 2], await onto("Welcome", 195, 400));
+  d2 = await file();
+  assert.equal(called(d2, "Home").nodes.find((n) => n.name === "Say hello").link.to, d2.board.id, "dragging the dot links them");
+  await walk.mouse.click(...await onto("Code", 120, 140));
+  await dragTo(await onto("Code", 120, 140), await onto("Home", 120, 700));
+  d2 = await file();
+  assert.ok(called(d2, "Home").nodes.some((n) => n.look.text === "Check your email") && !called(d2, "Code").nodes.some((n) => n.look.text === "Check your email"), "a layer moves to another screen");
+  await walk.keyboard.press("ControlOrMeta+z"); d2 = await file();
+  assert.ok(called(d2, "Code").nodes.some((n) => n.look.text === "Check your email") && !called(d2, "Home").nodes.some((n) => n.look.text === "Check your email"), "and undo puts it back");
+  await walk.keyboard.press("Escape"); await walk.keyboard.press("Escape");
+  const codeAt = await tag("Code").boundingBox();
+  await dragTo([codeAt.x + 12, codeAt.y + 10], [codeAt.x + 12, codeAt.y + 90]);
+  assert.ok(called(await file(), "Code").board.y > 50, "a screen moves by its name");
+  await walk.getByRole("button", { name: "Screen Sign up" }).click();
+  await walk.getByRole("tab", { name: "Look" }).click(); await walk.getByLabel("Fit the design to").selectOption("story"); await walk.waitForTimeout(600); d2 = await file();
+  const [wide, next] = [called(d2, "Sign up").board, called(d2, "Home").board];
+  assert.ok(wide.width === 1080 && next.x >= wide.x + wide.width && d2.nodes.some((n) => n.link?.to === wide.id), "a screen that grows keeps its links and moves its neighbours along");
+  await walk.keyboard.press("ControlOrMeta+z");
+  await walk.getByRole("button", { name: "Add a page" }).click(); d2 = await file();
+  assert.deepEqual(d2.pages.map((p) => p.screens.length), [4, 1], "another page");
+  await walk.getByRole("button", { name: "Page 1 4" }).click();
+  await walk.getByRole("button", { name: "Screen Sign up" }).click({ button: "right" });
+  await walk.getByRole("menuitem", { name: "Delete" }).click(); d2 = await file();
+  assert.ok(!called(d2, "Sign up") && !d2.nodes.some((n) => n.link), "a screen that goes takes the links to it along");
+  await walk.keyboard.press("ControlOrMeta+z");
+  assert.ok((await file()).nodes.some((n) => n.link), "undo brings both back");
+  await walk.reload(); await walk.getByRole("button", { name: "Screen Sign up" }).waitFor();
+  await walk.getByRole("button", { name: "Screen Welcome" }).click();
+  await walk.screenshot({ path: join(shots, "23-screens.png") });
+  await walk.getByRole("button", { name: "Play" }).click();
+  const press = async (on, x, y) => { const b = await on.locator("teqli-player").boundingBox(); await on.mouse.click(b.x + (x / 390) * b.width, b.y + (y / 844) * b.height); await on.waitForTimeout(700); };
+  const way = async () => (await walk.locator(".way li span").allInnerTexts()).map((t) => t.split("\n")[0]);
+  await walk.waitForTimeout(500); await press(walk, 195, 779); await press(walk, 195, 779);
+  assert.deepEqual(await way(), ["Welcome", "Sign up", "Code"], "pressing walks through");
+  await press(walk, 42, 78);
+  assert.deepEqual(await way(), ["Welcome", "Sign up"], "and back");
+  await walk.screenshot({ path: join(shots, "24-flow.png") });
+  // The player on its own: links, tall screens, and going back.
+  const told = await walk.evaluate(async () => {
+    const doc = await (await fetch("/spec/compat/0.0.5-project.teq.json")).json(), p = document.createElement("teqli-player"), heard = [];
+    p.style.cssText = "position:fixed;inset:0 auto auto 0;width:390px;height:844px;z-index:99"; document.body.append(p);
+    p.addEventListener("screen", (e) => heard.push([e.detail.name, e.detail.height]));
+    const until = async (n) => { for (let i = 0; i < 60 && heard.length < n; i++) await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => setTimeout(r, 600)); };
+    const svg = p.shadowRoot.querySelector("svg"), tap = (x, y) => svg.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerType: "mouse", bubbles: true }));
+    await p.load(doc); tap(195, 780); await until(2);
+    svg.dispatchEvent(new WheelEvent("wheel", { deltaY: 5000, cancelable: true })); const top = p.size.top;
+    tap(195, 1500 - top); await until(3); await p.back();
+    const out = { heard, top, trail: p.trail.length }; p.remove(); return out;
+  });
+  assert.deepEqual(told, { heard: [["Hello", 844], ["List", 844], ["About", 844], ["List", 844]], top: 756, trail: 1 }, "a project plays anywhere");
+  await walk.getByRole("button", { name: "Back to editing" }).click();
+  await walk.getByLabel("File menu").click(); await walk.getByRole("button", { name: "Your projects" }).click();
+  await walk.getByLabel("Find a project or screen").fill("sign"); await walk.getByText("Has the screen Sign up").waitFor();
+  await walk.getByLabel("Find a project or screen").fill("");
+  await walk.getByRole("button", { name: "More for My app" }).click(); await walk.getByRole("menuitem", { name: "Put in the bin" }).click();
+  await walk.getByRole("button", { name: /^Bin/ }).click(); await walk.getByRole("button", { name: "Put back" }).click();
+  await walk.getByRole("button", { name: /^Projects/ }).click(); await walk.getByRole("button", { name: "Open My app" }).click();
+  await tag("Welcome").waitFor();
+  assert.equal(every(await file()).length, 5, "back from the bin, whole");
+  await walk.context().close();
+
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
   phone.on("pageerror", (e) => errors.push(e.message));
   await phone.goto(page.url().split("#")[0]);
@@ -611,7 +689,7 @@ try {
 
   assert.equal(await page.title(), "Teqli editor");
   assert.deepEqual(errors, [], "errors on the page");
-  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code, print, lists, Lottie, soft colours, blends, cut-outs, moods, plugins, libraries, links, layers, finding anything, panels, trying on, menus, and a phone");
+  console.log("ok: shapes, SVG, pictures, icons, layout, components, timelines, states, effects, masks, shared values, simple mode, films, code, print, lists, Lottie, soft colours, blends, cut-outs, moods, plugins, libraries, links, layers, finding anything, panels, trying on, menus, projects, and a phone");
 } catch (e) {
   failed = true;
   await page?.screenshot({ path: join(shots, "failed.png") }).catch(() => {});

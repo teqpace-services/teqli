@@ -366,6 +366,14 @@ const COLORS = ["fill", "stroke", "textColor"];
 const changesColor = (n) =>
   Object.values(n.states ?? {}).some((s) => COLORS.some((c) => s?.[c])) || (n.tracks ?? []).some((t) => COLORS.includes(t.property));
 
+const LINK = "teqli-link";
+/** A screen of a project with its links made pressable: the core runs them as a reaction that tells the player. */
+const linked = (doc, all) => ({
+  ...doc,
+  nodes: (doc.nodes ?? []).map((n) => (n.link?.back || all.has(n.link?.to)
+    ? { ...n, behavior: { ...n.behavior, rules: [...(n.behavior?.rules ?? []), { when: { press: true }, then: [{ emit: LINK }] }] } } : n)),
+});
+
 let engine;
 
 const Base = typeof HTMLElement === "undefined" ? class {} : HTMLElement;
@@ -387,18 +395,34 @@ export class TeqliPlayer extends Base {
   #dark;
   #source = null;
   #svg;
+  /** How fast it runs: 1 is as designed, 0.5 is half as fast. */
+  speed = 1;
+  #project = null;
+  #ghost = null;
+  #view = null;
+  #swipe = null;
 
   constructor() {
     super();
     const root = this.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>:host{display:block}svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}[tabindex]{cursor:pointer;outline:none}[tabindex]:focus-visible{outline:3px solid #7c5cff;outline-offset:3px}</style><svg></svg>`;
+    root.innerHTML = `<style>:host{display:block;position:relative;overflow:hidden}svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}[tabindex]{cursor:pointer;outline:none}[tabindex]:focus-visible{outline:3px solid #7c5cff;outline-offset:3px}</style><svg></svg>`;
     this.#svg = root.querySelector("svg");
     const s = this.#svg;
-    s.addEventListener("pointermove", (e) => this.#point(e, true));
+    s.addEventListener("pointermove", (e) => (this.#swipe ? this.#drag(e) : this.#point(e, true)));
     s.addEventListener("pointerleave", (e) => this.#point(e, false));
-    s.addEventListener("pointercancel", (e) => this.#point(e, false));
-    s.addEventListener("pointerup", (e) => e.pointerType !== "mouse" && this.#point(e, false));
-    s.addEventListener("pointerdown", (e) => this.#press(...this.#board(e)));
+    s.addEventListener("pointercancel", (e) => { this.#swipe = null; this.#point(e, false); });
+    s.addEventListener("pointerup", (e) => {
+      const swipe = this.#swipe;
+      this.#swipe = null;
+      if (swipe && !swipe.moved) this.#press(...this.#board(e));
+      if (e.pointerType !== "mouse") this.#point(e, false);
+    });
+    // On a screen taller than it shows, a finger may be about to scroll: it only presses once it lifts.
+    s.addEventListener("pointerdown", (e) => {
+      if (this.#view && e.pointerType !== "mouse") { s.setPointerCapture(e.pointerId); this.#swipe = { y: e.clientY, top: this.#view.top, moved: false }; }
+      else this.#press(...this.#board(e));
+    });
+    s.addEventListener("wheel", (e) => { if (this.#view && this.#scroll(this.#view.top + e.deltaY)) { e.preventDefault(); this.#point(e, true); } }, { passive: false });
     s.addEventListener("keydown", (e) => {
       const i = this.#groups.indexOf(e.target);
       if (i < 0 || (e.key !== "Enter" && e.key !== " ")) return;
@@ -449,10 +473,85 @@ export class TeqliPlayer extends Base {
     return this.#scene;
   }
 
-  /** Show a document (JSON text or an object). Throws with the core's reason if it's not valid. */
-  async load(doc) {
+  /**
+   * Show a document (JSON text or an object). Throws with the core's reason if it's not valid.
+   * A project opens on its first screen, or on the screen with the id `at`, and follows its links.
+   */
+  async load(doc, at) {
+    if (typeof doc === "string" && /"(tokens|screens)"/.test(doc)) try { doc = JSON.parse(doc); } catch { /* the core says what is wrong */ }
+    this.#ghost?.remove();
+    this.#project = null;
+    if (!Array.isArray(doc?.screens) || !doc.screens.length) return this.#show(doc);
+    const { screens, pages: _, ...first } = doc, { board: _b, nodes: _n, inputs: _i, timelines: _t, madeFrom: _m, ...shared } = first;
+    const all = new Map([first, ...screens.map((s) => ({ ...shared, ...s }))].map((d) => [d.board?.id, d]));
+    const start = all.has(at) ? at : first.board.id, project = { all, at: start, trail: [] };
+    this.#project = project;
+    await this.#show(linked(all.get(start), all));
+    if (this.#project === project) this.#arrived();
+  }
+
+  /** The id of the screen of a project being shown, or null. */
+  get screen() { return this.#project?.at ?? null; }
+  /** The ids of the screens gone through to get here, first to last. */
+  get trail() { return this.#project?.trail.map((t) => t.id) ?? []; }
+  /** How wide and how tall what is shown is: less than the whole board when it scrolls. */
+  get size() {
+    const b = this.#scene?.doc.board;
+    return b ? { width: b.width, height: this.#view?.height ?? b.height, top: this.#view?.top ?? 0 } : null;
+  }
+
+  /** Go to another screen of the project. `link` says how: { how: "slide", "rise", "fade", "grow" or "none", time }. */
+  async open(id, link = {}) {
+    const p = this.#project;
+    if (!p?.all.has(id) || id === p.at) return false;
+    p.trail.push({ id: p.at, link });
+    return this.#turn(id, link, false);
+  }
+  /** Go back the way you came. Returns false on the first screen. */
+  async back() {
+    const last = this.#project?.trail.pop();
+    if (!last) return false;
+    return this.#turn(last.id, last.link.reverse === false ? { how: "none" } : last.link, true);
+  }
+
+  async #turn(id, link, back) {
+    const p = this.#project, s = this.#svg, from = link.origin ?? [50, 50], still = this.#inputs.has("reduceMotion") ? !!this.#inputs.get("reduceMotion") : !!this.#motion?.matches;
+    this.#ghost?.remove();
+    const ghost = (this.#ghost = s.cloneNode(true)), how = ["slide", "rise", "fade", "grow"].includes(link.how ?? "slide") ? link.how ?? "slide" : "none";
+    p.at = id;
+    Object.assign(ghost.style, { position: "absolute", inset: 0, pointerEvents: "none", background: s.style.background });
+    ghost.setAttribute("aria-hidden", "true");
+    s.after(ghost);
+    try { await this.#show(linked(p.all.get(id), p.all)); } catch (e) { ghost.remove(); throw e; }
+    if (this.#project !== p) { ghost.remove(); return false; }
+    if (how === "none" || (still && how !== "fade") || !s.animate) ghost.remove();
+    else {
+      // Coming in, the new screen lands on top of the old one. Going back, the old one leaves and shows it.
+      const top = back ? ghost : s, under = back ? s : ghost;
+      top.style.zIndex = 1; under.style.zIndex = 0; s.style.position = "relative";
+      const away = { slide: { transform: "translateX(100%)" }, rise: { transform: "translateY(100%)" }, fade: { opacity: 0 }, grow: { transform: "scale(0.25)", opacity: 0 } }[how];
+      const here = how === "fade" ? { opacity: 1 } : how === "grow" ? { transform: "none", opacity: 1 } : { transform: "translate(0)" };
+      const time = { duration: Math.min(3, Math.max(0.05, num(link.time, 0.3))) * (1000 / this.speed), easing: "cubic-bezier(0.22, 0.8, 0.2, 1)", fill: "both" };
+      if (how === "grow") top.style.transformOrigin = `${num(from[0], 50)}% ${num(from[1], 50)}%`;
+      const runs = [top.animate(back ? [here, away] : [away, here], time)];
+      if (how === "slide") runs.push(under.animate(back ? [{ transform: "translateX(-30%)" }, { transform: "translate(0)" }] : [{ transform: "translate(0)" }, { transform: "translateX(-30%)" }], time));
+      runs[0].finished.catch(() => {}).then(() => {
+        ghost.remove();
+        if (this.#ghost !== ghost) return;
+        runs.forEach((r) => r.cancel());
+        for (const k of ["zIndex", "position", "transformOrigin"]) s.style[k] = "";
+      });
+    }
+    this.#arrived();
+    return true;
+  }
+  #arrived() {
+    const p = this.#project, b = p.all.get(p.at).board;
+    this.dispatchEvent(new CustomEvent("screen", { detail: { id: p.at, name: b.name ?? "", ...this.size, first: !p.trail.length }, bubbles: true, composed: true }));
+  }
+
+  async #show(doc) {
     const id = ++this.#loadId;
-    if (typeof doc === "string" && doc.includes('"tokens"')) try { doc = JSON.parse(doc); } catch { /* the core says what is wrong */ }
     this.#source = doc?.tokens ? doc : null;
     if (this.#source) doc = themed(doc, this.theme);
     const json = typeof doc === "string" ? doc : JSON.stringify(doc);
@@ -464,7 +563,10 @@ export class TeqliPlayer extends Base {
     const { board, nodes = [], name } = scene.doc;
     loadFonts(scene.doc);
     const s = this.#svg;
-    s.setAttribute("viewBox", `0 0 ${num(board.width)} ${num(board.height)}`);
+    const high = num(this.#project?.all.get(this.#project.at)?.board.scroll);
+    this.#view = high > 0 && high < board.height ? { top: 0, height: high, most: board.height - high } : null;
+    this.#swipe = null;
+    s.setAttribute("viewBox", `0 0 ${num(board.width)} ${num(this.#view?.height ?? board.height)}`);
     s.setAttribute("aria-label", name || "Teqli design");
     s.style.background = color(board.background, "");
     this.#colored = nodes.map(changesColor);
@@ -488,7 +590,7 @@ export class TeqliPlayer extends Base {
     const t = this.getAttribute("theme");
     return t === "light" || t === "dark" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
-  #applyTheme = () => { if (this.#source) this.load(this.#source).catch((e) => console.error("teqli-player:", e)); };
+  #applyTheme = () => { if (this.#source) this.#show(this.#source).catch((e) => console.error("teqli-player:", e)); };
 
   /** Set an app input. Values set before the document loads are kept for it. */
   setInput(id, value) {
@@ -527,7 +629,7 @@ export class TeqliPlayer extends Base {
   #frame = (now) => {
     const dt = this.#last ? Math.min((now - this.#last) / 1000, 0.1) : 1 / 60;
     this.#last = now;
-    const awake = this.#scene.step(dt);
+    const awake = this.#scene.step(dt * this.speed);
     this.#draw();
     this.#flush();
     this.#raf = awake && this.#visible ? requestAnimationFrame(this.#frame) : 0;
@@ -549,6 +651,21 @@ export class TeqliPlayer extends Base {
     for (const c of this.#clips) c.setAttribute("transform", places[+c.dataset.c]);
   }
 
+  /** Move what is seen of a tall screen. Returns false when it is already at that end. */
+  #scroll(to) {
+    const v = this.#view, top = Math.min(v.most, Math.max(0, to));
+    if (top === v.top) return false;
+    v.top = top;
+    this.#svg.setAttribute("viewBox", `0 ${num(top)} ${num(this.#scene.doc.board.width)} ${num(v.height)}`);
+    return true;
+  }
+  #drag(e) {
+    const by = this.#swipe.y - e.clientY;
+    if (!this.#swipe.moved && Math.abs(by) < 8) return;
+    this.#swipe.moved = true;
+    this.#scroll(this.#swipe.top + (by * this.#view.height) / (this.#svg.clientHeight || 1));
+  }
+
   #board(e) {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.#svg.getScreenCTM().inverse());
     return [p.x, p.y];
@@ -560,16 +677,31 @@ export class TeqliPlayer extends Base {
   }
 
   #press(x, y) {
+    if (this.#ghost?.isConnected) return; // a screen is still arriving: what's under the finger isn't where it will be
     if (!this.#scene) return;
     this.#flush(this.#scene.pointerDown(x, y));
     this.wake();
   }
 
   #flush(events = this.#scene.events()) {
+    let gone = false;
     for (const ev of events) {
       const cut = ev.lastIndexOf(":");
+      if (this.#project && ev.slice(cut + 1) === LINK) {
+        // Two links under one press: the one in front is the one that was meant.
+        if (!gone) this.#follow(ev.slice(0, cut));
+        gone = true;
+        continue;
+      }
       this.dispatchEvent(new CustomEvent("teqli", { detail: { node: ev.slice(0, cut), event: ev.slice(cut + 1) }, bubbles: true, composed: true }));
     }
+  }
+
+  #follow(id) {
+    const { board, nodes } = this.#scene.doc, node = nodes.find((n) => n.id === id), link = node?.link;
+    const failed = (e) => console.error("teqli-player:", e);
+    if (link?.back) this.back().catch(failed);
+    else if (link?.to) this.open(link.to, { ...link, origin: [(node.look.x / board.width) * 100, ((node.look.y - (this.#view?.top ?? 0)) / (this.#view?.height ?? board.height)) * 100] }).catch(failed);
   }
 }
 

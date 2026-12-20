@@ -1,14 +1,19 @@
 <script lang="ts">
   import { bleedMm, unitMm } from "../../../bindings/render/print.js";
-  import { onMount, untrack } from "svelte";
+  import { flushSync, onMount, untrack } from "svelte";
   import { ALIVE, enliven } from "./alive";
   import { loadTeqli, type LiveNode } from "../../../bindings/web/teqli.js";
   import { blendStyle, clippers, livePaint, liveTransform, masks, outlineSvg, restTransform, shapeSvg, themed } from "../../../bindings/web/player.js";
   import { instanceOf, outermost, putIn, resizeTo, rotateTo, setLook, settle, snapshot } from "./compose";
   import { editor } from "./editor.svelte";
+  import Icon from "./Icon.svelte";
   import { boxOf, clone, createNode, find, holderOf, holds, isHidden, isLocked, partsOf, type Rect, resized, snap, type TeqNode, uid, union, withParts } from "./model";
   import { type Anchor, fromBoard, parse, pointToNode, shape, type Sub, write } from "./paths";
+  import { panels } from "./panels.svelte";
+  import { type Part, rectOf, wiresOf } from "./project";
   import { Preview } from "./preview";
+  import { nameField, openMenu, pickAll, screenMenu } from "./screen-menu";
+  import { still } from "./still";
 
   let host: HTMLDivElement;
   let spaceHeld = $state(false);
@@ -84,7 +89,8 @@
   const points = $derived.by(() => { const n = find(editor.doc, editor.points); return n?.look.path ? { n, subs: parse(n.look.path) } : null; });
 
   let fitted = "";
-  const view = () => `${editor.zoom} ${editor.pan.x} ${editor.pan.y}`;
+  // Measured from the page's corner, so going to another screen in view doesn't count as moving.
+  const view = () => `${editor.zoom} ${Math.round(editor.pan.x - (board.x ?? 0) * editor.zoom)} ${Math.round(editor.pan.y - (board.y ?? 0) * editor.zoom)}`;
 
   onMount(() => {
     // Keep the board fitted as the window changes, until someone zooms or pans.
@@ -115,17 +121,85 @@
   const rectFrom = (x0: number, y0: number, x: number, y: number): Rect =>
     ({ x: Math.min(x0, x), y: Math.min(y0, y), width: Math.abs(x - x0), height: Math.abs(y - y0) });
 
+  // ---- the other screens of the page ---------------------------------------------
+
+  /** Where a screen is, measured from the one being worked on. */
+  const spot = (p: Part): Rect => { const r = rectOf(p), c = rectOf(editor.doc); return { ...r, x: r.x - c.x, y: r.y - c.y }; };
+  const beside = $derived(panels.phone || !editor.many ? [] : editor.screens.filter((p) => p.board.id !== board.id));
+  const inside = (r: Rect, x: number, y: number) => x >= r.x && y >= r.y && x <= r.x + r.width && y <= r.y + r.height;
+  const screenAt = (x: number, y: number) => (inside({ x: 0, y: 0, width: board.width, height: board.height }, x, y) ? "" : beside.findLast((p) => inside(spot(p), x, y))?.board.id ?? "");
+  /** Pressing something on another screen goes there and picks it, in the one press. */
+  function cross(e: MouseEvent): Element {
+    const el = e.target as Element, hit = el.closest<SVGElement>("[data-id]")?.dataset.id;
+    if (!beside.length || pen.length || el.closest("[data-handle], [data-anchor], [data-link]") || (hit && editor.selection.includes(hit))) return el;
+    const id = screenAt(...point(e)), tool = editor.tool;
+    if (!id) return el;
+    flushSync(() => { editor.go(id); editor.tool = tool; });
+    return document.elementFromPoint(e.clientX, e.clientY) ?? el;
+  }
+  function startScreen(id: string, e: PointerEvent) {
+    if (e.button || editor.naming) return;
+    e.stopPropagation();
+    flushSync(() => { if (!editor.go(id)) editor.select([]); });
+    host.setPointerCapture(e.pointerId);
+    const from = rectOf(editor.doc), others = beside.map(rectOf), end = editor.gesture(), z = editor.zoom;
+    let moved = false;
+    drag = (_x, _y, ev) => {
+      let dx = (ev.clientX - e.clientX) / z, dy = (ev.clientY - e.clientY) / z;
+      if (!moved && Math.hypot(dx, dy) * z < 4) return;
+      moved = true;
+      if (ev.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0);
+      const s = ev.altKey ? { dx: 0, dy: 0 } : snap({ ...from, x: from.x + dx, y: from.y + dy }, others, 6 / z);
+      editor.shift(from.x + dx + s.dx, from.y + dy + s.dy);
+    };
+    finish = end;
+  }
+
+  let reaching = $state<{ x: number; y: number; to: string } | null>(null); // a link being dragged out
+  const dotted = $derived(editor.many && !panels.phone && editor.one && editor.tool === "select" && !editor.animating && !points && !editor.busy && (!instanceOf(editor.doc, editor.one) || instanceOf(editor.doc, editor.one) === editor.one) ? editor.one : null);
+  function startLink(id: string) {
+    drag = (x, y) => { reaching = { x, y, to: screenAt(x, y) }; };
+    finish = () => {
+      const to = reaching?.to;
+      if (to) editor.relink(id, { to, back: undefined });
+      if (to || !reaching) editor.openLife();
+      reaching = null;
+    };
+  }
+  /** From the side of a layer that faces where it goes, curving in to the side of the screen. */
+  function curve(from: Rect, to: Rect, top = 0) {
+    if (to.height && Math.abs(to.x + to.width / 2 - from.x) > to.width * 2) { // past another screen: over the top, not through it
+      const x = from.x + from.width / 2, tx = to.x + to.width / 2, up = Math.min(top, to.y) - 150, s = 7 / editor.zoom;
+      return { x, y: from.y, d: `M${x} ${from.y}C${x} ${up} ${tx} ${up} ${tx} ${to.y - s}`, tip: `M${tx - s} ${to.y - s * 1.5}L${tx} ${to.y}L${tx + s} ${to.y - s * 1.5}` };
+    }
+    const ahead = to.x + to.width / 2 > from.x + from.width / 2, over = to.x < from.x + from.width && to.x + to.width > from.x;
+    const x = ahead || over ? from.x + from.width : from.x, y = from.y + from.height / 2;
+    const tx = ahead && !over ? to.x : to.x + to.width, ty = Math.max(to.y + Math.min(40, to.height / 2), Math.min(to.y + to.height - Math.min(40, to.height / 2), y));
+    const pull = Math.max(40, Math.min(220, Math.abs(tx - x) * 0.5)), a = ahead || over ? 1 : -1, b = ahead && !over ? -1 : 1, s = 7 / editor.zoom;
+    return { x, y, d: `M${x} ${y}C${x + pull * a} ${y} ${tx + pull * b} ${ty} ${tx + s * b} ${ty}`, tip: `M${tx + s * 1.5 * b} ${ty - s}L${tx} ${ty}L${tx + s * 1.5 * b} ${ty + s}` };
+  }
+  const wires = $derived.by(() => {
+    if (!editor.many || panels.phone) return [];
+    return wiresOf([...beside, editor.doc]).filter((w) => w.node.look.opacity !== 0).map((w) => {
+      const at = spot(editor.part(w.from)), b = boxOf(w.node), box = { ...b, x: b.x + at.x, y: b.y + at.y };
+      const to = w.link.to ? editor.part(w.link.to) : undefined, near = to && editor.page?.screens.includes(w.link.to!);
+      return { key: `${w.from} ${w.node.id}`, mine: w.from === board.id, picked: editor.selection.includes(w.node.id) && w.from === board.id, box, line: near ? curve(box, spot(to), at.y) : null, far: to && !near ? `${editor.pageOf(w.link.to!)?.name}: ${editor.nameOf(w.link.to!)}` : "" };
+    });
+  });
+  const last = $derived(panels.phone ? null : editor.screens.map(spot).reduce((a, b) => (b.x + b.width > a.x + a.width ? b : a)));
+
   function down(e: PointerEvent) {
     if (e.button > 1 || drag) return;
     (document.activeElement as HTMLElement | null)?.blur?.(); // commit any field being typed in
     host.setPointerCapture(e.pointerId);
-    const [x0, y0] = point(e);
     editor.hover = "";
     if (e.button === 1 || spaceHeld || editor.tool === "hand") return startPan(e);
+    const el = cross(e), [x0, y0] = point(e);
     if (editor.tool === "pen") return startPen(x0, y0, e);
     if (editor.tool === "line" || editor.tool === "arrow") return startLine(x0, y0);
     if (editor.tool !== "select") return startDraw(x0, y0);
-    const el = e.target as Element;
+    const wire = el.closest<SVGElement>("[data-link]")?.dataset.link;
+    if (wire) return startLink(wire);
     const anchor = el.closest<SVGElement>("[data-anchor]")?.dataset.anchor;
     if (anchor) return startPoint(anchor);
     const handle = el.closest<SVGElement>("[data-handle]")?.dataset.handle;
@@ -351,6 +425,7 @@
     if (editor.selection.some((id) => { const n = find(editor.doc, id), i = instanceOf(editor.doc, n); return i && i !== n; })) return;
     if (editor.animating) return startKeyMove(x0, y0);
     const end = editor.gesture();
+    let over = "";
     const tops = outermost(editor.doc, editor.selection), ids = tops.map((n) => n.id);
     const from = new Map(withParts(editor.doc, ids).map((n) => [n.id, { x: n.look.x, y: n.look.y }]));
     const start = union(tops.map(boxOf))!, holder = holderOf(editor.doc, tops[0]);
@@ -377,11 +452,13 @@
         const f = from.get(n.id);
         if (f) { n.look.x = f.x + dx; n.look.y = f.y + dy; }
       }
+      over = free ? screenAt(x, y) : "";
       landing = free ? frameAt(x, y, new Set(from.keys())) : "";
     };
     finish = () => {
       guides = { x: null, y: null };
-      if (moved && free && holder?.type !== "group") {
+      if (moved && over) editor.carry(ids, over);
+      else if (moved && free && holder?.type !== "group") {
         if ((holder?.id ?? "") !== landing) {
           putIn(editor.doc, ids, landing || undefined);
           if (editor.inside) editor.inside = landing;
@@ -473,7 +550,9 @@
   function menu(e: MouseEvent) {
     e.preventDefault();
     if (pen.length || drag) return;
-    const [x, y] = point(e), hit = (e.target as Element).closest<SVGElement>("[data-id]")?.dataset.id;
+    const name = (e.target as Element).closest<HTMLElement>("[data-screen]")?.dataset.screen;
+    if (name) return openMenu(e, screenMenu(name));
+    const el = cross(e), [x, y] = point(e), hit = el.closest<SVGElement>("[data-id]")?.dataset.id;
     const under = [...nodes].reverse().filter((n) => {
       const [lx, ly] = pointToNode(n.look, x, y);
       return Math.abs(lx) <= n.look.width / 2 && Math.abs(ly) <= n.look.height / 2 && !isHidden(editor.doc, n);
@@ -497,7 +576,8 @@
   }
 
   function doubleClick(e: MouseEvent) {
-    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const el = document.elementFromPoint(e.clientX, e.clientY), name = el?.closest<HTMLElement>("[data-screen]")?.dataset.screen;
+    if (name) return void (editor.naming = name);
     const anchor = el?.closest<SVGElement>("[data-anchor]")?.dataset.anchor?.split(" ");
     if (anchor?.[0] === "p") return toggleSmooth(+anchor[1], +anchor[2]);
     const id = el?.closest<SVGElement>("[data-id]")?.dataset.id;
@@ -510,6 +590,8 @@
   async function drop(e: DragEvent) {
     e.preventDefault();
     dropping = false;
+    const to = screenAt(...point(e));
+    if (to) editor.go(to);
     const [x, y] = point(e);
     try { await editor.addFiles(e.dataTransfer?.files ?? [], { x: Math.round(x), y: Math.round(y) }); }
     catch (err) { editor.say(err instanceof Error ? err.message : String(err)); }
@@ -536,6 +618,9 @@
 >
   <svg width="100%" height="100%" role="group" aria-label="Canvas">
     <g transform="translate({editor.pan.x} {editor.pan.y}) scale({editor.zoom})">
+      {#each beside as p (p.board.id)}{@const r = spot(p)}
+        <g class="other" transform="translate({r.x} {r.y})"><rect class="sheet" width={r.width} height={r.height} />{@html still(p)}</g>
+      {/each}
       <rect class="paper" width={board.width} height={board.height} fill={shown.board.background ?? "#ffffff"} />
       <defs>
         {#each clipFrames as i (nodes[i].id)}
@@ -559,6 +644,11 @@
       {#each [find(editor.doc, editor.inside), find(editor.doc, landing)] as n}
         {#if n}<rect class="inside" transform={place(n)} x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} stroke-width={1.5 / editor.zoom} stroke-dasharray="{5 / editor.zoom} {4 / editor.zoom}" />{/if}
       {/each}
+
+      {#if beside.length}<rect class="current" class:soft={editor.selection.length} width={board.width} height={board.height} stroke-width={2 / editor.zoom} />{/if}
+      {#if board.scroll}<line class="fold" x2={board.width} y1={board.scroll} y2={board.scroll} stroke-width={1.5 / editor.zoom} stroke-dasharray="{6 / editor.zoom} {5 / editor.zoom}" />{/if}
+      {#each wires as w (w.key)}{#if w.line}<g class="wire" class:quiet={!w.mine || (editor.selection.length && !w.picked)}><circle cx={w.line.x} cy={w.line.y} r={4.5 / editor.zoom} /><path d="{w.line.d}{w.line.tip}" stroke-width={2 / editor.zoom} /></g>
+        {:else}<g class="wire" class:quiet={!w.mine}><circle cx={w.box.x + w.box.width} cy={w.box.y + w.box.height / 2} r={4.5 / editor.zoom} /></g>{/if}{/each}
 
       {#if hovered}<rect class="hovered" transform={place(hovered)} x={-hovered.look.width / 2} y={-hovered.look.height / 2} width={hovered.look.width} height={hovered.look.height} stroke-width={2 / editor.zoom} />{/if}
       {#each editor.selected as n (n.id)}
@@ -591,6 +681,13 @@
         </g>
       {/each}
 
+      {#if dotted}{@const b = boxOf(dotted)}{@const z = editor.zoom}
+        <g class="pull" data-link={dotted.id}><title>Drag onto a screen: pressing this will open it</title><circle class="reach" cx={b.x + b.width + 24 / z} cy={b.y + b.height / 2} r={14 / z} /><circle cx={b.x + b.width + 24 / z} cy={b.y + b.height / 2} r={6.5 / z} stroke-width={2 / z} /></g>
+      {/if}
+      {#if reaching && editor.one}{@const b = boxOf(editor.one)}{@const target = reaching.to ? spot(editor.part(reaching.to)) : null}{@const c = curve(b, target ?? { x: reaching.x, y: reaching.y, width: 0, height: 0 })}
+        {#if target}<rect class="target" {...target} stroke-width={3 / editor.zoom} />{/if}
+        <g class="wire"><path d="{c.d}{c.tip}" stroke-width={2.5 / editor.zoom} /></g>
+      {/if}
       {#if pen.length}
         <g class="marks" pointer-events="none">
           <path d={penPath} stroke-width={2 / editor.zoom} />
@@ -615,6 +712,18 @@
       <text class="label" class:on={editor.selection.includes(n.id)} data-id={n.id} {x} y={y - 7}>{n.name}</text>
     {/each}
   </svg>
+  {#if editor.many && !panels.phone}
+    {#each editor.screens as p (p.board.id)}{@const id = p.board.id}{@const r = spot(p)}{@const [x, y] = onScreen(r.x, r.y)}
+      <div class="name" class:on={id === board.id} data-screen={id} style:left="{x}px" style:top="{y - 30}px" style:max-width="{Math.max(40, r.width * editor.zoom)}px" onpointerdown={(e) => startScreen(id, e)}>
+        {#if editor.naming === id && editor.drawer !== "layers"}<input use:pickAll aria-label="Screen name" value={editor.nameOf(id)} onpointerdown={(e) => e.stopPropagation()} {...nameField((v) => editor.renameScreen(id, v))} />
+        {:else}{#if editor.home === id}<Icon name="home" />{/if}<span>{editor.nameOf(id)}</span>{/if}
+      </div>
+    {/each}
+    {#each wires as w (w.key)}{#if w.far && w.mine}{@const [x, y] = onScreen(w.box.x + w.box.width, w.box.y + w.box.height / 2)}<span class="far" style:left="{x + 12}px" style:top="{y}px"><Icon name="right" />{w.far}</span>{/if}{/each}
+  {/if}
+  {#if last && editor.tool === "select" && !editor.animating}{@const [x, y] = onScreen(last.x + last.width, last.y)}
+    <button class="after" aria-label="Add a screen" title="Add a screen" style:left="{x + 18}px" style:top="{y}px" onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={() => editor.addScreen(undefined, "", editor.page?.screens.at(-1))}><Icon name="plus" /></button>
+  {/if}
   {#if around && sizing}
     {@const [x, y] = onScreen(around.x + around.width / 2, around.y + around.height)}
     <div class="size" class:made={!!editor.one && (!!editor.one.component || !!instanceOf(editor.doc, editor.one))} style:left="{x}px" style:top="{y + 12}px" aria-hidden="true">{Math.round(editor.one?.look.width ?? around.width)} × {Math.round(editor.one?.look.height ?? around.height)}</div>
@@ -632,6 +741,17 @@
   .hand { cursor: grab; }
   .panning { cursor: grabbing; }
   .paper { filter: drop-shadow(0 18px 30px rgb(0 8 18 / 0.28)); }
+  .other { pointer-events: none; } .sheet { fill: #fff; filter: drop-shadow(0 18px 30px rgb(0 8 18 / 0.2)); }
+  .current { fill: none; stroke: var(--mark); pointer-events: none; } .current.soft { opacity: 0.35; }
+  .fold { stroke: #ff7050; pointer-events: none; }
+  .wire { pointer-events: none; } .wire path { fill: none; stroke: #ff7050; stroke-linecap: round; stroke-linejoin: round; } .wire circle { fill: #ff7050; } .wire.quiet { opacity: 0.4; }
+  .pull { cursor: crosshair; } .pull circle { fill: #ff7050; stroke: #fff; } .pull .reach { fill: transparent; stroke: none; } .pull:hover circle:not(.reach) { fill: #e4532f; }
+  .target { fill: rgb(255 112 80 / 0.14); stroke: #ff7050; pointer-events: none; }
+  .name { position: absolute; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: grab; user-select: none; -webkit-user-select: none; }
+  .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .name:hover { color: var(--bright); } .name.on { color: var(--mark); } .name :global(svg) { width: 15px; height: 15px; flex: none; }
+  .name input { width: 150px; border: 0; border-radius: 7px; padding: 3px 8px; background: var(--field); color: var(--bright); box-shadow: inset 0 0 0 1.5px var(--mark); font: inherit; }
+  .far { position: absolute; transform: translateY(-50%); display: flex; align-items: center; gap: 5px; white-space: nowrap; background: #e4532f; color: #fff; font-size: 12px; font-weight: 600; padding: 4px 10px 4px 7px; border-radius: 999px; pointer-events: none; } .far :global(svg) { width: 14px; height: 14px; }
+  .after { position: absolute; width: 38px; height: 38px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--panel); color: var(--steel); } .after:hover { background: var(--soft); color: var(--accent); } .after :global(svg) { width: 20px; height: 20px; }
   .marks { fill: none; stroke: var(--mark); }
   .marks.component { stroke: #7b3fc4; }
   .box { pointer-events: none; }

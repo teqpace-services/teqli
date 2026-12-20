@@ -10,7 +10,7 @@ const REPO = "https://github.com/teqpace-services/teqli/blob/main/";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const slug = (s) => s.toLowerCase().replace(/<[^>]+>|&#?\w+;/g, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
-const GUIDE = [["index", "Your first living design"], ["draw", "Drawing"], ["alive", "Bringing it to life"], ["motion", "States and timelines"], ["share", "Sharing and importing"], ["print", "Print"], ["web", "Web"], ["flutter", "Flutter"], ["android", "Android"], ["ios", "iPhone and Mac"], ["react-native", "React Native"], ["cli", "Command line"], ["plugins", "Plugins"], ["format", "File format"]];
+const GUIDE = [["index", "Your first living design"], ["draw", "Drawing"], ["alive", "Bringing it to life"], ["motion", "States and timelines"], ["projects", "Projects and screens"], ["share", "Sharing and importing"], ["print", "Print"], ["web", "Web"], ["flutter", "Flutter"], ["android", "Android"], ["ios", "iPhone and Mac"], ["react-native", "React Native"], ["cli", "Command line"], ["plugins", "Plugins"], ["format", "File format"]];
 
 // The living q, inside the page so its eyes can move.
 const LOGO = readFileSync("brand/teqli-logo-on-dark.svg", "utf8").trim().replace('role="img" aria-label="Teqli"', 'aria-hidden="true"');

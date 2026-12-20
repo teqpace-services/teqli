@@ -2,7 +2,7 @@
 
 Ten minutes, nothing to install. You'll draw a button and a character, bring both to life and put them on a web page.
 
-1. Open the [editor](../editor/). Choose **Blank board**, then **Pro** at the top right.
+1. Open the [editor](../editor/). Choose **New project**, then **Pro** at the top right.
 2. Press **R** and drag out a rectangle. Press **Enter** or double-click it and type `Say hi`, or use **Words** in the **Look** panel.
 3. Open **Life**. Point at the choices under **Try one on**: your button does each one. Click **Bouncy** to keep it.
 4. Press **O** and draw an ellipse. In **Life**, choose **Curious**, then **Give it eyes**.
@@ -17,6 +17,7 @@ answers what people do instead of repeating a recording.
 
 - [Drawing](draw.html): shapes, pictures, icons, layout and components
 - [Bringing it to life](alive.html): personality, behaviors and reactions
+- [Projects, pages and screens](projects.html): a whole app, linked and played
 - [States and timelines](motion.html): changing looks, and keyframes when you want them
 - [Sharing, importing and saving](share.html), and [print](print.html)
 - For apps: [web](web.html), [Flutter](flutter.html), [Android](android.html), [iPhone](ios.html), [React Native](react-native.html) and the [command line](cli.html)

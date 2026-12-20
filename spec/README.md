@@ -8,8 +8,8 @@ The first public version of the `.teq` format, still changing. Licence: [CC-BY-4
 
 ## What v0 is
 
-v0 is one JSON file (`*.teq.json`): one board, a flat list of nodes (back to front), timelines, the app's
-inputs, and embedded images and fonts. The zip container and several boards in a file are still to come.
+v0 is one JSON file (`*.teq.json`): one board (or several, see [Projects](#projects)), a flat list of nodes (back to front), timelines, the app's
+inputs, and embedded images and fonts. The zip container is still to come.
 
 ```json
 {
@@ -125,6 +125,23 @@ starts calm. With `reduceMotion` moods still rise and fall, but nothing moves by
 `boolean`, `number`, `trigger` (true for one step). Every scene also has the built-in boolean
 `reduceMotion`: when it is on, nothing moves, nodes jump straight to their targets, and avoid and follow
 switch off.
+
+## Projects
+
+A file can hold a whole project. The document itself is then the screen the app opens on, so a runtime that shows
+one screen shows that one and needs to know nothing about the rest. Two more fields sit beside it:
+
+- `screens`: every other screen. Each has its own `board`, `nodes`, `inputs` and `timelines`. `assets`, `fonts`, `tokens`,
+  `inks` and `name` are shared, and stay on the document.
+- `pages`: `{ "id", "name", "screens" }`, in order. `screens` lists board ids, the document's own included. A screen that no
+  page lists belongs to the first page.
+
+A board can also have a `name`, its place on the page (`x`, `y`), and `scroll`: how much of its height shows at once when it is
+taller than the phone.
+
+A node's `link` says what pressing it does: `{ "to": "<board id>" }` opens a screen, `{ "back": true }` returns to the one before.
+`how` is `slide` (the default), `rise`, `fade`, `grow` or `none`, `time` is in seconds (default 0.3), and going back plays it
+in reverse unless `reverse` is `false`. The web player follows links. Other runtimes ignore them.
 
 ## Determinism
 

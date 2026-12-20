@@ -195,6 +195,80 @@
     "library": {
       "type": "string",
       "description": "Only in the editor: the library this design is the source of."
+    },
+    "pages": {
+      "type": "array",
+      "description": "In a project: its pages. A screen no page lists belongs to the first.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "screens"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "screens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        }
+      }
+    },
+    "screens": {
+      "type": "array",
+      "description": "In a project: every screen but the one the app opens on, which is the document itself. Assets, fonts, tokens and inks are shared.",
+      "items": {
+        "type": "object",
+        "required": [
+          "board"
+        ],
+        "properties": {
+          "board": {
+            "$ref": "#/$defs/board"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/node"
+            }
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/input"
+            }
+          },
+          "timelines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/timeline"
+            }
+          },
+          "madeFrom": {
+            "type": "object",
+            "description": "Editor only, ignored by players: the template a design came from and the words it was last laid out with.",
+            "required": [
+              "template",
+              "words"
+            ],
+            "properties": {
+              "template": {
+                "type": "string"
+              },
+              "words": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -268,6 +342,21 @@
               "default": 3
             }
           }
+        },
+        "name": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number",
+          "description": "Where the screen is on its page."
+        },
+        "y": {
+          "type": "number"
+        },
+        "scroll": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How much of a taller screen shows at once. The rest scrolls."
         }
       }
     },
@@ -427,6 +516,9 @@
               "type": "number"
             }
           }
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         }
       }
     },
@@ -1392,6 +1484,40 @@
               }
             }
           }
+        }
+      }
+    },
+    "link": {
+      "type": "object",
+      "description": "What pressing this does in a project: open another screen, or go back.",
+      "properties": {
+        "to": {
+          "$ref": "#/$defs/id",
+          "description": "The id of another screen's board."
+        },
+        "back": {
+          "const": true
+        },
+        "how": {
+          "enum": [
+            "slide",
+            "rise",
+            "fade",
+            "grow",
+            "none"
+          ],
+          "default": "slide"
+        },
+        "time": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 0.3,
+          "description": "Seconds."
+        },
+        "reverse": {
+          "type": "boolean",
+          "default": true,
+          "description": "Going back plays it in reverse."
         }
       }
     }

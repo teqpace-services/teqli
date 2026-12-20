@@ -4,6 +4,7 @@
   import ConditionSelect from "./ConditionSelect.svelte";
   import { editor } from "./editor.svelte";
   import Icon from "./Icon.svelte";
+  import LinkSection from "./LinkSection.svelte";
   import LayerHead from "./LayerHead.svelte";
   import Moment from "./Moment.svelte";
   import {
@@ -144,6 +145,7 @@
 {:else if n}
   <LayerHead />
   {#if editor.animating && editor.line}<Moment {n} />{/if}
+  {#if editor.many}<LinkSection {n} />{/if}
   {@render tryons()}
   {#if !editor.simple}
   <Section title="What happens" empty={!b?.rules?.length}>

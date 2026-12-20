@@ -13,7 +13,7 @@
 </script>
 
 <PanelHead title="Templates">
-  <button class="tiny" aria-label="See them all, bigger" title="See them all, bigger" onclick={() => (editor.choosing = true)}><Icon name="focus" /></button>
+  <button class="tiny" aria-label="See them all, bigger" title="See them all, bigger" onclick={() => (editor.choosing = "templates")}><Icon name="focus" /></button>
   {#snippet below()}
     <label class="field"><Icon name="search" /><input type="search" aria-label="Find a template" placeholder="A poster, a badge…" bind:value={search} oninput={() => (more = 24)} /></label>
     <div class="chips" role="group" aria-label="Kind">{#each KINDS as k}<button class="btn" class:on={kind === k} aria-pressed={kind === k} onclick={() => { kind = k; more = 24; }}>{k}</button>{/each}</div>

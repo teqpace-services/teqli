@@ -1,0 +1,189 @@
+{
+  "format": "teq",
+  "formatVersion": "0.0.5",
+  "name": "A small project",
+  "board": {
+    "id": "b_hello",
+    "name": "Hello",
+    "x": 0,
+    "y": 0,
+    "type": "app",
+    "width": 390,
+    "height": 844,
+    "background": "#FBF4EE"
+  },
+  "tokens": [
+    {
+      "id": "main",
+      "name": "Main",
+      "type": "color",
+      "value": "#E4532F",
+      "dark": "#FF7050"
+    }
+  ],
+  "inputs": [],
+  "nodes": [
+    {
+      "id": "n_go",
+      "type": "rect",
+      "look": {
+        "x": 195,
+        "y": 780,
+        "width": 320,
+        "height": 54,
+        "fill": "#E4532F",
+        "cornerRadius": 27,
+        "text": "Start",
+        "textColor": "#FFFFFF"
+      },
+      "tokens": {
+        "fill": "main"
+      },
+      "behavior": {
+        "behaviors": [
+          {
+            "type": "squash"
+          }
+        ]
+      },
+      "link": {
+        "to": "b_list",
+        "how": "rise",
+        "time": 0.4
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "p_first",
+      "name": "First",
+      "screens": [
+        "b_hello",
+        "b_list"
+      ]
+    },
+    {
+      "id": "p_more",
+      "name": "More",
+      "screens": [
+        "b_about"
+      ]
+    }
+  ],
+  "screens": [
+    {
+      "board": {
+        "id": "b_list",
+        "name": "List",
+        "x": 470,
+        "y": 0,
+        "type": "app",
+        "width": 390,
+        "height": 1600,
+        "scroll": 844,
+        "background": "#FFFFFF"
+      },
+      "inputs": [],
+      "nodes": [
+        {
+          "id": "n_back",
+          "type": "rect",
+          "look": {
+            "x": 195,
+            "y": 100,
+            "width": 320,
+            "height": 54,
+            "fill": "#E4532F",
+            "cornerRadius": 27,
+            "text": "Back",
+            "textColor": "#FFFFFF"
+          },
+          "tokens": {
+            "fill": "main"
+          },
+          "behavior": {
+            "behaviors": [
+              {
+                "type": "squash"
+              }
+            ]
+          },
+          "link": {
+            "back": true
+          }
+        },
+        {
+          "id": "n_about",
+          "type": "rect",
+          "look": {
+            "x": 195,
+            "y": 1500,
+            "width": 320,
+            "height": 54,
+            "fill": "#E4532F",
+            "cornerRadius": 27,
+            "text": "About",
+            "textColor": "#FFFFFF"
+          },
+          "tokens": {
+            "fill": "main"
+          },
+          "behavior": {
+            "behaviors": [
+              {
+                "type": "squash"
+              }
+            ]
+          },
+          "link": {
+            "to": "b_about",
+            "how": "fade",
+            "reverse": false
+          }
+        }
+      ]
+    },
+    {
+      "board": {
+        "id": "b_about",
+        "name": "About",
+        "x": 0,
+        "y": 0,
+        "type": "app",
+        "width": 390,
+        "height": 844
+      },
+      "inputs": [],
+      "nodes": [
+        {
+          "id": "n_home",
+          "type": "rect",
+          "look": {
+            "x": 195,
+            "y": 400,
+            "width": 320,
+            "height": 54,
+            "fill": "#E4532F",
+            "cornerRadius": 27,
+            "text": "Home",
+            "textColor": "#FFFFFF"
+          },
+          "tokens": {
+            "fill": "main"
+          },
+          "behavior": {
+            "behaviors": [
+              {
+                "type": "squash"
+              }
+            ]
+          },
+          "link": {
+            "to": "b_hello",
+            "how": "grow"
+          }
+        }
+      ]
+    }
+  ]
+}

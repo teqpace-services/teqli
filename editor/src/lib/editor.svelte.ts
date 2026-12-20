@@ -6,7 +6,7 @@ import {
 } from "./compose";
 import { pictureOf, readImage } from "./media";
 import {
-  align, type Align, type Asset, blankDoc, boxOf, clone, copyNodes, distribute, type Doc, find, type Font, FORMAT_VERSION, holderOf, holds, isHidden, isLocked, type Look, type Mesh, makeFace, moveNodes,
+  align, type Align, type Asset, blankDoc, boxOf, clone, copyNodes, distribute, type Doc, find, type Font, FORMAT_VERSION, holderOf, holds, isHidden, isLocked, type Link, type Look, type Mesh, makeFace, moveNodes,
   type Property, removeNodes, reorder, type TeqNode, uid, union, withParts,
 } from "./model";
 import { combine, type Combine, fromBoard, outlineOf, recentre, type ShapeKind, simplify, toBoard } from "./paths";
@@ -15,6 +15,7 @@ import { blend } from "./blend";
 import { withoutBackground } from "./media";
 import { meshPicture, startMesh } from "./mesh";
 import { panels } from "./panels.svelte";
+import { freeName, join, type Page, type Part, partOf, placeBeside, rectOf, sharedOf, split, troubles, unlink } from "./project";
 import { recent } from "./recent";
 import { refit } from "./refit";
 import type { Entry } from "./menus";
@@ -37,6 +38,8 @@ const STYLE = ["fill", "gradient", "stroke", "strokeWidth", "dash", "opacity", "
 const partsIn = (doc: Doc, copy: TeqNode) => doc.nodes?.find((n) => n.rig?.parent === copy.id)?.id ?? copy.id;
 const SAVED = "teqli.editor.doc";
 const MODE = "teqli.mode";
+/** The screen last worked on, so coming back lands there. */
+const SCREEN = "teqli.editor.screen";
 const CLIP = "teqli.editor.clipboard";
 
 /** A colour being picked. `kinds` are the other sorts of fill it could be instead. */
@@ -45,8 +48,19 @@ export interface Picking {
   solid?: boolean; kinds?: { id: "plain" | "gradient" | "soft" | "picture"; name: string; on: boolean; run: () => unknown }[];
 }
 
+/** A moment to go back to: the screen being worked on, packed, and the rest as it was. The others never change in place, so they cost nothing to keep. */
+interface Step { doc: string; id: string; others: Record<string, Part>; pages: Page[]; home: string }
+
 class Editor {
+  /** The screen being worked on, as a document with everything the project shares. */
   doc = $state<Doc>(blankDoc());
+  /** Every other screen, by the id of its board. Each is replaced, never changed. */
+  others = $state.raw<Record<string, Part>>({});
+  pages = $state.raw<Page[]>([]);
+  /** The screen the app opens on. */
+  home = $state("");
+  /** The screen whose name is being typed. */
+  naming = $state("");
   selection = $state<string[]>([]);
   tool = $state<Tool>("select");
   panel = $state<"design" | "behave">("design");
@@ -68,12 +82,14 @@ class Editor {
   hover = $state("");
   /** Only the canvas and the tools. */
   bare = $state(false);
+  /** On a phone: all the screens of a page are up, not one of them. */
+  overview = $state(false);
   /** The box that finds and does anything. */
   finding = $state(false);
   /** A right-click menu: where it is, and the layers under the pointer there. */
   menuAt = $state.raw<{ x: number; y: number; under: string[]; items?: Entry[][]; on?: [number, number]; field?: boolean } | null>(null);
-  /** The template gallery is open. */
-  choosing = $state(false);
+  /** Home is open, at the projects, the templates or the bin. */
+  choosing = $state<false | "projects" | "templates" | "bin">(false);
   /** The group or frame being worked inside: clicks pick its contents. */
   inside = $state("");
   /** The path whose points are being edited. */
@@ -97,16 +113,27 @@ class Editor {
     this.selection.map((id) => find(this.doc, id)).filter((n): n is TeqNode => !!n),
   );
   one = $derived(this.selected.length === 1 ? this.selected[0] : null);
+  /** The id of the screen being worked on. */
+  at = $derived(this.doc.board.id);
+  page = $derived(this.pages.find((p) => p.screens.includes(this.at)));
+  /** More than one screen: names, links and the way through start to matter. */
+  many = $derived(Object.keys(this.others).length > 0);
+  /** The screens of this page, in order. */
+  screens = $derived((this.page?.screens ?? [this.at]).map((id) => this.part(id)));
+  troubles = $derived(this.many ? troubles({ pages: this.pages, home: this.home, parts: { ...this.others, [this.at]: this.doc } }) : []);
   line = $derived(this.doc.timelines?.find((t) => t.id === this.timeline) ?? null);
 
-  #undo: [string, string][] = [];
-  #redo: [string, string][] = [];
-  /** Which of the designs kept on this device this is. */
+  #undo: Step[] = [];
+  #redo: Step[] = [];
+  /** Which of the projects kept on this device this is. */
   #id = recent.now();
+  get id() { return this.#id; }
   #tag = "";
   #tagAt = 0;
   #saveTimer = 0;
   #messageTimer = 0;
+
+  constructor() { this.pages = [{ id: "p_1", name: "Page 1", screens: [this.doc.board.id] }]; this.home = this.doc.board.id; }
 
   // ---- changes and history --------------------------------------------------
 
@@ -116,27 +143,30 @@ class Editor {
    */
   change(edit: (doc: Doc) => void, tag = "") {
     const now = Date.now();
-    if (!tag || tag !== this.#tag || now - this.#tagAt > 900) this.#remember(pack(this.doc));
+    if (!tag || tag !== this.#tag || now - this.#tagAt > 900) this.#remember(this.#step());
     this.#tag = tag;
     this.#tagAt = now;
+    const was = this.many && JSON.stringify(this.doc.tokens);
     edit(this.doc);
     settle(this.doc);
+    if (was !== false && JSON.stringify(this.doc.tokens) !== was) this.#everyOther((d) => d);
     this.#save();
   }
 
   /** For drags: returns a function to call when it ends, which makes the whole drag one undo step. */
   gesture() {
-    const before = pack(this.doc);
+    const before = this.#step();
     this.#tag = "";
     return () => {
       settle(this.doc);
-      if (pack(this.doc) !== before) this.#remember(before);
+      if (pack(this.doc) !== before.doc) this.#remember(before);
       this.#save();
     };
   }
 
-  #remember(json: string) {
-    this.#undo.push([json, this.#id]);
+  #step(): Step { return { doc: pack(this.doc), id: this.#id, others: this.others, pages: this.pages, home: this.home }; }
+  #remember(step: Step) {
+    this.#undo.push(step);
     if (this.#undo.length > 200) this.#undo.shift();
     this.#redo = [];
     this.#flags();
@@ -150,18 +180,22 @@ class Editor {
     this.canRedo = this.#redo.length > 0;
   }
 
-  #travel(from: [string, string][], to: [string, string][]) {
+  #travel(from: Step[], to: Step[]) {
     const last = from.pop();
     if (!last) return;
-    const [json, id] = last;
-    to.push([pack(this.doc), this.#id]);
-    this.#id = id;
-    this.doc = unpack(json);
+    const was = rectOf(this.doc), page = this.page?.id, id = this.#id;
+    to.push(this.#step());
+    this.#id = last.id;
+    this.doc = unpack(last.doc);
+    this.others = last.others;
+    this.pages = last.pages;
+    this.home = last.home;
     this.selection = this.selection.filter((id) => find(this.doc, id));
     if (!find(this.doc, this.points)) this.points = "";
     if (!find(this.doc, this.inside)) this.inside = "";
     if (!this.doc.timelines?.some((t) => t.id === this.timeline)) this.timeline = this.doc.timelines?.[0]?.id ?? "";
     this.#tag = "";
+    this.#stay(was, id !== this.#id || page !== this.page?.id);
     this.#flags();
     this.#save();
   }
@@ -176,16 +210,31 @@ class Editor {
   }
   /** Keep a copy in this browser, so closing the tab loses nothing. */
   flush = () => {
-    store.save(SAVED, JSON.stringify(this.doc)).catch(() =>
+    const file = this.file();
+    store.save(SAVED, JSON.stringify(file)).catch(() =>
       this.say("This browser couldn't keep a copy of your work. Save the file to keep it."));
-    if (this.doc.nodes?.length) recent.keep(this.#id, $state.snapshot(this.doc) as Doc);
+    try { localStorage.setItem(SCREEN, this.at); } catch { /* it opens on the first screen */ }
+    // What is shown before anyone has made a thing isn't theirs yet.
+    if ((this.doc.nodes?.length || this.many) && (this.canUndo || recent.has(this.#id))) recent.keep(this.#id, file);
   };
+  /** The whole project as one document: what is saved, shared and sent. */
+  file(): Doc {
+    const now = $state.snapshot(this.doc) as Doc;
+    return join({ shared: sharedOf(now), pages: this.pages, parts: { ...this.others, [now.board.id]: partOf(now) }, home: this.home });
+  }
+  /** Only the screen being worked on, named for both it and its project: what a picture or a film is made from. */
+  alone(): Doc {
+    const now = $state.snapshot(this.doc) as Doc;
+    return this.many ? { ...now, name: `${now.name ?? ""} ${now.board.name ?? ""}`.trim() } : now;
+  }
 
   async restore(): Promise<boolean> {
     const json = await store.load(SAVED);
     if (!json) return false;
     try {
-      this.#show(await parse(json));
+      let at = "";
+      try { at = localStorage.getItem(SCREEN) ?? ""; } catch { /* the first one */ }
+      this.#show(await parse(json), at);
       return true;
     } catch {
       return false;
@@ -196,23 +245,231 @@ class Editor {
   async open(json: string, id = "") {
     const doc = await parse(json);
     this.flush();
-    this.#remember(pack(this.doc));
+    this.#remember(this.#step());
     this.#id = id || recent.fresh();
     this.#show(doc);
     this.#save();
   }
 
-  #show(doc: Doc) {
+  /** Put the open project down, so it can go in the bin: an empty one takes its place. */
+  putDown() {
+    this.#id = recent.fresh();
+    this.#show(blankDoc());
+    this.begin();
+    this.flush();
+  }
+
+  #show(file: Doc, at = "") {
     this.playing = false;
-    this.selection = [];
     this.tool = "select";
-    this.inside = this.points = this.stateShown = "";
-    this.animating = this.running = false;
-    this.time = 0;
-    this.timeline = doc.timelines?.[0]?.id ?? "";
+    const { shared, pages, parts, home } = split(file);
+    this.pages = pages;
+    this.home = home;
+    const { [parts[at] ? at : home]: part, ...others } = parts, doc = { ...shared, ...part } as Doc;
+    this.others = others;
     this.doc = doc;
+    this.overview = this.many;
+    this.#fresh();
     // Text was measured with whatever fonts were here before these ones.
     if (doc.fonts?.length) loadFonts(clone(doc));
+  }
+  /** Nothing picked, open or half done: for when another screen comes up. */
+  #fresh() {
+    this.selection = [];
+    this.inside = this.points = this.stateShown = this.trying = this.hover = this.naming = "";
+    this.animating = this.running = this.writing = false;
+    this.picking = null;
+    this.time = 0;
+    this.timeline = this.doc.timelines?.[0]?.id ?? "";
+    this.#tag = "";
+  }
+
+  // ---- pages and screens -------------------------------------------------------
+
+  part(id: string): Part { return id === this.at ? this.doc : this.others[id]; }
+  /** Every screen of the project, page by page. */
+  all(): Part[] { return this.pages.flatMap((p) => p.screens.map((id) => this.part(id))); }
+  nameOf(id: string) { return this.part(id)?.board.name || "Screen 1"; }
+  pageOf(id: string) { return this.pages.find((p) => p.screens.includes(id)); }
+
+  /** The screen worked on is drawn from its own corner, so when that changes the canvas moves under it and nothing seems to. */
+  #stay(was: { x: number; y: number }, far = false) {
+    if (far) return void this.refitted++;
+    const now = rectOf(this.doc);
+    this.pan = { x: this.pan.x + (now.x - was.x) * this.zoom, y: this.pan.y + (now.y - was.y) * this.zoom };
+  }
+  /** Move the screen being worked on over its page, under the same spot on the canvas. */
+  shift(x: number, y: number) {
+    const was = rectOf(this.doc);
+    Object.assign(this.doc.board, { x: Math.round(x), y: Math.round(y) });
+    this.#stay(was);
+  }
+  /** This screen grew: the ones beside it on its page move along instead of being covered. */
+  makeRoom(was: { x: number; y: number; width: number; height: number }) {
+    const now = rectOf(this.doc), by = now.width - was.width, high = Math.max(was.height, now.height);
+    if (!this.many || by <= 0) return;
+    const right = this.screens.map(rectOf).filter((r) => r.x >= was.x + was.width && r.y < was.y + high && r.y + r.height > was.y);
+    if (!right.some((r) => r.x < now.x + now.width + 20)) return;
+    const moved = this.screens.filter((p) => p.board.id !== this.at && right.some((r) => r.x === (p.board.x ?? 0) && r.y === (p.board.y ?? 0)));
+    this.others = { ...this.others, ...Object.fromEntries(moved.map((p) => [p.board.id, { ...p, board: { ...p.board, x: (p.board.x ?? 0) + by } }])) };
+  }
+  /** Work on another screen. Not a change, so there is nothing to undo. */
+  go(id: string) {
+    if (id === this.at || !this.others[id]) return false;
+    const was = rectOf(this.doc), page = this.page?.id, now = $state.snapshot(this.doc) as Doc, { [id]: next, ...rest } = this.others;
+    this.others = { ...rest, [now.board.id]: partOf(now) };
+    this.doc = { ...sharedOf(now), ...clone(next) } as Doc;
+    this.#fresh();
+    this.#stay(was, panels.phone || page !== this.page?.id);
+    this.#save();
+    return true;
+  }
+  goPage(id: string) { const p = this.pages.find((x) => x.id === id); if (p && p !== this.page) this.go(p.screens[0]); }
+
+  /** Change every other screen the same way. Each gets what the project shares as it is now. */
+  #everyOther(f: (d: Doc) => unknown) {
+    if (!this.many) return;
+    const shared = sharedOf($state.snapshot(this.doc) as Doc);
+    this.others = Object.fromEntries(Object.entries(this.others).map(([id, part]) => {
+      const d = clone({ ...shared, ...part }) as Doc;
+      f(d);
+      settle(d);
+      return [id, partOf(d)];
+    }));
+  }
+  /** Change the whole project: this screen, then all the others. */
+  changeAll(f: (d: Doc) => unknown) { this.change((d) => { f(d); }); this.#everyOther(f); this.#save(); }
+  /** Change one screen, whichever is being worked on. */
+  changeScreen(id: string, f: (p: Part) => unknown, tag = "") {
+    if (id === this.at) {
+      const was = rectOf(this.doc);
+      this.change((d) => { f(d); }, tag);
+      return this.#stay(was);
+    }
+    const part = clone(this.others[id]);
+    f(part);
+    this.#arrange(() => { this.others = { ...this.others, [id]: part }; }, tag);
+  }
+  /** A change to which screens there are, or where they go: one step to undo. */
+  #arrange(job: () => void, tag = "") {
+    const now = Date.now();
+    if (!tag || tag !== this.#tag || now - this.#tagAt > 900) this.#remember(this.#step());
+    this.#tag = tag;
+    this.#tagAt = now;
+    job();
+    this.#save();
+  }
+
+  /** A new screen beside this one, as big as this one, or a design brought in as one. */
+  addScreen(from?: Part, name = "", by = this.at) {
+    const next = this.part(by), page = this.pageOf(by)!, { type, width, height, background, tokens } = next.board, id = uid("b");
+    const made: Part = from ? clone($state.snapshot(from) as Part) : { board: { id, type, width, height, background, ...(tokens && { tokens: clone(tokens) }) }, nodes: [], inputs: [] };
+    const taken = page.screens.map((s) => this.nameOf(s));
+    made.board = { ...made.board, id, name: name || freeName(taken, "Screen"), ...placeBeside(rectOf(next), page.screens.map((s) => rectOf(this.part(s))), made.board) };
+    this.#arrange(() => {
+      this.doc.board.name ??= "Screen 1";
+      this.others = { ...this.others, [id]: made };
+      this.pages = this.pages.map((p) => (p === page ? { ...p, screens: [...p.screens.slice(0, p.screens.indexOf(by) + 1), id, ...p.screens.slice(p.screens.indexOf(by) + 1)] } : p));
+    });
+    this.go(id);
+    this.refitted++;
+    return id;
+  }
+  copyScreen(id = this.at) {
+    const taken = this.pageOf(id)!.screens.map((s) => this.nameOf(s)), base = `${this.nameOf(id)}, copy`;
+    return this.addScreen(this.part(id), taken.includes(base) ? freeName(taken, base) : base, id);
+  }
+  /** Bring a whole design in as another screen, with the pictures, fonts and shared values it needs. */
+  addAsScreen(from: Doc, name: string) {
+    const doc = clone($state.snapshot(from) as Doc), have = new Set(this.doc.tokens?.map((t) => t.id));
+    settle(doc);
+    // A shared value of the same name belongs to this project: the new screen takes it on.
+    const id = this.addScreen(partOf(doc), name);
+    Object.assign(this.doc, {
+      ...(doc.assets && { assets: { ...doc.assets, ...this.doc.assets } }),
+      ...(doc.fonts?.length && { fonts: [...(this.doc.fonts ?? []), ...doc.fonts.filter((f) => !this.doc.fonts?.some((x) => x.family === f.family && x.weight === f.weight))] }),
+      ...(doc.tokens?.length && { tokens: [...(this.doc.tokens ?? []), ...doc.tokens.filter((t) => !have.has(t.id))] }),
+    });
+    settle(this.doc);
+    this.#save();
+    if (doc.fonts?.length) loadFonts(doc);
+    return id;
+  }
+  removeScreen(id = this.at) {
+    const page = this.pageOf(id);
+    if (!this.many || !page) return this.say("A project needs at least one screen.");
+    const i = page.screens.indexOf(id), left = page.screens.filter((s) => s !== id), next = left[Math.max(0, i - 1)] ?? this.pages.find((p) => p !== page)!.screens[0];
+    this.#drop([id], next);
+    this.say("Screen taken out. Undo brings it back.");
+  }
+  #drop(ids: string[], next: string) {
+    const gone = new Set(ids);
+    this.#arrange(() => {
+      if (gone.has(this.at)) this.go(next);
+      const links = (p: Part) => unlink(p, gone);
+      this.others = Object.fromEntries(Object.entries(this.others).filter(([id]) => !gone.has(id)).map(([id, p]) => [id, links(p)]));
+      for (const n of this.doc.nodes ?? []) if (n.link?.to && gone.has(n.link.to)) delete n.link;
+      this.pages = this.pages.map((p) => ({ ...p, screens: p.screens.filter((s) => !gone.has(s)) })).filter((p) => p.screens.length);
+      if (gone.has(this.home)) this.home = this.pages[0].screens[0];
+    });
+  }
+  renameScreen(id: string, name: string) { name = name.trim(); if (name && name !== this.nameOf(id)) this.changeScreen(id, (p) => { p.board.name = name; }); }
+  setHome(id: string) { if (id !== this.home) this.#arrange(() => { this.home = id; }); }
+
+  addPage() {
+    const { type, width, height, background, tokens } = this.doc.board, id = uid("b"), page = uid("p");
+    this.#arrange(() => {
+      this.doc.board.name ??= "Screen 1";
+      this.others = { ...this.others, [id]: { board: { id, name: "Screen 1", x: 0, y: 0, type, width, height, background, ...(tokens && { tokens: $state.snapshot(tokens) }) }, nodes: [], inputs: [] } };
+      this.pages = [...this.pages, { id: page, name: freeName(this.pages.map((p) => p.name), "Page"), screens: [id] }];
+    });
+    this.go(id);
+    return page;
+  }
+  renamePage(id: string, name: string) { name = name.trim(); if (name && this.pages.find((p) => p.id === id)?.name !== name) this.#arrange(() => { this.pages = this.pages.map((p) => (p.id === id ? { ...p, name } : p)); }); }
+  removePage(id: string) {
+    const page = this.pages.find((p) => p.id === id), other = this.pages.find((p) => p.id !== id);
+    if (!page || !other) return this.say("A project needs at least one page.");
+    this.#drop(page.screens, other.screens[0]);
+    this.say(`${page.name} and its ${page.screens.length === 1 ? "screen" : `${page.screens.length} screens`} taken out. Undo brings them back.`);
+  }
+  /** Put a screen on another page, after what is already there. */
+  screenToPage(id: string, to: string) {
+    const from = this.pageOf(id), page = this.pages.find((p) => p.id === to);
+    if (!from || !page || from === page) return;
+    const spot = placeBeside(rectOf(this.part(page.screens[0])), page.screens.map((s) => rectOf(this.part(s))), this.part(id).board);
+    this.changeScreen(id, (p) => { Object.assign(p.board, spot); });
+    this.pages = this.pages.map((p) => (p === from ? { ...p, screens: p.screens.filter((s) => s !== id) } : p === page ? { ...p, screens: [...p.screens, id] } : p)).filter((p) => p.screens.length);
+    this.refitted++;
+  }
+  /** Move layers onto another screen, where they were let go. */
+  carry(ids: string[], to: string) {
+    const tops = outermost(this.doc, ids).map((n) => n.id), moving = withParts(this.doc, tops), a = rectOf(this.doc), b = rectOf(this.part(to));
+    const taken = new Set((this.part(to).nodes ?? []).map((n) => n.id));
+    let nodes = clone($state.snapshot(moving) as TeqNode[]), landed = tops;
+    // A copy of a screen has the same ids as the first: what arrives there gets new ones.
+    if (nodes.some((n) => taken.has(n.id))) { const was = nodes; nodes = copyNodes(nodes, 0); landed = tops.map((id) => nodes[was.findIndex((n) => n.id === id)].id); }
+    const needs = JSON.stringify(nodes.map((n) => n.behavior)), inputs = clone($state.snapshot(this.doc.inputs ?? []) as NonNullable<Doc["inputs"]>).filter((i) => needs.includes(`"input":${JSON.stringify(i.id)}`));
+    const own = new Set(nodes.map((n) => n.id));
+    for (const n of nodes) { n.look.x += a.x - b.x; n.look.y += a.y - b.y; if (n.rig && !own.has(n.rig.parent)) delete n.rig; if (n.mask && !own.has(n.mask)) delete n.mask; }
+    removeNodes(this.doc, tops);
+    settle(this.doc);
+    this.go(to);
+    this.doc.nodes = [...(this.doc.nodes ?? []), ...nodes];
+    this.doc.inputs = [...(this.doc.inputs ?? []), ...inputs.filter((i) => !this.doc.inputs?.some((x) => x.id === i.id))];
+    const lines = new Set(this.doc.timelines?.map((t) => t.id));
+    for (const n of this.doc.nodes) if (own.has(n.id) && n.tracks) n.tracks = n.tracks.filter((t) => lines.has(t.timeline));
+    settle(this.doc);
+    this.selection = landed;
+  }
+
+  link(id: string, link: Link | undefined) {
+    this.change((d) => { const n = find(d, id)!; if (link) n.link = link; else delete n.link; }, `link ${id}`);
+  }
+  /** Change a link and keep the rest of it. Undefined takes a setting away. */
+  relink(id: string, patch: Partial<Link>) {
+    const now = { ...($state.snapshot(find(this.doc, id)?.link) ?? {}), ...patch };
+    this.link(id, Object.fromEntries(Object.entries(now).filter(([, v]) => v !== undefined)) as Link);
   }
 
   setSimple(on: boolean) {
@@ -786,7 +1043,12 @@ class Editor {
     try {
       const doc = await refit(clone(this.doc), size);
       if (pack(this.doc) !== was) return;
-      this.change((d) => { Object.assign(d, { board: doc.board, nodes: doc.nodes, madeFrom: doc.madeFrom }); if (!doc.madeFrom) delete d.madeFrom; });
+      const before = rectOf(this.doc), { id, name, x, y } = this.doc.board;
+      this.change((d) => {
+        Object.assign(d, { board: { ...doc.board, id, ...(name && { name }), ...(x !== undefined && { x, y }) }, nodes: doc.nodes, madeFrom: doc.madeFrom });
+        if (!doc.madeFrom) delete d.madeFrom;
+      });
+      this.makeRoom(before);
       this.selection = [];
       this.refitted++;
       this.say(`Laid out again for: ${SIZES[size][0]}.`);
@@ -806,10 +1068,13 @@ class Editor {
     this.zoom = z;
   }
   sized(width: number, height: number) { this.#size = { width, height }; }
-  fit(width: number, height: number) {
-    const b = this.doc.board;
-    this.frame({ x: 0, y: 0, width: b.width, height: b.height }, width, height, 2);
+  /** The whole page, measured from the corner of the screen being worked on. */
+  around() {
+    const { x, y } = rectOf(this.doc), b = union((panels.phone ? [this.doc] : this.screens).map(rectOf))!;
+    // Room on the right for the button that adds another.
+    return { ...b, x: b.x - x, y: b.y - y, width: b.width * (this.many && !panels.phone ? 1.05 : 1) };
   }
+  fit(width: number, height: number) { this.frame(this.around(), width, height, 2); }
   /** Fill the canvas with a part of the board. */
   frame(b: { x: number; y: number; width: number; height: number }, width: number, height: number, most = 8) {
     const { l, r, t, b: foot, side } = this.room, w = width - l - r, h = height - t - foot;
@@ -837,6 +1102,10 @@ export async function parse(json: string): Promise<Doc> {
   doc.inputs ??= [];
   doc.nodes ??= [];
   doc.formatVersion = FORMAT_VERSION;
+  if (Array.isArray(doc.screens)) {
+    const engine = await loadTeqli();
+    for (const part of doc.screens) engine.load(JSON.stringify({ format: "teq", formatVersion: doc.formatVersion, ...partOf(part) })).free();
+  }
   return doc;
 }
 

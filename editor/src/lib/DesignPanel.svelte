@@ -7,6 +7,8 @@
   import { contrast } from "./looks";
   import { editor } from "./editor.svelte";
   import LayerHead from "./LayerHead.svelte";
+  import { rectOf } from "./project";
+  import ScreenSection from "./ScreenSection.svelte";
   import Section from "./Section.svelte";
   import UsedColours from "./UsedColours.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
@@ -78,7 +80,11 @@
     } catch (e) { editor.say(e instanceof Error ? e.message : String(e)); }
   }
   const moveTo = (x: number, y: number) => editor.change((d) => moveNodes(d, [n!.id], x - n!.look.x, y - n!.look.y));
-  const board = (patch: object) => editor.change((d) => Object.assign(d.board, patch), "board " + Object.keys(patch).join());
+  const board = (patch: object) => {
+    const was = rectOf(editor.doc);
+    editor.change((d) => Object.assign(d.board, patch), "board " + Object.keys(patch).join());
+    editor.makeRoom(was);
+  };
 
   /** The first letter typed on a shape also picks a colour that can be read on it. */
   function label(text: string) {
@@ -374,7 +380,8 @@
 {/if}
 
 {#if !editor.selected.length}
-  <Section title="Board">
+  {#if editor.many}<ScreenSection />{/if}
+  <Section title={editor.many ? "Size and colour" : "Board"} id="board">
     <div class="grid2">
       <NumberField label="W" name="Board width" min={1} max={8000} value={editor.doc.board.width} set={(width) => board({ width })} />
       <NumberField label="H" name="Board height" min={1} max={8000} value={editor.doc.board.height} set={(height) => board({ height })} />

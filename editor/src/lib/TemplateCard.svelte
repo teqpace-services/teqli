@@ -14,7 +14,7 @@
   function menu(e: MouseEvent) {
     e.preventDefault(); e.stopPropagation();
     editor.menuAt = { x: e.clientX, y: e.clientY, under: [], items: [
-      [{ name: "Open as a new design", icon: "file", run: () => attempt(use) }, ...(editor.choosing ? [] : [{ name: "Add to this design", icon: "plus" as const, run: () => attempt((doc) => editor.addDoc(doc, t.name)) }])],
+      [{ name: "Open as a new design", icon: "file", run: () => attempt(use) }, ...(editor.choosing ? [] : [{ name: "Add to this design", icon: "plus" as const, run: () => attempt((doc) => editor.addDoc(doc, t.name)) }, { name: "Add as a new screen", icon: "phone" as const, run: () => attempt((doc) => editor.addAsScreen(doc, t.name)) }])],
       [{ name: pins.has(t.id) ? "Don't keep at the top" : "Keep at the top", icon: "up", run: () => pins.turn(t.id) }],
     ] };
   }

@@ -2,25 +2,45 @@
 import type { Doc } from "./model";
 import { store } from "./store";
 
-export interface Recent { id: string; name: string; at: number; alive: boolean }
-const LIST = "teqli.recent.designs", NOW = "teqli.editor.id", MOST = 24;
+/** `screens` are the names of its screens, when it has more than one. `gone` is when it went in the bin. */
+export interface Recent { id: string; name: string; at: number; alive: boolean; pages?: number; screens?: string[]; gone?: number }
+const LIST = "teqli.recent.designs", NOW = "teqli.editor.id";
 const read = (): Recent[] => { try { return JSON.parse(localStorage.getItem(LIST) ?? "[]"); } catch { return []; } };
 const write = (list: Recent[]) => { try { localStorage.setItem(LIST, JSON.stringify(list)); } catch { /* not remembered */ } };
 const key = (id: string) => `design ${id}`;
+const mark = (id: string, patch: Partial<Recent>) => write(read().map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
+/** Every project on this device. None is dropped to make room: only the person takes one away. */
 export const recent = {
-  list: read,
+  list: () => read().filter((r) => !r.gone),
+  bin: () => read().filter((r) => r.gone).sort((a, b) => b.gone! - a.gone!),
+  has: (id: string) => read().some((r) => r.id === id && !r.gone),
   /** The one being worked on when the page was last open. */
   now() { try { return localStorage.getItem(NOW) || recent.fresh(); } catch { return recent.fresh(); } },
   fresh() { return `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; },
   keep(id: string, doc: Doc) {
-    const alive = !!doc.nodes?.some((n) => n.behavior || n.tracks?.length), list = read().filter((r) => r.id !== id);
-    list.unshift({ id, name: doc.name || "Untitled", at: Date.now(), alive });
-    for (const old of list.splice(MOST)) store.drop(key(old.id));
+    const parts = [doc, ...(doc.screens ?? [])], alive = parts.some((p) => p.nodes?.some((n) => n.behavior || n.tracks?.length)), list = read().filter((r) => r.id !== id);
+    list.unshift({ id, name: doc.name || "Untitled", at: Date.now(), alive, ...(parts.length > 1 && { pages: doc.pages?.length ?? 1, screens: parts.map((p) => p.board.name ?? "") }) });
     write(list);
     try { localStorage.setItem(NOW, id); } catch { /* not remembered */ }
     store.keep(key(id), JSON.stringify(doc)).catch(() => {});
   },
   async open(id: string): Promise<Doc | null> { const text = await store.get(key(id)).catch(() => null); return text ? JSON.parse(text) : null; },
+  async rename(id: string, name: string) {
+    const doc = await recent.open(id);
+    if (!doc) return;
+    mark(id, { name });
+    await store.keep(key(id), JSON.stringify({ ...doc, name }));
+  },
+  async copy(id: string) {
+    const doc = await recent.open(id), was = read().find((r) => r.id === id), to = recent.fresh();
+    if (!doc || !was) return;
+    const name = `${was.name}, copy`;
+    await store.keep(key(to), JSON.stringify({ ...doc, name }));
+    write([{ ...was, id: to, name, at: Date.now() }, ...read()]);
+  },
+  throwAway(id: string) { mark(id, { gone: Date.now() }); },
+  back(id: string) { mark(id, { gone: undefined }); },
+  /** For good. */
   forget(id: string) { write(read().filter((r) => r.id !== id)); store.drop(key(id)); },
 };

@@ -35,8 +35,8 @@
   const apply = () => attempt(async () => {
     const b = clone($state.snapshot(brand) as Brand);
     for (const f of b.font ?? []) await editor.addFont(f);
-    editor.change((d) => { applyBrand(d, b); applyMoves(d, b); });
-    editor.say(editor.doc.nodes?.some((n) => n.tokens) ? "Your brand is on this design." : "Your colours are ready: choose one under any colour to use it.");
+    editor.changeAll((d) => { applyBrand(d, b); applyMoves(d, b); });
+    editor.say(editor.doc.nodes?.some((n) => n.tokens) ? editor.many ? "Your brand is on every screen." : "Your brand is on this design." : "Your colours are ready: choose one under any colour to use it.");
   });
 </script>
 

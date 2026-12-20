@@ -6,7 +6,7 @@
 
   const { close }: { close: () => void } = $props();
   let link = $state(""), copied = $state(false);
-  pack(editor.doc).then((s) => (link = `${playPage()}#${s}`));
+  pack(editor.file()).then((s) => (link = `${playPage()}#${s}`));
   async function copy() {
     try { await navigator.clipboard.writeText(link); copied = true; } catch { editor.say("Your browser didn't allow copying. Select the link and copy it."); }
   }

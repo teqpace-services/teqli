@@ -33,11 +33,11 @@ async function download(name: string, blob: Blob, to = ""): Promise<string | nul
 
 /** The document without pictures nothing uses any more. */
 export function tidy(doc: Doc): Doc {
-  const out = clone(doc), used = new Set(out.nodes?.map((n) => n.look.image));
+  const out = clone(doc), used = new Set([out, ...(out.screens ?? [])].flatMap((p) => (p.nodes ?? []).map((n) => n.look.image)));
   for (const id of Object.keys(out.assets ?? {})) if (!used.has(id)) delete out.assets![id];
   if (!Object.keys(out.assets ?? {}).length) delete out.assets;
   if (!out.fonts?.length) delete out.fonts;
-  if (!out.timelines?.length) delete out.timelines;
+  for (const p of [out, ...(out.screens ?? [])]) if (!p.timelines?.length) delete p.timelines;
   return out;
 }
 
