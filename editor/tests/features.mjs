@@ -614,15 +614,15 @@ try {
   await walk.waitForTimeout(500);
   let d2 = await file();
   assert.deepEqual(every(d2).map((s) => s.board.name), ["Welcome", "Sign up", "Code", "Home"], "an app starts with four screens");
-  await walk.mouse.click(...await onto("Home", 111, 277));
+  await walk.mouse.click(...await onto("Home", 195, 392));
   await walk.getByLabel("Name of this layer").waitFor();
   assert.equal(await walk.getByLabel("Name of this layer").inputValue(), "Say hello", "one press goes to a screen and picks what's there");
   const dot = await walk.locator("[data-link] circle").last().boundingBox();
-  await dragTo([dot.x + dot.width / 2, dot.y + dot.height / 2], await onto("Welcome", 195, 400));
+  await dragTo([dot.x + dot.width / 2, dot.y + dot.height / 2], await onto("Code", 195, 600));
   d2 = await file();
-  assert.equal(called(d2, "Home").nodes.find((n) => n.name === "Say hello").link.to, d2.board.id, "dragging the dot links them");
-  await walk.mouse.click(...await onto("Code", 120, 140));
-  await dragTo(await onto("Code", 120, 140), await onto("Home", 120, 700));
+  assert.equal(called(d2, "Home").nodes.find((n) => n.name === "Say hello").link.to, called(d2, "Code").board.id, "dragging the dot links them");
+  await walk.mouse.click(...await onto("Code", 120, 182));
+  await dragTo(await onto("Code", 120, 182), await onto("Home", 120, 700));
   d2 = await file();
   assert.ok(called(d2, "Home").nodes.some((n) => n.look.text === "Check your email") && !called(d2, "Code").nodes.some((n) => n.look.text === "Check your email"), "a layer moves to another screen");
   await walk.keyboard.press("ControlOrMeta+z"); d2 = await file();
@@ -650,9 +650,11 @@ try {
   await walk.getByRole("button", { name: "Play" }).click();
   const press = async (on, x, y) => { const b = await on.locator("teqli-player").boundingBox(); await on.mouse.click(b.x + (x / 390) * b.width, b.y + (y / 844) * b.height); await on.waitForTimeout(700); };
   const way = async () => (await walk.locator(".way li span").allInnerTexts()).map((t) => t.split("\n")[0]);
-  await walk.waitForTimeout(500); await press(walk, 195, 779); await press(walk, 195, 779);
+  await walk.waitForTimeout(500); await press(walk, 195, 770); await press(walk, 195, 770);
+  assert.deepEqual(await way(), ["Welcome", "Sign up"], "nothing filled in, so it stays");
+  await walk.locator("teqli-player").getByLabel("Your name").fill("Ada"); await walk.locator("teqli-player").getByLabel("Email").first().fill("ada@me.com"); await press(walk, 195, 770);
   assert.deepEqual(await way(), ["Welcome", "Sign up", "Code"], "pressing walks through");
-  await press(walk, 42, 78);
+  await press(walk, 40, 72);
   assert.deepEqual(await way(), ["Welcome", "Sign up"], "and back");
   await walk.screenshot({ path: join(shots, "24-flow.png") });
   // The player on its own: links, tall screens, and going back.
@@ -685,7 +687,7 @@ try {
   await past.clock.install();
   await past.goto(page.url().split("#")[0]);
   await past.getByRole("button", { name: /^An app/ }).click();
-  await past.getByRole("button", { name: "Get started", exact: true }).first().waitFor();
+  await past.locator(".stage [data-screen]", { hasText: "Welcome" }).waitFor();
   const now = async () => { await past.clock.runFor(900); await past.waitForTimeout(60); await past.clock.runFor(900); return past.evaluate(() => JSON.parse(localStorage.getItem("teqli.editor.doc"))); };
   const pip = (d) => d.nodes.find((n) => n.name === "Pip"), panel = past.getByRole("complementary", { name: "History" }), start = await now();
   const layerOf = (id) => past.locator(`[data-id="${id}"]`).first(), openHistory = () => past.getByRole("button", { name: "History", exact: true }).click();

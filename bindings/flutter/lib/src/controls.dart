@@ -204,7 +204,8 @@ class _FieldBoxState extends State<FieldBox> {
       textDirection: _seen.direction,
       obscureText: secret,
       autocorrect: !plain,
-      enableSuggestions: !plain,
+      // On Android, Flutter mixes "no suggestions" into the kind of keyboard, and an email field loses its @ key.
+      enableSuggestions: !plain || kind == 'email',
       maxLines: long ? null : 1,
       expands: long,
       textAlignVertical: long ? TextAlignVertical.top : null,

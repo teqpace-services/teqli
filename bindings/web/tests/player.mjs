@@ -112,7 +112,7 @@ try {
   await page.keyboard.press("Tab");
   assert.equal(await active(page), "secret");
   assert.equal(await email.getAttribute("aria-invalid"), "true");
-  assert.equal(await email.evaluate((e) => e.getRootNode().getElementById(e.getAttribute("aria-describedby")).textContent), "It needs an ending, like .com");
+  assert.equal(await email.evaluate((e) => e.getRootNode().getElementById(e.getAttribute("aria-describedby")).textContent), "Use a whole email, like ada@me.com");
   await email.focus();
   for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
   await page.keyboard.type(".ng");

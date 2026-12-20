@@ -299,7 +299,7 @@ export const asSheet = (s: Saved): Sheet => ({ style: { ...clone(s.style), from:
 export const usual: { now?: Saved } = {};
 /** Give a new project the usual style, or a complete one made from the colours it was drawn in. */
 export function dress(doc: Doc): Doc {
-  const { shared, pages, parts, home } = split(doc), first = { ...shared, ...parts[home] } as Doc, sheet = usual.now ? asSheet(usual.now) : { style: { ...styleOf(first), name: "My style" }, tokens: [] };
+  const { shared, pages, parts, home } = split(doc), first = { ...shared, ...parts[home] } as Doc, sheet = usual.now ? asSheet(usual.now) : { style: { ...(shared.style ?? styleOf(first)), name: "My style" }, tokens: [] };
   if (usual.now?.fonts?.length) shared.fonts = clone(usual.now.fonts);
   for (const [id, p] of Object.entries(parts)) { const d = { ...clone(shared), ...p } as Doc; wear(d, sheet); if (id === home) first.style = d.style, first.tokens = d.tokens; parts[id] = partOf(d); }
   return join({ shared: { ...shared, style: first.style, tokens: first.tokens }, pages, parts, home });

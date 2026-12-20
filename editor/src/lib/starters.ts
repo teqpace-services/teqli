@@ -2,7 +2,8 @@
 // Colours are shared values, so a brand or one change of colour reaches every screen.
 import { enliven, ALIVE } from "./alive";
 import { settle } from "./compose";
-import { asSheet, TEQLI, usual } from "./style";
+import { maker, signUp } from "./flow";
+import { asSheet, sheetOf, TEQLI, usual } from "./style";
 import { blankDoc, clone, type Doc, FORMAT_VERSION, type Link, type Look, makeFace, type TeqNode, type Token, uid } from "./model";
 import { join, type Part } from "./project";
 
@@ -23,13 +24,6 @@ function button(text: string, x: number, y: number, width: number, link?: Link, 
   const look = { ...at(x, y, width, 54), text, fontSize: 17, fontWeight: 600, cornerRadius: 27 };
   return { id: uid(), type: "rect", name: text, look: quiet ? { ...look, textColor: of("ink") } : { ...look, fill: of("main"), textColor: of("onMain") }, tokens: quiet ? { textColor: "ink" } : { fill: "main", textColor: "onMain" }, ...(link && { link }) };
 }
-const field = (label: string, value: string, y: number): TeqNode[] => [
-  words(label, 24, y, 342, 14, "ink", { fontWeight: 600 }),
-  { ...box(`${label} field`, at(24, y + 24, 342, 52), "card", { cornerRadius: 14, stroke: "#D9C3BB", strokeWidth: 1.5 }), tokens: { fill: "card", stroke: "edge" } },
-  words(value, 42, y + 40, 300, 16),
-];
-const back = (): TeqNode => ({ ...box("Back", at(20, 56, 44, 44), "card", { cornerRadius: 22, text: "←", textColor: of("ink"), fontSize: 20, fontWeight: 600 }), tokens: { fill: "card", textColor: "ink" }, link: { back: true } });
-
 function screen(name: string, x: number, width: number, height: number, nodes: TeqNode[]): Part {
   const part: Part = { board: { id: uid("b"), name, x, y: 0, type: "app", width, height, background: of("paper"), tokens: { background: "paper" } }, nodes, inputs: [] };
   return part;
@@ -40,26 +34,34 @@ function project(name: string, page: string, parts: Part[]): Doc {
   return join({ shared, pages: [{ id: uid("p"), name: page, screens: parts.map((p) => p.board.id) }], parts: Object.fromEntries(parts.map((p) => [p.board.id, p])), home: parts[0].board.id });
 }
 
+/** Four linked screens made of library elements, so typing, checking and pressing work from the first minute. */
 export function anApp(): Doc {
-  const W = 390, H = 844;
-  const body = { ...box("Pip", { x: 195, y: 300, width: 190, height: 182 }, "main", {}, "ellipse") };
-  const home = screen("Home", 1410, W, H, [
-    words("Morning, Ada", 24, 72, 300, 30), words("Two things need you today.", 24, 114, 320, 16, "quiet"),
-    box("Big card", at(24, 156, 342, 170), "soft", { cornerRadius: 24 }), words("Say hello to Pip", 46, 182, 200, 22), words("It has been a whole day.", 46, 214, 190, 15, "quiet"), button("Say hello", 46, 250, 130),
-    ...[["Water the plants", "Today"], ["Call Tunde", "This afternoon"], ["Pay for the boat", "Friday"]].flatMap(([a, b], i) => [box(a, at(24, 350 + i * 86, 342, 74), "card", { cornerRadius: 18 }), words(a, 44, 364 + i * 86, 240, 17, "ink", { fontWeight: 600 }), words(b, 44, 389 + i * 86, 240, 14, "quiet")]),
-  ]);
-  const code = screen("Code", 940, W, H, [back(),
-    words("Check your email", 24, 124, 342, 30), words("We sent four numbers to ada@example.com.", 24, 170, 330, 16, "quiet"),
-    ...["4", "2", "", ""].map((n, i): TeqNode => ({ ...box(`Number ${i + 1}`, at(24 + i * 88, 244, 76, 76), "card", { cornerRadius: 18, text: n || undefined, fontSize: 28, fontWeight: 700, textColor: of("ink"), stroke: "#D9C3BB", strokeWidth: 1.5 }), tokens: { fill: "card", textColor: "ink", stroke: "edge" } })),
-    button("Check it", 24, 752, 342, { to: home.board.id, how: "rise" }),
-  ]);
-  const sign = screen("Sign up", 470, W, H, [back(),
-    words("Make your account", 24, 124, 342, 30), words("It takes about a minute.", 24, 166, 330, 16, "quiet"), ...field("Your name", "Ada Obi", 224), ...field("Email", "ada@example.com", 322),
-    button("Send my code", 24, 752, 342, { to: code.board.id, how: "slide" }),
-  ]);
-  const welcome = screen("Welcome", 0, W, H, [body, ...makeFace(body), words("Small things,\nremembered", 24, 478, 342, 38), words("Pip keeps the little things in mind, so you don't have to.", 24, 586, 330, 17, "quiet"), button("Get started", 24, 752, 342, { to: sign.board.id, how: "slide" })]);
-  enliven(welcome as Doc, body.id, ALIVE.find((a) => a.id === "curious")!);
-  return project("My app", "Page 1", [welcome, sign, code, home]);
+  const start = { ...blankDoc(390, 844, "app"), style: { ...clone(TEQLI), name: "My style", primary: of("main"), secondary: of("accent"), background: of("paper"), text: of("ink") } };
+  const sheet = sheetOf(start), { screen: make, put, words: say, low } = maker(sheet), M = 24;
+  const welcome = make("first", (d) => {
+    const body = box("Pip", { x: 195, y: 300, width: 190, height: 182 }, "main", {}, "ellipse");
+    d.nodes!.push(body, ...makeFace(body));
+    const y = say(d, "title", "Small things,\nremembered", 470, "words-h1", "ink");
+    say(d, "more", "Pip keeps the little things in mind, so you don't have to.", y + 12, "words-body", "quiet");
+    low(d, "go", "Get started", { to: "flow1", how: "slide" });
+    enliven(d, body.id, ALIVE.find((a) => a.id === "curious")!);
+  });
+  const home = make("home", (d) => {
+    let y = say(d, "title", "Morning, Ada", 72, "words-h2", "ink");
+    y = say(d, "more", "Three things need you today.", y + 6, "words-body", "quiet");
+    y = put(d, "card", "pip", y + 20, { title: "Say hello to Pip", text: "It has been a whole day.", icon: "heart", button: "" });
+    const hello = put(d, "button", "hello", y + 12, { text: "Say hello", hug: false, kind: "second" }, { name: "Say hello", link: { to: "first", how: "fade" } });
+    y = hello + 16;
+    for (const [i, [title, text, icon]] of [["Water the plants", "Kitchen", "leaf"], ["Call Tunde", "This afternoon", "phone"], ["Pay for the boat", "Friday", "wallet"]].entries()) y = put(d, "row", `task${i + 1}`, y + (i ? 8 : 0), { title, text, icon, note: "" }, { name: title }, 390 - M * 2);
+    put(d, "tabs", "tabs", 760, {}, {}, 358);
+  });
+  const parts = [welcome, ...signUp(sheet, { back: true, end: "home" }).slice(0, 2), home], ids = new Map(parts.map((p) => [p.board.id, uid("b")]));
+  for (const [i, p] of parts.entries()) {
+    Object.assign(p.board, { id: ids.get(p.board.id), name: ["Welcome", "Sign up", "Code", "Home"][i], x: i * 470, y: 0 });
+    for (const n of p.nodes ?? []) if (n.link?.to) n.link.to = ids.get(n.link.to)!;
+  }
+  const shared = { format: "teq" as const, formatVersion: FORMAT_VERSION, name: "My app", style: sheet.style, tokens: sheet.tokens };
+  return join({ shared, pages: [{ id: uid("p"), name: "Page 1", screens: parts.map((p) => p.board.id) }], parts: Object.fromEntries(parts.map((p) => [p.board.id, p])), home: parts[0].board.id });
 }
 
 export function aWebsite(): Doc {

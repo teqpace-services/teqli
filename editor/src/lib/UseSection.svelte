@@ -52,7 +52,7 @@
         <div class="grid2"><NumberField label="Most" name="Most letters" min={0} max={5000} value={f.max ?? 0} set={(v) => field({ max: v || undefined })} />{#if f.kind === "amount"}<label class="field"><span>Sign</span><input aria-label="Sign of the money" value={f.currency ?? ""} placeholder="₦" onchange={(e) => field({ currency: e.currentTarget.value })} /></label>{/if}</div>
         <label class="turn"><span>Must be filled in</span><input type="checkbox" role="switch" checked={!!f.required} onchange={(e) => field({ required: e.currentTarget.checked || undefined })} /></label>
         <label class="turn"><span>Offer what the phone knows</span><input type="checkbox" role="switch" checked={f.autofill !== false} onchange={(e) => field({ autofill: e.currentTarget.checked ? undefined : false })} /></label>
-        <label class="field"><span>If wrong</span><input aria-label="What it says when it is wrong" placeholder="It needs an ending, like .com" value={f.wrong ?? ""} onchange={(e) => field({ wrong: e.currentTarget.value.trim() })} /></label>
+        <label class="field"><span>If wrong</span><input aria-label="What it says when it is wrong" placeholder="Use a whole email, like ada@me.com" value={f.wrong ?? ""} onchange={(e) => field({ wrong: e.currentTarget.value.trim() })} /></label>
       </div>
     {/if}
   {/if}

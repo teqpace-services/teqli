@@ -150,7 +150,7 @@ const ELEMENTS: Kind[] = [
       words("label", "Label", { under: "What it says" }), words("hint", "Hint", { hint: "ada@me.com" }), words("help", "Help"), words("wrong", "If wrong"),
       words("max", "How many letters", { hint: "Any", when: (p) => p.kind === "code" || p.kind === "text" || p.kind === "long" }),
     ],
-    start: { kind: "email", label: "Email", hint: "ada@me.com", help: "We send your code here", wrong: "It needs an ending, like .com", required: true, autofill: true, currency: "₦" },
+    start: { kind: "email", label: "Email", hint: "ada@me.com", help: "We send your code here", wrong: "Use a whole email, like ada@me.com", required: true, autofill: true, currency: "₦" },
     sets: [["text.off", "It is off"]],
     states: [{ name: "Normal" }, { name: "Typing", set: { "text.focused": true }, typed: "ada@ma" }, { name: "Filled", typed: "ada@me.com" }, { name: "Wrong", set: { "text.wrong": true }, typed: "ada@me" }, { name: "Off", set: { "text.off": true } }],
     build(b, p) {

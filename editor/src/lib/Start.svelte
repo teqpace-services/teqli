@@ -11,7 +11,7 @@
   import { dress } from "./style";
   import { styler } from "./styler.svelte";
   import TemplateCard from "./TemplateCard.svelte";
-  import { KINDS, matching } from "./template-kinds";
+  import { KINDS, matching, mixed } from "./template-kinds";
 
   /** Home: every project on this device, the templates, and the bin. `id` is the project gone back to. */
   const { use, open }: { use: (doc: Doc, id?: string) => void; open: () => void } = $props();
@@ -36,7 +36,7 @@
   const words = $derived(search.trim().toLowerCase());
   const hit = (r: Recent) => r.screens?.find((s) => s.toLowerCase().includes(words));
   const shown = $derived(list.filter((r) => r.name.toLowerCase().includes(words) || (words && hit(r))));
-  const found = $derived(pins.first(matching(kind, search), (t) => t.id));
+  const found = $derived(pins.first(search ? matching(kind, search) : mixed(matching(kind, "")), (t) => t.id));
   const things = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
   function when(at: number) {
@@ -123,7 +123,7 @@
         {#if words && !shown.length}<p>No project or screen is called that.</p>{/if}
       {:else}
         <div class="over"><h2>Or start from one of these</h2><button class="btn" onclick={() => (editor.choosing = "templates")}>See every template</button></div>
-        <div class="grid">{#each pins.first(matching("All", ""), (t) => t.id).slice(0, 10) as t (t.id)}<TemplateCard {t} {use} />{/each}</div>
+        <div class="grid">{#each pins.first(mixed(matching("All", "")), (t) => t.id).slice(0, 10) as t (t.id)}<TemplateCard {t} {use} />{/each}</div>
       {/if}
     {:else if view === "templates"}
       <header><h1>Templates</h1>{@render find("Search templates", "A wedding invitation, a birthday poster, a badge…")}</header>

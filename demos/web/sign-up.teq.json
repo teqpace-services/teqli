@@ -264,7 +264,7 @@
     "kind": "email",
     "label": "Email",
     "required": true,
-    "wrong": "It needs an ending, like .com"
+    "wrong": "Use a whole email, like ada@me.com"
    }
   },
   {

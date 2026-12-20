@@ -4,9 +4,10 @@ import { test } from "vitest";
 import { settle } from "../src/lib/compose";
 import { contrast } from "../src/lib/looks";
 import { clone, type Doc, type Style, type Token } from "../src/lib/model";
-import { split } from "../src/lib/project";
+import { split, troubles } from "../src/lib/project";
+import { mixed } from "../src/lib/template-kinds";
 import { aBlank, anApp, aWebsite } from "../src/lib/starters";
-import { adopt, asCode, bare, circles, fillIn, findNames, fits, fromBrand, inUse, PAIRS, ramp, READY, resolved, sheetOf, slim, standard, TEQLI, wear, without } from "../src/lib/style";
+import { adopt, asCode, bare, circles, dress, fillIn, findNames, fits, fromBrand, inUse, PAIRS, ramp, READY, resolved, sheetOf, slim, standard, TEQLI, wear, without } from "../src/lib/style";
 import { TEMPLATES } from "../src/lib/template-list";
 import { build } from "../src/lib/templates";
 
@@ -34,7 +35,7 @@ test("one that starts dark has no other side, and one that is told not to turn h
 });
 
 test("no design there is changes how it looks when it takes on a style", async () => {
-  const folder = new URL("../../examples/", import.meta.url), docs: [string, Doc][] = [["an app", anApp()], ["a website", aWebsite()]];
+  const folder = new URL("../../examples/", import.meta.url), docs: [string, Doc][] = [["a website", aWebsite()]];
   for (const f of readdirSync(folder).filter((x) => x.endsWith(".teq.json"))) docs.push([f, JSON.parse(readFileSync(new URL(f, folder), "utf8"))]);
   for (const t of TEMPLATES) docs.push([t.id, await build(t, t.size)]);
   for (const [name, file] of docs) {
@@ -108,4 +109,24 @@ test("an old brand becomes a style, and the names become code", () => {
   assert.match(asCode(tokens, "dart"), /static const actionNormal = Color\(0xFF1F6B4A\);/);
   assert.match(asCode(tokens, "kotlin"), /val corners\w+ = 12.dp/); assert.match(asCode(tokens, "swift"), /static let actionNormal = Color\(red:/);
   assert.ok(PAIRS.length >= 3); assert.ok(standard(s.style).length > 150);
+});
+
+test("an app to start from has nothing wrong with it, in every look", () => {
+  const p = split(dress(anApp()));
+  assert.deepEqual(p.pages[0].screens.map((id) => p.parts[id].board.name), ["Welcome", "Sign up", "Code", "Home"]);
+  assert.deepEqual(troubles(p), []);
+  assert.deepEqual(p.shared.style!.fonts, TEQLI.fonts);
+  for (const part of Object.values(p.parts)) for (const n of part.nodes ?? []) if (n.link?.to) assert.ok(p.parts[n.link.to], "links lead to a screen that is there");
+  for (const look of ["clean", "soft", "playful"] as const) for (const part of Object.values(p.parts)) {
+    const doc = { ...clone(p.shared), ...clone(part) } as Doc;
+    wear(doc, { style: { ...doc.style!, look }, tokens: [] }); settle(doc);
+    const tops = doc.nodes!.filter((n) => !n.rig?.parent && !n.part && n.look.height < 700).sort((a, b) => a.look.y - b.look.y);
+    for (let i = 1; i < tops.length; i++) if (tops[i].type !== "ellipse" && tops[i - 1].look.x === tops[i].look.x) assert.ok(tops[i].look.y - tops[i].look.height / 2 >= tops[i - 1].look.y + tops[i - 1].look.height / 2 - 1, `${look}, ${part.board.name}: ${tops[i].id} is on ${tops[i - 1].id}`);
+  }
+});
+
+test("the first designs shown are of many kinds", () => {
+  const first = mixed(TEMPLATES).slice(0, 10);
+  assert.equal(new Set(first.map((t) => t.category)).size, 10);
+  assert.equal(mixed(TEMPLATES).length, TEMPLATES.length);
 });

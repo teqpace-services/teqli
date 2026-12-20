@@ -417,7 +417,7 @@ written again. The pages are in `site/pages`, the living pieces on them in `site
 7. The 12 elements in three looks, the Library panel, real content tests and accessibility checks (**built**, 20 Dec 2026)
 8. Loaders, arriving and leaving, and the sign-up flow (**built**, 20 Dec 2026)
 9. **The website**, structured and written again ([plan](#the-website)). Drawn on the canvas first (**drawn and built**, 20 Dec 2026)
-10. **The first version goes to the designers**
+10. **The first version goes to the designers** ([what to send them](13-designers-test.md))
 11. What they say comes first. Then: bringing in from Figma, GitHub, scrolling and background blur, the other looks and
     elements group by group, vibration and sounds, community pieces, living things and decoration
 
