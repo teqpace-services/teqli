@@ -1,9 +1,12 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
+import 'controls.dart';
 import 'core.dart';
+import 'form.dart';
 import 'paint.dart';
 
 typedef TeqliPaint = void Function(Canvas canvas, TeqliScene scene);
@@ -55,6 +58,30 @@ class TeqliController {
   void stop(String timeline) {
     scene?.stop(timeline);
     wake();
+  }
+
+  /// An input's value now, whether the app or the design set it. Booleans are 0 or 1.
+  double? input(String id) => scene?.input(id);
+
+  /// What a field holds, by its node's id. Always text: an amount is plain digits, a date is "2026-12-31".
+  String? value(String id) => scene?.value(id);
+
+  /// Put text into a field. False if there is no such field. Sends no event.
+  bool setValue(String id, String text) {
+    final ok = scene?.setValue(id, text) ?? false;
+    wake();
+    return ok;
+  }
+
+  /// What every field holds, by node id.
+  Map<String, String> get values => scene?.values ?? const {};
+
+  /// Check every field that shows: marks the wrong ones, goes to the first, and returns whether all are fine.
+  bool check() {
+    final ok = scene?.check() ?? true;
+    _state?._typing?.settleFocus();
+    wake();
+    return ok;
   }
 
   /// Call after changing the [scene] directly.
@@ -114,6 +141,8 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
   final _repaint = ValueNotifier<int>(0);
   final _watch = Stopwatch();
   TeqliScene? _scene;
+  Typing? _typing;
+  List<Heard> _heard = const [];
   Object? _error;
   bool _reduceMotion = false;
   bool _opened = false;
@@ -140,7 +169,7 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
       _opened = true;
       _open();
     } else if (_scene != null) {
-      _applyInputs();
+      _applyInputs(widget.inputs);
     }
   }
 
@@ -155,7 +184,7 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
       _scene = null;
       _open();
     } else if (_scene != null && !mapEquals(old.inputs, widget.inputs)) {
-      _applyInputs();
+      _applyInputs(old.inputs);
     }
   }
 
@@ -170,8 +199,10 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
       final text = await DefaultAssetBundle.of(context).loadString(asset);
       if (!mounted || asset != widget.asset) return;
       setState(() {
-        if (_owned) _scene?.dispose();
-        _use(Teqli.instance.load(text, dark: _dark));
+        final old = _scene, scene = Teqli.instance.load(text, dark: _dark);
+        if (old != null) scene.form.take(old.form); // only the colours changed
+        _use(scene);
+        if (_owned) old?.dispose();
       });
     } catch (e, stack) {
       if (!mounted || asset != widget.asset) return;
@@ -182,6 +213,11 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
 
   void _use(TeqliScene scene) {
     _scene = scene;
+    _typing = Typing(scene, () {
+      scene.events().forEach(_send);
+      _wake();
+    });
+    _heard = scene.form.heard();
     _applyInputs();
     // Images and fonts arrive a moment later; draw again when they do.
     prepareDrawing(scene).then((_) {
@@ -189,10 +225,15 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
     });
   }
 
-  void _applyInputs() {
+  /// With [old], only what is new since then: the design may have changed the others itself.
+  void _applyInputs([Map<String, Object>? old]) {
+    final own = widget.controller?._inputs ?? const <String, Object>{};
     // The app can still take charge of reduceMotion by naming it in its inputs.
-    final all = {'reduceMotion': _reduceMotion, ...widget.inputs, ...?widget.controller?._inputs};
-    all.forEach(_scene!.setInput);
+    if (old != null && !own.containsKey('reduceMotion')) _scene!.setInput('reduceMotion', widget.inputs['reduceMotion'] ?? _reduceMotion);
+    final all = old == null ? {'reduceMotion': _reduceMotion, ...widget.inputs, ...own} : widget.inputs;
+    all.forEach((id, v) {
+      if (old == null || old[id] != v) _scene!.setInput(id, v);
+    });
     _wake();
   }
 
@@ -215,7 +256,15 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
     _watch.stop();
     scene.events().forEach(_send);
     widget.stats?._frame(_watch.elapsedMicroseconds.toDouble(), dt);
+    _typing?.settleFocus();
     _repaint.value++;
+    final heard = scene.form.heard();
+    if (!listEquals(heard, _heard)) setState(() => _heard = heard);
+    for (final text in scene.form.news()) {
+      // The one that replaces it isn't in every Flutter we support.
+      // ignore: deprecated_member_use
+      SemanticsService.announce(text, Directionality.maybeOf(context) ?? TextDirection.ltr);
+    }
     if (!awake) {
       _ticker.stop();
       widget.stats?._sleep();
@@ -249,22 +298,44 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
           _wake();
         }
 
-        // Claim drags so a parent list or tab view doesn't scroll away while
-        // a finger is playing with the scene; raw pointer events still arrive.
-        return GestureDetector(
-          onVerticalDragUpdate: (_) {},
-          onHorizontalDragUpdate: (_) {},
+        final typing = _typing!, k = size.width / _w;
+        void settle(List<String> events) {
+          events.forEach(_send);
+          typing.settleFocus();
+          _wake();
+        }
+
+        // Claim drags so a parent list or tab view doesn't scroll away while a finger is playing
+        // with the scene; raw pointer events still arrive. With things to drag, only those are claimed.
+        bool mine(Offset at) {
+          final p = _toBoard(at, size);
+          return !scene.form.drags || scene.draggableAt(p.dx, p.dy) >= 0;
+        }
+
+        final board = RawGestureDetector(
+          gestures: {
+            _Across: GestureRecognizerFactoryWithHandlers<_Across>(() => _Across(), (r) => r
+              ..mine = mine
+              ..onUpdate = (_) {}),
+            _Down: GestureRecognizerFactoryWithHandlers<_Down>(() => _Down(), (r) => r
+              ..mine = mine
+              ..onUpdate = (_) {}),
+          },
           child: MouseRegion(
             onHover: (e) => move(e.localPosition),
             onExit: (e) => move(e.localPosition, present: false),
             child: Listener(
               onPointerDown: (e) {
                 final p = _toBoard(e.localPosition, size);
-                scene.pointerDown(p.dx, p.dy).forEach(_send);
-                _wake();
+                typing.drop();
+                settle(scene.pointerDown(p.dx, p.dy));
               },
               onPointerMove: (e) => move(e.localPosition),
-              onPointerUp: (e) => move(e.localPosition, present: e.kind == PointerDeviceKind.mouse),
+              onPointerUp: (e) {
+                final p = _toBoard(e.localPosition, size);
+                settle(scene.pointerUp(p.dx, p.dy));
+                move(e.localPosition, present: e.kind == PointerDeviceKind.mouse);
+              },
               onPointerCancel: (e) => move(e.localPosition, present: false),
               child: CustomPaint(
                 size: size,
@@ -273,9 +344,45 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
             ),
           ),
         );
+        final fields = scene.form.fields;
+        if (fields.isEmpty && scene.form.parts.isEmpty) return board;
+        Widget follow(int i, Widget child, {bool fades = false}) =>
+            Follow(key: ValueKey((scene, i)), scene: scene, i: i, k: k, frame: _repaint, fades: fades, child: child);
+        return AutofillGroup(
+          child: Stack(children: [
+            board,
+            for (final h in _heard)
+              follow(
+                h.part.i,
+                PartBox(h, form: scene.form, press: (p) {
+                  final v = scene.node(p.i);
+                  settle([...scene.pointerDown(v.x, v.y), ...scene.pointerUp(v.x, v.y)]);
+                  scene.setPointer(v.x, v.y, present: false);
+                }, slide: (p, by) {
+                  scene.form.slide(p, by);
+                  settle(scene.events());
+                }),
+              ),
+            for (final f in fields)
+              follow(f.i, FieldBox(typing: typing, field: f, k: k, frame: _repaint, last: f == fields.last), fades: true),
+          ]),
+        );
       }),
     );
   }
+}
+
+/// Claims a drag only where [mine] says.
+class _Across extends HorizontalDragGestureRecognizer {
+  bool Function(Offset at)? mine;
+  @override
+  bool isPointerAllowed(PointerEvent event) => mine!(event.localPosition) && super.isPointerAllowed(event);
+}
+
+class _Down extends VerticalDragGestureRecognizer {
+  bool Function(Offset at)? mine;
+  @override
+  bool isPointerAllowed(PointerEvent event) => mine!(event.localPosition) && super.isPointerAllowed(event);
 }
 
 class _Painter extends CustomPainter {

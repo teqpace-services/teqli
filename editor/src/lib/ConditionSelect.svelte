@@ -1,5 +1,6 @@
 <script lang="ts">
   import { editor } from "./editor.svelte";
+  import { inputName, offered } from "./element-kit";
   import type { Condition, Mood } from "./model";
 
   interface Props { value: Condition; label: string; press?: boolean; moods?: Mood[]; set: (c: Condition) => void }
@@ -11,11 +12,13 @@
     const list: [string, Condition][] = [];
     if (press) list.push(["pressed", { press: true }]);
     list.push(["pointed at", { hover: true }], ["the pointer is away", { hover: false }]);
-    for (const i of editor.doc.inputs ?? []) {
-      if (i.type === "number") list.push([`${i.id} is`, { input: i.id, is: 0 }]);
-      else if (i.type === "trigger") list.push([`the app says ${i.id}`, { input: i.id, is: true }]);
-      else list.push([`${i.id} is on`, { input: i.id, is: true }], [`${i.id} is off`, { input: i.id, is: false }]);
+    for (const i of offered(editor.doc)) {
+      const name = inputName(editor.doc, i.id);
+      if (i.type === "number") list.push([`${name} is`, { input: i.id, is: 0 }]);
+      else if (i.type === "trigger") list.push([`the app says ${name}`, { input: i.id, is: true }]);
+      else list.push([`${name} is on`, { input: i.id, is: true }], [`${name} is off`, { input: i.id, is: false }]);
     }
+    for (const f of editor.doc.nodes ?? []) if (f.field && !f.part) for (const [k, text] of [["focused", "is being typed in"], ["filled", "has something in it"], ["wrong", "is filled in wrong"]]) list.push([`${f.field.label || f.name || "The field"} ${text}`, { input: `${f.id}.${k}`, is: true }]);
     for (const mood of moods) list.push([`it gets ${mood}`, { mood }]);
     list.push(["it looks like", { state: "" }]);
     return list;

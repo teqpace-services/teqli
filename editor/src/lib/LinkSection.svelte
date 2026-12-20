@@ -27,6 +27,7 @@
       <div class="ways">{#each WAYS as [id, name, icon]}<button class:on={how === id} aria-pressed={how === id} onclick={() => editor.relink(n.id, { how: id })}><Icon name={icon} />{name}</button>{/each}</div>
       {#if how !== "none"}
         <label class="row gap"><span class="name">Time</span><input type="range" min="0.1" max="1.2" step="0.05" aria-label="How long it takes" value={time} oninput={(e) => editor.relink(n.id, { time: +e.currentTarget.value })} /><span class="num">{time.toFixed(2)} s</span></label>
+        {#if editor.doc.nodes?.some((x) => x.field)}<label class="turn"><span>Only once the fields are filled in right</span><input type="checkbox" role="switch" checked={!!link.check} onchange={(e) => editor.relink(n.id, { check: e.currentTarget.checked || undefined })} /></label>{/if}
         <label class="turn"><span>Going back plays it in reverse</span><input type="checkbox" role="switch" checked={link.reverse !== false} onchange={(e) => editor.relink(n.id, { reverse: e.currentTarget.checked ? undefined : false })} /></label>
       {/if}
     {/if}

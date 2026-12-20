@@ -24,7 +24,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures { compose = true }
-    sourceSets["androidTest"].assets.srcDir("../../examples")
+    sourceSets["androidTest"].assets.srcDirs("../../examples", "../../demos/web")
     publishing { singleVariant("release") { withSourcesJar() } }
 }
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11 } }

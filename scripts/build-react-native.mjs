@@ -23,6 +23,8 @@ window.teqli = {
   load: (doc) => el.load(doc).then(() => tell({ loaded: true }), (e) => tell({ error: String(e?.message ?? e) })),
   inputs: (all) => { for (const [k, v] of Object.entries(all)) el.setInput(k, v); },
   play: (t) => el.play(t), stop: (t) => el.stop(t),
+  // Answers go back as messages, under the number the question came with.
+  ask: (id, name, ...args) => tell({ answer: id, value: el[name](...args) }),
   theme: (t) => (t ? el.setAttribute("theme", t) : el.removeAttribute("theme")),
 };
 tell({ ready: true });

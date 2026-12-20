@@ -10,10 +10,10 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::motion::{StateLook, TimelineDef, Track};
+use crate::motion::{Property, StateLook, TimelineDef, Track};
 
 /// The format version this core writes, and the newest it reads.
-pub const FORMAT_VERSION: &str = "0.0.5";
+pub const FORMAT_VERSION: &str = "0.0.6";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -85,6 +85,78 @@ pub struct Node {
     /// Keyframes, one track per timeline and property.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tracks: Vec<Track>,
+    /// Picked up and moved with a finger or the mouse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drag: Option<Drag>,
+    /// Properties that follow an input.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bind: Vec<Bind>,
+    /// While it shows, a press on it doesn't reach the nodes behind it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stops: bool,
+    /// The editor's: an element of its library, and the element this was drawn for. Kept, and otherwise ignored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub element: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Axis {
+    X,
+    Y,
+    #[default]
+    Both,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Drag {
+    pub axis: Axis,
+    /// The node's box stays inside this, in board pixels.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub within: Option<Rect>,
+    /// A number input that says how far along it is, 0 to 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input: Option<String>,
+    /// How many even stops it can rest on, 2 or more.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steps: Option<u32>,
+    /// Springs home when let go.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub back: bool,
+}
+
+/// An input from `from[0]` to `from[1]` takes the property from `to[0]` to `to[1]`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bind {
+    pub input: String,
+    #[serde(deserialize_with = "not_a_colour")]
+    pub property: Property,
+    pub from: [f32; 2],
+    pub to: [f32; 2],
+    /// About how many seconds it takes to get there. 0.3 if left out, 0 is at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<f32>,
+}
+
+fn not_a_colour<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Property, D::Error> {
+    match Property::deserialize(d)? {
+        Property::Fill | Property::Stroke | Property::TextColor => {
+            Err(serde::de::Error::custom("bind can't change a colour"))
+        }
+        p => Ok(p),
+    }
 }
 
 /// How a part is joined to its parent. `look` and `blink` make eyes: the part
@@ -349,6 +421,36 @@ pub enum Action {
     Stop {
         stop: String,
     },
+    /// Set an input from inside the design. With `after`, that many seconds later;
+    /// doing it again before then starts the wait again.
+    Set {
+        set: String,
+        to: To,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<f32>,
+    },
+    /// Add to a number input.
+    Add {
+        set: String,
+        by: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<f32>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum To {
+    Bool(bool),
+    Number(f64),
+    Flip(Flip),
+}
+
+/// On if it was off, off if it was on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Flip {
+    Flip,
 }
 
 #[derive(Debug)]
@@ -423,6 +525,12 @@ impl Document {
         Ok(doc)
     }
 
+    /// Whether the file was written for this version or a newer one: for the few rules
+    /// that older files have to do without, to behave as they always did.
+    pub(crate) fn since(&self, version: [u32; 3]) -> bool {
+        parts(&self.format_version).is_some_and(|v| v >= version)
+    }
+
     /// A file newer than this runtime, with only the parts of it that are understood.
     /// `None` if it isn't newer: then what isn't understood is a mistake, and gets reported.
     fn without_news(text: &str) -> Option<Document> {
@@ -439,6 +547,12 @@ impl Document {
         }
         for n in v.get_mut("nodes")?.as_array_mut()? {
             known::<Track>(n.get_mut("tracks"));
+            known::<Bind>(n.get_mut("bind"));
+            if let Some(d) = n.get_mut("drag") {
+                if serde_json::from_value::<Drag>(d.clone()).is_err() {
+                    *d = Value::Null;
+                }
+            }
             if let Some(b) = n.get_mut("behavior") {
                 known::<Behavior>(b.get_mut("behaviors"));
                 if let Some(Value::Array(rules)) = b.get_mut("rules") {
@@ -514,6 +628,35 @@ mod tests {
             Document::from_json(&json("0.1.0")),
             Err(LoadError::Json(_) | LoadError::TooNew(_))
         ));
+    }
+
+    #[test]
+    fn news_in_drags_and_binds_is_left_out_too() {
+        let json = |v: &str| {
+            format!(
+                r##"{{"format":"teq","formatVersion":"{v}","board":{{"id":"b","width":9,"height":9}},
+            "nodes":[{{"id":"a","type":"rect","look":{{"x":1,"y":1,"width":1,"height":1}},"drag":{{"axis":"spiral"}},
+              "bind":[{{"input":"p","property":"x","from":[0,1],"to":[0,9]}},{{"input":"p","property":"fill","from":[0,1],"to":[0,9]}}],
+              "behavior":{{"rules":[{{"when":{{"press":true}},"then":[{{"set":"p","to":"later"}},{{"set":"p","to":"flip"}},{{"set":"p","by":1}}]}}]}}}}]}}"##
+            )
+        };
+        let doc = Document::from_json(&json("0.0.99")).unwrap();
+        let n = &doc.nodes[0];
+        assert!(n.drag.is_none() && n.bind.len() == 1);
+        assert_eq!(n.behavior.as_ref().unwrap().rules[0].then.len(), 2);
+        assert!(Document::from_json(&json(FORMAT_VERSION)).is_err());
+    }
+
+    /// The editor's own marks on a node come back out as they went in, whatever they hold.
+    #[test]
+    fn the_editors_marks_are_kept() {
+        let json = r##"{"format":"teq","formatVersion":"0.0.6","style":{"any":1},"board":{"id":"b","width":9,"height":9},"nodes":[
+            {"id":"e","type":"frame","look":{"x":0,"y":0,"width":1,"height":1},"element":{"kind":"tick","look":"soft","props":{"on":true,"size":2,"label":"Yes"}}},
+            {"id":"e.box","type":"rect","look":{"x":0,"y":0,"width":1,"height":1},"part":"e"}]}"##;
+        let out = serde_json::to_value(Document::from_json(json).unwrap()).unwrap();
+        let was: serde_json::Value = serde_json::from_str(json).unwrap();
+        assert_eq!(out["nodes"][0]["element"], was["nodes"][0]["element"]);
+        assert_eq!(out["nodes"][1]["part"], "e");
     }
 
     /// Files saved by earlier versions, kept as they were. None of these may ever stop opening.

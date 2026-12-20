@@ -1,9 +1,13 @@
 <script lang="ts">
   import Section from "./Section.svelte";
-  import { ALIVE, type Alive, enliven, iconPresets, lifeName, still } from "./alive";
+  import { ALIVE, type Alive, depart, enliven, giveLife, iconPresets, leaveOf, LEAVES, lifeName, still } from "./alive";
+  import { inputName, isOurs, offered } from "./element-kit";
+  import { kindOf as elementKind } from "./elements";
   import ConditionSelect from "./ConditionSelect.svelte";
   import { editor } from "./editor.svelte";
   import Icon from "./Icon.svelte";
+  import { OWN } from "./uses";
+  import UseSection from "./UseSection.svelte";
   import LinkSection from "./LinkSection.svelte";
   import LayerHead from "./LayerHead.svelte";
   import Moment from "./Moment.svelte";
@@ -39,17 +43,23 @@
     ["impulse", "gets a push", { impulse: [0, -300] }],
     ["play", "plays", { play: "" }],
     ["stop", "stops", { stop: "" }],
+    ["set", "switches", { set: "", to: true }],
   ];
 
   const n = $derived(editor.one);
   const from = $derived(n && !n.component ? instanceOf(editor.doc, n) : undefined);
-  const timelines = $derived(editor.doc.timelines ?? []);
-  const choices = $derived(ACTIONS.filter(([k]) => timelines.length || (k !== "play" && k !== "stop")));
+  const timelines = $derived((editor.doc.timelines ?? []).filter((t) => !isOurs(editor.doc, t.id)));
+  const told = $derived((editor.doc.inputs ?? []).filter((i) => !OWN.test(i.id)));
+  const settable = $derived(offered(editor.doc));
+  const choices = $derived(ACTIONS.filter(([k]) => k === "set" ? settable.length : timelines.length || (k !== "play" && k !== "stop")));
   const fresh = (k: string): Action => {
     const a = JSON.parse(JSON.stringify(ACTIONS.find(([x]) => x === k)![2]));
     if (k === "play" || k === "stop") a[k] = timelines[0].id;
+    if (k === "set") return setTo(settable[0].id);
     return a;
   };
+  const kindOf = (id: string) => settable.find((i) => i.id === id)?.type ?? "boolean";
+  const setTo = (id: string): Action => ({ set: id, ...(kindOf(id) === "number" ? { by: 1 } : { to: kindOf(id) === "trigger" ? true : "flip" }) } as Action);
   const b = $derived(n?.behavior);
   const MOODS: [Mood, string, string][] = [["excited", "Excited", "Attention and presses wind it up."], ["bored", "Bored", "Left alone for half a minute, it slows down."], ["tired", "Tired", "Too much excitement wears it out, until it has rested."]];
   const moods = $derived(MOODS.map(([m]) => m).filter((m) => b?.moods?.[m]));
@@ -93,19 +103,19 @@
 
   // ---- trying one on ---------------------------------------------------------------
   const icon = $derived(n?.look.icon?.name);
-  const GROUPS = $derived([...(icon ? ["For this icon"] : []), "Around people", "At rest", "Comes in"]);
+  const GROUPS = $derived([...(icon ? ["For this icon"] : []), "Around people", "At rest", "Comes in", ...(n?.element ? [] : ["Goes away"])]);
   let chosen = $state("");
   const group = $derived(GROUPS.includes(chosen) ? chosen : GROUPS[0]);
-  const cards = $derived(group === "For this icon" ? [...iconPresets(icon!).fits, ...iconPresets(icon!).rest] : ALIVE.filter((a) => a.group === group));
-  const now = $derived(n ? lifeName(n) : "");
+  const cards = $derived(group === "For this icon" ? [...iconPresets(icon!).fits, ...iconPresets(icon!).rest] : group === "Goes away" ? LEAVES : ALIVE.filter((a) => a.group === group));
+  const now = $derived(n ? (group === "Goes away" ? leaveOf(n)?.name ?? "" : lifeName(n)) : "");
   let timer = 0;
   const tryOn = (p: Alive) => { clearTimeout(timer); editor.trying = p.id; };
   const off = () => { editor.trying = ""; };
   function keep(p: Alive) {
     off();
-    editor.change((d) => enliven(d, n!.id, p));
+    editor.change((d) => giveLife(d, n!.id, p));
     // A finger can't point first, so it shows what was chosen for a moment.
-    if (panels.phone) { tryOn(p); timer = window.setTimeout(off, 3500); } else editor.say(`${p.name} it is. Press Play to see it live.`);
+    if (panels.phone) { tryOn(p); timer = window.setTimeout(off, 3500); } else editor.say(p.group === "Goes away" ? "It goes when it’s pressed, or when something turns it off. Press Play to try." : `${p.name} it is. Press Play to see it live.`);
   }
   $effect(() => off);
 
@@ -121,7 +131,7 @@
 
 {#snippet tryons()}{#if n}
   <Section title="Try one on" id="tryon">
-    {#snippet actions()}{#if now}<button class="btn small" onclick={() => { off(); editor.change((d) => still(d, n.id)); }}>Keep it still</button>{/if}{/snippet}
+    {#snippet actions()}{#if now}<button class="btn small" onclick={() => { off(); editor.change((d) => (group === "Goes away" ? depart(d, n.id) : still(d, n.id))); }}>{group === "Goes away" ? "Let it stay" : "Keep it still"}</button>{/if}{/snippet}
     <div class="chips" role="group" aria-label="Kind of life">{#each GROUPS as g}<button class="btn small" class:on={group === g} aria-pressed={group === g} onclick={() => (chosen = g)}>{g}</button>{/each}</div>
     <div class="cards">
       {#each cards as p (p.id)}
@@ -146,6 +156,12 @@
   <LayerHead />
   {#if editor.animating && editor.line}<Moment {n} />{/if}
   {#if editor.many}<LinkSection {n} />{/if}
+  {#if n.element}{@const kind = elementKind(n.element.kind)}
+    <Section title="What your app can tell it" id="tells">
+      {#each kind?.sets ?? [] as [id, says]}<div class="told"><span>{says}</span><button class="btn small" title="Copy this name for your code" onclick={() => navigator.clipboard.writeText(`${n.id}.${id}`).then(() => editor.say("Copied."), () => editor.say("This browser wouldn't copy it."))}>{n.id}.{id}</button></div>{/each}
+      <p class="hint">Another layer can do it too. Pick that layer, and let a press on it “switch” {n.name ?? "this"}.</p>
+    </Section>
+  {:else}<UseSection {n} />{/if}
   {@render tryons()}
   {#if !editor.simple}
   <Section title="What happens" empty={!b?.rules?.length}>
@@ -166,6 +182,13 @@
           {:else if "play" in a || "stop" in a}
             {@const kind = "play" in a ? "play" : "stop"}
             <select class="pill" aria-label="Timeline to {kind}" value={"play" in a ? a.play : a.stop} onchange={(e) => put({ [kind]: e.currentTarget.value } as unknown as Action)}>{#each timelines as t (t.id)}<option value={t.id}>{t.id}</option>{/each}</select>
+          {:else if "set" in a}
+            <select class="pill" aria-label="What it switches" value={a.set} onchange={(e) => put(setTo(e.currentTarget.value))}>{#each [...new Set([...settable.map((i) => i.id), a.set])] as x}<option value={x}>{inputName(editor.doc, x)}</option>{/each}</select>
+            {#if kindOf(a.set) === "number"}
+              <select class="pill" aria-label="How it changes" value={"by" in a ? "by" : "to"} onchange={(e) => put((e.currentTarget.value === "by" ? { set: a.set, by: 1 } : { set: a.set, to: 0 }) as Action)}><option value="by">by adding</option><option value="to">to</option></select>
+              <input class="pill num" type="number" aria-label="Number" value={"by" in a ? a.by : Number(a.to)} onchange={(e) => { const v = e.currentTarget.valueAsNumber || 0; put("by" in a ? { ...a, by: v } : { ...a, to: v }); }} />
+            {:else if kindOf(a.set) === "boolean" && "to" in a}<select class="pill" aria-label="On or off" value={String(a.to)} onchange={(e) => { const v = e.currentTarget.value; put({ ...a, to: v === "flip" ? "flip" : v === "true" }); }}><option value="flip">on or off, in turn</option><option value="true">on</option><option value="false">off</option></select>{/if}
+            <span>after</span><input class="pill num" type="number" min="0" step="0.5" aria-label="Seconds to wait" title="Seconds to wait first" value={a.after ?? 0} onchange={(e) => put({ ...a, after: e.currentTarget.valueAsNumber || undefined })} /><span>seconds</span>
           {:else}
             {@const kind = "enable" in a ? "enable" : "disable"}{@const id = "enable" in a ? a.enable : a.disable}
             <select class="pill" aria-label="Behavior" value={id} onchange={(e) => put({ [kind]: e.currentTarget.value } as unknown as Action)}>{#each [...new Set([...ids, id])] as x}<option value={x}>{KINDS.find((k) => k.type === x)?.name.toLowerCase() ?? x}{ids.includes(x) ? "" : " (not on)"}</option>{/each}</select>
@@ -247,7 +270,7 @@
 
     <StatesSection {n} />
   {/if}
-  {#if n.type !== "text" && n.type !== "group" && !n.look.icon}<section class="section"><button class="btn" onclick={() => editor.addFace()}>Give it eyes</button></section>{/if}
+  {#if n.type !== "text" && n.type !== "group" && !n.look.icon && !n.element}<section class="section"><button class="btn" onclick={() => editor.addFace()}>Give it eyes</button></section>{/if}
   {/if}
 {:else if editor.selected.length}
   <LayerHead />
@@ -271,9 +294,9 @@
 {/if}
 
 {#if !editor.simple}
-<Section title="What the app tells it" folded={!editor.doc.inputs?.length} id="inputs">
+<Section title="What the app tells it" folded={!told.length} id="inputs">
   <p class="hint">Things your app says, such as "confirmed". A sentence above can wait for them.</p>
-  {#each editor.doc.inputs ?? [] as i (i.id)}
+  {#each told as i (i.id)}
     <div class="row">
       <label class="field wide"><input aria-label="Input name" value={i.id} onchange={(e) => rename(i, e.currentTarget)} /><span>{i.type === "boolean" ? "on/off" : i.type}</span></label>
       {#if i.type === "boolean"}
@@ -294,6 +317,7 @@
 {/if}
 
 <style>
+  .told { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 14px; } .told .btn { font-family: ui-monospace, monospace; font-size: 12px; flex: none; }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
   .chips .btn { text-transform: none; }
   .chips .btn::first-letter { text-transform: uppercase; }

@@ -3,7 +3,7 @@
   import { editor, type Picking } from "./editor.svelte";
   import Icon from "./Icon.svelte";
   import type { Entry } from "./menus";
-  import { uid } from "./model";
+  import { shownName } from "./style";
 
   /** `prop` is the look property, when the colour can follow a shared value. `bare` leaves out the label, where a title already says it. `solid` can't be see-through. */
   interface Props { label: string; prop?: string; value?: string; optional?: boolean; bare?: boolean; solid?: boolean; start?: string; kinds?: Picking["kinds"]; set: (v: string | undefined) => void }
@@ -13,9 +13,14 @@
     const c = readHex(e.currentTarget.value);
     if (c) set(c); else e.currentTarget.value = value ?? "";
   }
-  const tokens = $derived(prop ? (editor.doc.tokens ?? []).filter((t) => t.type === "color") : []);
   const follows = $derived(prop ? editor.following(prop) : undefined);
-  const followed = $derived(tokens.find((t) => t.id === follows));
+  const followed = $derived(follows ? editor.doc.tokens?.find((t) => t.id === follows) : undefined);
+  let whole = $state<HTMLElement>();
+  /** The list of names. Typing / in the field opens it too. */
+  function names(typed = "", back?: HTMLElement) {
+    const r = whole!.getBoundingClientRect();
+    editor.follower = { label: label.toLowerCase(), prop: prop!, x: r.right - 340, y: r.bottom + 6, typed, value: value ?? start, now: follows, back, pick: (id) => editor.follow(prop!, id) };
+  }
 
   function open(e: MouseEvent & { currentTarget: HTMLElement }) {
     const r = e.currentTarget.getBoundingClientRect(), left = r.left > innerWidth / 2;
@@ -28,32 +33,24 @@
     const items: Entry[][] = [
       [{ name: `Copy ${c}`, icon: "copy", colour: c, run: () => navigator.clipboard?.writeText(c).then(() => editor.say(`${c} copied.`), () => editor.say("This browser wouldn't copy it.")) },
         { name: "Paste a colour", icon: "paste", run: async () => { const v = readHex((await navigator.clipboard?.readText().catch(() => "")) ?? ""); if (v) set(v); else editor.say("Copy a colour code first, like #FF7A5C."); } }],
-      [...(prop && !follows ? [{ name: "Make it a shared colour", icon: "follow" as const, run: () => {
-        const id = uid("t");
-        editor.change((d) => { d.tokens ??= []; d.tokens.push({ id, type: "color", name: `Colour ${d.tokens.filter((t) => t.type === "color").length + 1}`, value: c }); });
-        editor.follow(prop!, id); editor.say("Shared. Anything can follow it now, and change with it.");
-      } }] : []),
-        ...(prop && follows ? [{ name: "Stop following the shared colour", icon: "detach" as const, run: () => editor.follow(prop!, "") }] : []),
+      [...(prop ? [{ name: follows ? "Follow another name…" : "Follow a name…", icon: "follow" as const, keys: "/", run: () => names() }] : []),
+        ...(prop && follows ? [{ name: "Let go of the name", icon: "detach" as const, run: () => editor.follow(prop!, "") }] : []),
         ...(users.length ? [{ name: users.length === 1 ? "Select what uses it" : `Select the ${users.length} that use it`, icon: "select" as const, run: () => { editor.inside = ""; editor.select(users); } }] : [])],
     ];
     editor.menuAt = { x: e.clientX, y: e.clientY, under: [], items };
   }
 </script>
 
-<div class="row colour" role="group" aria-label={label} oncontextmenu={menu}>
+<div class="row colour" role="group" aria-label={label} oncontextmenu={menu} bind:this={whole}>
   {#if !bare}<span class="name">{label}</span>{/if}
   {#if value || !optional}
     <div class="field">
       <button class="swatch" aria-label="{label} colour" title="Choose a colour" style:--c={value ?? "#000000"} onclick={open}></button>
-      <input aria-label="{label} hex code" value={value ?? ""} onchange={typed} spellcheck="false" />
-      {#if followed}<em title="Follows a shared colour">{followed.name}</em>{/if}
+      {#if followed}<button class="chip" aria-label="{label}: follows {shownName(followed.name)}" title="Follows {shownName(followed.name)}. Press to follow another" onclick={(e) => names("", e.currentTarget)}>{shownName(followed.name.replace(/^(Palette|From before)\//, ""))}</button>
+      {:else}<input aria-label="{label} hex code" value={value ?? ""} onchange={typed} spellcheck="false" onkeydown={(e) => { if (e.key === "/" && prop) { e.preventDefault(); names("", e.currentTarget); } }} />{/if}
     </div>
-    {#if tokens.length}
-      <span class="follow" class:on={!!follows} title={followed ? `Follows ${followed.name}` : "Follow a shared colour"}><Icon name="follow" />
-        <select aria-label="{label} follows" value={follows ?? ""} onchange={(e) => editor.follow(prop!, e.currentTarget.value)}>
-          <option value="">Nothing</option>{#each tokens as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-        </select></span>
-    {/if}
+    {#if followed}<button class="tiny" aria-label="{label}: let go of {shownName(followed.name)}" title="Let go, and keep this colour" onclick={() => editor.follow(prop!, "")}><Icon name="detach" /></button>
+    {:else if prop}<button class="tiny" aria-label="{label}: follow a name" title="Follow a name ( / )" onclick={(e) => names("", e.currentTarget)}><Icon name="follow" /></button>{/if}
     {#if optional}<button class="tiny" aria-label="Remove {label.toLowerCase()}" title="Remove {label.toLowerCase()}" onclick={() => set(undefined)}><Icon name="minus" /></button>{/if}
   {:else}
     <button class="btn" onclick={() => set(start)}>Add {label.toLowerCase()}</button>
@@ -66,10 +63,5 @@
   .field { flex: 1; padding: 0 5px; }
   .swatch { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px rgb(128 110 140 / 0.5); background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 10px 10px; transition: transform 0.15s; }
   .swatch:hover { transform: scale(1.1); }
-  em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--part); background: var(--softer); border-radius: 99px; padding: 3px 10px; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .follow { position: relative; flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--muted); }
-  .follow:hover, .follow:focus-within { background: var(--soft); color: var(--bright); }
-  .follow.on { color: var(--part); background: var(--soft); }
-  .follow :global(svg) { width: 17px; height: 17px; }
-  .follow select { position: absolute; inset: 0; opacity: 0; width: 100%; padding: 0 !important; }
+  .chip { flex: 0 1 auto; min-width: 0; border: 0; border-radius: 8px; background: var(--softer); color: var(--part); font-weight: 600; font-size: 13px; padding: 4px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

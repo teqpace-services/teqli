@@ -4,6 +4,8 @@ package com.teqpace.teqli
 
 import android.graphics.*
 import android.os.Build
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.util.Base64
 import org.json.JSONObject
 import java.io.File
@@ -15,8 +17,8 @@ internal class Drawing(private val scene: TeqliScene) {
     private val nodes = scene.nodes
     private val looks = nodes.map { it.obj("look") }
     private val types = nodes.map { it.text("type") ?: "" }
-    private val hidden: Set<Int>
-    private val clippers: List<List<Int>>
+    internal val hidden: Set<Int>
+    internal val clippers: List<List<Int>>
     private val outlines = HashMap<String, Path>()
     private val images = HashMap<String, Bitmap>()
     private val fonts = HashMap<String, MutableList<Pair<Float, Typeface>>>()
@@ -66,25 +68,24 @@ internal class Drawing(private val scene: TeqliScene) {
             val blend = look.text("blend")?.takeIf { it in BLENDS }
             val letters = clippers[i].filter { types[it] == "text" }
             val all = c.save()
-            for (j in clippers[i]) if (j !in letters) c.clipPath(Path().also { shape(j).transform(matrix(live[j]), it) })
+            for (j in clippers[i]) if (j !in letters) c.clipPath(Path().also { shape(j).transform(live[j].matrix(), it) })
             if (v.opacity < 1 || blend != null || letters.isNotEmpty()) {
                 c.saveLayer(null, Paint().apply { alpha = (v.opacity * 255).roundToInt().coerceIn(0, 255); blend(this, blend) })
             }
             c.save()
-            c.concat(matrix(v))
+            c.concat(v.matrix())
             withEffects(c, i, v, scale)
             c.restore()
             // Letters have no outline to clip to, so what is outside them is taken away instead.
             for (j in letters) {
                 val s = c.saveLayer(null, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
-                c.concat(matrix(live[j]))
+                c.concat(live[j].matrix())
                 text(c, looks[j], box(looks[j]), Color.BLACK)
                 c.restoreToCount(s)
             }
             c.restoreToCount(all)
         }
     }
-    private fun matrix(v: TeqliNode) = Matrix().apply { setScale(v.scaleX, v.scaleY); postRotate(Math.toDegrees(v.rotation.toDouble()).toFloat()); postTranslate(v.x, v.y) }
     private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
     /** Before Android 10 only a few of these exist; the others are drawn plainly there. */
@@ -109,7 +110,7 @@ internal class Drawing(private val scene: TeqliScene) {
         val look = looks[i]
         val blur = look.num("blur").coerceIn(0f, 200f)
         val adjust = adjustMatrix(look.optJSONObject("adjust"))
-        val key = listOf<Any>(v.fill, v.stroke, v.textColor, scale)
+        val key = listOf<Any>(v.fill, v.stroke, v.textColor, scale, scene.form.words(i) ?: 0)
         look.optJSONObject("shadow")?.let { s ->
             val spread = hypot(s.num("blur").coerceIn(0f, 200f), blur)
             val kept = shadows[i]?.takeIf { it.key == key } ?: filtered(i, v, scale, spread, null, key).also { shadows[i] = it }
@@ -271,7 +272,7 @@ internal class Drawing(private val scene: TeqliScene) {
             }
             "teqon" -> icon(c, look.obj("icon"), r, v)
         }
-        text(c, look, r, v.textColor)
+        words(c, i, r, v.textColor)
     }
 
     private fun gradient(look: JSONObject): Shader? {
@@ -330,17 +331,39 @@ internal class Drawing(private val scene: TeqliScene) {
 
     // ---- text ---------------------------------------------------------------------------
 
-    private fun face(look: JSONObject): Typeface {
+    internal fun face(look: JSONObject): Typeface {
         val weight = look.num("fontWeight", 400f).coerceIn(100f, 900f)
         fonts[look.text("font")]?.minByOrNull { abs(it.first - weight) }?.let { return it.second }
         return if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.SANS_SERIF, weight.roundToInt(), false)
         else Typeface.create(Typeface.SANS_SERIF, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
     }
 
-    private fun text(c: Canvas, look: JSONObject, r: RectF, color: Int) {
-        val all = look.text("text") ?: return
-        if (all.isEmpty() || Color.alpha(color) == 0) return
-        val lines = look.optJSONArray("lines").items().filterIsInstance<String>().ifEmpty { all.split("\n") }
+    /** A node's words: a number's or a field's instead of the design's, if it has those. */
+    private fun words(c: Canvas, i: Int, r: RectF, color: Int) {
+        val look = looks[i]
+        val w = scene.form.words(i) ?: return text(c, look, r, color)
+        val ink = hex(w.color, color)
+        if (!w.typed) return if (w.text == look.text("text")) text(c, look, r, ink) else text(c, look, r, ink, w.text.split("\n"))
+        val size = max(1f, look.num("fontSize", 16f))
+        val gap = size * look.num("lineHeight", 1.25f)
+        val lines = fitting(w.text, look, size, if (w.long) max(1, (r.height() / gap).toInt()) else 1)
+        c.save()
+        if (w.long) c.translate(0f, (lines.size * gap - r.height()) / 2)
+        text(c, look, r, ink, lines)
+        c.restore()
+    }
+    /** What of a typed text fits in its box, as a field would show it. */
+    private fun fitting(text: String, look: JSONObject, size: Float, rows: Int): List<String> {
+        val ink = TextPaint().apply { textSize = size; typeface = face(look); letterSpacing = look.num("letterSpacing") / size }
+        val width = max(1f, look.num("width"))
+        if (rows == 1) return listOf(text.take(ink.breakText(text, true, width, null)))
+        val set = StaticLayout.Builder.obtain(text, 0, text.length, ink, width.roundToInt()).build()
+        return List(min(rows, set.lineCount)) { text.substring(set.getLineStart(it), set.getLineEnd(it)).trimEnd('\n') }
+    }
+
+    private fun text(c: Canvas, look: JSONObject, r: RectF, color: Int, instead: List<String>? = null) {
+        val lines = instead ?: look.optJSONArray("lines").items().filterIsInstance<String>().ifEmpty { (look.text("text") ?: return).split("\n") }
+        if (look.text("text").isNullOrEmpty() && instead == null || Color.alpha(color) == 0) return
         val size = max(1f, look.num("fontSize", 16f))
         val gap = size * look.num("lineHeight", 1.25f)
         val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textSize = size; typeface = face(look); this.color = color; letterSpacing = look.num("letterSpacing") / size; isLinearText = true }

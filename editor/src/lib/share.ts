@@ -8,7 +8,9 @@ const through = async (bytes: Uint8Array, by: GenericTransformStream) => new Uin
 export const LONG = 8_000, MOST = 1_000_000;
 
 export async function pack(doc: Doc): Promise<string> {
-  const bytes = await through(new TextEncoder().encode(JSON.stringify(tidy(doc))), new CompressionStream("deflate-raw"));
+  // The style's own logo pictures stay home: those placed on the design travel in its assets.
+  const { logos: _, logoDark: __, ...style } = doc.style ?? {};
+  const bytes = await through(new TextEncoder().encode(JSON.stringify(tidy(doc.style ? { ...doc, style: style as Doc["style"] } : doc))), new CompressionStream("deflate-raw"));
   let s = "";
   for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

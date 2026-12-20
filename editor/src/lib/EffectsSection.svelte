@@ -5,6 +5,7 @@
   import type { Adjust, Look } from "./model";
   import NumberField from "./NumberField.svelte";
   import { LOOKS } from "./looks";
+  import FollowField from "./FollowField.svelte";
   import Icon from "./Icon.svelte";
   import Section from "./Section.svelte";
 
@@ -53,6 +54,7 @@
 {#if full}
   <Section title="Shadow" empty={!look.shadow}>
     {#snippet actions()}{#if !look.shadow}<button class="tiny" aria-label="Add shadow" title="Add shadow" onclick={() => set({ shadow: { x: 0, y: 6, blur: 8, color: "#01152959" } })}><Icon name="plus" /></button>{/if}{/snippet}
+    {#if editor.selected.length && (!editor.simple || editor.following("shadow"))}<FollowField label="Name" prop="shadow" value={look.shadow} />{/if}
     {#if look.shadow}
       <ColorField label="Shadow" bare optional value={look.shadow.color} set={(c) => (c ? shadow({ color: c }) : set({ shadow: undefined }))} />
       <div class="grid3">

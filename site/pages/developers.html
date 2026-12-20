@@ -1,0 +1,31 @@
+<!-- title: Developers -->
+<!-- about: Play living Teqli designs in web, Flutter, Android, iPhone and React Native apps, from one open .teq file. -->
+<main id="main" class="home inner">
+  <h1>For developers</h1>
+  <p class="lead">A design is one readable JSON file. A small player draws it, runs its physics, takes values from your app and tells your app what happened.</p>
+  <!-- code -->
+  <section class="block"><h2>How an app and a design talk</h2>
+    <div class="cards">
+      <div><h3>You tell it</h3><p><code>setInput("confirmed", true)</code> changes a value the designer named. It can be on or off, a number, or something that just happened.</p></div>
+      <div><h3>It tells you</h3><p>Every press and every change to a field arrives as an event, with the layer's name and what it was.</p></div>
+      <div><h3>You say when</h3><p><code>play("intro")</code> runs a timeline. Everything else happens by itself, and the player sleeps when nothing moves.</p></div>
+    </div></section>
+  <section class="block"><h2>Where it runs</h2>
+    <div class="table"><table><thead><tr><th>Player</th><th>Runs on</th><th>Today</th></tr></thead><tbody>
+      <tr><td><a href="../docs/web.html">Web</a></td><td>Any page or framework, as one custom element</td><td>One script tag, or your own copy</td></tr>
+      <tr><td><a href="../docs/flutter.html">Flutter</a></td><td>Android. iPhone is planned</td><td>From the repository</td></tr>
+      <tr><td><a href="../docs/android.html">Jetpack Compose</a></td><td>Android 7 and newer</td><td>Built from the repository</td></tr>
+      <tr><td><a href="../docs/ios.html">SwiftUI, UIKit, AppKit</a></td><td>iOS 15 and macOS 13, and newer</td><td>Built from the repository</td></tr>
+      <tr><td><a href="../docs/react-native.html">React Native</a></td><td>Inside a WebView</td><td>An early version, from the repository</td></tr>
+    </tbody></table></div></section>
+  <section class="block"><h2>Built to be trusted in an app</h2>
+    <div class="cards">
+      <div><h3>One engine</h3><p>Every player runs the same Rust core, so a spring feels the same on each.</p></div>
+      <div><h3>For everyone</h3><p>Roles, names and focus order reach screen readers and the keyboard on the web. Reduced motion is followed everywhere.</p></div>
+      <div><h3>Files that last</h3><p>Files you save keep opening in later versions. The format is written down, with a schema you can check against.</p></div>
+      <div><h3>Scripts and servers</h3><p>The command line checks, shrinks and renders files. The same file always gives the same picture.</p></div>
+      <div><h3>Plain code too</h3><p>For a small movement, copy CSS, Compose, SwiftUI or Flutter code from the editor and leave the player out.</p></div>
+      <div><h3>Your own tools</h3><p>A plugin is one HTML file that adds a tool to the editor, kept away from your files and the internet.</p></div>
+    </div>
+    <p class="more"><a href="../docs/format.html">The file format</a><a href="../docs/cli.html">The command line</a><a href="../docs/plugins.html">Plugins</a><a href="../demos/web/sign-up.html">A sign-up page made with it</a><a href="https://github.com/teqpace-services/teqli">The source</a></p></section>
+</main>

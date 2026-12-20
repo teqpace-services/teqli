@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teqli · Sign up</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <style>teqli-player { max-width: 390px; margin: 0 auto; border-radius: 24px; }</style>
+</head>
+<body>
+  <header>
+    <h1><b>Teqli</b> · Sign up</h1>
+    <p>Real fields, things to drag, and a number that fills a bar.</p>
+    <nav>
+      <a href="index.html">Curious blob</a>
+      <a href="shy-delete.html">Shy Delete button</a>
+      <a href="sign-up.html" aria-current="page">Sign up</a>
+    </nav>
+  </header>
+  <main>
+    <teqli-player src="sign-up.teq.json"></teqli-player>
+    <aside>
+      <h2>What the app hears</h2>
+      <div class="stats" id="heard">Nothing yet.</div>
+      <p class="note">Everything in the phone is one file: <a href="sign-up.teq.json">sign-up.teq.json</a>. Nothing you type leaves this page.</p>
+    </aside>
+  </main>
+  <script type="module">
+    import "../../bindings/web/player.js";
+    const lines = [], box = document.getElementById("heard");
+    document.querySelector("teqli-player").addEventListener("teqli", ({ detail: { node, event } }) => {
+      lines.unshift(`${node}: ${event}`);
+      box.replaceChildren(...lines.slice(0, 12).map((t) => Object.assign(document.createElement("div"), { textContent: t })));
+    });
+  </script>
+</body>
+</html>

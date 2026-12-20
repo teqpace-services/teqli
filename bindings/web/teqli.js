@@ -64,6 +64,33 @@ export class TeqliScene {
     return this.events();
   }
 
+  /** The press ended at (x, y): lets go of what was dragged. Returns the events it caused. */
+  pointerUp(x, y) {
+    this.t.x.teqli_scene_pointer_up(this.h, x, y);
+    return this.events();
+  }
+
+  /** The index of the node a press at (x, y) would pick up, or -1. */
+  draggableAt(x, y) {
+    return this.t.x.teqli_scene_draggable_at(this.h, x, y);
+  }
+
+  /** The index of the node being dragged, or -1. */
+  get dragged() {
+    return this.t.x.teqli_scene_dragged(this.h);
+  }
+
+  /** Whether node i has faded out, so it can't be pressed. */
+  hidden(i) {
+    return this.t.x.teqli_scene_node_hidden(this.h, i) !== 0;
+  }
+
+  /** An input's value now (booleans as 0 or 1), or undefined if there is no such input. */
+  input(id) {
+    const v = this.t.withString(id, (p, n) => this.t.x.teqli_scene_get_input(this.h, p, n));
+    return Number.isNaN(v) ? undefined : v;
+  }
+
   /** Take the events waiting since the last call (rules can emit between presses). */
   events() {
     const events = [];

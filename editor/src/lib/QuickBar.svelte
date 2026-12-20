@@ -2,6 +2,7 @@
   import { ALIVE, enliven, lifeName } from "./alive";
   import { instanceOf, outermost } from "./compose";
   import { editor } from "./editor.svelte";
+  import { kindOf, KINDS } from "./elements";
   import { pickFiles } from "./files";
   import Icon, { type IconName } from "./Icon.svelte";
   import { LOOKS } from "./looks";
@@ -15,7 +16,7 @@
   const n = $derived(editor.one);
   const look = $derived(editor.selected[0]?.look);
   const copy = $derived(!!n && !!instanceOf(editor.doc, n) && instanceOf(editor.doc, n) !== n);
-  const kind = $derived(!n ? "many" : n.look.icon ? "icon" : n.look.mesh ? "soft" : n.type === "text" ? "words" : n.type === "image" ? "picture" : n.type === "frame" ? "frame" : n.type === "group" ? "group" : "shape");
+  const kind = $derived(!n ? "many" : n.element ? "element" : n.look.icon ? "icon" : n.look.mesh ? "soft" : n.type === "text" ? "words" : n.type === "image" ? "picture" : n.type === "frame" ? "frame" : n.type === "group" ? "group" : "shape");
   const shown = $derived(editor.selected.length > 0 && !editor.busy && editor.tool === "select" && !editor.points);
   const set = (patch: Partial<Look>) => editor.set(patch);
   $effect(() => { void editor.selection.join(); open = ""; });
@@ -35,7 +36,7 @@
     const covers = (y: number) => {
       let sum = 0;
       for (const o of editor.doc.nodes ?? []) {
-        if (mine.has(o.id) || holds(o) || o.look.opacity === 0) continue;
+        if (mine.has(o.id) || o.element || holds(o) || o.look.opacity === 0) continue;
         const k = boxOf(o), ox = k.x * z + px, oy = k.y * z + py;
         if (ox <= left && oy <= top && ox + k.width * z >= right && oy + k.height * z >= bottom) continue; // what it sits on
         sum += Math.max(0, Math.min(ox + k.width * z, x + wide) - Math.max(ox, x)) * Math.max(0, Math.min(oy + k.height * z, y + HIGH) - Math.max(oy, y));
@@ -104,6 +105,8 @@
       {#if editor.selected.length > 2}{@render act("spreadX", "Even gaps, side to side", () => editor.distribute("x"))}{@render act("spreadY", "Even gaps, up and down", () => editor.distribute("y"))}{/if}
       <hr />{@render act("group", "Group", () => editor.group("group"))}
       <button class="t life" onclick={oneByOne}><i></i>One after the other</button><hr />
+    {:else if kind === "element"}
+      {@render act("pencil", "Change what it says", () => editor.write())}{@render act("eye", "See every state", () => (editor.library = { page: KINDS.find((k) => k.id === n!.element!.kind && k.group === "Elements")?.id ?? (kindOf(n!.element!.kind)?.group === "Answers" ? "moves" : "loaders") }))}{@render alive()}
     {:else if kind === "words"}
       {#if !editor.simple || fonts.length}{@render drop("font", (look.font ?? "Plain").slice(0, 16), "Letters")}{/if}{@render drop("size", String(look.fontSize ?? 16), "Size")}
       {@render act("bold", "Bold", () => set({ fontWeight: bold ? 400 : 700 }), bold)}
@@ -115,7 +118,7 @@
       {@render act("swap", "Swap the picture", swap)}{@render act("crop", "Crop", () => (open = open === "crop" ? "" : "crop"), open === "crop")}{@render act("drop", "Cut out a plain background", () => editor.cutOut(n!.id, 0.2))}
       {@render drop("looks", "Looks", "Colours of the picture")}{@render alive()}
     {:else if kind === "icon"}
-      {@render act("swap", "Swap the icon", () => { editor.bare = false; editor.drawer = "insert"; panels.fold("drawer", false); setTimeout(() => (document.querySelector('[aria-label="Search icons"]') as HTMLElement | null)?.focus(), 60); })}
+      {@render act("swap", "Swap the icon", () => { editor.bare = false; editor.drawer = "insert"; editor.shelf = "icons"; panels.fold("drawer", false); setTimeout(() => (document.querySelector('[aria-label="Search the library"]') as HTMLElement | null)?.focus(), 60); })}
       {@render dot("Main colour", look.fill, (e) => colour(e, "Main", "fill"))}{@render dot("Accent colour", look.stroke, (e) => colour(e, "Accent", "stroke"))}
       {@render drop("style", STYLES.find(([id]) => id === look.icon!.style)?.[1] ?? "Style", "Style of the icon")}{@render alive()}
     {:else if kind === "frame" && !copy}

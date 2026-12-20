@@ -17,7 +17,14 @@ export const DEFAULT_COLOURS = { fill: "#011B33", stroke: "#BC2229" };
 let library: Promise<Library> | null = null;
 /** The drawings are 1 MB, so they load when the panel first opens. */
 export const loadTeqons = () => (library ??= Promise.all([import("../../vendor/teqons/icons.js"), import("../../vendor/teqons/render.js")])
-  .then(([a, b]) => ({ ...a, ...b }) as unknown as Library));
+  .then(([a, b]) => (here = { ...a, ...b } as unknown as Library)));
+let here: Library | null = null;
+/** An icon drawn at once, if the library has loaded. */
+export function iconNow(name: string, o: Omit<IconOptions, "fill" | "stroke">): Icon | null {
+  const d = here?.icons[name];
+  if (!here || !d || isPicture(o.style)) return null;
+  return { name, style: o.style, ...(o.weight && o.weight !== "regular" ? { weight: o.weight } : {}), ...(o.corners === "sharp" ? { corners: o.corners } : {}), ...iconLayers(d, { ...o, tile: false, fill: "#000000", stroke: "#000000" }, here.mix) };
+}
 
 interface Shape { path: string; solid: boolean; width?: number; opacity?: number; evenOdd: boolean; attrs: Record<string, string> }
 

@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { beforeAll, expect, test } from "vitest";
 import { loadTeqli } from "../../bindings/web/teqli.js";
 import { ALIVE, enliven, iconPresets, still } from "../src/lib/alive";
-import { applyBrand, START } from "../src/lib/brand";
 import { settle } from "../src/lib/compose";
 import { contrast } from "../src/lib/looks";
 import { blankDoc, boxOf, clone, type Doc } from "../src/lib/model";
 import { refit } from "../src/lib/refit";
 import { inkOf, resizeBoard } from "../src/lib/resize";
+import { TEQLI, wear } from "../src/lib/style";
 import { TEMPLATES } from "../src/lib/template-list";
 import { build, SIZES, type Size } from "../src/lib/templates";
 
@@ -58,9 +58,9 @@ test("a template fits every size, and so does laying it out again", async () => 
   }
 });
 
-test("a brand recolours a template, with text that can be read", async () => {
+test("a style recolours a template, with text that can be read", async () => {
   const d = await build(TEMPLATES[0]);
-  applyBrand(d, { ...START, main: "#FFE45C", ink: "#FEFEFE", paper: "#FFFFFF" });
+  wear(d, { style: { ...TEQLI, primary: "#FFE45C", text: "#FEFEFE", background: "#FFFFFF" }, tokens: [] });
   settle(d);
   const value = (id: string) => String(d.tokens!.find((t) => t.id === id)!.value);
   expect(d.board.background).toBe("#FFE45C");

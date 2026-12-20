@@ -14,9 +14,10 @@
   /** Front first, like the stack looks, with what's in a group under it. */
   const rows = $derived.by(() => {
     const words = search.trim().toLowerCase();
-    if (words) return [...(editor.doc.nodes ?? [])].reverse().filter((n) => about(n).includes(words));
+    if (words) return [...(editor.doc.nodes ?? [])].reverse().filter((n) => !n.part && about(n).includes(words));
     const kids = new Map<string, TeqNode[]>(), out: TeqNode[] = [];
     for (const n of editor.doc.nodes ?? []) {
+      if (n.part) continue;
       const key = find(editor.doc, n.rig?.parent)?.id ?? "";
       kids.set(key, [n, ...(kids.get(key) ?? [])]);
     }
@@ -25,8 +26,8 @@
     return out;
   });
   const alive = (n: TeqNode) => !!(n.behavior || n.tracks?.length);
-  const about = (n: TeqNode) => [n.name, n.type, n.look.text, n.component && "component", n.instance && "copy", alive(n) && "alive", n.look.opacity === 0 && "hidden", n.lock && "locked"].filter(Boolean).join(" ").toLowerCase();
-  const parents = $derived(new Set((editor.doc.nodes ?? []).map((n) => n.rig?.parent)));
+  const about = (n: TeqNode) => [n.name, n.element ? `${n.element.kind} element ${Object.values(n.element.props ?? {}).filter((v) => typeof v === "string").join(" ")}` : n.type, n.look.text, n.component && "component", n.instance && "copy", alive(n) && "alive", n.look.opacity === 0 && "hidden", n.lock && "locked"].filter(Boolean).join(" ").toLowerCase();
+  const parents = $derived(new Set((editor.doc.nodes ?? []).filter((n) => !n.part).map((n) => n.rig?.parent)));
   const holders = $derived((editor.doc.nodes ?? []).filter((n) => parents.has(n.id)).map((n) => n.id));
 
   let last = "";

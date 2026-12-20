@@ -1,11 +1,12 @@
 <script lang="ts">
   import { bleedMm, unitMm } from "../../../bindings/render/print.js";
   import { flushSync, onMount, untrack } from "svelte";
-  import { ALIVE, enliven } from "./alive";
+  import { ALIVE, giveLife, LEAVES } from "./alive";
   import { loadTeqli, type LiveNode } from "../../../bindings/web/teqli.js";
-  import { blendStyle, clippers, livePaint, liveTransform, masks, outlineSvg, restTransform, shapeSvg, themed } from "../../../bindings/web/player.js";
+  import { blendStyle, clippers, livePaint, liveTransform, masks, outlineSvg, restTransform, shapeSvg, themed, atRest } from "../../../bindings/web/player.js";
   import { instanceOf, outermost, putIn, resizeTo, rotateTo, setLook, settle, snapshot } from "./compose";
   import { editor } from "./editor.svelte";
+  import { kindOf } from "./elements";
   import Icon from "./Icon.svelte";
   import { boxOf, clone, createNode, find, holderOf, holds, isHidden, isLocked, partsOf, type Rect, resized, snap, type TeqNode, uid, union, withParts } from "./model";
   import { type Anchor, fromBoard, parse, pointToNode, shape, type Sub, write } from "./paths";
@@ -48,13 +49,13 @@
   // Trying a life on: the picked layer really does it, on a copy, with a pretend pointer.
   let tried = $state.raw<(LiveNode | undefined)[] | null>(null);
   $effect(() => {
-    const preset = ALIVE.find((a) => a.id === editor.trying), id = editor.one?.id;
+    const preset = [...ALIVE, ...LEAVES].find((a) => a.id === editor.trying), id = editor.one?.id;
     if (!preset || !id) return;
     const doc = clone($state.snapshot(editor.doc)) as typeof editor.doc, own = new Set(withParts(doc, [id]).map((n) => n.id));
     for (const n of doc.nodes!) if (n.id !== id) { delete n.behavior; delete n.tracks; }
-    enliven(doc, id, preset);
+    giveLife(doc, id, preset);
     const json = JSON.stringify(doc), look = find(doc, id)!.look, order = doc.nodes!.map((n) => own.has(n.id));
-    const about = preset.group === "Around people", again = preset.move?.auto && !preset.move.loop ? preset.move.seconds + 1.1 : 0, presses = !!preset.behavior;
+    const leaves = preset.group === "Goes away", about = preset.group === "Around people", again = preset.move?.auto && !preset.move.loop ? preset.move.seconds + 1.1 : leaves ? 2 : 0, presses = !!preset.behavior || leaves;
     let stop = false, frame = 0, scene: Awaited<ReturnType<typeof loadTeqli>> extends { load(j: string): infer S } ? S | null : never = null;
     loadTeqli().then((engine) => {
       if (stop) return;
@@ -67,7 +68,7 @@
         last = now; t += dt;
         if (again && t > again) { scene!.free(); scene = engine.load(json); t = 0; }
         if (about) scene!.setPointer(look.x + Math.cos(t * 1.5) * wide, look.y + Math.sin(t * 1.5) * wide * 0.7, true);
-        if (presses && t > next) { next = t + 2.1; const [x, y] = [look.x, look.y]; if (preset.id !== "shy") { scene!.setPointer(x, y, true); scene!.pointerDown(x, y); } }
+        if (presses && t > next) { next = t + 2.1; const [x, y] = [look.x, look.y]; if (preset.id !== "shy") { scene!.setPointer(x, y, true); scene!.pointerDown(x, y); scene!.pointerUp(x, y); } }
         scene!.step(dt); scene!.events();
         tried = order.map((on, i) => (on ? scene!.node(i) : undefined));
         frame = requestAnimationFrame(tick);
@@ -76,12 +77,27 @@
     }, () => {});
     return () => { stop = true; cancelAnimationFrame(frame); scene?.free(); tried = null; };
   });
-  const place = (n: TeqNode, i = nodes.indexOf(n)) => (live?.[i] ? liveTransform(live[i]) : restTransform(n));
+  /** An element's parts start in a state of their own, like a box that isn't ticked. */
+  const rests = $derived(new Map(nodes.filter((n) => n.part).map((n) => [n.id, atRest(n, editor.doc.inputs)])));
+  const turned = (n: TeqNode) => { const r = rests.get(n.id), k = n.look; return r ? `translate(${k.x + r.x} ${k.y + r.y}) rotate(${r.rotation}) scale(${r.scale * r.scaleX} ${r.scale * r.scaleY})` : restTransform(n); };
+  const place = (n: TeqNode, i = nodes.indexOf(n)) => (live?.[i] ? liveTransform(live[i]) : turned(n));
+  /** Something that comes over the screen, like a dialog, is away until it's opened. Here it is seen: faintly unless it's picked. */
+  const away = (n: TeqNode) => {
+    const top = find(editor.doc, n.part), kind = top?.element && kindOf(top.element.kind), name = n.id.slice(n.part!.length + 1), on = editor.selection.includes(top?.id ?? "");
+    if (name === "dim") return on ? 1 : 0;
+    return name === "root" || (kind?.over && name === "body") ? (on || kind?.over !== "middle" ? 1 : 0.35) : undefined;
+  };
   const alpha = (n: TeqNode, i: number) => {
     if (live?.[i]) return live[i].opacity;
     let o = 1;
-    for (let p: TeqNode | undefined = n, d = 0; p && d < 50; p = find(editor.doc, p.rig?.parent), d++) o *= p.look.opacity ?? 1;
+    for (let p: TeqNode | undefined = n, d = 0; p && d < 50; p = find(editor.doc, p.rig?.parent), d++) o *= (p.part ? away(p) : undefined) ?? rests.get(p.id)?.opacity ?? p.look.opacity ?? 1;
     return o;
+  };
+  const wordsOf = (n: TeqNode) => { const r = rests.get(n.id); return r && r.text !== undefined && r.text !== n.look.text ? { ...n, look: { ...n.look, text: r.text } } : n; };
+  const paintOf = (n: TeqNode, seen: TeqNode) => {
+    if (!n.part || !rests.get(n.id)) return;
+    const r = atRest(seen, editor.doc.inputs);
+    return r ? { fill: r.fill ?? "none", stroke: r.stroke ?? "none", text: r.textColor ?? seen.look.textColor ?? "#1D1B29" } : undefined;
   };
   const hidden = $derived(masks(nodes));
   const clipFrames = $derived(nodes.flatMap((n, i) => (n.clip || hidden.has(n.id) ? [i] : [])));
@@ -236,7 +252,7 @@
   function frameAt(x: number, y: number, not: Set<string> = new Set()): string {
     for (let i = nodes.length - 1; i >= 0; i--) {
       const n = nodes[i];
-      if (n.type !== "frame" || not.has(n.id) || instanceOf(editor.doc, n)) continue;
+      if (n.type !== "frame" || n.element || not.has(n.id) || instanceOf(editor.doc, n)) continue;
       const [lx, ly] = pointToNode(n.look, x, y);
       if (Math.abs(lx) <= n.look.width / 2 && Math.abs(ly) <= n.look.height / 2) return n.id;
     }
@@ -412,7 +428,7 @@
       const b = band;
       const hit = nodes.filter((n) => {
         const holder = holderOf(editor.doc, n)?.id ?? "";
-        if (holder !== editor.inside || isLocked(editor.doc, n) || isHidden(editor.doc, n)) return false;
+        if (n.part || holder !== editor.inside || isLocked(editor.doc, n) || isHidden(editor.doc, n)) return false;
         const o = boxOf(n);
         // A frame is picked when the box starts outside it and reaches it; its contents aren't.
         return o.x < b.x + b.width && o.x + o.width > b.x && o.y < b.y + b.height && o.y + o.height > b.y;
@@ -431,7 +447,7 @@
     const start = union(tops.map(boxOf))!, holder = holderOf(editor.doc, tops[0]);
     const others = [
       { x: 0, y: 0, width: board.width, height: board.height },
-      ...nodes.filter((n) => !from.has(n.id) && (holderOf(editor.doc, n) === holder || n === holder)).map(boxOf),
+      ...nodes.filter((n) => !from.has(n.id) && !n.part && (holderOf(editor.doc, n) === holder || n === holder)).map(boxOf),
     ];
     // Parts stuck on something that isn't a group or frame, like eyes, stay stuck to it.
     const free = tops.every((n) => !n.rig || holds(find(editor.doc, n.rig.parent)));
@@ -501,6 +517,11 @@
     drag = (x, y, e) => {
       sizing = true;
       const to = resized(from[0].look, hx, hy, x - x0, y - y0, e.shiftKey), now = find(editor.doc, node.id)!;
+      if (now.element) {
+        now.element.props = { ...now.element.props, ...("hug" in now.element.props ? { hug: false } : {}) };
+        now.look.width = Math.max(24, to.width!); now.look.x = to.x!; now.look.y = from[0].look.y;
+        return settle(editor.doc);
+      }
       if (now.type === "text" && hx) now.look.wrap = true; // it has a width of its own from here on
       if (now.layout) now.layout.hug = false;
       if (now.instance) {
@@ -555,7 +576,7 @@
     const el = cross(e), [x, y] = point(e), hit = el.closest<SVGElement>("[data-id]")?.dataset.id;
     const under = [...nodes].reverse().filter((n) => {
       const [lx, ly] = pointToNode(n.look, x, y);
-      return Math.abs(lx) <= n.look.width / 2 && Math.abs(ly) <= n.look.height / 2 && !isHidden(editor.doc, n);
+      return Math.abs(lx) <= n.look.width / 2 && Math.abs(ly) <= n.look.height / 2 && !n.part && !isHidden(editor.doc, n);
     }).map((n) => n.id);
     const id = hit && editor.pick(hit);
     if (!id) editor.select([]);
@@ -566,7 +587,7 @@
   const onScreen = (x: number, y: number) => [x * editor.zoom + editor.pan.x, y * editor.zoom + editor.pan.y];
   const around = $derived(editor.animating ? null : union(editor.selected.map(boxOf)));
   const hovered = $derived(editor.hover && !editor.selection.includes(editor.hover) ? find(editor.doc, editor.hover) : undefined);
-  const frames = $derived(editor.simple ? [] : nodes.filter((n) => n.type === "frame" && !n.rig && !n.look.rotation && !isHidden(editor.doc, n)));
+  const frames = $derived(editor.simple ? [] : nodes.filter((n) => n.type === "frame" && !n.rig && !n.look.rotation && !n.element && !isHidden(editor.doc, n)));
   function up() {
     const done = finish;
     drag = finish = null;
@@ -583,16 +604,18 @@
     const id = el?.closest<SVGElement>("[data-id]")?.dataset.id;
     if (!id || editor.tool !== "select") return;
     if (editor.enter(id)) return;
-    if (find(editor.doc, id)?.type === "path" && editor.points !== id) return void editor.editPoints(id);
+    if (find(editor.doc, id)?.type === "path" && !find(editor.doc, id)?.part && editor.points !== id) return void editor.editPoints(id);
     editor.write();
   }
 
   async function drop(e: DragEvent) {
     e.preventDefault();
     dropping = false;
+    const made = kindOf(e.dataTransfer?.getData("text/x-teqli-element") ?? "");
     const to = screenAt(...point(e));
     if (to) editor.go(to);
     const [x, y] = point(e);
+    if (made) { const free = !made.over && x > 0 && y > 0 && x < editor.doc.board.width && y < editor.doc.board.height; return void editor.insertElement(made, free ? { x: Math.round(x), y: Math.round(y), holder: frameAt(x, y) } : {}); }
     try { await editor.addFiles(e.dataTransfer?.files ?? [], { x: Math.round(x), y: Math.round(y) }); }
     catch (err) { editor.say(err instanceof Error ? err.message : String(err)); }
   }
@@ -632,10 +655,10 @@
         {@const clip = clipFrames.length ? clippers(nodes, i).at(-1) : undefined}
         {#if n.type !== "group"}
           <g style={blendStyle(n.look).slice(8, -1) || undefined} clip-path={clip === undefined ? undefined : `url(#clip${clip})`}>
-            <g data-id={n.id} class:through={isLocked(editor.doc, n) || !alpha(n, i)} transform={place(n, i)} opacity={alpha(n, i)}>
+            <g data-id={n.part ?? n.id} class:through={isLocked(editor.doc, n) || !alpha(n, i)} transform={place(n, i)} opacity={alpha(n, i)}>
               {#if n.type !== "path"}<rect x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} fill="transparent" />
               {:else if n.look.stroke}<path d={n.look.path} fill="none" stroke="transparent" stroke-width={Math.max(n.look.strokeWidth ?? 1, 12 / editor.zoom)} />{/if}
-              {#if !hidden.has(n.id)}{@html shapeSvg(shown.nodes![i], shown, live?.[i] && !editor.dark ? livePaint(live[i]) : undefined)}{/if}
+              {#if !hidden.has(n.id)}{@html shapeSvg(wordsOf(shown.nodes![i]), shown, live?.[i] && !editor.dark ? livePaint(live[i]) : paintOf(n, shown.nodes![i]))}{/if}
             </g>
           </g>
         {/if}
@@ -673,7 +696,7 @@
               <line y1={-n.look.height / 2} y2={-n.look.height / 2 - 22 / z} stroke-width={1.5 / z} />
               <circle class="handle" data-handle="rotate" style:cursor="grab" cy={-n.look.height / 2 - 22 / z} r={5 / z} stroke-width={1.5 / z} />
               {#if !editor.animating}{#each HANDLES as [hx, hy], i}
-                {#if (hx || n.look.width * z > 34) && (hy || n.look.height * z > 34)}<rect class="handle" data-handle={i} style:cursor={CURSORS[(i + Math.round((n.look.rotation ?? 0) / 45) + 8) % 4]}
+                {#if (!n.element || !hy) && (hx || n.look.width * z > 34) && (hy || n.look.height * z > 34)}<rect class="handle" data-handle={i} style:cursor={CURSORS[(i + Math.round((n.look.rotation ?? 0) / 45) + 8) % 4]}
                   x={(hx * n.look.width) / 2 - 4 / z} y={(hy * n.look.height) / 2 - 4 / z} width={8 / z} height={8 / z} rx={2.5 / z} stroke-width={1.5 / z} />{/if}
               {/each}{/if}
             {/if}

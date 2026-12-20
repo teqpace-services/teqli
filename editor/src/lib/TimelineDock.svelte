@@ -17,7 +17,7 @@
   const mine = $derived(n && instanceOf(editor.doc, n) && !n.component);
   /** The selected layer first, then everything else that moves on this timeline. */
   const rows = $derived.by(() => {
-    const moving = (editor.doc.nodes ?? []).filter((x) => x.tracks?.some((t) => t.timeline === editor.timeline) && !instanceOf(editor.doc, x));
+    const moving = (editor.doc.nodes ?? []).filter((x) => !x.part && x.tracks?.some((t) => t.timeline === editor.timeline) && !instanceOf(editor.doc, x));
     return [...(n ? [n] : []), ...moving.filter((x) => x !== n)].map((x) => ({ n: x, tracks: (x.tracks ?? []).filter((t) => t.timeline === editor.timeline) }));
   });
   const key = $derived.by(() => {
@@ -107,13 +107,13 @@
     {#if line}
       <button class="go" aria-label={editor.running ? "Pause" : "Play timeline"} title={editor.running ? "Pause" : "Play this movement"} onclick={toggle}><Icon name={editor.running ? "pause" : "play"} /></button>
       <input class="title" aria-label="Timeline name" value={line.id} onchange={(e) => rename(e.currentTarget)} />
-      {#if (editor.doc.timelines?.length ?? 0) > 1}<span class="other"><Icon name="caret" /><select aria-label="Another movement" value={editor.timeline} onchange={(e) => { editor.timeline = e.currentTarget.value; editor.time = 0; }}>{#each editor.doc.timelines ?? [] as t (t.id)}<option value={t.id}>{t.id}</option>{/each}</select></span>{/if}
+      {#if editor.lines.length > 1}<span class="other"><Icon name="caret" /><select aria-label="Another movement" value={editor.timeline} onchange={(e) => { editor.timeline = e.currentTarget.value; editor.time = 0; }}>{#each editor.lines as t (t.id)}<option value={t.id}>{t.id}</option>{/each}</select></span>{/if}
       <select class="pill" aria-label="When it plays" value={line.autoplay ? "start" : ""} onchange={(e) => change({ autoplay: e.currentTarget.value ? true : undefined })}><option value="start">When the design starts</option><option value="">When something starts it</option></select>
       <select class="pill" aria-label="How often" value={line.loop ? "loop" : ""} onchange={(e) => change({ loop: e.currentTarget.value ? true : undefined })}><option value="">Once</option><option value="loop">Again and again</option></select>
       <div class="len"><NumberField label="Lasts" name="Timeline length in seconds" min={0.1} max={600} step={0.1} value={line.duration} set={(duration) => { change({ duration }); editor.time = Math.min(editor.time, duration); }} /></div>
     {/if}
     <button class="btn new" onclick={() => editor.newTimeline()}><Icon name="plus" />New movement</button>
-    {#if line}<button class="tiny" aria-label="Remove this timeline" title="Remove this movement" onclick={() => { const id = editor.timeline; editor.change((d) => removeTimeline(d, id)); editor.timeline = editor.doc.timelines?.[0]?.id ?? ""; editor.time = 0; picked = null; }}><Icon name="trash" /></button>{/if}
+    {#if line}<button class="tiny" aria-label="Remove this timeline" title="Remove this movement" onclick={() => { const id = editor.timeline; editor.change((d) => removeTimeline(d, id)); editor.timeline = editor.lines[0]?.id ?? ""; editor.time = 0; picked = null; }}><Icon name="trash" /></button>{/if}
     <button class="tiny" aria-label="Fold the timeline away" title="Fold this panel away" onclick={() => panels.fold("time")}><Icon name="minus" /></button>
   </div>
   {#if key}<div class="edit">

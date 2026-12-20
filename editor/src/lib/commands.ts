@@ -15,7 +15,7 @@ export interface Command { id: string; name: string; group: string; icon?: IconN
 export interface App {
   fit(): void; zoomTo(): void; zoomBy(k: number): void; zoomFull(): void; copy(): void;
   save(): void; open(): void; blank(): void; dialog(d: "video" | "print" | "merge" | "code" | "share" | "plugins"): void;
-  addPicture(): void; picture(type: "png" | "jpg"): void; svg(): void; pdf(): void; teq(): void;
+  addPicture(): void; picture(type: "png" | "jpg"): void; svg(): void; pdf(): void; teq(): void; style(): void;
 }
 
 const some = () => editor.selected.length > 0;
@@ -49,6 +49,7 @@ export function commands(app: App): Command[] {
     layer("layout", "Auto-layout", () => editor.addLayout(), { icon: "layout", keys: "shift A", when: some, pro: true, words: "flex stack row column" }),
     layer("component", "Make component", () => editor.makeComponent(), { icon: "component", when: () => !!editor.one && !editor.one.component && !editor.one.instance, pro: true, words: "symbol reusable" }),
     layer("detach", "Detach from its component", () => editor.detach(), { icon: "detach", when: () => !!editor.one?.instance, pro: true }),
+    layer("apart", "Take apart into layers", () => editor.takeApart(), { icon: "detach", when: () => !!editor.one?.element, pro: true, words: "detach element parts" }),
     layer("mask", "Mask with the front one", () => editor.mask(), { icon: "mask", when: many, pro: true, words: "clip crop" }),
     layer("unmask", "Remove mask", () => editor.unmask(), { icon: "unmask", when: masked, pro: true }),
     layer("points", "Edit points", () => editor.editPoints(editor.selection[0]), { icon: "points", when: () => ["rect", "ellipse", "path"].includes(editor.one?.type ?? ""), pro: true, words: "vector path nodes" }),
@@ -82,7 +83,7 @@ export function commands(app: App): Command[] {
     view("templates", "Open Templates", () => show("templates"), { icon: "layout", keys: "alt 1" }),
     view("layers", "Open Layers", () => show("layers"), { icon: "group", pro: true, keys: "alt 2" }),
     view("insert", "Open Insert: pictures, icons, components", () => show("insert"), { icon: "plus", keys: "alt 3" }),
-    view("brand", "Open your brand", () => show("brand"), { icon: "follow", keys: "alt 4", words: "logo colours fonts" }),
+    view("style", "Open Style: colours, letters, logo", app.style, { icon: "style", keys: "alt 4", words: "brand design system tokens variables fonts theme" }),
 
     file("picture", "Add a picture…", app.addPicture, { icon: "image", words: "photo import svg" }),
     file("addscreen", "Add a screen", () => editor.addScreen(), { icon: "phone", words: "page artboard new frame" }), file("copyscreen", "Copy this screen", () => editor.copyScreen(), { icon: "copy", words: "duplicate page" }), file("addpage", "Add a page", () => editor.addPage(), { icon: "book", words: "screens" }),

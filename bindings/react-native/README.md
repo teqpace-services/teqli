@@ -21,6 +21,20 @@ import design from "./button.teq.json";
 A `ref` gives `setInput(id, value)`, `play(timeline)` and `stop(timeline)`. `theme="dark"` picks the dark colours; without it
 the design follows the phone.
 
+Fields in a design are real inputs. These answer with a promise, since the design runs in a WebView:
+
+```js
+await ref.current.value("email");   // what was typed. An amount is plain digits: "25000"
+await ref.current.setValue("email", "ada@mail.com");
+await ref.current.values();         // all of them, by node id
+await ref.current.check();          // marks the wrong ones, goes to the first, says whether all fit
+await ref.current.input("goal");    // an input's value now, also when the design changed it
+```
+
+A field's `changed` and `done` events carry its `value`. For a password too: don't log those.
+
+On Android, a list around a design with something to drag doesn't scroll from inside the design.
+
 It runs the web player in a WebView, so it looks the same as on the web and needs no native build of its own. Each view is a
 WebView: fine for a hero, a button or a mascot, heavy for a long list of them. For native drawing use the Compose, SwiftUI or
 Flutter player.

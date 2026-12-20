@@ -17,6 +17,8 @@ answers what people do instead of repeating a recording.
 
 - [Drawing](draw.html): shapes, pictures, icons, layout and components
 - [Bringing it to life](alive.html): personality, behaviors and reactions
+- [Style](style.html): your colours, letters and buttons, set once
+- [The Library](library.html): elements, loaders and a sign-up that already work
 - [Projects, pages and screens](projects.html): a whole app, linked and played
 - [History](history.html): versions, going back, comparing, and copies to try
 - [States and timelines](motion.html): changing looks, and keyframes when you want them

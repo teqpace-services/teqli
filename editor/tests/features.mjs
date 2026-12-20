@@ -127,7 +127,7 @@ try {
 
   // ---- icons in every style
   await tab("Insert");
-  await page.getByLabel("Search icons").fill("bell");
+  await page.getByLabel("Search the library").fill("bell");
   await button("How icons look").click();
   const styles = ["line", "mono", "solid", "duo", "aurora", "frost", "gel"];
   for (const [i, style] of styles.entries()) {
@@ -276,18 +276,24 @@ try {
   await page.getByLabel("Curve").fill("120");
   assert.ok((await saved()).nodes.at(-1).look.height > flat + 10, "bent text is taller");
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
-  await button("Add a colour").click();
-  await page.getByLabel("Name of Colour 1").fill("Brand"); await page.keyboard.press("Tab");
-  await layer("Ellipse 1"); await page.getByLabel("Fill follows").selectOption("Brand");
-  assert.equal(named(await saved(), "Ellipse 1").look.fill, "#BC2229");
+  const before7 = named(await saved(), "Ellipse 1").look.fill;
+  // ---- Style: a colour is given a name, then changed in one place, light and dark
+  await layer("Ellipse 1"); await button("Fill: follow a name").click();
+  await button("Name this colour").click(); await page.getByLabel("Name", { exact: true }).fill("Brand / Leaf"); await button("Give it this name").click();
+  await page.getByRole("button", { name: "Fill: follows Brand / Leaf" }).waitFor();
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
-  await page.getByLabel("Light hex code").fill("#00AA55"); await page.keyboard.press("Tab");
-  await button("Add dark").click();
-  await page.getByLabel("Dark hex code").fill("#112233"); await page.keyboard.press("Tab");
-  await page.getByLabel("Show the dark colours").check();
+  await tab("Style"); await tab("Advanced"); await page.getByLabel("Find a name").fill("leaf"); await button("Brand / Leaf").click();
+  await page.getByLabel("Colour code").fill("#00AA55"); await page.keyboard.press("Tab");
+  await button("Give it a dark one").click(); await button("What it is in dark").click();
+  await page.locator(".picker").getByLabel(/code/i).fill("#112233"); await page.keyboard.press("Tab"); await page.keyboard.press("Escape");
+  await shot("7-style");
+  await button("Use in this design").click();
   d = await saved();
   assert.equal(named(d, "Ellipse 1").look.fill, "#00AA55", "what follows a shared colour changes with it");
-  await page.locator(`[data-id="${named(d, "Ellipse 1").id}"] ellipse[fill="#112233"]`).waitFor({ state: "attached" });
+  assert.equal(d.tokens.find((t) => t.name === "Brand/Leaf").dark, "#112233");
+  await page.keyboard.press("Control+z");
+  assert.equal(named(await saved(), "Ellipse 1").look.fill, before7, "one undo takes the whole style back");
+  await page.keyboard.press("Control+Shift+z");
   await shot("7-shared");
 
   // ---- simple mode: template, words, brand, life, another size
@@ -311,8 +317,9 @@ try {
   const title = d.nodes.find((n) => n.look.text === "Ngozi and Sam");
   assert.ok(title.tracks.length && d.timelines[0].autoplay);
   await page.keyboard.press("Escape");
-  await tab("Brand"); await page.getByLabel("Main hex code").fill("#5B2A86"); await page.keyboard.press("Tab");
-  await button("Put my brand on this design").click();
+  await tab("Style"); await tab("Simple"); await button("Choose the main colour").click();
+  await page.locator(".picker").getByLabel(/code/i).fill("#5B2A86"); await page.keyboard.press("Tab"); await page.keyboard.press("Escape");
+  await button("Use in this design").click();
   d = await saved();
   assert.equal(d.nodes.find((n) => n.id === title.id).look.textColor, "#5B2A86");
   await tab("Look"); await page.getByLabel("Fit the design to").selectOption("story");
@@ -457,12 +464,12 @@ try {
 
   // ---- a library for other designs
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
-  await drawn("r", 600, 380); await tab("Look"); await button("Make component").click(); await tab("Insert");
+  await drawn("r", 600, 380); await tab("Look"); await button("Make component").click(); await tab("Insert"); await tab("Yours");
   await button("Use these in other designs").click();
   await page.getByText(/^Saved "/).waitFor();
   const lib = (await saved()).library;
   await page.locator('summary[aria-label="File menu"]').click(); await button("New").first().click();
-  await empty(); await tab("Insert");
+  await empty(); await tab("Insert"); await tab("Yours");
   await page.locator(".lib summary").click(); await page.locator(".lib .card").first().click();
   d = await saved();
   assert.ok(d.nodes[0].component && d.nodes[0].from.library === lib);
@@ -656,7 +663,7 @@ try {
     const until = async (n) => { for (let i = 0; i < 60 && heard.length < n; i++) await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => setTimeout(r, 600)); };
     const svg = p.shadowRoot.querySelector("svg"), tap = (x, y) => svg.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerType: "mouse", bubbles: true }));
     await p.load(doc); tap(195, 780); await until(2);
-    svg.dispatchEvent(new WheelEvent("wheel", { deltaY: 5000, cancelable: true })); const top = p.size.top;
+    svg.dispatchEvent(new WheelEvent("wheel", { deltaY: 5000, cancelable: true, bubbles: true })); const top = p.size.top;
     tap(195, 1500 - top); await until(3); await p.back();
     const out = { heard, top, trail: p.trail.length }; p.remove(); return out;
   });
@@ -690,10 +697,13 @@ try {
   await panel.getByText("Where this began").waitFor(); await panel.getByText("Kept when you pause").waitFor({ state: "detached" });
   await panel.getByRole("button", { name: "Name this" }).click(); await past.keyboard.type("Sent to client"); await past.keyboard.press("Enter");
   await panel.getByText("Sent to client").waitFor();
-  await nudge("ArrowRight", 2); await past.clock.runFor(26_000); await panel.locator(".version").nth(2).waitFor();
+  await nudge("ArrowRight", 2); await past.clock.runFor(26_000);
+  const versions = panel.locator(".version:not(.now)");
+  // Closed straight after a change, while it may still be saving: it is kept on the way back in.
   await past.reload();
   await openHistory();
-  assert.equal(await panel.locator(".version").count(), 3, "versions are still there after a reload");
+  await versions.nth(2).waitFor({ timeout: 8000 });
+  assert.equal(await versions.count(), 3, "versions are still there after a reload");
   await panel.getByRole("button", { name: /Sent to client/ }).first().click();
   await past.getByText("Looking at “Sent to client”").waitFor();
   await past.locator(".past .sheet").click({ position: await past.locator(".past .sheet").evaluate((el, n) => ({ x: (n.x / 390) * el.clientWidth, y: ((n.y + n.height * 0.4) / 844) * el.clientHeight }), pip(await now()).look) });

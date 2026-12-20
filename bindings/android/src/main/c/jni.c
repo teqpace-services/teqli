@@ -25,6 +25,11 @@ FN(jboolean, step)(JNIEnv *e, jobject o, jlong h, jfloat dt) { return teqli_scen
 FN(void, advance)(JNIEnv *e, jobject o, jlong h, jint steps) { teqli_scene_advance_steps(SCENE, (uint32_t)steps); }
 FN(void, pointer)(JNIEnv *e, jobject o, jlong h, jfloat x, jfloat y, jboolean here) { teqli_scene_set_pointer(SCENE, x, y, here); }
 FN(void, press)(JNIEnv *e, jobject o, jlong h, jfloat x, jfloat y) { teqli_scene_pointer_down(SCENE, x, y); }
+FN(void, release)(JNIEnv *e, jobject o, jlong h, jfloat x, jfloat y) { teqli_scene_pointer_up(SCENE, x, y); }
+FN(jint, draggable)(JNIEnv *e, jobject o, jlong h, jfloat x, jfloat y) { return teqli_scene_draggable_at(SCENE, x, y); }
+FN(jint, dragged)(JNIEnv *e, jobject o, jlong h) { return teqli_scene_dragged(SCENE); }
+FN(jboolean, hidden)(JNIEnv *e, jobject o, jlong h, jint i) { return teqli_scene_node_hidden(SCENE, (uint32_t)i) != 0; }
+FN(jdouble, value)(JNIEnv *e, jobject o, jlong h, jbyteArray id) { WITH(id, teqli_scene_get_input(SCENE, p, (size_t)n)) return r; }
 FN(jboolean, input)(JNIEnv *e, jobject o, jlong h, jbyteArray id, jdouble v) { WITH(id, teqli_scene_set_input(SCENE, p, (size_t)n, v)) return r != 0; }
 FN(jboolean, play)(JNIEnv *e, jobject o, jlong h, jbyteArray id) { WITH(id, teqli_scene_play(SCENE, p, (size_t)n)) return r != 0; }
 FN(jboolean, stop)(JNIEnv *e, jobject o, jlong h, jbyteArray id) { WITH(id, teqli_scene_stop(SCENE, p, (size_t)n)) return r != 0; }

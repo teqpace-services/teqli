@@ -1,8 +1,8 @@
 <script lang="ts" module>
   import { DEFAULT_COLOURS, type IconOptions } from "./teqons";
   // Kept outside the panel so switching tabs doesn't lose them.
-  const choice = $state<{ search: string; category: string; sets: number; o: IconOptions }>({
-    search: "", category: "", sets: 0, o: { style: "line", weight: "regular", corners: "round", tile: false, ...DEFAULT_COLOURS },
+  const choice = $state<{ look: "" | "clean" | "soft" | "playful"; search: string; category: string; sets: number; o: IconOptions }>({
+    look: "", search: "", category: "", sets: -1, o: { style: "line", weight: "regular", corners: "round", tile: false, ...DEFAULT_COLOURS },
   });
 </script>
 
@@ -15,6 +15,12 @@
   import mascotFile from "../../../examples/mascot.teq.json?raw";
   import type { Doc } from "./model";
   import PanelHead from "./PanelHead.svelte";
+  import ElementPic from "./ElementPic.svelte";
+  import { inLight, tileOf } from "./element-samples";
+  import { KINDS } from "./elements";
+  import type { Kind } from "./element-kit";
+  import { panels } from "./panels.svelte";
+  import { sheetOf, usual } from "./style";
   import { pins } from "./pins.svelte";
   import { thumb } from "./thumb";
   import Section from "./Section.svelte";
@@ -31,6 +37,7 @@
   import { parse } from "./editor.svelte";
   import { seen } from "./look";
   import { contrast } from "./looks";
+  import { styler } from "./styler.svelte";
   import { loadTeqons, STYLES } from "./teqons";
 
   const SHOWN = 120;
@@ -55,7 +62,7 @@
   const sets = $derived(components(editor.doc).filter((n, i, all) => all.findIndex((m) => m.component!.set === n.component!.set) === i));
   const matching = (name: string) => choice.search.toLowerCase().split(/\s+/).every((w) => name.toLowerCase().includes(w));
   // A component just made is shown, not left out by an old search.
-  $effect.pre(() => { if (sets.length > choice.sets) choice.search = ""; choice.sets = sets.length; });
+  $effect.pre(() => { if (choice.sets >= 0 && sets.length > choice.sets) { choice.search = ""; editor.shelf = "yours"; } choice.sets = sets.length; });
   const LIVING: [string, string, string][] = [["mascot", "Mascot", mascotFile], ["cat", "Cat", catFile], ["blob", "Curious blob", blobFile], ["button", "Like button", buttonFile], ["bell", "Bell", bellFile], ["dots", "Loading dots", dotsFile]];
   const bare = (json: string) => { const d = JSON.parse(json) as Doc, b = union(d.nodes!.map(boxOf))!; // only the thing itself
     for (const n of d.nodes!) { n.look.x += 6 - b.x; n.look.y += 6 - b.y; }
@@ -70,6 +77,24 @@
   }
   const shownSets = $derived(sets.filter((n) => matching(n.component!.set)));
   const picked = $derived(editor.one?.look.icon ? editor.one : null);
+
+  // ---- elements ---------------------------------------------------------------------
+  const TABS: [typeof editor.shelf, string][] = [["elements", "Elements"], ["loaders", "Loaders"], ["screens", "Screens"], ["icons", "Icons"], ["yours", "Yours"]];
+  const LOOKS = [["clean", "Clean"], ["soft", "Soft"], ["playful", "Playful"]] as const;
+  // Only the style itself decides how they look, so editing the design doesn't draw them again.
+  const wearing = $derived(JSON.stringify(editor.doc.style ? { style: editor.doc.style, tokens: editor.doc.tokens ?? [] } : ((s) => ({ style: s.style, tokens: s.tokens }))(sheetOf(editor.file(), usual.now?.style))));
+  const sheet = $derived(inLight(JSON.parse(wearing))), project = $derived(sheet.style.look as "clean" | "soft" | "playful"), look = $derived(choice.look || project);
+  const searching = $derived(choice.search.trim().length > 0), tab = $derived(editor.shelf);
+  const fits = (k: Kind) => matching(`${k.name} ${k.about} ${k.group}`);
+  const elements = $derived(KINDS.filter((k) => k.group === "Elements" && (!searching || fits(k))));
+  const waits = $derived(KINDS.filter((k) => k.group !== "Elements" && (!searching || fits(k))));
+  async function put(k: Kind) {
+    const own = look !== project, none = !editor.elements.count;
+    const id = await editor.insertElement(k);
+    if (own) { if (none) styler.whole({ look }); else editor.elementLook(id, look); }
+  }
+  const menuOf = (e: MouseEvent, k: Kind) => { e.preventDefault(); e.stopPropagation(); editor.menuAt = { x: e.clientX, y: e.clientY, under: [], items: [[{ name: "Add to this screen", icon: "plus", run: () => attempt(() => put(k)) }, { name: "See every state", icon: "eye", run: () => see(k.id) }]] }; };
+  const see = (page: string) => { editor.library = { page }; if (panels.phone) editor.drawer = ""; };
 
   let opened = $state("");
   let shelf = $state.raw<Library[]>([]);
@@ -109,34 +134,47 @@
   }
 </script>
 
-<PanelHead title="Insert">
-  {#snippet below()}<div class="top"><button class="btn" onclick={() => attempt(async () => editor.addFiles(await pickFiles("image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg", true)))}><Icon name="image" />Add a picture</button></div>
-  <label class="field"><Icon name="search" /><input type="search" aria-label="Search icons" placeholder="Search {library?.names.length ?? 986} icons{sets.length ? ' and components' : ''}" bind:value={choice.search} oninput={() => (more = SHOWN)} /></label>{/snippet}
+<PanelHead title="Library">
+  {#snippet below()}<label class="field"><Icon name="search" /><input type="search" aria-label="Search the library" placeholder="A button, a loader, a sign-up screen" bind:value={choice.search} oninput={() => (more = SHOWN)} /></label>
+  {#if !searching}<div class="tabs" role="tablist" aria-label="What to add">{#each TABS as [id, name]}<button role="tab" aria-selected={tab === id} onclick={() => (editor.shelf = id)}>{name}</button>{/each}</div>{/if}{/snippet}
 </PanelHead>
+
+{#snippet tile(k: Kind, live = false)}
+  <div class="tile"><button class="add" title="{k.about}{panels.phone ? '' : ' Drag it onto a screen, or press it.'}" aria-label="Add {k.name.toLowerCase()}" draggable="true" ondragstart={(e) => { e.dataTransfer!.setData("text/x-teqli-element", k.id); e.dataTransfer!.effectAllowed = "copy"; }} oncontextmenu={(e) => menuOf(e, k)} onclick={() => attempt(() => put(k))}><span class="show" class:live style:background={sheet.tokens.find((t: { id: string }) => t.id === "paper")?.value ?? "#fff"}>{#if library}<ElementPic kind={k} {sheet} o={{ ...tileOf(k), look }} {live} />{/if}</span><b>{k.name}</b></button>
+    <button class="eye" aria-label="{k.name}: every state" title="See every state it has" onclick={() => see(k.id)}><Icon name="eye" /></button></div>
+{/snippet}
 
 {#snippet card(doc: typeof editor.doc, n: ReturnType<typeof mains>[0], name: string, note: string, go: () => void)}
   <button class="card" title="Add {name}" onclick={go}><span class="art"><Thumb {doc} node={n} all size={52} /></span><b>{name}</b>{#if note}<small>{note}</small>{/if}</button>
 {/snippet}
 
-{#if (!editor.simple && !choice.search) || shownSets.length}
-<Section title="Your components" id="components">
-  <div class="cards">
-    {#each shownSets as main (main.id)}
-      {@const many = variantsOf(editor.doc, main).length}
-      {@render card(editor.doc, main, main.component!.set, many > 1 ? `${many} variants` : "", () => editor.place(main))}
-    {/each}
-  </div>
-  {#if !sets.length}<p class="hint">Draw something once and use it everywhere: select it and choose “Make component”. Copies follow the original.</p>{/if}
-  {#if sets.some((n) => !n.from)}<button class="btn keep" onclick={() => attempt(publish)}>{shelf.some((l) => l.id === editor.doc.library) ? "Update the library from this design" : "Use these in other designs"}</button>{/if}
-</Section>
+{#if searching ? elements.length : tab === "elements"}
+<section class="section">
+  {#if !searching}<div class="looks"><span>Look</span><div class="seg" role="group" aria-label="Look of what you add">{#each LOOKS as [id, name]}<button aria-pressed={look === id} title={id === project ? "This project's look" : `Added ones are ${name.toLowerCase()}, the rest stays ${project}`} onclick={() => (choice.look = id === project ? "" : id)}>{name}</button>{/each}</div></div>{/if}
+  <div class="grid">{#each elements as k (k.id)}{@render tile(k)}{/each}</div>
+  {#if !searching}<p class="hint foot">{panels.phone ? "Press one to add it." : "Drag one onto a screen, or press it."} Colours and letters come from your style.</p>
+  <div class="two"><button class="btn" onclick={() => see("words")}>Try real words</button></div>{/if}
+</section>
 {/if}
-
-{#if !choice.search}
-<Section title="Alive already" id="living">
+{#if searching ? waits.length : tab === "loaders"}
+  {#each [["Simple", "Simple"], ["With a feeling", "With a feeling"], ["Answers", "Answers"]] as [group, title]}{@const list = waits.filter((k) => k.group === group)}
+    {#if list.length}<Section {title} id="lib-{group}"><div class="grid">{#each list as k (k.id)}{@render tile(k, k.group !== "Answers" && !searching)}{/each}</div></Section>{/if}
+  {/each}
+  {#if !searching}<section class="section"><div class="two"><button class="btn" onclick={() => see("loaders")}>Play a whole wait</button><button class="btn" onclick={() => see("moves")}>Coming and going</button></div></section>{/if}
+{/if}
+{#if searching ? matching("Sign up, code, welcome screens login account") : tab === "screens"}
+<section class="section">
+  <button class="flow" onclick={() => see("flow")}><span><Icon name="screens" /></span><b>Sign up, code, welcome</b><small>Three screens that work, in your style</small></button>
+  {#if !searching}<p class="hint foot">Whole screens for apps, websites and print are in Templates.</p><button class="btn" onclick={() => (editor.drawer = "templates")}>Open Templates</button>{/if}
+</section>
+{/if}
+{#if !searching && tab === "loaders"}
+<Section title="Characters" id="living">
   <div class="living">{#each LIVING as [id, name, file]}<button title="Add {name.toLowerCase()}" onclick={() => editor.addDoc(JSON.parse(file), name, false)}><img alt="" use:thumb={{ key: id, make: async () => bare(file) }} /><small>{name}</small></button>{/each}</div>
 </Section>
 {/if}
 
+{#if searching ? found.length : tab === "icons"}
 <Section title="Icons">
   {#snippet actions()}<button class="tiny" class:on={styling} aria-expanded={styling} aria-label="How icons look" title="How icons look: style, weight and colours" onclick={() => (styling = !styling)}><Icon name="follow" /></button>{/snippet}
   <label class="field"><select aria-label="Icon category" bind:value={choice.category} onchange={() => (more = SHOWN)}>
@@ -164,12 +202,25 @@
         </button>
       {/each}
     </div>
-    {#if !found.length}<p class="hint">No icon is called that. Try a simpler word.</p>{/if}
-    {#if found.length > more}<button class="btn" onclick={() => (more += 240)}>Show more of {found.length}</button>{/if}
+      {#if found.length > more}<button class="btn" onclick={() => (more += 240)}>Show more of {found.length}</button>{/if}
   {:else}<p class="hint">Loading icons…</p>{/if}
 </Section>
+{/if}
 
-{#if (!editor.simple || shelf.length) && !choice.search}
+{#if (searching && shownSets.length) || (!searching && tab === "yours")}
+<Section title="Your components" id="components">
+  <div class="cards">
+    {#each shownSets as main (main.id)}
+      {@const many = variantsOf(editor.doc, main).length}
+      {@render card(editor.doc, main, main.component!.set, many > 1 ? `${many} variants` : "", () => editor.place(main))}
+    {/each}
+  </div>
+  {#if !sets.length}<p class="hint">Draw something once and use it everywhere: select it and choose “Make component”. Copies follow the original.</p>{/if}
+  {#if sets.some((n) => !n.from)}<button class="btn keep" onclick={() => attempt(publish)}>{shelf.some((l) => l.id === editor.doc.library) ? "Update the library from this design" : "Use these in other designs"}</button>{/if}
+</Section>
+{/if}
+
+{#if !searching && tab === "yours"}
 <Section title="Libraries" folded={!shelf.length}>
   {#snippet actions()}<button class="tiny" aria-label="Add a library from a .teq file" title="Add a library from a .teq file" onclick={() => attempt(fromFile)}><Icon name="plus" /></button>{/snippet}
   {#each shelf as lib (lib.id)}
@@ -187,10 +238,18 @@
 </Section>
 {/if}
 
+<section class="section two"><button class="btn" onclick={() => attempt(async () => editor.addFiles(await pickFiles("image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg", true)))}><Icon name="image" />Add a picture</button></section>
+{#if searching && library && !elements.length && !waits.length && !shownSets.length && !found.length}<section class="section"><p class="hint">Nothing is called that. Try a simpler word.</p></section>{/if}
+
 <style>
-  .top { margin: 8px 4px 0 0; }
-  .top .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 38px; }
-  .top .btn :global(svg) { width: 18px; height: 18px; }
+  .tabs { display: flex; gap: 5px; margin: 10px 4px 2px 0; flex-wrap: wrap; } .tabs button { border: 0; background: var(--soft); color: var(--text); border-radius: 999px; padding: 0 11px; min-height: 30px; font-size: 13px; font-weight: 600; } .tabs button:hover { background: var(--softer); } .tabs [aria-selected="true"] { background: var(--on) !important; color: var(--on-ink); }
+  .looks { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--muted); } .looks .seg { flex: 1; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; } .tile { position: relative; min-width: 0; } .add { width: 100%; border: 0; background: none; padding: 0; display: grid; gap: 5px; text-align: center; font-size: 12.5px; } .add b { font-weight: 600; font-size: 12px; margin: 0 -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .show { display: grid; height: 66px; padding: 5px; border-radius: 13px; overflow: hidden; transition: transform 0.2s cubic-bezier(0.2, 2, 0.4, 1), box-shadow 0.15s; pointer-events: none; } .show.live { height: 84px; } .add:hover .show, .add:focus-visible .show { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--accent); }
+  .eye { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border: 0; border-radius: 9px; background: var(--dialog); color: var(--bright); display: grid; place-items: center; padding: 0; opacity: 0; } .tile:hover .eye, .eye:focus-visible { opacity: 1; } .eye :global(svg) { width: 16px; height: 16px; }
+  .foot { margin: 14px 0 10px; } .two { display: grid; gap: 8px; } .two .btn { min-height: 38px; } .two .btn { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 8px; } .two .btn :global(svg) { width: 17px; height: 17px; }
+  .flow { width: 100%; border: 0; border-radius: 18px; background: var(--soft); padding: 16px; display: grid; text-align: left; gap: 3px; } .flow:hover { background: var(--softer); } .flow span :global(svg) { width: 30px; height: 30px; color: var(--accent); } .flow small { color: var(--muted); font-size: 13px; }
+  @media (max-width: 860px) { .eye { opacity: 1; width: 36px; height: 36px; } .tabs button { min-height: 40px; padding: 0 14px; } .show { height: 84px; } .two .btn { min-height: 46px; } }
   .living { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
   .living button { border: 0; background: none; padding: 0; display: grid; gap: 3px; justify-items: center; min-width: 0; }
   .living img { width: 100%; height: 62px; object-fit: contain; padding: 6px; border-radius: 14px; background: var(--soft); transition: transform 0.2s cubic-bezier(0.2, 2, 0.4, 1); }

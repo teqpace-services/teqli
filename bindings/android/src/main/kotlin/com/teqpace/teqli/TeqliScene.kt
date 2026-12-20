@@ -3,6 +3,7 @@ package com.teqpace.teqli
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -17,6 +18,11 @@ internal object Native {
     external fun advance(h: Long, steps: Int)
     external fun pointer(h: Long, x: Float, y: Float, here: Boolean)
     external fun press(h: Long, x: Float, y: Float)
+    external fun release(h: Long, x: Float, y: Float)
+    external fun draggable(h: Long, x: Float, y: Float): Int
+    external fun dragged(h: Long): Int
+    external fun hidden(h: Long, i: Int): Boolean
+    external fun value(h: Long, id: ByteArray): Double
     external fun input(h: Long, id: ByteArray, v: Double): Boolean
     external fun play(h: Long, id: ByteArray): Boolean
     external fun stop(h: Long, id: ByteArray): Boolean
@@ -45,24 +51,41 @@ class TeqliScene(json: String, dark: Boolean = false, internal val cache: File? 
     internal val nodes: List<JSONObject>
     private val stride = Native.stride()
     private val live: FloatArray
-    private val drawing by lazy { Drawing(this) }
+    internal val drawing by lazy { Drawing(this) }
+    internal val form: Form
 
     init {
         val themed = dark && document.has("tokens")
         if (themed) darken(document)
-        h = Native.load((if (themed) document.toString() else json).toByteArray())
+        // Pressing a link with `check` checks the fields: the core runs it as a reaction that tells us.
+        val checks = document.optJSONArray("nodes").objects().filter { it.obj("link").opt("check") == true }
+        checks.forEach { n ->
+            val behavior = n.optJSONObject("behavior") ?: JSONObject().also { n.put("behavior", it) }
+            val rules = behavior.optJSONArray("rules") ?: JSONArray().also { behavior.put("rules", it) }
+            rules.put(JSONObject("""{"when":{"press":true},"then":[{"emit":"${Form.CHECK}"}]}"""))
+        }
+        h = Native.load((if (themed || checks.isNotEmpty()) document.toString() else json).toByteArray())
         if (h == 0L) throw TeqliException(String(Native.error()))
         nodeCount = Native.count(h)
         nodes = document.optJSONArray("nodes").objects()
         live = FloatArray(nodeCount * stride)
+        form = Form(this) // its fields say at once which of them are filled in
     }
 
+    /** A key is a look property, or "states.<state>.<property>" for the look of one state. */
     private fun darken(doc: JSONObject) {
         val values = doc.optJSONArray("tokens").objects().associate { it.optString("id") to (it.opt("dark") ?: it.opt("value")) }
-        fun put(to: JSONObject?, from: JSONObject?) { if (to != null) from?.keys()?.forEach { k -> values[from.optString(k)]?.let { to.put(k, it) } } }
+        fun put(to: JSONObject?, from: JSONObject?, states: JSONObject? = null, field: JSONObject? = null) = from?.keys()?.forEach { k ->
+            // The editor follows these itself: what they stand for has no dark version of its own.
+            val v = values[from.optString(k)]?.takeIf { k !in EDITOR_ONLY && (it !is JSONObject || k == "shadow") } ?: return@forEach
+            if (k == "hintColor") field?.put(k, v)
+            else if (!k.startsWith("states.")) to?.put(k, v)
+            else if (k.lastIndexOf('.') > 6) states?.optJSONObject(k.substring(7, k.lastIndexOf('.')))?.put(k.substringAfterLast('.'), v)
+        }
         doc.optJSONObject("board")?.let { put(it, it.optJSONObject("tokens")) }
-        doc.optJSONArray("nodes").objects().forEach { put(it.optJSONObject("look"), it.optJSONObject("tokens")) }
+        doc.optJSONArray("nodes").objects().forEach { put(it.optJSONObject("look"), it.optJSONObject("tokens"), it.optJSONObject("states"), it.optJSONObject("field")) }
     }
+    private companion object { val EDITOR_ONLY = setOf("words", "sides", "ends", "gap") }
 
     /** Advance by [dt] seconds. False once everything has settled. */
     fun step(dt: Float): Boolean = h != 0L && Native.step(h, dt)
@@ -71,8 +94,32 @@ class TeqliScene(json: String, dark: Boolean = false, internal val cache: File? 
     fun setPointer(x: Float, y: Float, present: Boolean = true) { if (h != 0L) Native.pointer(h, x, y, present) }
     /** A press. Returns the events it caused, as "nodeId:event". */
     fun press(x: Float, y: Float): List<String> { if (h != 0L) Native.press(h, x, y); return events() }
+    /** The press ended. Lets go of what was dragged; call it once for every [press]. Returns the events it caused. */
+    fun release(x: Float, y: Float): List<String> { if (h != 0L) Native.release(h, x, y); return events() }
+    /** The node a press here would pick up, or -1. */
+    fun draggableAt(x: Float, y: Float): Int = if (h == 0L) -1 else Native.draggable(h, x, y)
+    /** The node being dragged now, or -1. */
+    val dragged: Int get() = if (h == 0L) -1 else Native.dragged(h)
+    /** Whether a node has faded out, so it can't be pressed. */
+    fun isHidden(node: Int): Boolean = h != 0L && Native.hidden(h, node)
     /** The events waiting since the last call. Rules can send them between presses. */
-    fun events(): List<String> = if (h == 0L) emptyList() else generateSequence { Native.event(h)?.let { String(it) } }.toList()
+    fun events(): List<String> {
+        if (h == 0L) return emptyList()
+        val (checks, heard) = generateSequence { Native.event(h)?.let { String(it) } }.toList().partition { it.endsWith(":" + Form.CHECK) }
+        if (checks.isNotEmpty()) form.check()
+        return (heard + form.said).also { form.said.clear() }
+    }
+    /** An input's value now, whether the app or the design set it. Booleans are 0 or 1; null if there is no such input. */
+    fun input(id: String): Double? = if (h == 0L) null else Native.value(h, id.toByteArray()).takeIf { !it.isNaN() }
+
+    /** What a field holds, by its node's id. Always text: an amount is plain digits, a date is "2026-12-31". */
+    fun value(id: String): String? = form.field(id)?.value
+    /** Put text into a field. False if there is no such field. Sends no event. */
+    fun setValue(id: String, text: String): Boolean { val f = form.field(id) ?: return false; form.type(f, f.plain(text), quietly = true); return true }
+    /** What every field holds, by node id. */
+    fun values(): Map<String, String> = form.fields.associate { it.id to it.value }
+    /** Check every field that shows: marks the wrong ones and returns whether all are fine. In a view, the first wrong one gets the focus. */
+    fun check(): Boolean = form.check()
     fun setInput(id: String, value: Number): Boolean = h != 0L && Native.input(h, id.toByteArray(), value.toDouble())
     fun setInput(id: String, value: Boolean): Boolean = setInput(id, if (value) 1 else 0)
     fun play(timeline: String): Boolean = h != 0L && Native.play(h, timeline.toByteArray())
@@ -101,6 +148,7 @@ class TeqliNode internal constructor(f: FloatArray, at: Int) {
     val opacity = f[at + 10]
     val fill = color(f, at + 11); val stroke = color(f, at + 15); val textColor = color(f, at + 19)
 
+    internal fun matrix() = Matrix().apply { setScale(scaleX, scaleY); postRotate(Math.toDegrees(rotation.toDouble()).toFloat()); postTranslate(x, y) }
     private fun color(f: FloatArray, i: Int): Int {
         fun c(j: Int) = (f[i + j].coerceIn(0f, 1f) * 255 + 0.5f).toInt()
         return Color.argb(c(3), c(0), c(1), c(2))

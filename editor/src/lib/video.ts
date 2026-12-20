@@ -43,7 +43,7 @@ async function shoot(doc: Doc, scene: TeqliScene, o: FilmOptions, progress: (k: 
   canvas.width = even(o.width); canvas.height = even((o.width * h) / w);
   const pen = canvas.getContext("2d", { willReadFrequently: o.kind === "gif" })!, k = canvas.width / w;
   const total = Math.max(1, Math.round(o.seconds * o.fps)), someone = o.visitor && !o.timeline ? visit(doc, o.seconds) : null;
-  let steps = 0, pressed = false;
+  let steps = 0, pressed = false, lifted = false;
 
   /** Draw frame i. The engine runs at 120 steps a second whatever the film's speed. */
   const draw = async (i: number) => {
@@ -54,6 +54,7 @@ async function shoot(doc: Doc, scene: TeqliScene, o: FilmOptions, progress: (k: 
       if (someone && hand) {
         scene.setPointer(hand.x, hand.y, hand.here);
         if (!pressed && t >= someone.press) { scene.pointerDown(hand.x, hand.y); pressed = true; }
+        else if (pressed && !lifted && t >= someone.press + 0.15) { scene.pointerUp(hand.x, hand.y); lifted = true; }
       }
       const until = Math.round(t * 120);
       if (until > steps) scene.advance(until - steps);

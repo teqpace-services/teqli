@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter/widgets.dart';
 
 import 'core.dart';
+import 'form.dart' show Words;
 
 /// `#RRGGBB` or `#RRGGBBAA`.
 Color hexColor(String? hex, [Color fallback = const Color(0xFF000000)]) {
@@ -48,6 +49,9 @@ class _Drawing {
 }
 
 final _drawings = Expando<_Drawing>();
+
+/// Indexes of what cuts each node: frames it's in, and masks.
+List<List<int>> clippersOf(TeqliScene scene) => _drawingOf(scene).clippers;
 _Drawing _drawingOf(TeqliScene scene) => _drawings[scene] ??= _Drawing(scene.nodes);
 
 /// Decode a document's images and load its fonts. One that can't be read is skipped.
@@ -124,7 +128,7 @@ void paintTeq(Canvas canvas, TeqliScene scene) {
     final letters = [for (final j in drawing.clippers[i]) if (nodes[j]['type'] == 'text') j];
     canvas.save();
     for (final j in drawing.clippers[i]) {
-      if (!letters.contains(j)) canvas.clipPath(_shape(nodes[j], drawing).transform(_matrix(live[j])));
+      if (!letters.contains(j)) canvas.clipPath(_shape(nodes[j], drawing).transform(matrixOf(live[j])));
     }
     final layer = v.opacity < 1 || blend != null || letters.isNotEmpty;
     if (layer) {
@@ -133,13 +137,13 @@ void paintTeq(Canvas canvas, TeqliScene scene) {
         ..blendMode = blend ?? BlendMode.srcOver);
     }
     canvas.save();
-    canvas.transform(_matrix(v));
-    _withEffects(canvas, look, () => _paintNode(canvas, nodes[i], v, drawing));
+    canvas.transform(matrixOf(v));
+    _withEffects(canvas, look, () => _paintNode(canvas, nodes[i], v, drawing, scene.form.words(i)));
     canvas.restore();
     // Letters have no outline to clip to, so what is outside them is taken away instead.
     for (final j in letters) {
       canvas.saveLayer(null, Paint()..blendMode = BlendMode.dstIn);
-      canvas.transform(_matrix(live[j]));
+      canvas.transform(matrixOf(live[j]));
       final l = nodes[j]['look'] as Map<String, dynamic>;
       _paintText(canvas, l, _box(l), const Color(0xFF000000), drawing);
       canvas.restore();
@@ -230,7 +234,7 @@ List<double>? adjustMatrix(Object? a) {
   return [for (var i = 0; i < 20; i++) i % 5 == 4 ? m[i] * 255 : m[i]];
 }
 
-Float64List _matrix(TeqliNode v) {
+Float64List matrixOf(TeqliNode v) {
   final c = math.cos(v.rotation), s = math.sin(v.rotation);
   return Float64List.fromList([
     c * v.scaleX, s * v.scaleX, 0, 0, //
@@ -299,7 +303,7 @@ Path _dashed(Path path, Map<String, dynamic> look) {
   return out;
 }
 
-void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing drawing) {
+void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing drawing, Words? words) {
   final look = node['look'] as Map<String, dynamic>;
   final type = node['type'];
   final rect = _box(look);
@@ -349,8 +353,41 @@ void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing 
     case 'teqon':
       _paintIcon(canvas, look['icon'], rect, v, drawing);
   }
-  _paintText(canvas, look, rect, v.textColor, drawing);
+  if (words == null) return _paintText(canvas, look, rect, v.textColor, drawing);
+  final color = hexColor(words.color, v.textColor);
+  if (!words.typed) {
+    final lines = words.text == look['text'] ? look['lines'] : null;
+    return _paintText(canvas, {...look, 'text': words.text, 'lines': lines}, rect, color, drawing);
+  }
+  // What is typed may not fit its box: it's cut off there, as a field would.
+  canvas.save();
+  canvas.clipRect(rect);
+  if (words.long) {
+    final text = TextPainter(
+      text: TextSpan(text: words.text, style: textStyleOf(look, color: color)),
+      textDirection: directionOf(words.text),
+      textAlign: switch (look['align']) { 'left' => TextAlign.left, 'right' => TextAlign.right, _ => TextAlign.center },
+    )..layout(minWidth: rect.width, maxWidth: rect.width);
+    text.paint(canvas, rect.topLeft);
+    text.dispose();
+  } else {
+    _paintText(canvas, {...look, 'text': words.text, 'lines': [words.text]}, rect, color, drawing);
+  }
+  canvas.restore();
 }
+
+/// The letters of a node, for a text field or a long text.
+TextStyle textStyleOf(Map look, {double scale = 1, required Color color}) => TextStyle(
+      inherit: false,
+      fontFamily: look['font'] is String ? look['font'] as String : null,
+      fontSize: math.max(1.0, _n(look['fontSize'], 16)) * scale,
+      height: math.max(0.1, _n(look['lineHeight'], 1.25)),
+      leadingDistribution: TextLeadingDistribution.even,
+      fontWeight: FontWeight.values[(_n(look['fontWeight'], 400) / 100).round().clamp(1, 9) - 1],
+      letterSpacing: _n(look['letterSpacing']) * scale,
+      textBaseline: TextBaseline.alphabetic,
+      color: color,
+    );
 
 /// Where the whole picture goes, before its shape cuts it. `focus` says which part a crop keeps.
 Rect _imageBox(Map<String, dynamic> look, Rect box, double w, double h) {
@@ -439,7 +476,7 @@ final _letter = RegExp(r'\p{L}', unicode: true);
 final _rtl = RegExp('[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
 
 /// Right to left when the first letter is.
-TextDirection _directionOf(String text) =>
+TextDirection directionOf(String text) =>
     _rtl.hasMatch(_letter.firstMatch(text)?[0] ?? '') ? TextDirection.rtl : TextDirection.ltr;
 
 void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color, _Drawing drawing) {
@@ -472,7 +509,7 @@ void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color
             foreground: paint,
           ),
         ),
-        textDirection: _directionOf(text),
+        textDirection: directionOf(text),
       )..layout();
 
   final along = look['textPath'];

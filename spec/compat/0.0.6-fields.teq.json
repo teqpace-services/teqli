@@ -1,0 +1,1024 @@
+{
+ "format": "teq",
+ "formatVersion": "0.0.6",
+ "name": "Sign up",
+ "board": {
+  "id": "form",
+  "name": "Form",
+  "type": "app",
+  "width": 390,
+  "height": 844,
+  "background": "#F6F5FB"
+ },
+ "inputs": [
+  {
+   "id": "name.focused",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "name.wrong",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "email.focused",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "email.wrong",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "secret.focused",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "secret.wrong",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "amount.focused",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "amount.wrong",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "birth.focused",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "birth.wrong",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "about.focused",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "about.wrong",
+   "type": "boolean",
+   "default": false
+  }
+ ],
+ "nodes": [
+  {
+   "id": "title",
+   "type": "text",
+   "look": {
+    "x": 195,
+    "y": 100,
+    "width": 342,
+    "height": 36.4,
+    "text": "Create your account",
+    "textColor": "#1D1B29",
+    "fontSize": 28,
+    "align": "left",
+    "fontWeight": 700
+   },
+   "access": {
+    "role": "heading"
+   }
+  },
+  {
+   "id": "name_box",
+   "type": "rect",
+   "name": "name box",
+   "look": {
+    "x": 195,
+    "y": 190,
+    "width": 342,
+    "height": 52,
+    "fill": "#FFFFFF",
+    "cornerRadius": 14,
+    "stroke": "#D9D6E5",
+    "strokeWidth": 1.5
+   },
+   "states": {
+    "focused": {
+     "stroke": "#5B3DF5",
+     "duration": 0.15
+    },
+    "wrong": {
+     "stroke": "#D92D20",
+     "duration": 0.15
+    }
+   },
+   "behavior": {
+    "rules": [
+     {
+      "when": {
+       "input": "name.focused",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "focused"
+       }
+      ]
+     },
+     {
+      "when": {
+       "input": "name.wrong",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "wrong"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "name",
+   "type": "text",
+   "name": "Your name",
+   "look": {
+    "x": 195,
+    "y": 190,
+    "width": 310,
+    "height": 24,
+    "text": "Ada Obi",
+    "textColor": "#1D1B29",
+    "fontSize": 16,
+    "align": "left"
+   },
+   "field": {
+    "hintColor": "#767289",
+    "kind": "text",
+    "label": "Your name",
+    "required": true,
+    "wrong": "Please write your name"
+   }
+  },
+  {
+   "id": "email_box",
+   "type": "rect",
+   "name": "email box",
+   "look": {
+    "x": 195,
+    "y": 260,
+    "width": 342,
+    "height": 52,
+    "fill": "#FFFFFF",
+    "cornerRadius": 14,
+    "stroke": "#D9D6E5",
+    "strokeWidth": 1.5
+   },
+   "states": {
+    "focused": {
+     "stroke": "#5B3DF5",
+     "duration": 0.15
+    },
+    "wrong": {
+     "stroke": "#D92D20",
+     "duration": 0.15
+    }
+   },
+   "behavior": {
+    "rules": [
+     {
+      "when": {
+       "input": "email.focused",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "focused"
+       }
+      ]
+     },
+     {
+      "when": {
+       "input": "email.wrong",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "wrong"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "email",
+   "type": "text",
+   "name": "Email",
+   "look": {
+    "x": 195,
+    "y": 260,
+    "width": 310,
+    "height": 24,
+    "text": "ada@me.com",
+    "textColor": "#1D1B29",
+    "fontSize": 16,
+    "align": "left"
+   },
+   "field": {
+    "hintColor": "#767289",
+    "kind": "email",
+    "label": "Email",
+    "required": true,
+    "wrong": "It needs an ending, like .com"
+   }
+  },
+  {
+   "id": "secret_box",
+   "type": "rect",
+   "name": "secret box",
+   "look": {
+    "x": 195,
+    "y": 330,
+    "width": 342,
+    "height": 52,
+    "fill": "#FFFFFF",
+    "cornerRadius": 14,
+    "stroke": "#D9D6E5",
+    "strokeWidth": 1.5
+   },
+   "states": {
+    "focused": {
+     "stroke": "#5B3DF5",
+     "duration": 0.15
+    },
+    "wrong": {
+     "stroke": "#D92D20",
+     "duration": 0.15
+    }
+   },
+   "behavior": {
+    "rules": [
+     {
+      "when": {
+       "input": "secret.focused",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "focused"
+       }
+      ]
+     },
+     {
+      "when": {
+       "input": "secret.wrong",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "wrong"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "secret",
+   "type": "text",
+   "name": "Password",
+   "look": {
+    "x": 195,
+    "y": 330,
+    "width": 310,
+    "height": 24,
+    "text": "8 letters or more",
+    "textColor": "#1D1B29",
+    "fontSize": 16,
+    "align": "left"
+   },
+   "field": {
+    "hintColor": "#767289",
+    "kind": "password",
+    "label": "Password",
+    "required": true,
+    "pattern": ".{8,}",
+    "wrong": "Use 8 letters or more"
+   }
+  },
+  {
+   "id": "amount_box",
+   "type": "rect",
+   "name": "amount box",
+   "look": {
+    "x": 195,
+    "y": 400,
+    "width": 342,
+    "height": 52,
+    "fill": "#FFFFFF",
+    "cornerRadius": 14,
+    "stroke": "#D9D6E5",
+    "strokeWidth": 1.5
+   },
+   "states": {
+    "focused": {
+     "stroke": "#5B3DF5",
+     "duration": 0.15
+    },
+    "wrong": {
+     "stroke": "#D92D20",
+     "duration": 0.15
+    }
+   },
+   "behavior": {
+    "rules": [
+     {
+      "when": {
+       "input": "amount.focused",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "focused"
+       }
+      ]
+     },
+     {
+      "when": {
+       "input": "amount.wrong",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "wrong"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "amount",
+   "type": "text",
+   "name": "First saving",
+   "look": {
+    "x": 195,
+    "y": 400,
+    "width": 310,
+    "height": 24,
+    "text": "₦0",
+    "textColor": "#1D1B29",
+    "fontSize": 16,
+    "align": "left"
+   },
+   "field": {
+    "hintColor": "#767289",
+    "kind": "amount",
+    "label": "First saving",
+    "currency": "₦",
+    "max": 9
+   }
+  },
+  {
+   "id": "birth_box",
+   "type": "rect",
+   "name": "birth box",
+   "look": {
+    "x": 195,
+    "y": 470,
+    "width": 342,
+    "height": 52,
+    "fill": "#FFFFFF",
+    "cornerRadius": 14,
+    "stroke": "#D9D6E5",
+    "strokeWidth": 1.5
+   },
+   "states": {
+    "focused": {
+     "stroke": "#5B3DF5",
+     "duration": 0.15
+    },
+    "wrong": {
+     "stroke": "#D92D20",
+     "duration": 0.15
+    }
+   },
+   "behavior": {
+    "rules": [
+     {
+      "when": {
+       "input": "birth.focused",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "focused"
+       }
+      ]
+     },
+     {
+      "when": {
+       "input": "birth.wrong",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "wrong"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "birth",
+   "type": "text",
+   "name": "Date of birth",
+   "look": {
+    "x": 195,
+    "y": 470,
+    "width": 310,
+    "height": 24,
+    "text": "Date of birth",
+    "textColor": "#1D1B29",
+    "fontSize": 16,
+    "align": "left"
+   },
+   "field": {
+    "hintColor": "#767289",
+    "kind": "date",
+    "label": "Date of birth"
+   }
+  },
+  {
+   "id": "about_box",
+   "type": "rect",
+   "name": "about box",
+   "look": {
+    "x": 195,
+    "y": 565,
+    "width": 342,
+    "height": 100,
+    "fill": "#FFFFFF",
+    "cornerRadius": 14,
+    "stroke": "#D9D6E5",
+    "strokeWidth": 1.5
+   },
+   "states": {
+    "focused": {
+     "stroke": "#5B3DF5",
+     "duration": 0.15
+    },
+    "wrong": {
+     "stroke": "#D92D20",
+     "duration": 0.15
+    }
+   },
+   "behavior": {
+    "rules": [
+     {
+      "when": {
+       "input": "about.focused",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "focused"
+       }
+      ]
+     },
+     {
+      "when": {
+       "input": "about.wrong",
+       "is": true
+      },
+      "then": [
+       {
+        "state": "wrong"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "about",
+   "type": "text",
+   "name": "About you",
+   "look": {
+    "x": 195,
+    "y": 565,
+    "width": 310,
+    "height": 80,
+    "text": "A little about you",
+    "textColor": "#1D1B29",
+    "fontSize": 16,
+    "align": "left"
+   },
+   "field": {
+    "hintColor": "#767289",
+    "kind": "long",
+    "label": "About you",
+    "max": 200
+   }
+  },
+  {
+   "id": "next",
+   "type": "rect",
+   "look": {
+    "x": 195,
+    "y": 680,
+    "width": 342,
+    "height": 52,
+    "fill": "#5B3DF5",
+    "cornerRadius": 26,
+    "text": "Continue",
+    "textColor": "#FFFFFF",
+    "fontSize": 17,
+    "fontWeight": 600
+   },
+   "link": {
+    "to": "home",
+    "check": true
+   }
+  }
+ ],
+ "pages": [
+  {
+   "id": "p",
+   "name": "Page 1",
+   "screens": [
+    "form",
+    "home"
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "board": {
+    "id": "home",
+    "name": "Home",
+    "type": "app",
+    "width": 390,
+    "height": 844,
+    "background": "#F6F5FB",
+    "x": 480,
+    "y": 0
+   },
+   "inputs": [
+    {
+     "id": "goal",
+     "type": "number",
+     "default": 0.25
+    },
+    {
+     "id": "toast",
+     "type": "boolean",
+     "default": false
+    },
+    {
+     "id": "ask",
+     "type": "boolean",
+     "default": false
+    }
+   ],
+   "nodes": [
+    {
+     "id": "title2",
+     "type": "text",
+     "look": {
+      "x": 195,
+      "y": 100,
+      "width": 342,
+      "height": 36.4,
+      "text": "Your goal",
+      "textColor": "#1D1B29",
+      "fontSize": 28,
+      "align": "left",
+      "fontWeight": 700
+     },
+     "access": {
+      "role": "heading"
+     }
+    },
+    {
+     "id": "percent",
+     "type": "text",
+     "look": {
+      "x": 195,
+      "y": 170,
+      "width": 342,
+      "height": 57.2,
+      "text": "25%",
+      "textColor": "#1D1B29",
+      "fontSize": 44,
+      "align": "center",
+      "fontWeight": 700
+     },
+     "counts": {
+      "input": "goal",
+      "times": 100,
+      "after": "%"
+     }
+    },
+    {
+     "id": "bar",
+     "type": "frame",
+     "clip": true,
+     "look": {
+      "x": 195,
+      "y": 240,
+      "width": 320,
+      "height": 12,
+      "fill": "#E1DDF3",
+      "cornerRadius": 6
+     },
+     "access": {
+      "role": "progress",
+      "label": "Goal",
+      "value": "goal",
+      "says": {
+       "1": "All of it"
+      }
+     }
+    },
+    {
+     "id": "fill",
+     "type": "rect",
+     "rig": {
+      "parent": "bar"
+     },
+     "look": {
+      "x": 195,
+      "y": 240,
+      "width": 320,
+      "height": 12,
+      "fill": "#5B3DF5",
+      "cornerRadius": 6
+     },
+     "bind": [
+      {
+       "input": "goal",
+       "property": "x",
+       "from": [
+        0,
+        1
+       ],
+       "to": [
+        -320,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "id": "knob",
+     "type": "ellipse",
+     "look": {
+      "x": 115,
+      "y": 300,
+      "width": 44,
+      "height": 44,
+      "fill": "#FFFFFF",
+      "stroke": "#5B3DF5",
+      "strokeWidth": 3
+     },
+     "behavior": {
+      "personality": {
+       "preset": "playful"
+      },
+      "behaviors": [
+       {
+        "type": "squash"
+       }
+      ]
+     },
+     "drag": {
+      "axis": "x",
+      "within": {
+       "x": 13,
+       "y": 278,
+       "width": 364,
+       "height": 44
+      },
+      "input": "goal",
+      "steps": 5
+     },
+     "access": {
+      "role": "slider",
+      "label": "Goal",
+      "value": "goal"
+     }
+    },
+    {
+     "id": "card",
+     "type": "rect",
+     "look": {
+      "x": 110,
+      "y": 420,
+      "width": 150,
+      "height": 90,
+      "fill": "#FFE7B8",
+      "cornerRadius": 20,
+      "text": "Drag me",
+      "textColor": "#1D1B29",
+      "fontSize": 16
+     },
+     "behavior": {
+      "personality": {
+       "preset": "playful"
+      },
+      "behaviors": [
+       {
+        "type": "squash"
+       }
+      ],
+      "rules": [
+       {
+        "when": {
+         "press": true
+        },
+        "then": [
+         {
+          "emit": "tapped"
+         }
+        ]
+       }
+      ]
+     },
+     "drag": {
+      "within": {
+       "x": 20,
+       "y": 360,
+       "width": 350,
+       "height": 200
+      }
+     }
+    },
+    {
+     "id": "save",
+     "type": "rect",
+     "look": {
+      "x": 100,
+      "y": 640,
+      "width": 150,
+      "height": 52,
+      "fill": "#5B3DF5",
+      "cornerRadius": 26,
+      "text": "Save",
+      "textColor": "#FFFFFF",
+      "fontSize": 17,
+      "fontWeight": 600
+     },
+     "behavior": {
+      "rules": [
+       {
+        "when": {
+         "press": true
+        },
+        "then": [
+         {
+          "set": "toast",
+          "to": true
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "remove",
+     "type": "rect",
+     "look": {
+      "x": 290,
+      "y": 640,
+      "width": 150,
+      "height": 52,
+      "fill": "#5B3DF5",
+      "cornerRadius": 26,
+      "text": "Delete",
+      "textColor": "#FFFFFF",
+      "fontSize": 17,
+      "fontWeight": 600
+     },
+     "behavior": {
+      "rules": [
+       {
+        "when": {
+         "press": true
+        },
+        "then": [
+         {
+          "set": "ask",
+          "to": "flip"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "back",
+     "type": "rect",
+     "look": {
+      "x": 195,
+      "y": 720,
+      "width": 342,
+      "height": 52,
+      "fill": "#5B3DF5",
+      "cornerRadius": 26,
+      "text": "Back",
+      "textColor": "#FFFFFF",
+      "fontSize": 17,
+      "fontWeight": 600
+     },
+     "link": {
+      "back": true
+     }
+    },
+    {
+     "id": "toastbox",
+     "type": "rect",
+     "look": {
+      "x": 195,
+      "y": 780,
+      "width": 300,
+      "height": 52,
+      "fill": "#1D1B29",
+      "cornerRadius": 16,
+      "text": "Saved",
+      "textColor": "#FFFFFF",
+      "fontSize": 16
+     },
+     "access": {
+      "role": "status",
+      "label": "Saved"
+     },
+     "states": {
+      "idle": {
+       "y": 80,
+       "opacity": 0
+      },
+      "open": {}
+     },
+     "behavior": {
+      "rules": [
+       {
+        "when": {
+         "input": "toast",
+         "is": true
+        },
+        "then": [
+         {
+          "state": "open"
+         },
+         {
+          "set": "toast",
+          "to": false,
+          "after": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "dim",
+     "type": "rect",
+     "stops": true,
+     "look": {
+      "x": 195,
+      "y": 422,
+      "width": 390,
+      "height": 844,
+      "fill": "#0000007F"
+     },
+     "access": {
+      "role": "dialog",
+      "label": "Delete your goal?"
+     },
+     "states": {
+      "idle": {
+       "opacity": 0
+      },
+      "open": {}
+     },
+     "behavior": {
+      "rules": [
+       {
+        "when": {
+         "input": "ask",
+         "is": true
+        },
+        "then": [
+         {
+          "state": "open"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "sheet",
+     "type": "rect",
+     "rig": {
+      "parent": "dim"
+     },
+     "look": {
+      "x": 195,
+      "y": 422,
+      "width": 320,
+      "height": 220,
+      "fill": "#FFFFFF",
+      "cornerRadius": 26,
+      "text": "Delete your goal?",
+      "textColor": "#1D1B29",
+      "fontSize": 20,
+      "fontWeight": 700
+     }
+    },
+    {
+     "id": "no",
+     "type": "rect",
+     "look": {
+      "x": 120,
+      "y": 492,
+      "width": 130,
+      "height": 52,
+      "fill": "#5B3DF5",
+      "cornerRadius": 26,
+      "text": "Keep it",
+      "textColor": "#FFFFFF",
+      "fontSize": 17,
+      "fontWeight": 600
+     },
+     "rig": {
+      "parent": "sheet"
+     },
+     "behavior": {
+      "rules": [
+       {
+        "when": {
+         "press": true
+        },
+        "then": [
+         {
+          "set": "ask",
+          "to": false
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "yes",
+     "type": "rect",
+     "look": {
+      "x": 270,
+      "y": 492,
+      "width": 130,
+      "height": 52,
+      "fill": "#5B3DF5",
+      "cornerRadius": 26,
+      "text": "Delete",
+      "textColor": "#FFFFFF",
+      "fontSize": 17,
+      "fontWeight": 600
+     },
+     "rig": {
+      "parent": "sheet"
+     },
+     "behavior": {
+      "rules": [
+       {
+        "when": {
+         "press": true
+        },
+        "then": [
+         {
+          "set": "ask",
+          "to": false
+         },
+         {
+          "set": "goal",
+          "to": 0
+         },
+         {
+          "emit": "deleted"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

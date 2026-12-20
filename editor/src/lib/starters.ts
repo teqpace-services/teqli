@@ -2,10 +2,11 @@
 // Colours are shared values, so a brand or one change of colour reaches every screen.
 import { enliven, ALIVE } from "./alive";
 import { settle } from "./compose";
-import { blankDoc, type Doc, FORMAT_VERSION, type Link, type Look, makeFace, type TeqNode, type Token, uid } from "./model";
+import { asSheet, TEQLI, usual } from "./style";
+import { blankDoc, clone, type Doc, FORMAT_VERSION, type Link, type Look, makeFace, type TeqNode, type Token, uid } from "./model";
 import { join, type Part } from "./project";
 
-const COLOURS = { paper: ["Page", "#FBF4EE"], ink: ["Text", "#2A1730"], main: ["Main", "#E4532F"], onMain: ["Text on main", "#FFFFFF"], accent: ["Accent", "#5B3A86"], soft: ["Soft", "#F3E0D6"], quiet: ["Quiet text", "#6E5A70"], card: ["Card", "#FFFFFF"] } as const;
+const COLOURS = { paper: ["Page", "#FBF4EE"], ink: ["Text", "#2A1730"], main: ["Main", "#E4532F"], onMain: ["Text on main", "#FFFFFF"], accent: ["Accent", "#5B3A86"], soft: ["Soft", "#F3E0D6"], edge: ["Edge", "#D9C3BB"], quiet: ["Quiet text", "#6E5A70"], card: ["Card", "#FFFFFF"] } as const;
 type Colour = keyof typeof COLOURS;
 const tokens = (): Token[] => Object.entries(COLOURS).map(([id, [name, value]]) => ({ id, name, type: "color", value }));
 const of = (c: Colour) => COLOURS[c][1];
@@ -24,7 +25,7 @@ function button(text: string, x: number, y: number, width: number, link?: Link, 
 }
 const field = (label: string, value: string, y: number): TeqNode[] => [
   words(label, 24, y, 342, 14, "ink", { fontWeight: 600 }),
-  { ...box(`${label} field`, at(24, y + 24, 342, 52), "card", { cornerRadius: 14, stroke: "#D9C3BB", strokeWidth: 1.5 }) },
+  { ...box(`${label} field`, at(24, y + 24, 342, 52), "card", { cornerRadius: 14, stroke: "#D9C3BB", strokeWidth: 1.5 }), tokens: { fill: "card", stroke: "edge" } },
   words(value, 42, y + 40, 300, 16),
 ];
 const back = (): TeqNode => ({ ...box("Back", at(20, 56, 44, 44), "card", { cornerRadius: 22, text: "←", textColor: of("ink"), fontSize: 20, fontWeight: 600 }), tokens: { fill: "card", textColor: "ink" }, link: { back: true } });
@@ -49,7 +50,7 @@ export function anApp(): Doc {
   ]);
   const code = screen("Code", 940, W, H, [back(),
     words("Check your email", 24, 124, 342, 30), words("We sent four numbers to ada@example.com.", 24, 170, 330, 16, "quiet"),
-    ...["4", "2", "", ""].map((n, i): TeqNode => ({ ...box(`Number ${i + 1}`, at(24 + i * 88, 244, 76, 76), "card", { cornerRadius: 18, text: n || undefined, fontSize: 28, fontWeight: 700, textColor: of("ink"), stroke: "#D9C3BB", strokeWidth: 1.5 }), tokens: { fill: "card", textColor: "ink" } })),
+    ...["4", "2", "", ""].map((n, i): TeqNode => ({ ...box(`Number ${i + 1}`, at(24 + i * 88, 244, 76, 76), "card", { cornerRadius: 18, text: n || undefined, fontSize: 28, fontWeight: 700, textColor: of("ink"), stroke: "#D9C3BB", strokeWidth: 1.5 }), tokens: { fill: "card", textColor: "ink", stroke: "edge" } })),
     button("Check it", 24, 752, 342, { to: home.board.id, how: "rise" }),
   ]);
   const sign = screen("Sign up", 470, W, H, [back(),
@@ -79,5 +80,8 @@ export function aBlank(name = "Untitled", width = 390, height = 844, type = "app
   const doc = blankDoc(width, height, type);
   doc.name = name;
   if (mm) doc.board.print = { width: mm };
+  doc.style = usual.now ? asSheet(usual.now).style : clone(TEQLI);
+  if (type === "print" || type === "graphic") doc.style.dark = false; // paper has no dark side
+  if (usual.now) { doc.tokens = clone(usual.now.tokens); if (usual.now.fonts?.length) doc.fonts = clone(usual.now.fonts); }
   return doc;
 }

@@ -384,10 +384,8 @@ flow in their own style without help.
 
 # The website
 
-Asked for on 20 Dec 2026. The look of teqli.teqpace.com is right and stays. Its structure, sections and contents are not
-there yet: today it is a headline, one thing to try, three steps and three examples. It must be very professional.
-
-Suggested, to agree on the canvas before anything is built:
+Asked for on 20 Dec 2026. The look of teqli.teqpace.com was right and stays. Its structure, sections and contents were
+written again. The pages are in `site/pages`, the living pieces on them in `site/live`, and `site/build.mjs` puts them together.
 
 | Section | What it must do |
 |---|---|
@@ -414,11 +412,11 @@ Suggested, to agree on the canvas before anything is built:
 3. Projects with pages and many screens (**done**, 20 Dec 2026)
 4. Test Git in the browser, then build History on it, so every later change to a design can be undone
    (**built**, 20 Dec 2026)
-5. Style, and moving existing brands and shared values across
-6. Real fields, dragging, and values that fill bars
-7. The 12 elements in three looks, the Library panel, real content tests and accessibility checks
-8. Loaders, arriving and leaving, and the sign-up flow
-9. **The website**, structured and written again ([plan](#the-website)). Drawn on the canvas first
+5. Style, and moving existing brands and shared values across (**built**, 20 Dec 2026)
+6. Real fields, dragging, and values that fill bars (**built**, 20 Dec 2026)
+7. The 12 elements in three looks, the Library panel, real content tests and accessibility checks (**built**, 20 Dec 2026)
+8. Loaders, arriving and leaving, and the sign-up flow (**built**, 20 Dec 2026)
+9. **The website**, structured and written again ([plan](#the-website)). Drawn on the canvas first (**drawn and built**, 20 Dec 2026)
 10. **The first version goes to the designers**
 11. What they say comes first. Then: bringing in from Figma, GitHub, scrolling and background blur, the other looks and
     elements group by group, vibration and sounds, community pieces, living things and decoration

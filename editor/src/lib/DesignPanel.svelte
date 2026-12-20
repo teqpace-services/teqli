@@ -1,9 +1,12 @@
 <script lang="ts">
+  import FollowField from "./FollowField.svelte";
+  import { styler } from "./styler.svelte";
+  import { OURS } from "./fonts";
   import MeshEditor from "./MeshEditor.svelte";
   import { pageMm } from "../../../bindings/render/print.js";
   import ColorField from "./ColorField.svelte";
+  import ElementSection from "./ElementSection.svelte";
   import EffectsSection from "./EffectsSection.svelte";
-  import TokensSection from "./TokensSection.svelte";
   import { contrast } from "./looks";
   import { editor } from "./editor.svelte";
   import LayerHead from "./LayerHead.svelte";
@@ -41,6 +44,7 @@
   const set = (patch: Partial<Look>) => editor.set(patch);
   const size = (patch: { width?: number; height?: number }) => {
     if (n!.instance) return set(patch);
+    if (n!.element) return own((x) => { x.look.width = patch.width!; if ("hug" in x.element!.props) x.element!.props.hug = false; }, "size");
     editor.change((d) => {
       const node = find(d, n!.id)!;
       if (node.layout) node.layout.hug = false;
@@ -49,7 +53,7 @@
     }, "size");
   };
   const own = (f: (x: NonNullable<typeof n>) => void, tag = "") => editor.change((d) => f(find(d, n!.id)!), tag);
-  const layout = (patch: Partial<Layout>) => own((x) => Object.assign(x.layout!, patch), "layout " + Object.keys(patch));
+  const layout = (patch: Partial<Layout>) => own((x) => { Object.assign(x.layout!, patch); if (x.tokens) { if ("gap" in patch) delete x.tokens.gap; if (patch.padding) for (const k of ["sides", "ends"]) delete x.tokens[k]; } }, "layout " + Object.keys(patch));
   const pin = (patch: Pin) => own((x) => { x.pin = JSON.parse(JSON.stringify({ ...x.pin, ...patch })); });
   const gradient = (patch: Partial<Gradient>) => set({ gradient: { ...JSON.parse(JSON.stringify(n!.look.gradient)), ...patch } });
   const stop = (i: number, patch: Partial<Gradient["stops"][0]>) => gradient({ stops: n!.look.gradient!.stops.map((s, j) => ({ ...s, ...(i === j ? patch : {}) })) });
@@ -128,7 +132,7 @@
       {#if editor.simple}
         {@render act("Forward", "up", () => editor.order("up"), "Bring forward (])")}{@render act("Back", "down", () => editor.order("down"), "Send backward ([)")}{@render act("Copy", "copy", editor.duplicate, "Make another")}{@render act("Delete", "trash", editor.remove)}
       {:else if !part}
-        {#if n && !n.layout && !n.instance || !n}{@render act("Auto-layout", "layout", () => editor.addLayout(), "Auto-layout (⇧A)")}{/if}
+        {#if n && !n.layout && !n.instance && !n.element || !n}{@render act("Auto-layout", "layout", () => editor.addLayout(), "Auto-layout (⇧A)")}{/if}
         {@render act("Group", "group", () => editor.group("group"), "Group (⌘G)")}
         {#if n && holds(n) && !n.instance && !n.component}{@render act("Ungroup", "ungroup", () => editor.ungroup(), "Ungroup (⇧⌘G)")}{/if}
         {@render act(n ? "Frame it" : "Frame them", "frame", () => editor.group("frame"), "Put in a frame")}
@@ -159,9 +163,9 @@
         <NumberField label="X" name="Centre X" value={n.look.x} set={(v) => moveTo(v, n.look.y)} />
         <NumberField label="Y" name="Centre Y" value={n.look.y} set={(v) => moveTo(n.look.x, v)} />
         <NumberField label="W" name="Width" min={1} value={n.look.width} set={(width) => size({ width })} />
-        <NumberField label="H" name="Height" min={1} value={n.look.height} set={(height) => size({ height })} />
+        {#if !n.element}<NumberField label="H" name="Height" min={1} value={n.look.height} set={(height) => size({ height })} />{/if}
         <NumberField label="Turn" name="Rotation in degrees" usual={0} value={n.look.rotation ?? 0} set={(v) => editor.rotate(n.id, v)} />
-        {#if n.type === "rect" || n.type === "frame" || n.type === "image"}<NumberField label="Corner" name="Corner radius" prop="cornerRadius" usual={0} min={0} value={n.look.cornerRadius ?? 0} set={(cornerRadius) => set({ cornerRadius })} />{/if}
+        {#if n.type === "rect" || (n.type === "frame" && !n.element) || n.type === "image"}<NumberField label="Corner" name="Corner radius" prop="cornerRadius" usual={0} min={0} value={n.look.cornerRadius ?? 0} set={(cornerRadius) => set({ cornerRadius })} />{/if}
       </div>
     {/if}
     {#if n && holder?.type === "frame" && !part && !editor.simple}
@@ -189,16 +193,17 @@
     {/if}
   </Section>
 
-  {#if n?.type === "frame" && !inst && !editor.simple}
+  {#if n?.element && !inst}<ElementSection {n} />{/if}
+  {#if n?.type === "frame" && !n.element && !inst && !editor.simple}
     <Section title="Layout">
       <div class="seg" role="group" aria-label="How its contents flow">{#each FLOWS as [to, title, icon]}<button aria-pressed={(n.layout?.direction ?? "") === to} aria-label={title} {title} onclick={() => flow(to)}><Icon name={icon} /></button>{/each}</div>
       {#if n.layout}
         {@const l = n.layout}
         <div class="grid2 gap">
-          <NumberField label="Gap" value={l.gap} set={(gap) => layout({ gap })} />
+          <NumberField label="Gap" prop="gap" value={l.gap} set={(gap) => layout({ gap })} />
           <label class="field"><span>Line up</span><select aria-label="Line up" value={l.align} onchange={(e) => layout({ align: e.currentTarget.value as "start" })}><option value="start">Start</option><option value="center">Centre</option><option value="end">End</option></select></label>
-          <NumberField label="Sides" name="Padding left and right" min={0} value={l.padding[0]} set={(v) => layout({ padding: [v, l.padding[1]] })} />
-          <NumberField label="Top" name="Padding top and bottom" min={0} value={l.padding[1]} set={(v) => layout({ padding: [l.padding[0], v] })} />
+          <NumberField label="Sides" prop="sides" name="Padding left and right" min={0} value={l.padding[0]} set={(v) => layout({ padding: [v, l.padding[1]] })} />
+          <NumberField label="Top" prop="ends" name="Padding top and bottom" min={0} value={l.padding[1]} set={(v) => layout({ padding: [l.padding[0], v] })} />
           {#if !l.hug}<label class="field"><span>Pack</span><select aria-label="Pack" value={l.justify} onchange={(e) => layout({ justify: e.currentTarget.value as "start" })}><option value="start">Start</option><option value="center">Centre</option><option value="end">End</option><option value="between">Spread out</option></select></label>{/if}
         </div>
         <label class="row gap"><input type="checkbox" checked={l.hug ?? false} onchange={(e) => layout({ hug: e.currentTarget.checked })} /> Grows and shrinks with its contents</label>
@@ -271,7 +276,7 @@
 
   {#if n?.type === "text"}{@render words()}{/if}
 
-  {#if editor.selected.some((s) => s.type !== "text" && s.type !== "group")}
+  {#if editor.selected.some((s) => s.type !== "text" && s.type !== "group" && !s.element)}
     {#if look.icon}
       <Section title="Colour">
         <ColorField label="Main" prop="fill" value={look.fill} set={(fill) => set({ fill })} />
@@ -307,7 +312,7 @@
       <Section title="Outline" empty={!look.stroke}>
         {#snippet actions()}{#if !look.stroke}{@render act("Add outline", "plus", () => set({ stroke: "#011B33", strokeWidth: look.strokeWidth || 2 }))}{/if}{/snippet}
         <ColorField label="Outline" bare prop="stroke" optional value={look.stroke} set={(stroke) => set({ stroke, strokeWidth: stroke ? look.strokeWidth || 2 : undefined })} />
-        <div class="grid2 gap"><NumberField label="Width" name="Outline width" min={0} value={look.strokeWidth ?? 0} set={(strokeWidth) => set({ strokeWidth })} />
+        <div class="grid2 gap"><NumberField label="Width" prop="strokeWidth" name="Outline width" min={0} value={look.strokeWidth ?? 0} set={(strokeWidth) => set({ strokeWidth })} />
           <label class="field"><select aria-label="Line style" value={dashOf(look)} onchange={(e) => { const w = look.strokeWidth || 2, v = e.currentTarget.value; set(v === "dots" ? { dash: [0, w * 2], cap: "round" } : { dash: v === "dashes" ? [w * 3, w * 2] : undefined, ...(look.cap === "round" && look.dash?.[0] === 0 ? { cap: undefined } : {}) }); }}><option value="">Solid line</option><option value="dashes">Dashes</option><option value="dots">Dots</option></select></label>
           {#if n?.type === "path"}<label class="field"><select aria-label="Line ends" value={look.cap ?? "butt"} onchange={(e) => set({ cap: e.currentTarget.value as "round", join: e.currentTarget.value === "round" ? "round" : undefined })}><option value="butt">Flat ends</option><option value="round">Round ends</option><option value="square">Square ends</option></select></label>{/if}</div>
       </Section>
@@ -315,9 +320,9 @@
   {/if}
 
   {#if !n && look.text}<Section title="Colour of the words" id="ink">{@render ink(look)}</Section>{/if}
-  {#if n && !["text", "group", "image", "teqon"].includes(n.type)}{@render words()}{/if}
+  {#if n && !n.element && !["text", "group", "image", "teqon"].includes(n.type)}{@render words()}{/if}
 
-  <EffectsSection {look} full={n?.type !== "group" && !editor.simple} colours={editor.selected.some((s) => s.type === "image")} />
+  <EffectsSection {look} full={n?.type !== "group" && !n?.element && !editor.simple} colours={editor.selected.some((s) => s.type === "image")} />
   {#if !editor.simple && (!n || holds(n))}<UsedColours />{/if}
 {/if}
 
@@ -326,9 +331,10 @@
     <textarea id="node-text" rows={n.type === "text" || n.look.text ? 2 : 1} aria-label="Words" placeholder={n.type === "text" ? "Type the words" : "Add words to it"} value={n.look.text ?? ""}
       oninput={(e) => label(e.currentTarget.value)}></textarea>
     {#if n.look.text}
+      {#if !editor.simple || n.tokens?.words}<div class="gap"><FollowField label="Letters" prop="words" value={{ ...(n.look.font && { font: n.look.font }), fontSize: n.look.fontSize ?? 16, lineHeight: n.look.lineHeight ?? 1.25, fontWeight: n.look.fontWeight ?? 400, ...(n.look.letterSpacing && { letterSpacing: n.look.letterSpacing }) }} /></div>{/if}
       <label class="field gap"><select aria-label="Font" value={n.look.font ?? ""} onchange={(e) => { const v = e.currentTarget.value; if (v === "+") { e.currentTarget.value = n.look.font ?? ""; addFont(); } else set({ font: v || undefined }); }}>
         <option value="">System font</option>
-        {#each [...new Set([...(editor.doc.fonts ?? []).map((f) => f.family), ...(n.look.font ? [n.look.font] : [])])] as f}<option value={f}>{f}</option>{/each}
+        {#each [...new Set([...(editor.doc.fonts ?? []).map((f) => f.family), ...Object.keys(OURS), ...(n.look.font ? [n.look.font] : [])])] as f}<option value={f}>{f}</option>{/each}
         <option value="+">Add a font file…</option>
       </select></label>
       <div class="grid2 gap">
@@ -403,17 +409,16 @@
     <div class="gap"><ColorField label="Background" prop="background" value={editor.doc.board.background ?? "#FFFFFF"} set={(background) => board({ background })} /></div>
   </Section>
   <UsedColours />
-  {#if !editor.simple}<TokensSection />
-  {:else if editor.doc.tokens?.some((t) => t.type === "color")}
-    <Section title="Shared colours">
-      {#each editor.doc.tokens as t, i (t.id)}{#if t.type === "color"}<ColorField label={t.name ?? t.id} value={String(t.value)} set={(v) => editor.change((d) => { d.tokens![i].value = v!; }, `token ${t.id}`)} />{/if}{/each}
-      <p class="hint">Change one and everything that uses it follows.</p>
-    </Section>
-  {/if}
+  <Section title="Style">
+    {#if editor.doc.style}<button class="styled" onclick={() => styler.open()}><span>{#each [editor.doc.style.primary, editor.doc.style.secondary, editor.doc.style.background, editor.doc.style.text] as c}<i style:background={c}></i>{/each}</span><b>{editor.doc.style.name}</b><Icon name="right" /></button>{:else}<button class="btn give" onclick={() => styler.open()}><Icon name="style" />Give it a style</button>{/if}
+    <p class="hint">Change one colour there and everything that follows it changes.</p>
+  </Section>
   <section class="section"><p class="hint">Select something to change it, or right-click it for everything it can do.</p></section>
 {/if}
 
 <style>
+  .give { display: inline-flex; align-items: center; gap: 8px; }
+  .styled { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 13px; background: var(--soft); padding: 9px 11px; } .styled:hover { background: var(--softer); } .styled span { display: flex; } .styled i { width: 22px; height: 22px; border-radius: 50%; margin-right: -7px; box-shadow: 0 0 0 2px var(--dialog), inset 0 0 0 1px rgb(128 128 128 / 0.4); } .styled b { flex: 1; text-align: left; margin-left: 8px; font-weight: 600; } .styled :global(svg) { width: 16px; }
   .acts { display: flex; flex-wrap: wrap; gap: 2px; margin: 8px 0 0 -6px; }
   .pair { margin-top: 8px; }
   .pair input { width: 80px; flex: 1; }

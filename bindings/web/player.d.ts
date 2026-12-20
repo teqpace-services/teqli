@@ -17,12 +17,35 @@ export function curvePath(look: any): { d: string; bend: number } | null;
 export function isRtl(text: string): boolean;
 /** Ids of the nodes used as masks. They aren't drawn themselves. */
 export function masks(nodes: any[]): Set<string>;
+/** What a node with `counts` shows for an input's value. */
+export function countText(counts: { input?: string; times?: number; before?: string; after?: string; places?: number }, value: number | undefined): string;
+export type FieldKind = "text" | "email" | "password" | "number" | "amount" | "phone" | "search" | "date" | "code" | "long";
+export interface Field {
+  kind?: FieldKind; label?: string; hint?: string; hintColor?: string; value?: string; required?: boolean; wrong?: string;
+  autofill?: boolean; max?: number; currency?: string; pattern?: string;
+}
+/** A field's value for what was typed: "25000" for "₦25,000". */
+export function plainValue(field: Field, typed: unknown): string;
+/** What a field shows for a value: "₦25,000" for "25000". */
+export function shownValue(field: Field, value: string): string;
+/** Whether a value is all right for its field. */
+export function fieldFits(field: Field, value: string): boolean;
 /** The document with its tokens' light or dark values put in. */
 export function themed<T>(doc: T, theme: "light" | "dark"): T;
 export function clippers(nodes: any[], i: number): number[];
 export function assetUrl(doc: any, id: unknown): string;
+/** How a node looks with every input at its default. x and y are added to where it is; the rest are the values to draw with. */
+export interface AtRest {
+  x: number; y: number; rotation: number; scale: number; scaleX: number; scaleY: number; opacity: number;
+  fill?: string; stroke?: string; textColor?: string; text?: string;
+}
+/** How a node looks before anything happens, or null when that is as it was designed. `inputs` are the document's. */
+export function atRest(node: any, inputs?: { id: string; default?: boolean | number }[]): AtRest | null;
+/** The design as a picture. Without a scene, nodes with `part` are drawn the way `atRest` says. */
 export function documentSvg(doc: any, scene?: TeqliScene): string;
 export function loadFonts(doc: any): Promise<void>;
+/** The detail of a "teqli" event. `value` comes with a field's "changed" and "done". */
+export interface TeqliEventDetail { node: string; event: string; value?: string }
 export class TeqliPlayer extends HTMLElement {
   readonly theme: "light" | "dark";
   readonly scene: TeqliScene | null;
@@ -40,6 +63,16 @@ export class TeqliPlayer extends HTMLElement {
   open(id: string, link?: { how?: "slide" | "rise" | "fade" | "grow" | "none"; time?: number; reverse?: false }): Promise<boolean>;
   back(): Promise<boolean>;
   setInput(id: string, value: boolean | number): boolean;
+  /** An input's value now, whether the app or the design set it. Booleans are 0 or 1. */
+  input(id: string): number | undefined;
+  /** What a field holds, by its node's id. Always text: an amount is plain digits, a date is "2026-12-31". */
+  value(id: string): string | undefined;
+  /** Put text into a field. Returns false if this screen has no such field. Sends no event. */
+  setValue(id: string, value: string | number): boolean;
+  /** What every field holds, by node id, screens already filled in included. */
+  values(): Record<string, string>;
+  /** Check every field that shows: marks the wrong ones, goes to the first, and returns whether all are fine. */
+  check(): boolean;
   play(timeline: string): boolean;
   stop(timeline: string): boolean;
   wake(): void;

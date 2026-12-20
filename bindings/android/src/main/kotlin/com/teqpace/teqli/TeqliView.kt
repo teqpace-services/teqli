@@ -6,16 +6,20 @@ import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -28,6 +32,7 @@ class TeqliController {
     /** The running scene, or null until the file has loaded. */
     var scene: TeqliScene? by mutableStateOf(null)
         internal set
+    internal var typing: Typing? = null
     internal val inputs = HashMap<String, Number>()
     internal val awake = Channel<Unit>(Channel.CONFLATED)
 
@@ -36,6 +41,16 @@ class TeqliController {
     fun setInput(id: String, value: Boolean) = setInput(id, if (value) 1 else 0)
     fun play(timeline: String) { scene?.play(timeline); wake() }
     fun stop(timeline: String) { scene?.stop(timeline); wake() }
+    /** An input's value now, whether the app or the design set it. Booleans are 0 or 1. */
+    fun input(id: String): Double? = scene?.input(id)
+    /** What a field holds, by its node's id. Always text: an amount is plain digits, a date is "2026-12-31". */
+    fun value(id: String): String? = scene?.value(id)
+    /** Put text into a field. False if there is no such field. Sends no event. */
+    fun setValue(id: String, text: String): Boolean = (scene?.setValue(id, text) ?: false).also { wake() }
+    /** What every field holds, by node id. */
+    fun values(): Map<String, String> = scene?.values() ?: emptyMap()
+    /** Check every field that shows: marks the wrong ones, goes to the first, and returns whether all are fine. */
+    fun check(): Boolean { val ok = scene?.check() ?: true; typing?.settleFocus(); wake(); return ok }
     /** Call after changing the [scene] directly. */
     fun wake() { awake.trySend(Unit) }
 }
@@ -71,6 +86,11 @@ private fun Player(key: String, read: () -> String, modifier: Modifier, controll
     val context = LocalContext.current
     val heard by rememberUpdatedState(onEvent)
     var frame by remember { mutableIntStateOf(0) }
+    var parts by remember { mutableStateOf(emptyList<Heard>()) }
+    val view = LocalView.current
+    // What was typed outlives new colours and a turned phone. Passwords aren't written down.
+    val typed = rememberSaveable(key) { HashMap<String, String>() }
+    val secrets = remember(key) { HashMap<String, String>() }
 
     LaunchedEffect(key, dark, controller) {
         val scene = try {
@@ -79,6 +99,7 @@ private fun Player(key: String, read: () -> String, modifier: Modifier, controll
         try {
             scene.setInput("reduceMotion", Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f)
             controller.inputs.forEach { (id, v) -> scene.setInput(id, v) }
+            (typed + secrets).forEach { (id, v) -> scene.setValue(id, v) }
             controller.scene = scene
             while (true) {
                 var last = 0L
@@ -89,6 +110,11 @@ private fun Player(key: String, read: () -> String, modifier: Modifier, controll
                         scene.step(dt.coerceIn(0f, 0.1f)).also { frame++ }
                     }
                     scene.events().forEach { heard(it) }
+                    scene.form.fields.forEach { (if (it.kind == "password") secrets else typed)[it.id] = it.value }
+                    controller.typing?.settleFocus()
+                    controller.typing?.follow(scene)
+                    parts = scene.form.heard() // the same list draws nothing again
+                    @Suppress("DEPRECATION") scene.form.news().forEach { view.announceForAccessibility(it) }
                 } while (moving)
                 controller.awake.receive()
             }
@@ -100,35 +126,66 @@ private fun Player(key: String, read: () -> String, modifier: Modifier, controll
 
     val scene = controller.scene
     if (scene == null || scene.width <= 0 || scene.height <= 0) return Box(modifier)
-    Canvas(
+    val typing = remember(scene) { Typing(scene.form) { scene.events().forEach { heard(it) }; controller.wake() } }
+    DisposableEffect(typing) { controller.typing = typing; onDispose { if (controller.typing === typing) controller.typing = null } }
+    BoxWithConstraints(
         modifier.aspectRatio(scene.width / scene.height).clipToBounds().pointerInput(scene) {
             awaitPointerEventScope {
+                // Whether this finger is ours: not on a field, and not scrolling the page.
+                var ours = false
+                fun say(events: List<String>) = events.forEach { heard(it) }
                 while (true) {
                     val e = awaitPointerEvent()
                     val p = e.changes.first()
                     val x = p.position.x / size.width * scene.width
                     val y = p.position.y / size.height * scene.height
+                    val mouse = p.type == PointerType.Mouse
                     when (e.type) {
-                        PointerEventType.Press -> scene.press(x, y).forEach { heard(it) }
-                        PointerEventType.Move, PointerEventType.Enter -> scene.setPointer(x, y)
-                        PointerEventType.Release -> scene.setPointer(x, y, p.type == PointerType.Mouse)
+                        PointerEventType.Press -> {
+                            if (p.isConsumed || e.changes.size > 1) continue
+                            ours = true
+                            typing.drop()
+                            say(scene.press(x, y))
+                            typing.settleFocus()
+                        }
+                        PointerEventType.Move, PointerEventType.Enter -> if (ours || mouse) scene.setPointer(x, y) else continue
+                        PointerEventType.Release -> {
+                            if (!ours || e.changes.any { it.pressed }) continue
+                            ours = false
+                            say(scene.release(x, y))
+                            scene.setPointer(x, y, mouse)
+                            typing.settleFocus()
+                        }
                         PointerEventType.Exit -> scene.setPointer(x, y, false)
                         else -> continue
                     }
-                    // A list around it stays still while a finger plays with the design.
-                    if (p.type != PointerType.Mouse) p.consume()
                     controller.wake()
+                    if (mouse) continue
+                    // A list around it stays still while a finger plays with the design. With things to
+                    // drag, that's only so from one of those: the page scrolls from everywhere else.
+                    if (!scene.form.drags || scene.dragged >= 0) p.consume()
+                    else if (ours && awaitPointerEvent(PointerEventPass.Final).changes.any { it.id == p.id && it.isConsumed }) { ours = false; scene.setPointer(x, y, false) }
                 }
             }
         },
     ) {
-        frame // drawn again every step
-        val k = size.width / scene.width
-        drawIntoCanvas {
-            it.nativeCanvas.save()
-            it.nativeCanvas.scale(k, size.height / scene.height)
-            scene.draw(it.nativeCanvas, ((k * 4).roundToInt() / 4f).coerceAtLeast(0.5f))
-            it.nativeCanvas.restore()
+        val k = constraints.maxWidth / scene.width
+        Canvas(Modifier.matchParentSize()) {
+            frame // drawn again every step
+            drawIntoCanvas {
+                it.nativeCanvas.save()
+                it.nativeCanvas.scale(size.width / scene.width, size.height / scene.height)
+                scene.draw(it.nativeCanvas, ((k * 4).roundToInt() / 4f).coerceAtLeast(0.5f))
+                it.nativeCanvas.restore()
+            }
         }
+        Parts(scene, parts, k, { frame }, press = { i ->
+            val v = scene.node(i)
+            (scene.press(v.x, v.y) + scene.release(v.x, v.y)).forEach { heard(it) }
+            scene.setPointer(v.x, v.y, false)
+            typing.settleFocus()
+            controller.wake()
+        }, slide = { p, to -> scene.form.slide(p, to); scene.events().forEach { heard(it) }; controller.wake() })
+        Controls(scene, typing, k) { frame }
     }
 }

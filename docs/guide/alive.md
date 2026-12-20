@@ -9,12 +9,16 @@ its life away again. A movement you made yourself on the timeline stays.
 
 | Kind | Choices |
 | --- | --- |
-| Around people | Playful, Shy, Bouncy, Curious |
+| Around people | Playful, Shy, Bouncy, Curious, Not that one |
 | At rest | Breathing, Floating, Swaying, Pulsing, Turning |
 | Comes in | Bounce in, Slide up, Slide in, Fade in, Drop |
+| Goes away | Pop out, Sink, Slide out, Fade out, Fly off |
 | For this icon | What suits the icon: a bell rings, a heart pops, a bin shakes |
 
 With nothing selected, **Life** brings the whole design in, one layer after another.
+
+A layer that goes away can still have another life while it's here. [The Library](library.html#coming-and-going) says how an
+app makes it leave.
 
 **Give it eyes** attaches two eyes that look where the character looks, and blink.
 

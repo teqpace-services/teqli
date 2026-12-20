@@ -1,7 +1,7 @@
 <script lang="ts">
   import { editor } from "./editor.svelte";
   import type { Entry } from "./menus";
-  import { uid } from "./model";
+  import { fits, shownName } from "./style";
   import { sum } from "./sum";
 
   /** `usual` is what it starts as. `prop` is the look property, when it can follow a shared number. */
@@ -17,6 +17,7 @@
     e.currentTarget.value = String(shown);
   }
   function keys(e: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+    if (e.key === "/" && prop && (e.currentTarget.selectionStart === 0 || !e.currentTarget.value)) { e.preventDefault(); return names(e.currentTarget); }
     if (e.key === "Enter") { const el = e.currentTarget; el.blur(); el.focus(); el.select(); }
     const by = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0;
     if (!by) return;
@@ -25,16 +26,22 @@
   }
 
   const follows = $derived(prop ? editor.following(prop) : undefined);
+  const followed = $derived(follows ? editor.doc.tokens?.find((t) => t.id === follows) : undefined);
+  function names(back?: HTMLElement) {
+    const r = box!.getBoundingClientRect();
+    editor.follower = { label: name.toLowerCase(), prop: prop!, x: r.right - 340, y: r.bottom + 6, value, now: follows, back, pick: (id) => editor.follow(prop!, id) };
+  }
+  let box = $state<HTMLElement>();
   function menu(e: MouseEvent) {
     e.preventDefault(); e.stopPropagation();
-    const shared = prop ? (editor.doc.tokens ?? []).filter((t) => t.type === "number" && t.id !== follows) : [];
+    const shared = prop ? (editor.doc.tokens ?? []).filter((t) => t.id !== follows && fits(prop!, t, editor.doc.style) && !t.of).slice(0, 6) : [];
     const items: Entry[][] = [
       [{ name: `Copy ${shown}`, icon: "copy", run: () => navigator.clipboard?.writeText(String(shown)).catch(() => editor.say("This browser wouldn't copy it.")) },
         { name: "Paste", icon: "paste", run: async () => { const v = sum((await navigator.clipboard?.readText().catch(() => "")) ?? "", value); if (v !== null) set(within(v)); else editor.say("Copy a number first."); } }],
       [...(usual !== undefined && value !== usual ? [{ name: `Back to the usual, ${usual}`, icon: "undo" as const, run: () => set(usual!) }] : []),
-        ...shared.map((t) => ({ name: `Follow ${t.name}, ${t.value}`, icon: "follow" as const, run: () => editor.follow(prop!, t.id) })),
-        ...(prop && follows ? [{ name: "Stop following the shared number", icon: "detach" as const, run: () => editor.follow(prop!, "") }] : []),
-        ...(prop && !follows ? [{ name: "Make it a shared number", icon: "follow" as const, run: () => { const id = uid("t"), v = value; editor.change((d) => { d.tokens ??= []; d.tokens.push({ id, type: "number", name: name, value: v }); }); editor.follow(prop!, id); } }] : [])],
+        ...shared.map((t) => ({ name: `Follow ${shownName(t.name)}`, icon: "follow" as const, run: () => editor.follow(prop!, t.id) })),
+        ...(prop ? [{ name: "Follow a name…", icon: "follow" as const, keys: "/", run: () => names() }] : []),
+        ...(prop && follows ? [{ name: "Let go of the name", icon: "detach" as const, run: () => editor.follow(prop!, "") }] : [])],
     ];
     editor.menuAt = { x: e.clientX, y: e.clientY, under: [], items };
   }
@@ -57,7 +64,7 @@
   }
 </script>
 
-<label class="field" class:follows oncontextmenu={menu}><!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+<label class="field" class:follows oncontextmenu={menu} bind:this={box} title={followed ? `Follows ${shownName(followed.name)}` : undefined}><!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <span title="{name}. Drag to change" onpointerdown={scrub} onclick={(e) => { if (dragged) e.preventDefault(); }}>{label}</span>
   <input inputmode="decimal" autocomplete="off" aria-label={name} value={shown} onchange={commit} onkeydown={keys} onfocus={(e) => e.currentTarget.select()} /></label>
 

@@ -51,6 +51,16 @@ void teqli_scene_advance_steps(TeqliScene *scene, uint32_t steps);
 
 void teqli_scene_set_pointer(TeqliScene *scene, float x, float y, uint32_t present);
 uint32_t teqli_scene_pointer_down(TeqliScene *scene, float x, float y);
+/* The press ended here: lets go of what was dragged. Call it for every pointer_down, then set_pointer
+ * with present 0 for a finger. */
+uint32_t teqli_scene_pointer_up(TeqliScene *scene, float x, float y);
+/* The node a press here would pick up, and the node being dragged now. -1 for none. */
+int32_t teqli_scene_draggable_at(TeqliScene *scene, float x, float y);
+int32_t teqli_scene_dragged(TeqliScene *scene);
+/* 1 if the node has faded out: it can't be pressed and shouldn't be focused or read out. */
+uint32_t teqli_scene_node_hidden(TeqliScene *scene, uint32_t node);
+/* An input's value now (booleans as 0 or 1), or NaN if there is no such input. */
+double teqli_scene_get_input(TeqliScene *scene, const uint8_t *id, size_t id_len);
 uint32_t teqli_scene_set_input(TeqliScene *scene, const uint8_t *id, size_t id_len, double value);
 
 uint32_t teqli_scene_node_count(TeqliScene *scene);

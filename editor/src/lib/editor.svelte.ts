@@ -5,10 +5,12 @@ import {
   addVariant, defaultLayout, detach, instanceOf, makeComponent, moveBeside, outermost, placeInstance, putIn, rotateTo, setLook, setMeasure, settle, snapshot, unwrap, wrap,
 } from "./compose";
 import { pictureOf, readImage } from "./media";
-import {
+import { type ElementInfo,
   align, type Align, type Asset, blankDoc, boxOf, clone, copyNodes, distribute, type Doc, find, type Font, FORMAT_VERSION, holderOf, holds, isHidden, isLocked, type Link, type Look, type Mesh, makeFace, moveNodes,
-  type Property, removeNodes, reorder, type TeqNode, uid, union, withParts,
+  type Property, removeNodes, reorder, type Style, type TeqNode, type Token, type TokenValue, uid, union, withParts,
 } from "./model";
+import { missing, ours } from "./fonts";
+import { adopt, fillIn, type Sheet, shownName, slim, usual, wear } from "./style";
 import { combine, type Combine, fromBoard, outlineOf, recentre, type ShapeKind, simplify, toBoard } from "./paths";
 import { resizeTo } from "./compose";
 import { blend } from "./blend";
@@ -23,9 +25,14 @@ import type { Entry } from "./menus";
 import { store } from "./store";
 import { importSvg } from "./svg-import";
 import { type Size, SIZES } from "./templates";
-import { DEFAULT_COLOURS, type IconOptions, iconSvg, isPicture, makeIcon } from "./teqons";
+import { DEFAULT_COLOURS, type IconOptions, iconSvg, isPicture, loadTeqons, makeIcon } from "./teqons";
+import { isOurs, elementId, type Kind, type Props } from "./element-kit";
+import { newElement } from "./element-samples";
+import { kindOf } from "./elements";
 
 export type Tool = "select" | "hand" | "rect" | "ellipse" | "text" | "frame" | "pen" | ShapeKind;
+/** Comes over the screen when it's told to, like a toast. */
+export const opens = (n: Pick<TeqNode, "element">) => { const k = kindOf(n.element?.kind ?? ""); return !!k?.over && k.sets?.[0][0] === "open"; };
 export const SIMPLE_TOOLS: Tool[] = ["select", "hand", "rect", "ellipse", "line", "text"];
 if (typeof document !== "undefined") {
   const pen = document.createElement("canvas").getContext("2d")!;
@@ -49,6 +56,9 @@ export interface Picking {
   solid?: boolean; kinds?: { id: "plain" | "gradient" | "soft" | "picture"; name: string; on: boolean; run: () => unknown }[];
 }
 
+/** What will follow the name that is picked. `value` is what it is now, for giving that a name. */
+export interface Follow { label: string; prop: string; x: number; y: number; typed?: string; value?: TokenValue; now?: string; pick: (id: string) => void; back?: HTMLElement; tokens?: Token[]; style?: Style; not?: string }
+
 /** A moment to go back to: the screen being worked on, packed, and the rest as it was. The others never change in place, so they cost nothing to keep. */
 interface Step { doc: string; id: string; others: Record<string, Part>; pages: Page[]; home: string }
 
@@ -66,7 +76,15 @@ class Editor {
   tool = $state<Tool>("select");
   panel = $state<"design" | "behave">("design");
   /** What the drawer by the menu shows. Empty when it's closed. */
-  drawer = $state<"" | "templates" | "layers" | "insert" | "brand">("layers");
+  drawer = $state<"" | "templates" | "layers" | "insert" >("layers");
+  /** The Style page is up. */
+  styling = $state(false);
+  /** The part of the Library panel that is open. */
+  shelf = $state<"elements" | "loaders" | "screens" | "icons" | "yours">("elements");
+  /** A page of the library over the canvas: an element, or one of the others. */
+  library = $state.raw<{ page: string } | null>(null);
+  /** A name being chosen for something to follow: where the list is, and what it changes. */
+  follower = $state.raw<Follow | null>(null);
   /** On a phone, the sheet with Look and Life is up. */
   sheet = $state(false);
   /** What floats over the canvas takes this much from each side. */
@@ -122,7 +140,9 @@ class Editor {
   /** The screens of this page, in order. */
   screens = $derived((this.page?.screens ?? [this.at]).map((id) => this.part(id)));
   troubles = $derived(this.many ? troubles({ pages: this.pages, home: this.home, parts: { ...this.others, [this.at]: this.doc } }) : []);
-  line = $derived(this.doc.timelines?.find((t) => t.id === this.timeline) ?? null);
+  /** Movements people make. The ones inside an element are its own. */
+  lines = $derived((this.doc.timelines ?? []).filter((t) => !isOurs(this.doc, t.id)));
+  line = $derived(this.lines.find((t) => t.id === this.timeline) ?? null);
 
   #undo: Step[] = [];
   #redo: Step[] = [];
@@ -147,10 +167,10 @@ class Editor {
     if (!tag || tag !== this.#tag || now - this.#tagAt > 900) this.#remember(this.#step());
     this.#tag = tag;
     this.#tagAt = now;
-    const was = this.many && JSON.stringify(this.doc.tokens);
+    const shared = () => JSON.stringify([this.doc.tokens, this.doc.style]), was = this.many && shared();
     edit(this.doc);
     settle(this.doc);
-    if (was !== false && JSON.stringify(this.doc.tokens) !== was) this.#everyOther((d) => d);
+    if (was !== false && shared() !== was) this.#everyOther((d) => d);
     this.#save();
   }
 
@@ -195,7 +215,7 @@ class Editor {
     this.selection = this.selection.filter((id) => find(this.doc, id));
     if (!find(this.doc, this.points)) this.points = "";
     if (!find(this.doc, this.inside)) this.inside = "";
-    if (!this.doc.timelines?.some((t) => t.id === this.timeline)) this.timeline = this.doc.timelines?.[0]?.id ?? "";
+    if (!this.line) this.timeline = this.lines[0]?.id ?? "";
     this.#tag = "";
     this.#stay(was, id !== this.#id || page !== this.page?.id);
     if (id !== this.#id) history.begin(this.#id, this.file());
@@ -213,6 +233,7 @@ class Editor {
   }
   /** Keep a copy in this browser, so closing the tab loses nothing. */
   flush = () => {
+    this.#feed();
     const file = this.file();
     store.save(SAVED, JSON.stringify(file)).catch(() =>
       this.say("This browser couldn't keep a copy of your work. Save the file to keep it."));
@@ -220,10 +241,31 @@ class Editor {
     // What is shown before anyone has made a thing isn't theirs yet.
     if ((this.doc.nodes?.length || this.many) && (this.canUndo || recent.has(this.#id))) { recent.keep(this.#id, file); history.note(file); }
   };
+  /** Letters that come with Teqli go in the design as soon as something uses them. Not a change of its own, so there is nothing to undo. */
+  async #feed() {
+    const want = missing([this.doc, ...Object.values(this.others)], this.doc.fonts);
+    if (!want.length) return;
+    const got = (await Promise.all(want.map((f) => ours(f).catch(() => [] as Font[])))).flat().filter((f) => !this.doc.fonts?.some((x) => x.family === f.family));
+    if (!got.length) return;
+    await loadFonts({ fonts: got });
+    this.doc.fonts = [...(this.doc.fonts ?? []), ...got];
+    settle(this.doc);
+    this.#everyOther((d) => d);
+    this.#save();
+  }
+  /** Everything a style needs, for something that will follow its names. What is drawn already doesn't change. */
+  needStyle(d: Doc) { adopt(d, usual.now?.style); }
+  /** Put a style on every screen. */
+  wearStyle(sheet: Sheet, fonts: Font[] = [], moved: Record<string, string> = {}) {
+    const own = fonts.filter((f) => !this.doc.fonts?.some((x) => x.family === f.family && x.weight === f.weight));
+    if (own.length) loadFonts({ fonts: own });
+    this.changeAll((d) => { if (own.length) d.fonts = [...(d.fonts ?? []).filter((f) => !own.some((x) => x.family === f.family && x.weight === f.weight)), ...own]; for (const at of [d.board, ...(d.nodes ?? [])]) for (const [k, id] of Object.entries(at.tokens ?? {})) if (moved[id]) at.tokens![k] = moved[id]; wear(d, sheet); });
+    this.#repaintIcons((this.doc.nodes ?? []).map((n) => n.id));
+  }
   /** The whole project as one document: what is saved, shared and sent. */
   file(): Doc {
     const now = $state.snapshot(this.doc) as Doc;
-    return join({ shared: sharedOf(now), pages: this.pages, parts: { ...this.others, [now.board.id]: partOf(now) }, home: this.home });
+    return slim(join({ shared: sharedOf(now), pages: this.pages, parts: { ...this.others, [now.board.id]: partOf(now) }, home: this.home }));
   }
   /** Only the screen being worked on, named for both it and its project: what a picture or a film is made from. */
   alone(): Doc {
@@ -276,7 +318,7 @@ class Editor {
     this.pages = pages; this.home = home; this.others = others;
     this.doc = { ...shared, ...part } as Doc;
     this.selection = this.selection.filter((id) => find(this.doc, id));
-    if (far) this.#fresh(); else { this.points = this.inside = ""; if (!this.doc.timelines?.some((t) => t.id === this.timeline)) this.timeline = this.doc.timelines?.[0]?.id ?? ""; }
+    if (far) this.#fresh(); else { this.points = this.inside = ""; if (!this.line) this.timeline = this.lines[0]?.id ?? ""; }
     this.#stay(was, far);
     this.#save();
     if (doc.fonts?.length) loadFonts(clone(doc));
@@ -284,7 +326,10 @@ class Editor {
 
   #show(file: Doc, at = "") {
     this.playing = false;
+    this.styling = false;
+    this.library = null;
     this.tool = "select";
+    fillIn(file);
     const { shared, pages, parts, home } = split(file);
     this.pages = pages;
     this.home = home;
@@ -303,8 +348,10 @@ class Editor {
     this.animating = this.running = this.writing = false;
     this.picking = null;
     this.time = 0;
-    this.timeline = this.doc.timelines?.[0]?.id ?? "";
+    this.timeline = this.lines[0]?.id ?? "";
     this.#tag = "";
+    // Elements draw their icons again whenever something about them changes.
+    if (this.elements.count) loadTeqons().catch(() => {});
   }
 
   // ---- pages and screens -------------------------------------------------------
@@ -418,6 +465,14 @@ class Editor {
     if (doc.fonts?.length) loadFonts(doc);
     return id;
   }
+  /** Several screens that lead to each other, in this project's style. */
+  addFlow(parts: Part[], names: string[]) {
+    const made = parts.map((p, i) => this.addScreen(p, names[i])), real = new Map(parts.map((p, i) => [p.board.id, made[i]]));
+    for (const id of made) this.changeScreen(id, (p) => { for (const n of p.nodes ?? []) if (n.link?.to && real.has(n.link.to)) n.link.to = real.get(n.link.to)!; });
+    this.go(made[0]);
+    this.refitted++;
+    return made;
+  }
   removeScreen(id = this.at) {
     const page = this.pageOf(id);
     if (!this.many || !page) return this.say("A project needs at least one screen.");
@@ -430,9 +485,11 @@ class Editor {
     const gone = new Set(ids);
     this.#arrange(() => {
       if (gone.has(this.at)) this.go(next);
-      const links = (p: Part) => unlink(p, gone);
+      const bare = (p: { nodes?: TeqNode[] }) => { for (const n of p.nodes ?? []) if (n.element) for (const [k, v] of Object.entries(n.element.props)) if (/^to\d$/.test(k) && gone.has(String(v))) delete n.element.props[k]; };
+      const links = (p: Part) => { const to = unlink(p, gone); if (!to.nodes?.some((n) => n.element)) return to; const own = clone($state.snapshot(to) as Part); bare(own); return own; };
       this.others = Object.fromEntries(Object.entries(this.others).filter(([id]) => !gone.has(id)).map(([id, p]) => [id, links(p)]));
       for (const n of this.doc.nodes ?? []) if (n.link?.to && gone.has(n.link.to)) delete n.link;
+      bare(this.doc);
       this.pages = this.pages.map((p) => ({ ...p, screens: p.screens.filter((s) => !gone.has(s)) })).filter((p) => p.screens.length);
       if (gone.has(this.home)) this.home = this.pages[0].screens[0];
     });
@@ -513,7 +570,7 @@ class Editor {
   writing = $state(false);
   /** Go to the words of the picked layer: in its panel, or right beside it when there is no panel. */
   write(all = false) {
-    if (this.simple || panels.phone || this.bare) this.writing = true; else this.openLook();
+    if (this.one?.element) this.openLook(); else if (this.simple || panels.phone || this.bare) this.writing = true; else this.openLook();
     setTimeout(() => { const t = document.getElementById("node-text") as HTMLTextAreaElement | null; t?.focus(); if (all) t?.select(); }, 30);
   }
 
@@ -536,6 +593,7 @@ class Editor {
 
   /** What a click on a node picks: the outermost group it's in, below the one being worked inside. */
   pick(id: string): string {
+    id = find(this.doc, id)?.part ?? id;
     const chain: TeqNode[] = [];
     for (let n = find(this.doc, id); n; n = holderOf(this.doc, n)) chain.unshift(n);
     const at = chain.findIndex((n) => n.id === this.inside);
@@ -543,6 +601,7 @@ class Editor {
   }
   /** Go one step into a group towards this node. */
   enter(id: string) {
+    id = find(this.doc, id)?.part ?? id;
     const now = this.pick(id), n = find(this.doc, now);
     if (!holds(n) || now === id) return false;
     this.inside = now;
@@ -563,20 +622,31 @@ class Editor {
     if ("fill" in patch || "stroke" in patch) this.#repaintIcons(ids);
   }
 
-  /** The shared value a property follows, on the selection or, with none, on the board. */
+  /** The name a property follows, on the selection or, with none, on the board. */
   following(prop: string) {
     return (this.selection.length ? this.selected[0]?.tokens : this.doc.board.tokens)?.[prop];
   }
   follow(prop: string, token: string) {
     const ids = this.selection;
     this.change((d) => {
+      if (token && !d.tokens?.some((t) => t.id === token)) this.needStyle(d);
       for (const to of ids.length ? ids.map((id) => find(d, id)!) : [d.board]) {
         const { [prop]: _, ...rest } = to.tokens ?? {};
+        if (prop === "words") for (const k of ["font", "fontSize", "fontWeight", "letterSpacing", "lineHeight"]) delete rest[k];
         to.tokens = token ? { ...rest, [prop]: token } : rest;
         if (prop === "fill" && token && "look" in to) delete to.look.gradient;
       }
     });
     this.#repaintIcons(ids);
+  }
+  /** Give a value a name of its own, and let what is picked follow it. */
+  nameValue(prop: string, name: string, value: TokenValue) {
+    const id = uid("t"), type = prop === "words" || prop === "shadow" ? prop : typeof value === "number" ? "number" : "color";
+    name = name.split("/").map((x) => x.trim()).filter(Boolean).join("/");
+    const there = this.doc.tokens?.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    if (there) return this.say(`${shownName(there.name)} is there already.`);
+    this.change((d) => { this.needStyle(d); d.tokens = [...(d.tokens ?? []), { id, type, name, value: clone(value) }]; });
+    this.follow(prop, id);
   }
 
   /** Cut the other selected layers to the outline of the one in front. */
@@ -704,7 +774,7 @@ class Editor {
     this.change((d) => { for (const id of ids) { const n = find(d, id); if (!n) continue; if (lock) n.lock = true; else delete n.lock; } });
   }
   selectAll() {
-    this.select((this.doc.nodes ?? []).filter((n) => (holderOf(this.doc, n)?.id ?? "") === this.inside && !isLocked(this.doc, n) && !isHidden(this.doc, n)).map((n) => n.id));
+    this.select((this.doc.nodes ?? []).filter((n) => !n.part && (holderOf(this.doc, n)?.id ?? "") === this.inside && !isLocked(this.doc, n) && !isHidden(this.doc, n)).map((n) => n.id));
   }
   /** Colours, outline, effects and lettering, to put on something else. */
   #style: Partial<Look> | null = null;
@@ -813,6 +883,62 @@ class Editor {
       if (holder) putIn(d, [node.id], holder);
     });
     this.select([node.id]);
+  }
+
+  /** Put an element from the library on the screen. Without a place it goes under what is there. */
+  async insertElement(kind: Kind, o: { x?: number; y?: number; holder?: string; props?: Props; quiet?: boolean } = {}): Promise<string> {
+    await loadTeqons().catch(() => {});
+    const all = [this.doc, ...Object.values(this.others)], { width, height } = this.doc.board, small = width <= 600;
+    const taken = (id: string) => all.some((p) => p.nodes?.some((n) => n.id === id) || p.inputs?.some((i) => i.id.startsWith(`${id}.`)) || p.timelines?.some((t) => t.id.startsWith(`${id}.`)));
+    const id = elementId(kind.id, taken), edge = kind.id === "tabs" && (this.doc.style?.look ?? "soft") === "clean" ? 0 : small ? 24 : 16;
+    const w = kind.over === "middle" || kind.id === "tabs" || (small && kind.width >= 300) ? Math.min(width - edge * 2, small ? 480 : Math.max(kind.width, 360)) : Math.min(kind.width, width - 32);
+    const spot = this.#spotFor(kind, edge);
+    this.change((d) => {
+      if (!d.style) this.needStyle(d);
+      const node = newElement(kind, id, o.x ?? spot.x, o.y ?? spot.y, w, o.props);
+      if (kind.keeps === "bottom" && o.y === undefined) node.look.y = spot.y - 24; else if (kind.keeps !== "middle" && o.y === undefined) node.look.y = spot.y + 24;
+      // What comes over a screen stays in front of it.
+      const at = kind.over ? -1 : (d.nodes ?? []).findIndex((n) => !n.rig && kindOf(n.element?.kind ?? "")?.over);
+      d.nodes = at < 0 ? [...(d.nodes ?? []), node] : [...d.nodes!.slice(0, at), node, ...d.nodes!.slice(at)];
+      const holder = o.holder ?? (kind.over ? "" : this.inside);
+      if (holder && find(d, holder)) putIn(d, [id], holder);
+    });
+    this.select([id]);
+    if (!o.quiet && opens({ element: { kind: kind.id, props: {} } })) this.say(`It stays away until something opens it. Pick what should, then in Life add “pressed, it switches ${kind.name} shows”.`);
+    return id;
+  }
+  #spotFor(kind: Kind, edge: number): { x: number; y: number } {
+    const { width, height } = this.doc.board, mid = width / 2, tops = (this.doc.nodes ?? []).filter((n) => !n.rig && n.look.opacity !== 0 && !(opens(n) && n.element));
+    const bar = tops.find((n) => n.element?.kind === "tabs");
+    if (kind.id === "tabs") return { x: mid, y: height - edge };
+    if (kind.over === "bottom") return { x: mid, y: (bar ? boxOf(bar).y : height) - (bar ? 12 : 24) };
+    if (kind.over) return { x: mid, y: height / 2 };
+    if (width > 600) {
+      // Where people look, or beside what is already there.
+      const c = this.centre(), w = kind.width + 24, h = 100, all = tops.map(boxOf).filter((b) => b.width < width * 0.8 || b.height < height * 0.8);
+      const free = (x: number, y: number) => x - w / 2 >= 0 && x + w / 2 <= width && y - h / 2 >= 0 && y + h / 2 <= height && all.every((b) => b.x >= x + w / 2 || b.x + b.width <= x - w / 2 || b.y >= y + h / 2 || b.y + b.height <= y - h / 2);
+      const near = all.filter((b) => Math.abs(b.x + b.width / 2 - c.x) < (b.width + w) / 2);
+      const tries = [[c.x, c.y], ...near.flatMap((b) => [[c.x, b.y + b.height + h / 2], [c.x, b.y - h / 2]]), ...all.flatMap((b) => [[b.x + b.width + w / 2, c.y], [b.x - w / 2, c.y]])];
+      const [x, y] = tries.find(([x, y]) => free(x, y)) ?? tries[0];
+      return { x: Math.round(x), y: Math.round(y - 24) };
+    }
+    const boxes = tops.filter((n) => n !== bar).map(boxOf).filter((b) => b.height < height * 0.8), low = Math.max(boxes.length ? 0 : Math.min(80, height / 4), ...boxes.map((b) => b.y + b.height + 16));
+    return { x: mid, y: low + 60 > (bar ? boxOf(bar).y : height) ? height / 2 : low };
+  }
+  /** Change what an element is set to. */
+  setElement(id: string, patch: Props) {
+    this.change((d) => { const e = find(d, id)!.element!; e.props = { ...e.props, ...patch }; }, `element ${id} ${Object.keys(patch)}`);
+  }
+  /** A look of its own, or none: it goes by the project's. */
+  elementLook(id: string, look?: ElementInfo["look"]) { this.change((d) => { const e = find(d, id)!.element!; if (look) e.look = look; else delete e.look; }); }
+  /** Elements in the whole project, and the screens they are on. */
+  elements = $derived.by(() => { let count = 0, screens = 0; for (const p of [this.doc, ...Object.values(this.others)]) { const k = (p.nodes ?? []).filter((n) => n.element).length; count += k; if (k) screens++; } return { count, screens }; });
+  /** Its parts as layers of their own, to change by hand. It stops following the library. */
+  takeApart() {
+    const id = this.one?.element && this.one.id;
+    if (!id) return;
+    this.change((d) => { const n = find(d, id)!; delete n.element; delete n.access; n.type = "group"; for (const p of d.nodes!) if (p.part === id) delete p.part; });
+    this.say("Its parts are ordinary layers now. Undo puts it back together.");
   }
 
   async addFiles(files: Iterable<File>, at = this.centre()) {
@@ -1032,7 +1158,7 @@ class Editor {
     this.running = false;
     this.points = this.stateShown = "";
     this.tool = "select";
-    if (on && !this.line) this.timeline = this.doc.timelines?.[0]?.id ?? "";
+    if (on && !this.line) this.timeline = this.lines[0]?.id ?? "";
     if (this.line) this.time = Math.min(this.time, this.line.duration);
   }
   newTimeline() {

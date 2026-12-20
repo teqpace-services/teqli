@@ -16,7 +16,7 @@ final class Drawing {
     typealias Object = TeqliScene.Object
     private unowned let scene: TeqliScene
     private let nodes: [Object], looks: [Object], types: [String]
-    private var clippers: [[Int]] = [], hidden = Set<Int>()
+    private(set) var clippers: [[Int]] = [], hidden = Set<Int>()
     private var outlines = [String: CGPath](), images = [String: CGImage](), fonts = [String: [(weight: CGFloat, font: CTFontDescriptor)]]()
     private var softened = [Int: (key: [Float], image: CGImage?, box: CGRect)](), shadows = [Int: (key: [Float], image: CGImage?, box: CGRect)]()
     private static let filters = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
@@ -89,7 +89,7 @@ final class Drawing {
     private func paintWithEffects(_ c: CGContext, _ i: Int, _ v: TeqliNode, _ scale: CGFloat) {
         let look = looks[i], blur = clamp(number(look["blur"]), 0, 200), matrix = adjustMatrix(look["adjust"])
         if let s = look["shadow"] as? Object {
-            let spread = clamp(number(s["blur"]), 0, 200), key = v.colors + [Float(scale)]
+            let spread = clamp(number(s["blur"]), 0, 200), key = v.colors + [Float(scale), words(i)]
             if shadows[i]?.key != key {
                 let color = hex(s["color"], CGColor(colorSpace: sRGB, components: [0, 0, 0, 0.4])!), p = color.components ?? [0, 0, 0, 1]
                 shadows[i] = filtered(i, v, scale, room: (blur + spread) * 3, key: key) { image in
@@ -102,7 +102,7 @@ final class Drawing {
             if let image = shadows[i]?.image, let b = shadows[i]?.box { draw(c, image, b.offsetBy(dx: number(s["x"]), dy: number(s["y"]))) }
         }
         guard blur > 0 || matrix != nil else { return node(c, i, v) }
-        let key = v.colors + [Float(scale)]
+        let key = v.colors + [Float(scale), words(i)]
         if softened[i]?.key != key {
             softened[i] = filtered(i, v, scale, room: blur * 3, key: key) { image in
                 var out = image
@@ -220,7 +220,33 @@ final class Drawing {
         case "teqon": icon(c, object(look["icon"]), r, v)
         default: break
         }
-        text(c, look, r, v.textColor)
+        guard let w = scene.form.words(i) else { return text(c, look, r, v.textColor) }
+        var said = look
+        said["text"] = w.text
+        c.saveGState()
+        if w.field || w.text != look["text"] as? String {
+            let lines = w.field ? fitting(w.text, look, long: w.long) : w.text.components(separatedBy: "\n")
+            said["lines"] = lines
+            if w.long { c.translateBy(x: 0, y: (CGFloat(lines.count) * max(1, number(look["fontSize"], 16)) * number(look["lineHeight"], 1.25) - r.height) / 2) }
+        }
+        text(c, said, r, w.color.map { hex($0, v.textColor) } ?? v.textColor)
+        c.restoreGState()
+    }
+    /// A number that changes when the words do, for what is kept.
+    private func words(_ i: Int) -> Float { Float((scene.form.words(i)?.hashValue ?? 0) & 0xFFFFF) }
+    /// What of a typed text fits in its box, as a field would show it.
+    private func fitting(_ text: String, _ look: Object, long: Bool) -> [String] {
+        let size = max(1, number(look["fontSize"], 16)), face = font(look, size), width = number(look["width"])
+        let set = CTTypesetterCreateWithAttributedString(NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): face]))
+        let all = text as NSString
+        if !long { return [all.substring(to: max(min(1, all.length), CTTypesetterSuggestClusterBreak(set, 0, Double(width))))] }
+        var lines = [String](), at = 0
+        let most = max(1, Int(number(look["height"]) / (size * number(look["lineHeight"], 1.25))))
+        while at < all.length, lines.count < most {
+            let n = max(1, CTTypesetterSuggestLineBreak(set, at, Double(width)))
+            lines.append(all.substring(with: NSRange(location: at, length: n)).trimmingCharacters(in: .newlines)); at += n
+        }
+        return lines
     }
 
     private func gradient(_ c: CGContext, _ look: Object, _ path: CGPath, _ even: Bool) -> Bool {
@@ -296,7 +322,7 @@ final class Drawing {
 
     // ---- text -------------------------------------------------------------------------
 
-    private func font(_ look: Object, _ size: CGFloat) -> CTFont {
+    func font(_ look: Object, _ size: CGFloat) -> CTFont {
         let weight = clamp(number(look["fontWeight"], 400), 100, 900)
         if let own = (look["font"] as? String).flatMap({ fonts[$0] })?.min(by: { abs($0.weight - weight) < abs($1.weight - weight) }) { return CTFontCreateWithFontDescriptor(own.font, size, nil) }
         let w: CGFloat = [100: -0.8, 200: -0.6, 300: -0.4, 400: 0, 500: 0.23, 600: 0.3, 700: 0.4, 800: 0.56, 900: 0.62][Int((weight / 100).rounded()) * 100] ?? 0

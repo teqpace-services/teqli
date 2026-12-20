@@ -10,7 +10,7 @@
     "check": "svelte-check --fail-on-warnings",
     "test": "vitest run",
     "icons": "node scripts/icons.mjs",
-    "e2e": "vite build && node tests/e2e.mjs && node tests/features.mjs"
+    "e2e": "vite build && node tests/e2e.mjs && node tests/features.mjs && node tests/library.mjs && node ../bindings/web/tests/player.mjs"
   },
   "devDependencies": {
     "@sveltejs/ts-content-mapper": "^0.2.1",

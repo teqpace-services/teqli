@@ -16,6 +16,11 @@
   .slide-in { animation: slide-in 2.8s infinite; }
   .fade-in { animation: fade-in 2.8s infinite; }
   .drop { animation: drop 2.8s infinite; }
+  .pop-out { animation: pop-out 2.8s infinite; }
+  .sink { animation: sink 2.8s infinite; }
+  .slide-out { animation: slide-out 2.8s infinite; }
+  .fade-out { animation: fade-out 2.8s infinite; }
+  .fly-off { animation: fly-off 2.8s infinite; }
   .floating { animation: floating 2.6s ease-in-out infinite; }
   .swaying { animation: swaying 2.2s ease-in-out infinite alternate; }
   .pulsing { animation: pulsing 1.6s infinite; }
@@ -31,6 +36,11 @@
   @keyframes slide-in { 0%, 8% { transform: translateX(-36px); } 30%, 100% { transform: none; } }
   @keyframes fade-in { 0%, 8% { opacity: 0; } 42%, 100% { opacity: 1; } }
   @keyframes drop { 0%, 8% { transform: translateY(-36px); animation-timing-function: ease-in; } 22% { transform: none; animation-timing-function: ease-out; } 29% { transform: translateY(-8px); animation-timing-function: ease-in; } 36%, 100% { transform: none; } }
+  @keyframes pop-out { 0%, 40% { transform: none; } 48% { transform: scale(1.22); } 60%, 92% { transform: scale(0); } 93% { transform: none; opacity: 0; } }
+  @keyframes sink { 0%, 40% { transform: none; opacity: 1; } 62%, 92% { transform: translateY(20px); opacity: 0; } 93% { transform: none; opacity: 0; } }
+  @keyframes slide-out { 0%, 40% { transform: none; opacity: 1; } 62%, 92% { transform: translateX(34px); opacity: 0; } 93% { transform: none; opacity: 0; } }
+  @keyframes fade-out { 0%, 40% { opacity: 1; } 66%, 92% { opacity: 0; } }
+  @keyframes fly-off { 0%, 38% { transform: none; } 47% { transform: translateY(5px) scaleY(0.8); } 64%, 92% { transform: translateY(-38px) scaleY(1.15); } 93% { transform: none; opacity: 0; } }
   @keyframes floating { 50% { transform: translateY(-7px) rotate(3deg); } }
   @keyframes swaying { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
   @keyframes pulsing { 18% { transform: scale(1.22); } 40%, 100% { transform: none; } }

@@ -5,6 +5,7 @@
   import Icon from "./Icon.svelte";
   import { boxOf, type Doc } from "./model";
   import { panels } from "./panels.svelte";
+  import { OWN } from "./uses";
   import { screenOf } from "./project";
 
   let player: TeqliPlayer;
@@ -59,7 +60,7 @@
   <div class="fit">
     <div class="body" class:phone style:aspect-ratio="{size.width} / {size.height}" style:--w="{size.width}px" style:--r={size.width / size.height} onwheel={moved} onpointermove={moved}>
       <teqli-player bind:this={player} theme={look}></teqli-player>
-      {#if show}<div class="hints" aria-hidden="true">{#each doc.nodes ?? [] as n (n.id)}{#if n.link || n.behavior?.rules?.some((r) => "press" in r.when)}{@const b = boxOf(n)}<i style:left="{(b.x / size.width) * 100}%" style:top="{((b.y - top) / size.height) * 100}%" style:width="{(b.width / size.width) * 100}%" style:height="{(b.height / size.height) * 100}%"></i>{/if}{/each}</div>{/if}
+      {#if show}<div class="hints" aria-hidden="true">{#each doc.nodes ?? [] as n (n.id)}{#if n.link || n.field || n.drag || n.behavior?.rules?.some((r) => "press" in r.when)}{@const b = boxOf(n)}<i style:left="{(b.x / size.width) * 100}%" style:top="{((b.y - top) / size.height) * 100}%" style:width="{(b.width / size.width) * 100}%" style:height="{(b.height / size.height) * 100}%"></i>{/if}{/each}</div>{/if}
     </div>
   </div>
   {#if many && !panels.phone}
@@ -80,7 +81,7 @@
   {/if}
   <div class="bar">
     {#if many && panels.phone}<button class="btn" disabled={!trail.length} onclick={() => player.back()}>Back</button><b class="here">{name(at)}</b><button class="btn" onclick={again}>Start again</button>{/if}
-    {#each doc.inputs ?? [] as i (i.id)}
+    {#each (doc.inputs ?? []).filter((i) => !OWN.test(i.id)) as i (i.id)}
       {#if i.type === "boolean"}<label><input type="checkbox" checked={!!inputs[i.id]} onchange={(e) => set(i.id, e.currentTarget.checked)} /> {i.id}</label>
       {:else if i.type === "number"}<label>{i.id} <input class="n" type="number" value={inputs[i.id]} oninput={(e) => set(i.id, e.currentTarget.valueAsNumber || 0)} /></label>
       {:else}<button class="btn" onclick={() => player.scene?.setInput(i.id, true) && player.wake()}>{i.id}</button>{/if}

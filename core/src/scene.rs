@@ -7,10 +7,11 @@
 use std::collections::{HashMap, VecDeque};
 
 use crate::doc::{
-    Action, Behavior, BehaviorKind, Bounds, Condition, Document, InputKind, LoadError, Moods, Rule,
+    Action, Axis, Behavior, BehaviorKind, Bind, Bounds, Condition, Document, Drag, Flip, InputKind,
+    LoadError, Moods, Rect, Rule, To,
 };
 use crate::mood::Mood;
-use crate::motion::{Curve, Playhead, Pose, StateLook};
+use crate::motion::{Curve, Playhead, Pose, Sample, StateLook};
 use crate::noise::{noise1, seed_from, Rng};
 use crate::personality::{Personality, Tuning};
 
@@ -19,6 +20,10 @@ pub const DT: f32 = 1.0 / 120.0;
 /// At most this many steps per `step()` call (0.1 s); a longer stall is dropped
 /// instead of fast-forwarded.
 const MAX_STEPS_PER_CALL: u32 = 12;
+/// A press that moves further than this, in board pixels, is a drag and not a tap.
+const TAP_SLOP: f32 = 6.0;
+/// Fainter than this counts as not there.
+const UNSEEN: f32 = 0.02;
 
 /// Floats per node in [`Scene::output`].
 pub const OUT_STRIDE: usize = 23;
@@ -117,6 +122,16 @@ impl Area {
     fn center(&self) -> Vec2 {
         (self.min + self.max) * 0.5
     }
+    /// Where the centre of a box may go for the box to stay inside `r`. A box too big for it stays in the middle.
+    fn inside(r: Rect, half: Vec2) -> Area {
+        let (w, h) = (r.width * 0.5, r.height * 0.5);
+        let (cx, cy) = (r.x + w, r.y + h);
+        let (ix, iy) = ((w - half.x).max(0.0), (h - half.y).max(0.0));
+        Area {
+            min: Vec2::new(cx - ix, cy - iy),
+            max: Vec2::new(cx + ix, cy + iy),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -127,11 +142,212 @@ struct Slot {
     enabled: bool,
 }
 
-/// What rules send out of a node: events for the app, timelines to play or stop.
+/// What rules send out of a node: events for the app, timelines to play or stop, inputs to set.
 #[derive(Debug, Default)]
 struct Outbox {
     events: VecDeque<String>,
     timelines: Vec<(String, bool)>,
+    sets: Vec<Set>,
+}
+
+/// An input about to be set by a rule.
+#[derive(Debug)]
+struct Set {
+    node: String,
+    /// Which rule of the node, and which of its actions.
+    rule: (usize, usize),
+    input: String,
+    change: Change,
+    /// Steps still to wait.
+    left: u32,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Change {
+    To(f64),
+    By(f64),
+    Flip,
+}
+
+impl Outbox {
+    fn set(
+        &mut self,
+        node: &str,
+        rule: (usize, usize),
+        input: &str,
+        change: Change,
+        after: Option<f32>,
+    ) {
+        let left = libm::roundf(after.unwrap_or(0.0).max(0.0) / DT) as u32;
+        if left > 0 {
+            // The same rule again: the wait starts over.
+            self.sets
+                .retain(|s| s.left == 0 || s.rule != rule || s.node != node);
+        }
+        self.sets.push(Set {
+            node: node.into(),
+            rule,
+            input: input.into(),
+            change,
+            left,
+        });
+    }
+}
+
+/// A node's `drag`, ready to use.
+#[derive(Debug, Clone)]
+struct Grip {
+    axis: Axis,
+    within: Option<Area>,
+    input: Option<String>,
+    /// The number of gaps between its stops.
+    gaps: Option<f32>,
+    back: bool,
+    /// The input's value the node last went to, or wrote itself.
+    seen: f64,
+}
+
+impl Grip {
+    /// `or` is where it can go when the design doesn't say and something has to be measured.
+    fn new(d: &Drag, half: Vec2, or: Area) -> Grip {
+        let measured = d.input.is_some() || d.steps.is_some();
+        Grip {
+            axis: d.axis,
+            within: d
+                .within
+                .map(|r| Area::inside(r, half))
+                .or(measured.then_some(or)),
+            input: d.input.clone(),
+            gaps: d.steps.map(|n| (n.clamp(2, 10_000) - 1) as f32),
+            back: d.back,
+            seen: 0.0,
+        }
+    }
+
+    /// `p` where this can go, with `rest`'s place along an axis it can't move on.
+    fn allow(&self, p: Vec2, rest: Vec2) -> Vec2 {
+        let q = self.within.map_or(p, |a| a.clamp(p));
+        Vec2::new(
+            if self.axis == Axis::Y { rest.x } else { q.x },
+            if self.axis == Axis::X { rest.y } else { q.y },
+        )
+    }
+
+    /// The nearest place to rest.
+    fn nearest(&self, p: Vec2, rest: Vec2) -> Vec2 {
+        let mut p = self.allow(p, rest);
+        if let (Some(a), Some(gaps)) = (self.within, self.gaps) {
+            let stop = |v: f32, lo: f32, hi: f32| {
+                if hi > lo {
+                    lo + (hi - lo) * libm::roundf((v - lo) / (hi - lo) * gaps) / gaps
+                } else {
+                    lo
+                }
+            };
+            if self.axis != Axis::Y {
+                p.x = stop(p.x, a.min.x, a.max.x);
+            }
+            if self.axis != Axis::X {
+                p.y = stop(p.y, a.min.y, a.max.y);
+            }
+        }
+        p
+    }
+
+    /// The part of `within` that the input measures.
+    fn span(&self) -> (f32, f32) {
+        match (self.within, self.axis) {
+            (Some(a), Axis::Y) => (a.min.y, a.max.y),
+            (Some(a), _) => (a.min.x, a.max.x),
+            _ => (0.0, 0.0),
+        }
+    }
+
+    /// How far along `p` is, 0 to 1. At rest on a stop it's that stop's exact value, so a rule can ask for it.
+    fn value(&self, p: Vec2, resting: bool) -> f64 {
+        let (lo, hi) = self.span();
+        let v = if self.axis == Axis::Y { p.y } else { p.x };
+        if hi <= lo {
+            return 0.0;
+        }
+        let k = ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
+        match self.gaps {
+            Some(g) if resting && (k * g - libm::roundf(k * g)).abs() < 1e-3 => {
+                libm::roundf(k * g) as f64 / g as f64
+            }
+            _ => k as f64,
+        }
+    }
+
+    /// `rest`, moved to where the input is at `v`.
+    fn place(&self, v: f64, mut rest: Vec2) -> Vec2 {
+        let (lo, hi) = self.span();
+        let at = lo + (hi - lo) * share(v as f32);
+        if self.axis == Axis::Y {
+            rest.y = at;
+        } else {
+            rest.x = at;
+        }
+        rest
+    }
+}
+
+/// Kept from 0 to 1. Anything that isn't a number is 0.
+#[allow(clippy::manual_clamp)]
+fn share(v: f32) -> f32 {
+    v.max(0.0).min(1.0)
+}
+
+/// A `bind`, and where its property is now on the way to where the input says.
+#[derive(Debug, Clone)]
+struct Tie {
+    def: Bind,
+    now: f32,
+    speed: f32,
+}
+
+impl Tie {
+    fn goal(&self, inputs: &HashMap<String, f64>) -> f32 {
+        let v = inputs.get(&self.def.input).copied().unwrap_or(0.0) as f32;
+        let ([a, b], [from, to]) = (self.def.from, self.def.to);
+        let k = if a == b {
+            (v >= b) as u8 as f32
+        } else {
+            share((v - a) / (b - a))
+        };
+        if k == 1.0 {
+            to
+        } else {
+            from + (to - from) * k
+        }
+    }
+
+    fn settle(&mut self, inputs: &HashMap<String, f64>) {
+        (self.now, self.speed) = (self.goal(inputs), 0.0);
+    }
+
+    /// One fixed step of a spring that never overshoots from rest. Returns whether it's still on its way.
+    fn step(&mut self, inputs: &HashMap<String, f64>, reduce_motion: bool) -> bool {
+        let goal = self.goal(inputs);
+        if self.now == goal && self.speed == 0.0 {
+            return false;
+        }
+        let time = self.def.time.unwrap_or(0.3);
+        let near = (self.def.to[1] - self.def.to[0]).abs() * 1e-4;
+        if !reduce_motion && time > 0.0 {
+            // Worked out exactly rather than added up, so a very short `time` is safe too.
+            let w = 6.0 / time;
+            let (off, fade) = (self.now - goal, libm::expf(-w * DT));
+            let push = (self.speed + w * off) * DT;
+            self.speed = (self.speed - w * push) * fade;
+            self.now = goal + (off + push) * fade;
+            if (self.now - goal).abs() > near || self.speed.abs() > near * 10.0 {
+                return true;
+            }
+        }
+        (self.now, self.speed) = (goal, 0.0);
+        false
+    }
 }
 
 /// What the rest of the scene tells a node each step.
@@ -156,9 +372,17 @@ pub struct NodeSim {
     mood: Mood,
     /// Keeps idle drift from jumping when its speed changes.
     drift: f32,
+    /// Where it rests: as designed, until it's dragged somewhere else.
     home: Vec2,
+    /// Where it was designed. Its parts keep their places around this point.
+    origin: Vec2,
     half: Vec2,
     area: Option<Area>,
+    grip: Option<Grip>,
+    /// Where a finger has it.
+    held: Option<Vec2>,
+    ties: Vec<Tie>,
+    stops: bool,
     slots: Vec<Slot>,
     rules: Vec<Rule>,
     rule_held: Vec<bool>,
@@ -235,6 +459,7 @@ impl NodeSim {
     fn apply(
         &mut self,
         a: &Action,
+        rule: (usize, usize),
         edge: bool,
         level_state: &mut Option<String>,
         outbox: &mut Outbox,
@@ -268,6 +493,21 @@ impl NodeSim {
                     outbox.timelines.push((stop.clone(), false));
                 }
             }
+            Action::Set { set, to, after } => {
+                if edge {
+                    let change = match *to {
+                        To::Bool(b) => Change::To(b as u8 as f64),
+                        To::Number(n) => Change::To(n),
+                        To::Flip(Flip::Flip) => Change::Flip,
+                    };
+                    outbox.set(&self.id, rule, set, change, *after);
+                }
+            }
+            Action::Add { set, by, after } => {
+                if edge {
+                    outbox.set(&self.id, rule, set, Change::By(*by), *after);
+                }
+            }
         }
     }
 
@@ -298,8 +538,8 @@ impl NodeSim {
             let edge = now && !self.rule_held[i];
             self.rule_held[i] = now;
             if now {
-                for a in &rule.then {
-                    self.apply(a, edge, &mut level_state, outbox);
+                for (j, a) in rule.then.iter().enumerate() {
+                    self.apply(a, (i, j), edge, &mut level_state, outbox);
                 }
             }
         }
@@ -312,17 +552,18 @@ impl NodeSim {
         let rules = std::mem::take(&mut self.rules);
         // Decide which rules run before any of them acts, so "on, then off" and
         // "off, then on" can't both answer the same press.
-        let run: Vec<&Rule> = rules
+        let run: Vec<(usize, &Rule)> = rules
             .iter()
-            .filter(|r| {
+            .enumerate()
+            .filter(|(_, r)| {
                 matches!(r.when, Condition::Press { press: true })
                     && r.only_if.iter().all(|c| self.holds(c, inputs, true))
             })
             .collect();
-        for rule in run {
+        for (i, rule) in run {
             let mut st = None;
-            for a in &rule.then {
-                self.apply(a, true, &mut st, outbox);
+            for (j, a) in rule.then.iter().enumerate() {
+                self.apply(a, (i, j), true, &mut st, outbox);
             }
             if let Some(s) = st {
                 self.press_state = s.clone();
@@ -343,16 +584,21 @@ impl NodeSim {
         self.drift += t * (was - self.tuning.idle_speed);
     }
 
+    /// Set out for the look of the current state.
+    fn take_pose(&mut self) {
+        self.pose_from = self.state_pose();
+        self.pose_k = 0.0;
+        self.pose_state = self.state.clone();
+        self.pose_to = match self.look_of_state() {
+            Some(s) => Pose::for_state(&self.design, s),
+            None => self.design,
+        };
+    }
+
     /// Move toward the look of the current state. Returns whether it's still changing.
     fn step_pose(&mut self, reduce_motion: bool) -> bool {
         if self.pose_state != self.state {
-            self.pose_from = self.state_pose();
-            self.pose_k = 0.0;
-            self.pose_state = self.state.clone();
-            self.pose_to = match self.look_of_state() {
-                Some(s) => Pose::for_state(&self.design, s),
-                None => self.design,
-            };
+            self.take_pose();
         }
         if self.pose_k >= 1.0 {
             return false;
@@ -384,6 +630,29 @@ impl NodeSim {
             &self.pose_to,
             ease.unwrap_or_default().at(self.pose_k),
         )
+    }
+
+    /// Start where the inputs say, with nothing on its way.
+    fn settle(&mut self, inputs: &HashMap<String, f64>) {
+        for t in &mut self.ties {
+            t.settle(inputs);
+        }
+        self.follow_input(inputs, true);
+        if self.grip.is_some() {
+            self.pos = self.home;
+        }
+    }
+
+    /// The app or a rule changed the input this node is dragged along: that's its place now.
+    fn follow_input(&mut self, inputs: &HashMap<String, f64>, first: bool) {
+        let Some(g) = &mut self.grip else { return };
+        let Some(v) = g.input.as_ref().and_then(|i| inputs.get(i)).copied() else {
+            return;
+        };
+        if (first || v != g.seen) && self.held.is_none() {
+            g.seen = v;
+            self.home = g.place(v, self.home);
+        }
     }
 
     /// Is the point inside the node's box, where it is drawn right now?
@@ -466,7 +735,41 @@ impl NodeSim {
         best
     }
 
+    /// Position spring (semi-implicit Euler: stable at this step size).
+    /// Dodging uses a much snappier spring than settling: it has to beat a hand.
+    fn spring_to(&mut self, target: Vec2) {
+        let tn = self.tuning;
+        let (k, c) = if self.dodge.is_some() {
+            (tn.stiffness * 4.0, tn.damping * 2.0)
+        } else {
+            (tn.stiffness, tn.damping)
+        };
+        let acc = (target - self.pos) * k - self.vel * c;
+        self.vel += acc * DT;
+        let speed = self.vel.len();
+        if speed > 6000.0 {
+            self.vel = self.vel * (6000.0 / speed);
+        }
+        self.pos += self.vel * DT;
+        // What was let go mid-swing stays where it may be dragged.
+        if let Some(Grip {
+            within: Some(a),
+            axis,
+            ..
+        }) = &self.grip
+        {
+            let kept = a.clamp(self.pos);
+            if *axis != Axis::Y && kept.x != self.pos.x {
+                (self.pos.x, self.vel.x) = (kept.x, 0.0);
+            }
+            if *axis != Axis::X && kept.y != self.pos.y {
+                (self.pos.y, self.vel.y) = (kept.y, 0.0);
+            }
+        }
+    }
+
     fn step(&mut self, ctx: &Ctx, outbox: &mut Outbox) {
+        self.follow_input(ctx.inputs, false);
         let hovered = ctx.present && self.contains(ctx.pointer);
         self.run_level_rules(ctx.inputs, hovered, outbox);
         if ctx.reduce_motion {
@@ -595,6 +898,10 @@ impl NodeSim {
                 self.since_safe = 0.0;
             }
         }
+        if let Some(at) = self.held {
+            self.dodge = None;
+            target = at;
+        }
         if let Some(a) = self.area {
             target = a.clamp(target);
         }
@@ -616,20 +923,20 @@ impl NodeSim {
             return;
         }
 
-        // Position spring (semi-implicit Euler: stable at this step size).
-        // Dodging uses a much snappier spring than settling: it has to beat a hand.
-        let (k, c) = if self.dodge.is_some() {
-            (tn.stiffness * 4.0, tn.damping * 2.0)
+        if self.held.is_some() {
+            // In the hand: no spring. The speed is smoothed, since fingers report less often than we step.
+            let was = self.pos;
+            let free = self.grip.as_ref().map_or(Axis::Both, |g| g.axis);
+            let ease =
+                |now: f32, to: f32, free: bool| if free { to } else { now + (to - now) * 0.15 };
+            self.pos = Vec2::new(
+                ease(was.x, target.x, free != Axis::Y),
+                ease(was.y, target.y, free != Axis::X),
+            );
+            self.vel = self.vel.lerp((self.pos - was) * (1.0 / DT), 0.15);
         } else {
-            (tn.stiffness, tn.damping)
-        };
-        let acc = (target - self.pos) * k - self.vel * c;
-        self.vel += acc * DT;
-        let speed = self.vel.len();
-        if speed > 6000.0 {
-            self.vel = self.vel * (6000.0 / speed);
+            self.spring_to(target);
         }
-        self.pos += self.vel * DT;
 
         // Bounds: bounce off the edges and squash against them.
         let squash_amount = match self.slot("squash").map(|s| &s.kind) {
@@ -752,6 +1059,9 @@ impl NodeSim {
             if let Some(t) = playheads[c.timeline].at {
                 pose.apply(c.property, &c.at(t));
             }
+        }
+        for t in &self.ties {
+            pose.apply(t.def.property, &Sample::Number(t.now));
         }
         let k = match self.slot("squash").map(|s| &s.kind) {
             Some(BehaviorKind::Squash { amount }) => amount.unwrap_or(1.0) * 0.00012,
@@ -880,6 +1190,18 @@ impl Swing {
     }
 }
 
+/// A press that hasn't been let go yet.
+struct Touch {
+    from: Vec2,
+    /// It moved at all, and it moved too far to be a tap.
+    stirred: bool,
+    far: bool,
+    /// Draggable nodes under it. Their press rules wait, to see whether it's a drag.
+    waiting: Vec<usize>,
+    /// The node in the hand, and how far its place is from the finger.
+    held: Option<(usize, Vec2)>,
+}
+
 /// A loaded document, ready to step.
 pub struct Scene {
     pub doc: Document,
@@ -893,6 +1215,12 @@ pub struct Scene {
     last_pointer: Vec2,
     present: bool,
     pointer_still: f32,
+    touch: Option<Touch>,
+    /// How opaque each node is as designed, with what it's attached to. Empty for files from
+    /// before 0.0.6, where a node that fades out can still be pressed.
+    designed: Vec<f32>,
+    /// Something is dragged along an input or bound to one.
+    tied: bool,
     steps: u64,
     acc: f32,
     outbox: Outbox,
@@ -929,35 +1257,47 @@ impl Scene {
             let personality = Personality::from_def(&b.personality)
                 .map_err(|e| LoadError::Invalid(format!("node \"{}\": {e}", n.id)))?;
             let half = Vec2::new(n.look.width.max(0.0) * 0.5, n.look.height.max(0.0) * 0.5);
-            let area = b.bounds.as_ref().map(|bounds| {
-                let (x, y, w, h) = match bounds {
-                    Bounds::Named(s) if s == "board" => {
-                        (0.0, 0.0, doc.board.width, doc.board.height)
-                    }
-                    Bounds::Named(s) => {
-                        return Err(LoadError::Invalid(format!(
-                            "node \"{}\": unknown bounds \"{s}\"",
-                            n.id
-                        )))
-                    }
-                    Bounds::Rect {
+            let board = Rect {
+                x: 0.0,
+                y: 0.0,
+                width: doc.board.width,
+                height: doc.board.height,
+            };
+            let area = match &b.bounds {
+                None => None,
+                Some(Bounds::Named(s)) if s == "board" => Some(Area::inside(board, half)),
+                Some(Bounds::Named(s)) => {
+                    return Err(LoadError::Invalid(format!(
+                        "node \"{}\": unknown bounds \"{s}\"",
+                        n.id
+                    )))
+                }
+                Some(Bounds::Rect {
+                    x,
+                    y,
+                    width,
+                    height,
+                }) => {
+                    let (x, y, width, height) = (*x, *y, *width, *height);
+                    let r = Rect {
                         x,
                         y,
                         width,
                         height,
-                    } => (*x, *y, *width, *height),
-                };
-                let (cx, cy) = (x + w * 0.5, y + h * 0.5);
-                let (ix, iy) = ((w * 0.5 - half.x).max(0.0), (h * 0.5 - half.y).max(0.0));
-                Ok(Area {
-                    min: Vec2::new(cx - ix, cy - iy),
-                    max: Vec2::new(cx + ix, cy + iy),
-                })
-            });
-            let area = match area {
-                Some(r) => Some(r?),
-                None => None,
+                    };
+                    Some(Area::inside(r, half))
+                }
             };
+            let grip = n
+                .drag
+                .as_ref()
+                .map(|d| Grip::new(d, half, area.unwrap_or_else(|| Area::inside(board, half))));
+            let ties = n.bind.iter().map(|b| Tie {
+                def: b.clone(),
+                now: 0.0,
+                speed: 0.0,
+            });
+            let ties = ties.collect();
             let slots = b
                 .behaviors
                 .iter()
@@ -987,8 +1327,13 @@ impl Scene {
                 mood: Mood::default(),
                 drift: 0.0,
                 home,
+                origin: home,
                 half,
                 area,
+                grip,
+                held: None,
+                ties,
+                stops: n.stops,
                 slots,
                 rule_held: vec![false; b.rules.len()],
                 rules: b.rules,
@@ -1079,6 +1424,25 @@ impl Scene {
         };
         let mut order: Vec<usize> = (0..nodes.len()).collect();
         order.sort_by_key(|&i| depth(i));
+        let mut designed = Vec::new();
+        if doc.since([0, 0, 6]) {
+            designed = vec![1.0; nodes.len()];
+            for &i in &order {
+                let above = rigs[i].as_ref().map_or(1.0, |r| designed[r.parent]);
+                designed[i] = above * nodes[i].design.opacity;
+            }
+            // What waits to be shown, like a dialog, mustn't flash up and fade away at the start.
+            for n in &mut nodes {
+                let idle = n.states.iter().find(|(name, _)| name == "idle");
+                if idle.is_some_and(|(_, look)| look.opacity.is_some_and(|o| o < UNSEEN)) {
+                    n.take_pose();
+                    n.pose_k = 1.0;
+                }
+            }
+        }
+        let tied = nodes
+            .iter()
+            .any(|n| !n.ties.is_empty() || n.grip.as_ref().is_some_and(|g| g.input.is_some()));
         let playheads = doc
             .timelines
             .iter()
@@ -1099,6 +1463,9 @@ impl Scene {
             last_pointer: Vec2::ZERO,
             present: false,
             pointer_still: 0.0,
+            touch: None,
+            designed,
+            tied,
             steps: 0,
             acc: 0.0,
             outbox: Outbox::default(),
@@ -1107,8 +1474,16 @@ impl Scene {
             awake: true,
             dirty: true,
         };
-        s.write_output();
+        s.settle();
         Ok(s)
+    }
+
+    /// Put what follows an input where that input says, at once.
+    fn settle(&mut self) {
+        for n in &mut self.nodes {
+            n.settle(&self.inputs);
+        }
+        self.write_output();
     }
 
     pub fn node_count(&self) -> usize {
@@ -1154,9 +1529,16 @@ impl Scene {
     }
 
     /// Where the pointer (mouse or finger) is, in board pixels. `present` is
-    /// false when it leaves the board or the finger lifts.
+    /// false when it leaves the board or the finger lifts; that also lets go of
+    /// what it was dragging.
     pub fn set_pointer(&mut self, x: f32, y: f32, present: bool) {
         let p = Vec2::new(x, y);
+        if !present {
+            self.let_go();
+        } else if let Some(t) = &mut self.touch {
+            t.stirred |= p != t.from;
+            t.far |= p.dist(t.from) > TAP_SLOP;
+        }
         if p != self.pointer || present != self.present {
             self.dirty = true;
         }
@@ -1164,26 +1546,208 @@ impl Scene {
         self.present = present;
     }
 
+    /// Nodes a press at `p` gets to, topmost first, and whether it's on each. One that `stops`
+    /// presses keeps them from everything behind it that isn't one of its own parts.
+    fn reach(&self, p: Vec2) -> Vec<(usize, bool)> {
+        let mut walls: Vec<usize> = Vec::new();
+        let mut out = Vec::with_capacity(self.nodes.len());
+        for (i, n) in self.nodes.iter().enumerate().rev() {
+            if walls.iter().any(|&w| !self.attached(i, w)) {
+                continue;
+            }
+            let hit = n.contains(p) && !self.hidden(i);
+            if hit && n.stops && self.drawn_opacity(i) >= UNSEEN {
+                walls.push(i);
+            }
+            out.push((i, hit));
+        }
+        out
+    }
+
+    /// Is node `i` a part of `of`, or a part of one of its parts?
+    fn attached(&self, mut i: usize, of: usize) -> bool {
+        while let Some(r) = &self.rigs[i] {
+            i = r.parent;
+            if i == of {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn drawn_opacity(&self, i: usize) -> f32 {
+        self.out[i * OUT_STRIDE + out::OPACITY]
+    }
+
+    /// Faded out by a state, a timeline or a bind, its own or a parent's. Such a node can't be
+    /// pressed. One that was designed see-through can: it's there to be pressed.
+    pub fn hidden(&self, i: usize) -> bool {
+        self.designed.get(i).is_some_and(|&d| d >= UNSEEN) && self.drawn_opacity(i) < UNSEEN
+    }
+
+    /// The node a press at this point would pick up.
+    pub fn draggable_at(&self, x: f32, y: f32) -> Option<usize> {
+        if self.nodes.iter().all(|n| n.grip.is_none()) {
+            return None;
+        }
+        let hits = self.reach(Vec2::new(x, y));
+        let mut held = hits
+            .iter()
+            .filter(|&&(i, hit)| hit && self.nodes[i].grip.is_some());
+        held.next().map(|&(i, _)| i)
+    }
+
+    /// The node being dragged.
+    pub fn dragged(&self) -> Option<usize> {
+        self.touch.as_ref()?.held.map(|(i, _)| i)
+    }
+
     /// A press (click or touch-down). Runs the `press` rules of every node
-    /// under the point, topmost first. Returns how many events are now waiting.
+    /// under the point, topmost first, and picks up the first one that can be
+    /// dragged. Returns how many events are now waiting.
     pub fn pointer_down(&mut self, x: f32, y: f32) -> usize {
+        self.let_go();
         self.set_pointer(x, y, true);
         let p = Vec2::new(x, y);
-        let Scene {
-            nodes,
-            inputs,
-            outbox,
-            ..
-        } = self;
-        for n in nodes.iter_mut().rev() {
-            if n.contains(p) {
-                n.press(inputs, outbox);
+        let mut waiting = Vec::new();
+        for (i, hit) in self.reach(p) {
+            let n = &mut self.nodes[i];
+            if hit && n.grip.is_some() {
+                waiting.push(i);
+                if waiting.len() == 1 {
+                    continue; // in the hand: nothing to run from
+                }
+            } else if hit {
+                n.press(&self.inputs, &mut self.outbox);
             }
             n.startle(p);
         }
+        let held = waiting.first().map(|&i| {
+            let id = &self.nodes[i].id;
+            self.outbox.events.push_back(format!("{id}:picked"));
+            (i, self.nodes[i].pos - self.to_parent(i, p))
+        });
+        self.touch = Some(Touch {
+            from: p,
+            stirred: false,
+            far: false,
+            waiting,
+            held,
+        });
         self.dirty = true;
         self.run_timeline_orders();
         self.outbox.events.len()
+    }
+
+    /// The press ended here. Lets go of what was dragged; a draggable node that didn't go
+    /// anywhere was tapped, and runs its `press` rules now. Returns how many events are waiting.
+    pub fn pointer_up(&mut self, x: f32, y: f32) -> usize {
+        self.set_pointer(x, y, self.present);
+        let tapped = match &mut self.touch {
+            Some(t) if !t.far => std::mem::take(&mut t.waiting),
+            _ => Vec::new(),
+        };
+        self.let_go();
+        for i in tapped {
+            self.nodes[i].press(&self.inputs, &mut self.outbox);
+            self.dirty = true;
+        }
+        self.run_timeline_orders();
+        self.outbox.events.len()
+    }
+
+    fn let_go(&mut self) {
+        let Some(touch) = self.touch.take() else {
+            return;
+        };
+        let Some((i, off)) = touch.held else { return };
+        let at = self.in_hand(i, off);
+        let n = &mut self.nodes[i];
+        n.held = None;
+        if let Some(g) = &mut n.grip {
+            if touch.stirred {
+                n.pos = at;
+                if !g.back {
+                    n.home = g.nearest(at, n.home);
+                }
+            }
+            g.seen = g.value(n.home, true);
+            if let Some(v) = g.input.as_ref().and_then(|id| self.inputs.get_mut(id)) {
+                *v = g.seen;
+            }
+        }
+        self.outbox.events.push_back(format!("{}:dropped", n.id));
+        self.dirty = true;
+    }
+
+    /// Where the pointer has node `i`, in the space it's placed in.
+    fn in_hand(&self, i: usize, off: Vec2) -> Vec2 {
+        let n = &self.nodes[i];
+        let at = self.to_parent(i, self.pointer) + off;
+        let at = n.grip.as_ref().map_or(at, |g| g.allow(at, n.home));
+        n.area.map_or(at, |a| a.clamp(at))
+    }
+
+    /// A board point in the space node `i` is placed in: its parent's, as it was designed.
+    /// The other way round is in `write_output`.
+    fn to_parent(&self, i: usize, p: Vec2) -> Vec2 {
+        let Some(rig) = &self.rigs[i] else { return p };
+        let o = &self.out[rig.parent * OUT_STRIDE..];
+        let parent = &self.nodes[rig.parent];
+        let turn = o[out::ROTATION] - parent.tilt;
+        let (sin, cos) = (libm::sinf(turn), libm::cosf(turn));
+        let d = p - Vec2::new(o[out::X], o[out::Y]);
+        let full = |s: f32| if s.abs() < 1e-3 { 1e-3 } else { s };
+        Vec2::new(
+            (d.x * cos + d.y * sin) / full(o[out::SCALE_X]),
+            (d.y * cos - d.x * sin) / full(o[out::SCALE_Y]),
+        ) + parent.origin
+            - Vec2::new(o[out::LOOK_X], o[out::LOOK_Y]) * rig.look
+    }
+
+    /// Keep what is dragged under the finger, and its input up to date.
+    fn carry(&mut self) {
+        let Some((i, off)) = self.touch.as_ref().and_then(|t| t.held) else {
+            return;
+        };
+        if self.rigs[i].is_some() {
+            self.write_output(); // its parent may have moved
+        }
+        let at = self.in_hand(i, off);
+        let n = &mut self.nodes[i];
+        n.held = Some(at);
+        if let Some(g) = &mut n.grip {
+            g.seen = g.value(at, false);
+            if let Some(v) = g.input.as_ref().and_then(|id| self.inputs.get_mut(id)) {
+                *v = g.seen;
+            }
+        }
+    }
+
+    /// Set the inputs that rules asked for, once their wait is over.
+    fn run_sets(&mut self) {
+        if self.outbox.sets.is_empty() {
+            return;
+        }
+        for mut s in std::mem::take(&mut self.outbox.sets) {
+            if s.left > 0 {
+                s.left -= 1;
+                self.outbox.sets.push(s);
+                continue;
+            }
+            let Some(v) = self.inputs.get_mut(&s.input) else {
+                continue;
+            };
+            let to = match s.change {
+                Change::To(to) => to,
+                Change::By(by) => *v + by,
+                Change::Flip => (*v == 0.0) as u8 as f64,
+            };
+            if *v != to {
+                *v = to;
+                self.outbox.events.push_back(format!("{}:changed", s.node));
+            }
+        }
     }
 
     /// Set an input by id. Booleans are 0 or 1. Returns false for an unknown id.
@@ -1193,6 +1757,9 @@ impl Scene {
                 if *v != value {
                     *v = value;
                     self.dirty = true;
+                    if self.tied && self.steps == 0 {
+                        self.settle(); // given before it starts: it starts there
+                    }
                 }
                 true
             }
@@ -1285,6 +1852,8 @@ impl Scene {
     }
 
     fn substep(&mut self) {
+        self.run_sets();
+        self.carry();
         let moved = self.pointer.dist(self.last_pointer) > 0.5;
         self.last_pointer = self.pointer;
         self.pointer_still = if moved || !self.present {
@@ -1306,6 +1875,9 @@ impl Scene {
         for n in &mut self.nodes {
             n.step(&ctx, &mut self.outbox);
             awake |= n.step_pose(ctx.reduce_motion);
+            for t in &mut n.ties {
+                awake |= t.step(ctx.inputs, ctx.reduce_motion);
+            }
             awake |= n.awake;
         }
         let reduce_motion = ctx.reduce_motion;
@@ -1326,7 +1898,8 @@ impl Scene {
                 }
             }
         }
-        self.awake = awake;
+        // Something still to be set keeps the clock running.
+        self.awake = awake || !self.outbox.sets.is_empty();
         self.dirty = false;
         self.run_timeline_orders();
         self.steps += 1;
@@ -1344,7 +1917,7 @@ impl Scene {
                 let parent = &self.nodes[rig.parent];
                 let turn = p[out::ROTATION] - parent.tilt;
                 let (sin, cos) = (libm::sinf(turn), libm::cosf(turn));
-                let local = Vec2::new(self.out[at + out::X], self.out[at + out::Y]) - parent.home
+                let local = Vec2::new(self.out[at + out::X], self.out[at + out::Y]) - parent.origin
                     + Vec2::new(p[out::LOOK_X], p[out::LOOK_Y]) * rig.look;
                 let (x, y) = (local.x * p[out::SCALE_X], local.y * p[out::SCALE_Y]);
                 let o = &mut self.out[at..at + OUT_STRIDE];

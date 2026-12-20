@@ -49,7 +49,7 @@ const open = (teqli, file) => {
   try { return teqli.load(read(file)); } catch (e) { throw e instanceof Wrong ? e : new Wrong(`${file}: ${e.message}`); }
 };
 
-const EDITOR_ONLY = ["layout", "pin", "component", "instance", "from"];
+const EDITOR_ONLY = ["layout", "pin", "component", "instance", "from", "element"];
 /** A document with only what players use. */
 export function strip(source) {
   const doc = structuredClone(source), used = new Set();
@@ -69,7 +69,8 @@ export function strip(source) {
   delete doc.library;
   delete doc.inks;
   delete doc.board.print;
-  doc.tokens = (doc.tokens ?? []).filter((t) => t.dark !== undefined);
+  delete doc.style;
+  doc.tokens = (doc.tokens ?? []).filter((t) => t.dark !== undefined).map(({ of: _, ofDark: __, own: ___, renamed: ____, ...t }) => t);
   const live = new Set(doc.tokens.map((t) => t.id));
   for (const o of [doc.board, ...(doc.nodes ?? [])]) if (o.tokens) {
     o.tokens = Object.fromEntries(Object.entries(o.tokens).filter(([, id]) => live.has(id)));

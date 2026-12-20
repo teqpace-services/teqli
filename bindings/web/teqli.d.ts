@@ -18,6 +18,16 @@ export class TeqliScene {
   step(dt: number): boolean;
   setPointer(x: number, y: number, present?: boolean): void;
   pointerDown(x: number, y: number): string[];
+  /** The press ended: lets go of what was dragged. Call it once for every pointerDown. */
+  pointerUp(x: number, y: number): string[];
+  /** The node a press here would pick up, or -1. */
+  draggableAt(x: number, y: number): number;
+  /** The node being dragged, or -1. */
+  readonly dragged: number;
+  /** Whether a node has faded out, so it can't be pressed. */
+  hidden(i: number): boolean;
+  /** An input's value now (booleans as 0 or 1), or undefined if there is no such input. */
+  input(id: string): number | undefined;
   events(): string[];
   setInput(id: string, value: boolean | number): boolean;
   play(timeline: string): boolean;

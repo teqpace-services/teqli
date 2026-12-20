@@ -39,6 +39,7 @@ public final class TeqliScene {
     public var size: CGSize { let b = object(document["board"]); return CGSize(width: number(b["width"]), height: number(b["height"])) }
     let nodes: [Object]
     lazy var drawing = Drawing(self)
+    private(set) lazy var form = Form(self, cuts: drawing.clippers, masks: drawing.hidden)
     private let handle: OpaquePointer
     private static let stride = Int(teqli_output_stride())
 
@@ -50,6 +51,10 @@ public final class TeqliScene {
             doc = Self.darkened(doc)
             json = try JSONSerialization.data(withJSONObject: doc)
         }
+        if let checked = Self.checking(doc) {
+            doc = checked
+            json = try JSONSerialization.data(withJSONObject: doc)
+        }
         guard let h = json.withUnsafeBytes({ teqli_scene_load($0.bindMemory(to: UInt8.self).baseAddress, $0.count) }) else {
             throw TeqliError(reason: Self.text(teqli_last_error_ptr(), teqli_last_error_len()))
         }
@@ -57,20 +62,51 @@ public final class TeqliScene {
         document = doc
         nodes = doc["nodes"] as? [Object] ?? []
         nodeCount = Int(teqli_scene_node_count(h))
+        _ = form // its fields say at once which of them are filled in
     }
     deinit { teqli_scene_free(handle) }
 
     private static func text(_ p: UnsafePointer<UInt8>?, _ n: Int) -> String { n == 0 ? "" : String(decoding: UnsafeBufferPointer(start: p, count: n), as: UTF8.self) }
+    /// Pressing a link with `check` checks the fields: the core runs it as a reaction that tells us. Nil if there are none.
+    private static func checking(_ source: Object) -> Object? {
+        var doc = source, found = false
+        doc["nodes"] = (source["nodes"] as? [Object] ?? []).map { n -> Object in
+            guard object(n["link"])["check"] as? Bool == true else { return n }
+            var n = n, behavior = object(n["behavior"])
+            behavior["rules"] = (behavior["rules"] as? [Any] ?? []) + [["when": ["press": true], "then": [["emit": Form.check]]]]
+            (n["behavior"], found) = (behavior, true)
+            return n
+        }
+        return found ? doc : nil
+    }
+    /// A key is a look property, or "states.<state>.<property>" for the look of one state.
     private static func darkened(_ source: Object) -> Object {
         var doc = source, values = [String: Any]()
         for t in source["tokens"] as? [Object] ?? [] { if let id = t["id"] as? String { values[id] = t["dark"] ?? t["value"] } }
-        func put(_ to: Any?, _ from: Any?) -> Object {
-            var out = object(to)
-            for (k, id) in object(from) { if let id = id as? String, let v = values[id] { out[k] = v } }
-            return out
+        // The editor follows these itself: what they stand for has no dark version of its own.
+        func each(_ from: Any?, _ put: (String, Any) -> Void) {
+            for (k, id) in object(from) where !["words", "sides", "ends", "gap"].contains(k) {
+                if let id = id as? String, let v = values[id], !(v is Object) || k == "shadow" { put(k, v) }
+            }
         }
-        doc["board"] = put(source["board"], object(source["board"])["tokens"])
-        doc["nodes"] = (source["nodes"] as? [Object] ?? []).map { n in var n = n; n["look"] = put(n["look"], n["tokens"]); return n }
+        var board = object(source["board"])
+        each(board["tokens"]) { board[$0] = $1 }
+        doc["board"] = board
+        doc["nodes"] = (source["nodes"] as? [Object] ?? []).map { n -> Object in
+            var n = n, look = object(n["look"]), states = object(n["states"])
+            each(n["tokens"]) { k, v in
+                if k == "hintColor" {
+                    if var field = n["field"] as? Object { field[k] = v; n["field"] = field }
+                    return
+                }
+                guard k.hasPrefix("states."), let dot = k.lastIndex(of: "."), dot > k.index(k.startIndex, offsetBy: 6) else { if !k.hasPrefix("states.") { look[k] = v }; return }
+                let name = String(k[k.index(k.startIndex, offsetBy: 7)..<dot])
+                if var state = states[name] as? Object { state[String(k[k.index(after: dot)...])] = v; states[name] = state }
+            }
+            n["look"] = look
+            if n["states"] != nil { n["states"] = states }
+            return n
+        }
         return doc
     }
     private func with<T>(_ s: String, _ body: (UnsafePointer<UInt8>?, Int) -> T) -> T {
@@ -85,12 +121,39 @@ public final class TeqliScene {
     public func setPointer(_ p: CGPoint, present: Bool = true) { teqli_scene_set_pointer(handle, Float(p.x), Float(p.y), present ? 1 : 0) }
     /// A press. Returns the events it caused, as "nodeId:event".
     public func press(_ p: CGPoint) -> [String] { _ = teqli_scene_pointer_down(handle, Float(p.x), Float(p.y)); return events() }
+    /// The press ended. Lets go of what was dragged; call it once for every `press`. Returns the events it caused.
+    @discardableResult public func release(_ p: CGPoint) -> [String] { _ = teqli_scene_pointer_up(handle, Float(p.x), Float(p.y)); return events() }
+    /// The node a press here would pick up, and the one being dragged now.
+    public func draggable(at p: CGPoint) -> Int? { let i = teqli_scene_draggable_at(handle, Float(p.x), Float(p.y)); return i < 0 ? nil : Int(i) }
+    public var dragged: Int? { let i = teqli_scene_dragged(handle); return i < 0 ? nil : Int(i) }
+    /// Whether a node has faded out, so it can't be pressed.
+    public func isHidden(_ i: Int) -> Bool { teqli_scene_node_hidden(handle, UInt32(i)) != 0 }
     /// The events waiting since the last call. Rules can send them between presses.
     public func events() -> [String] {
         var out = [String]()
-        while case let n = teqli_scene_next_event(handle), n > 0 { out.append(Self.text(teqli_text_ptr(handle), n)) }
+        while case let n = teqli_scene_next_event(handle), n > 0 {
+            let e = Self.text(teqli_text_ptr(handle), n)
+            if e.hasSuffix(":" + Form.check) { _ = form.checkAll() } else { out.append(e) }
+        }
+        out += form.said
+        form.said = []
         return out
     }
+    /// An input's value now, whether the app or the design set it. Booleans are 0 or 1.
+    public func input(_ id: String) -> Double? { let v = with(id) { teqli_scene_get_input(handle, $0, $1) }; return v.isNaN ? nil : v }
+
+    /// What a field holds, by its node's id. Always text: an amount is plain digits, a date is "2026-12-31".
+    public func value(_ id: String) -> String? { form.field(id)?.value }
+    /// Put text into a field. False if there is no such field. Sends no event.
+    @discardableResult public func setValue(_ id: String, _ text: String) -> Bool {
+        guard let f = form.field(id) else { return false }
+        form.type(f, f.plain(text), quietly: true)
+        return true
+    }
+    /// What every field holds, by node id.
+    public var values: [String: String] { Dictionary(form.fields.map { ($0.id, $0.value) }, uniquingKeysWith: { a, _ in a }) }
+    /// Check every field that shows: marks the wrong ones and returns whether all are fine. In a view, the first wrong one gets the focus.
+    @discardableResult public func check() -> Bool { form.checkAll() }
     @discardableResult public func setInput(_ id: String, _ value: Double) -> Bool { with(id) { teqli_scene_set_input(handle, $0, $1, value) } != 0 }
     @discardableResult public func setInput(_ id: String, _ value: Bool) -> Bool { setInput(id, value ? 1 : 0) }
     @discardableResult public func play(_ timeline: String) -> Bool { with(timeline) { teqli_scene_play(handle, $0, $1) } != 0 }

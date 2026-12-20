@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { type Brand, loadBrand } from "./brand";
   import Cover from "./Cover.svelte";
   import { editor } from "./editor.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
@@ -9,18 +8,20 @@
   import { pins } from "./pins.svelte";
   import { type Recent, recent } from "./recent";
   import { aBlank, anApp, aWebsite } from "./starters";
+  import { dress } from "./style";
+  import { styler } from "./styler.svelte";
   import TemplateCard from "./TemplateCard.svelte";
   import { KINDS, matching } from "./template-kinds";
 
   /** Home: every project on this device, the templates, and the bin. `id` is the project gone back to. */
   const { use, open }: { use: (doc: Doc, id?: string) => void; open: () => void } = $props();
   editor.flush(); // so the one being worked on is here, as it is now
-  let search = $state(""), kind = $state("All"), branded = $state(false), brand = $state.raw<Brand | null>(null), more = $state(40);
+  let search = $state(""), kind = $state("All"), branded = $state(false), more = $state(40);
   let one = $state(false), own = $state(false), w = $state(800), h = $state(600), renaming = $state(""), sure = $state("");
   let list = $state.raw(recent.list()), bin = $state.raw(recent.bin());
   let field = $state<HTMLInputElement>();
   const view = $derived(editor.choosing || "projects");
-  onMount(() => { if (matchMedia("(hover: hover)").matches) field?.focus(); loadBrand().then((b) => (brand = b)); });
+  onMount(() => { if (matchMedia("(hover: hover)").matches) field?.focus(); });
   $effect(() => { void view; search = ""; sure = ""; });
 
   const VIEWS = [["projects", "Projects", "folder"], ["templates", "Templates", "layout"], ["bin", "Bin", "trash"]] as const;
@@ -29,7 +30,7 @@
     ["Poster", "A3", "poster", 1754, 2480, "print", 297], ["Business card", "85 × 55 mm", "card", 1004, 650, "print", 85],
   ];
   const STARTS: [string, string, IconName, () => void][] = [
-    ["An app", "Starts with 4 linked screens", "phone", () => use(anApp())], ["A website", "Computer and phone together", "site", () => use(aWebsite())],
+    ["An app", "Starts with 4 linked screens", "phone", () => use(dress(anApp()))], ["A website", "Computer and phone together", "site", () => use(dress(aWebsite()))],
     ["One thing", "A button, badge or post", "button", () => (one = !one)], ["Open a file", ".teq or SVG", "open", () => open()],
   ];
   const words = $derived(search.trim().toLowerCase());
@@ -127,8 +128,8 @@
     {:else if view === "templates"}
       <header><h1>Templates</h1>{@render find("Search templates", "A wedding invitation, a birthday poster, a badge…")}</header>
       <div class="over"><div class="chips" role="group" aria-label="Kind">{#each KINDS as k}<button class="btn" class:on={kind === k} aria-pressed={kind === k} onclick={() => (kind = k)}>{k}</button>{/each}</div>
-        <label class="row"><input type="checkbox" bind:checked={branded} /> In my colours</label></div>
-      <div class="grid">{#each found.slice(0, more) as t (t.id)}<TemplateCard {t} {use} brand={branded ? brand : null} />{:else}<p>Nothing is called that. Try a simpler word.</p>{/each}</div>
+        <label class="row"><input type="checkbox" bind:checked={branded} /> In my style</label></div>
+      <div class="grid">{#each found.slice(0, more) as t (t.id)}<TemplateCard {t} {use} dressed={branded ? styler.saved[0] ?? true : null} />{:else}<p>Nothing is called that. Try a simpler word.</p>{/each}</div>
       {#if found.length > more}<button class="btn rest" onclick={() => (more += 60)}>Show more of {found.length}</button>{/if}
     {:else}
       <header><h1>Bin</h1>{#if bin.length}<button class="btn" class:risk={sure === "all"} onclick={() => { if (sure !== "all") return void (sure = "all"); for (const r of bin) recent.forget(r.id); sure = ""; again(); }}>{sure === "all" ? "Delete all for good? This can't be undone" : "Empty the bin"}</button>{/if}</header>

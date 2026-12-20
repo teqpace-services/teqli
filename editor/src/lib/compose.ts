@@ -2,10 +2,13 @@
 // written into plain nodes, so players never have to know how it was arranged.
 import {
   boxOf, clone, copyNodes, type Doc, find, holderOf, holds, type Layout, type Look, moveNodes, partsOf, type Pin, type Rect,
-  type TeqNode, uid, union, withParts,
+  type TeqNode, type Token, uid, union, withParts,
 } from "./model";
+import { syncElements } from "./element-kit";
+import { OWN, ownInputs, reinput } from "./uses";
 import { curvePath } from "../../../bindings/web/player.js";
 import { bounds, scale } from "./paths";
+import { fillIn } from "./style";
 
 const rad = (deg = 0) => (deg * Math.PI) / 180;
 const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
@@ -20,21 +23,36 @@ export const setMeasure = (f: Measure) => { measure = f; };
 export const widthOf = (text: string, look: Partial<Look>) => measure(text, look as Look);
 export const lineGap = (look: Look) => (look.fontSize ?? 16) * (look.lineHeight ?? 1.25);
 
-/** Break text to a width. A word wider than the box gets a line to itself. */
-export function breakLines(text: string, look: Look): string[] {
+/** Pieces of a word that is too wide: at its hyphens, then wherever it has to. */
+function pieces(word: string, look: Look): string[] {
+  const fits = (t: string) => measure(t, look) <= look.width + 0.01;
+  return word.split(/(?<=[-/@._])/).flatMap((bit) => {
+    const out: string[] = [];
+    let now = "";
+    for (const { segment } of new Intl.Segmenter().segment(bit)) { if (now && !fits(now + segment)) { out.push(now); now = ""; } now += segment; }
+    return [...out, now];
+  });
+}
+
+/** Break text to a width. A word wider than the box gets a line to itself, or with `hard` is broken too. */
+export function breakLines(text: string, look: Look, hard = false): string[] {
   const out: string[] = [];
   for (const para of text.split("\n")) {
     let line = "";
     for (const word of para.split(/ +/)) {
       const next = line ? `${line} ${word}` : word;
-      if (line && measure(next, look) > look.width + 0.01) { out.push(line); line = word; } else line = next;
+      const wide = measure(next, look) > look.width + 0.01;
+      if (wide && hard && measure(word, look) > look.width + 0.01) {
+        if (line) { out.push(line); line = ""; }
+        for (const bit of pieces(word, look)) if (line && measure(line + bit, look) > look.width + 0.01) { out.push(line); line = bit; } else line += bit;
+      } else if (line && wide) { out.push(line); line = word; } else line = next;
     }
     out.push(line);
   }
   return out;
 }
 
-function fitText(n: TeqNode) {
+export function fitText(n: TeqNode) {
   const k = n.look;
   if (!k.text) { delete k.lines; return; }
   if (k.textPath && n.type === "text") {
@@ -49,7 +67,7 @@ function fitText(n: TeqNode) {
     resizeFrom(n, Math.max(1, Math.ceil(Math.max(...lines.map((l) => measure(l, k))))), Math.ceil(lines.length * lineGap(k)) + Math.ceil(curvePath({ ...k, width: Math.max(...lines.map((l) => measure(l, k))) })?.bend ?? 0), k.align === "left" ? -1 : k.align === "right" ? 1 : 0, -1);
     return;
   }
-  const lines = breakLines(k.text, k);
+  const lines = breakLines(k.text, k, !!n.part);
   if (JSON.stringify(lines) !== JSON.stringify(k.lines)) k.lines = lines;
   if (n.type === "text") resizeFrom(n, k.width, Math.ceil(lines.length * lineGap(k)), 0, -1);
 }
@@ -208,31 +226,38 @@ function hugGroup(doc: Doc, g: TeqNode) {
   for (const [k, v] of Object.entries(to) as [keyof typeof to, number][]) if (!near(g.look[k], v)) g.look[k] = v;
 }
 
-/** Put each token's value into the looks that follow it. */
+const LETTERS = ["font", "fontSize", "lineHeight", "fontWeight", "letterSpacing"] as const;
+/** Put each token's value into the looks that follow it. A key is a look property, `words` or `shadow`, `gap`, `sides` and `ends` of a layout, or `states.<name>.<property>`. */
 export function applyTokens(doc: Doc) {
   if (!doc.tokens) return;
   const values = new Map(doc.tokens.map((t) => [t.id, t.value]));
-  const put = (to: Record<string, any>, from: Record<string, string>) => {
-    for (const [k, id] of Object.entries(from)) {
-      if (!values.has(id)) delete from[k];
-      else if (to[k] !== values.get(id)) to[k] = values.get(id);
+  for (const at of [doc.board, ...(doc.nodes ?? [])]) followTokens(at, values);
+}
+export function followTokens(at: Doc["board"] | TeqNode, values: Map<string, Token["value"]>) {
+  if (!at.tokens) return;
+  const set = (to: Record<string, any>, k: string, v: unknown) => { if (typeof v === "object" ? JSON.stringify(to[k]) !== JSON.stringify(v) : to[k] !== v) to[k] = typeof v === "object" ? clone(v) : v; };
+  {
+    const n = "look" in at ? at : null, look = (n ? n.look : at) as unknown as Record<string, any>;
+    for (const [k, id] of Object.entries(at.tokens)) {
+      const v = values.get(id), layout = k === "gap" || k === "sides" || k === "ends";
+      if (v === undefined) { if (layout && n && !values.has(id)) continue; delete at.tokens[k]; continue; }
+      if (layout) { if (n?.layout) { if (k === "gap") set(n.layout as any, "gap", Number(v)); else set(n.layout.padding as any, k === "sides" ? "0" : "1", Number(v)); } }
+      else if (k === "words") { if (typeof v === "object") for (const p of LETTERS) { const to = (v as Record<string, unknown>)[p]; if (to === undefined) { if (look[p] !== undefined) delete look[p]; } else set(look, p, to); } }
+      else if (k === "hintColor") { if (n?.field) set(n.field as any, k, v); }
+      else if (k.startsWith("states.")) { const [, name, p] = k.split("."), state = n?.states?.[name]; if (state) set(state as any, p, v); else delete at.tokens[k]; }
+      else set(look, k, v);
     }
-  };
-  if (doc.board.tokens) put(doc.board, doc.board.tokens);
-  for (const n of doc.nodes ?? []) {
-    if (!n.tokens) continue;
-    const { gap, ...look } = n.tokens;
-    put(n.look as unknown as Record<string, any>, look);
-    for (const k of Object.keys(n.tokens)) if (k !== "gap" && !(k in look)) delete n.tokens[k];
-    if (gap && n.layout && values.has(gap)) n.layout.gap = Number(values.get(gap));
-    if (!Object.keys(n.tokens).length) delete n.tokens;
+    if (!Object.keys(at.tokens).length) delete at.tokens;
   }
 }
 
 /** Bring everything that is worked out up to date. Run after every change. */
-export function settle(doc: Doc) {
+export function settle(doc: Doc, again = true) {
+  fillIn(doc);
+  const drawn = syncElements(doc);
   applyTokens(doc);
   syncInstances(doc);
+  ownInputs(doc);
   for (const n of doc.nodes ?? []) fitText(n);
   const depth = (n: TeqNode) => { let d = 0; for (let p = holderOf(doc, n); p && d < 99; p = holderOf(doc, p)) d++; return d; };
   const holders = (doc.nodes ?? []).filter(holds).sort((a, b) => depth(b) - depth(a));
@@ -242,6 +267,8 @@ export function settle(doc: Doc) {
     else if (n.layout) arrange(doc, n);
     if (pass === 0 && n.layout) for (const p of partsOf(doc, n.id)) if (p.look.wrap) fitText(p);
   }
+  // A frame that stretched an element: draw it again at that width.
+  if (again && drawn.some(([id, w]) => { const n = find(doc, id); return n && !near(n.look.width, w); })) settle(doc, false);
 }
 
 // ---- grouping ---------------------------------------------------------------------------
@@ -322,6 +349,8 @@ export function moveBeside(doc: Doc, ids: string[], target: string, where: "fron
 
 // ---- components -----------------------------------------------------------------------------
 
+/** What is picked when this is pressed: the copy of a component or the element it is drawn for, or itself. */
+export const wholeOf = (doc: Doc, n?: TeqNode): TeqNode | undefined => { const i = instanceOf(doc, n); return i ?? (n?.part ? find(doc, n.part) ?? n : n); };
 /** The instance a node belongs to: itself, or the one it sits in. */
 export function instanceOf(doc: Doc, n?: TeqNode): TeqNode | undefined {
   let found: TeqNode | undefined;
@@ -342,7 +371,7 @@ export function setLook(doc: Doc, ids: string[], patch: Partial<Look>) {
     if (!n) continue;
     const write = (to: Record<string, unknown>) => { for (const [k, v] of Object.entries(patch)) v === undefined ? delete to[k] : (to[k] = v); };
     write(n.look as unknown as Record<string, unknown>);
-    for (const k of Object.keys(patch)) if (n.tokens?.[k]) delete n.tokens[k]; // a value of its own from here on
+    for (const k of Object.keys(patch)) if (n.tokens) { delete n.tokens[k]; if ((LETTERS as readonly string[]).includes(k)) delete n.tokens.words; } // a value of its own from here on
     const inst = instanceOf(doc, n);
     if (!inst) continue;
     const own = ((inst.instance!.overrides ??= {})[originalId(inst, id)] ??= {}) as Record<string, unknown>;
@@ -424,13 +453,15 @@ function bake(doc: Doc, inst: TeqNode, main: TeqNode) {
   };
   const untie = (n: TeqNode, id: string) => { for (const k of Object.keys(overrides[id] ?? {})) if (n.tokens?.[k]) delete n.tokens[k]; };
   const name = (id: string) => (id === main.id ? inst.id : `${inst.id}.${id}`);
-  const { x, y, rotation } = inst.look;
+  const { x, y, rotation } = inst.look, ids = new Set(source.map((n) => n.id));
   const parts = clone(source).map((n) => {
     n.look.x += x - main.look.x; n.look.y += y - main.look.y;
     if (n.rig) n.rig.parent = name(n.rig.parent);
     own(n.look, n.id);
     untie(n, n.id);
     if (n.mask && source.some((p) => p.id === n.mask)) n.mask = name(n.mask);
+    if (n.part) n.part = name(n.part);
+    reinput(n, (i) => { const from = i.replace(OWN, ""); return from !== i && ids.has(from) ? name(i) : i; });
     n.id = name(n.id);
     delete n.instance;
     delete n.component;

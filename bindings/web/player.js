@@ -5,6 +5,7 @@
 //   el.setInput("confirmed", true);
 //   el.play("intro");
 //   el.addEventListener("teqli", (e) => console.log(e.detail.node, e.detail.event));
+//   if (el.check()) send(el.values()); // what was typed
 
 import { loadTeqli } from "./teqli.js";
 
@@ -260,6 +261,49 @@ export function shapeSvg(node, doc, paint) {
   return withEffects(k, out);
 }
 
+// ---- numbers and typing ----------------------------------------------------------
+// Every player works these out the same way: see "Fields" and "Numbers as words" in spec/README.md.
+
+const finite = (v, fallback = 0) => (Number.isFinite(+v) ? +v : fallback);
+const grouped = (digits) => digits.replace(/\B(?=(\d{3})+$)/g, ",");
+/** What a node with `counts` shows for the input's value: before + number + after. */
+export function countText(c, value) {
+  const places = Math.min(6, Math.max(0, Math.round(finite(c.places)))), n = finite(value) * finite(c.times ?? 100, 100);
+  const digits = String(Math.min(1e15, Math.floor(Math.abs(n) * 10 ** places + 0.5))).padStart(places + 1, "0");
+  const whole = digits.slice(0, digits.length - places), rest = places ? `.${digits.slice(-places)}` : "";
+  return `${c.before ?? ""}${n < 0 && +digits ? "-" : ""}${grouped(whole)}${rest}${c.after ?? "%"}`;
+}
+
+const isDate = (v) => /^\d{4}-\d\d-\d\d$/.test(v) && new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) === v;
+/** The value of a field for what was typed or pasted: plain digits for an amount, whatever it looked like. */
+export function plainValue(f, typed) {
+  let v = String(typed ?? ""), most = num(f.max) > 0 ? Math.floor(num(f.max)) : Infinity;
+  if (f.kind === "date") return isDate(v) ? v : "";
+  if (["amount", "number", "code", "phone"].includes(f.kind)) v = v.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => c.charCodeAt(0) & 15);
+  if (f.kind === "code") v = v.replace(/\s/g, "");
+  if (f.kind !== "amount" && f.kind !== "number") return v.slice(0, most);
+  const minus = f.kind === "number" && /^\s*-/.test(v) ? "-" : "";
+  const [whole, ...rest] = [...v.replace(/[^\d.]/g, "")].filter((c) => c === "." || most-- > 0).join("").split(".");
+  const start = whole.replace(/^0+(?=\d)/, "");
+  return minus + (rest.length ? `${start || "0"}.${rest.join("")}` : start);
+}
+/** What the field shows for a value: an amount gets its currency and thousands separators. */
+export function shownValue(f, value) {
+  if (f.kind !== "amount" || !value) return value;
+  const [whole, rest] = value.split(".");
+  return `${f.currency ?? ""}${grouped(whole)}${rest === undefined ? "" : `.${rest}`}`;
+}
+/** Whether a value is all right for its field. Empty is, unless the field is required. */
+export function fieldFits(f, value) {
+  if (!value.trim()) return !f.required;
+  if (f.kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(value)) return false;
+  if ((f.kind === "number" || f.kind === "amount") && !/^-?\d+(\.\d+)?$/.test(value)) return false;
+  if (f.kind === "phone" && !(/^\+?[\d\s().-]+$/.test(value) && /^\d{5,15}$/.test(value.replace(/\D/g, "")))) return false;
+  if (f.kind === "code" && num(f.max) > 0 && value.length !== Math.floor(num(f.max))) return false;
+  if (typeof f.pattern !== "string" || !f.pattern) return true;
+  try { return new RegExp(`^(?:${f.pattern})$`, "u").test(value); } catch { return true; } // a pattern nobody can read can't be failed
+}
+
 /** The transform for a node at rest, as designed. */
 export function restTransform(node) {
   const k = node.look;
@@ -293,7 +337,7 @@ function nodesSvg(doc, place, attrs = () => "") {
   return nodes
     .map((n, i) => {
       const p = place(i), blend = blendStyle(n.look);
-      let out = `<g data-n="${i}" transform="${p.transform}" opacity="${p.opacity}"${attrs(n)}>${hidden.has(n.id) ? "" : shapeSvg(n, doc, p.paint)}</g>`;
+      let out = `<g data-n="${i}" transform="${p.transform}" opacity="${p.opacity}"${attrs(n)}>${hidden.has(n.id) ? "" : shapeSvg(p.text === undefined ? n : saying(n, p.text), doc, p.paint)}</g>`;
       for (const j of clippers(nodes, i).reverse()) {
         const id = newId();
         out = `<clipPath id="${id}">${outlineSvg(nodes[j], `data-c="${j}" transform="${place(j).transform}"`)}</clipPath><g clip-path="url(#${id})">${out}</g>`;
@@ -303,31 +347,87 @@ function nodesSvg(doc, place, attrs = () => "") {
     .join("");
 }
 
-/** How opaque a node is as designed, with everything it's attached to. */
-function restOpacity(nodes, node) {
+/** A node with other words in it. */
+const saying = (n, text, look) => ({ ...n, look: { ...n.look, ...look, text, lines: undefined } });
+
+/** How opaque a node is before anything happens, with everything it's attached to. */
+function restOpacity(nodes, node, rest) {
   let o = 1;
-  for (let n = node, d = 0; n && d <= nodes.length; n = nodes.find((p) => p.id === n.rig?.parent), d++) o *= num(n.look.opacity, 1);
+  for (let n = node, d = 0; n && d <= nodes.length; n = nodes.find((p) => p.id === n.rig?.parent), d++) o *= rest.get(n)?.opacity ?? num(n.look.opacity, 1);
   return num(o);
+}
+
+const share = (v) => Math.min(1, Math.max(0, v));
+const faint = (f, k) => color(f.hintColor, color(k.textColor, DEFAULT_TEXT).slice(0, 7) + FAINT);
+/**
+ * How a node looks before anything happens, with every input at its default: for pictures of a design that isn't running.
+ * Null when that's as it was designed. x and y are added to where it is; the rest are the values to draw with.
+ */
+export function atRest(node, inputs = []) {
+  const k = node.look, starts = new Map(inputs.map((x) => [x.id, finite(x.default)])), start = (id) => starts.get(id) ?? 0;
+  const so = (c) => starts.has(c?.input) && start(c.input) === +c.is;
+  const said = (node.behavior?.rules ?? []).findLast((r) => so(r.when) && (r.if ?? []).every(so) && r.then?.some((a) => a.state));
+  const name = said?.then.findLast((a) => a.state).state ?? "idle", s = Object.hasOwn(node.states ?? {}, name) ? node.states[name] : {};
+  const out = {
+    x: num(s.x), y: num(s.y), rotation: num(k.rotation) + num(s.rotation), scale: num(s.scale, 1), scaleX: 1, scaleY: 1, opacity: share(num(s.opacity, num(k.opacity, 1))),
+    fill: color(s.fill, k.fill), stroke: color(s.stroke, k.stroke), textColor: color(s.textColor, k.textColor), text: k.text,
+  };
+  const was = { x: 0, y: 0, rotation: num(k.rotation), scale: 1, scaleX: 1, scaleY: 1, opacity: share(num(k.opacity, 1)), fill: k.fill, stroke: k.stroke, textColor: k.textColor, text: k.text };
+  for (const { input, property, from, to } of node.bind ?? []) {
+    if (!(property in out) || typeof out[property] !== "number") continue;
+    const [a, b] = from, part = a === b ? +(start(input) >= b) : share((start(input) - a) / (b - a)), v = num(to[0] + (to[1] - to[0]) * part);
+    if (property === "x" || property === "y" || property === "rotation") out[property] += v; else out[property] *= v;
+  }
+  out.opacity = share(out.opacity);
+  // What is dragged along an input starts where that says. Without a `within` it goes by the board, which isn't known here.
+  const { input, axis, within: w } = node.drag ?? {};
+  if (w && starts.has(input)) {
+    const [at, size] = axis === "y" ? ["y", "height"] : ["x", "width"], half = num(k[size]) / 2, room = num(w[size]) - 2 * half;
+    if (room >= 0) out[at] += num(w[at]) + half + room * share(start(input)) - num(k[at]);
+  }
+  if (node.counts) out.text = countText(node.counts, start(node.counts.input));
+  else if (node.field) {
+    const value = plainValue(node.field, node.field.value);
+    out.text = !value ? String(node.field.hint ?? k.text ?? "") : node.field.kind === "password" ? "\u2022".repeat(value.length) : shownValue(node.field, value);
+    if (!value) out.textColor = faint(node.field, k);
+  }
+  return Object.keys(was).some((key) => out[key] !== was[key]) ? out : null;
 }
 
 const rgba = ([r, g, b, a]) => "#" + [r, g, b, a].map((v) => hex2(v * 255)).join("");
 /** Live colours as the text shapeSvg wants. */
 export const livePaint = (v) => ({ fill: rgba(v.fill), stroke: rgba(v.stroke), text: rgba(v.textColor) });
 
+// Followed by the editor only: what they stand for has no dark version of its own.
+const NOT_THEMED = ["words", "sides", "ends", "gap"];
 /**
  * The document with its tokens put in: `theme` is "light" or "dark". A token without a dark value stays as it is.
  * Files are saved with their light values already in place, so this only matters for dark.
+ * A key is a look property, "states.<state>.<property>" for the look of one state, or "hintColor" for a field's hint.
  */
 export function themed(doc, theme) {
   if (!Array.isArray(doc?.tokens) || theme !== "dark") return doc;
   const values = new Map(doc.tokens.map((t) => [t.id, t.dark ?? t.value]));
-  const put = (to, from) => {
-    if (!from) return to;
-    const out = { ...to };
-    for (const [k, id] of Object.entries(from)) if (values.has(id)) out[k] = values.get(id);
-    return out;
+  const each = (from, put) => {
+    for (const [k, id] of Object.entries(from ?? {})) {
+      const v = values.get(id);
+      if (v !== undefined && !NOT_THEMED.includes(k) && (typeof v !== "object" || k === "shadow")) put(k, v);
+    }
   };
-  return { ...doc, board: put(doc.board, doc.board?.tokens), nodes: (doc.nodes ?? []).map((n) => (n.tokens ? { ...n, look: put(n.look, n.tokens) } : n)) };
+  const board = doc.board && { ...doc.board };
+  each(doc.board?.tokens, (k, v) => { board[k] = v; });
+  const nodes = (doc.nodes ?? []).map((n) => {
+    if (!n.tokens) return n;
+    const look = { ...n.look }, states = { ...n.states }, field = n.field && { ...n.field };
+    each(n.tokens, (k, v) => {
+      const end = k.lastIndexOf("."), state = k.slice(7, end);
+      if (k === "hintColor") { if (field) field.hintColor = v; }
+      else if (!k.startsWith("states.")) look[k] = v;
+      else if (end > 7 && Object.hasOwn(states, state)) states[state] = { ...states[state], [k.slice(end + 1)]: v };
+    });
+    return { ...n, look, ...(n.states && { states }), ...(field && { field }) };
+  });
+  return { ...doc, board, nodes };
 }
 
 const fontFaces = (doc) =>
@@ -340,9 +440,19 @@ const fontFaces = (doc) =>
 export function documentSvg(doc, scene) {
   const { width, height, background } = doc.board;
   const bg = color(background), nodes = doc.nodes ?? [], faces = fontFaces(doc);
+  // Parts drawn for an element have states of their own, like a ticked box: show the one they start in.
+  const rest = new Map(scene ? [] : nodes.filter((n) => n.part).map((n) => [n, atRest(n, doc.inputs)]));
+  const still = (n) => {
+    const r = rest.get(n), opacity = restOpacity(nodes, n, rest), k = n.look;
+    if (!r) return { transform: restTransform(n), opacity };
+    return {
+      transform: `translate(${num(num(k.x) + r.x)} ${num(num(k.y) + r.y)}) rotate(${num(r.rotation)}) scale(${num(r.scale * r.scaleX)} ${num(r.scale * r.scaleY)})`, opacity,
+      paint: { fill: color(r.fill, "none"), stroke: color(r.stroke, "none"), text: color(r.textColor, DEFAULT_TEXT) }, text: r.text === k.text ? undefined : r.text,
+    };
+  };
   const place = scene
-    ? (i) => { const v = scene.node(i); return { transform: liveTransform(v), opacity: num(v.opacity), paint: livePaint(v) }; }
-    : (i) => ({ transform: restTransform(nodes[i]), opacity: restOpacity(nodes, nodes[i]) });
+    ? (i) => { const v = scene.node(i); return { transform: liveTransform(v), opacity: num(v.opacity), paint: livePaint(v), text: nodes[i].counts ? countText(nodes[i].counts, scene.input?.(nodes[i].counts.input)) : undefined }; }
+    : (i) => still(nodes[i]);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${num(height)}" viewBox="0 0 ${num(width)} ${num(height)}">${faces ? `<style>${faces}</style>` : ""}${bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ""}${nodesSvg(doc, place)}</svg>`;
 }
 
@@ -367,12 +477,28 @@ const changesColor = (n) =>
   Object.values(n.states ?? {}).some((s) => COLORS.some((c) => s?.[c])) || (n.tracks ?? []).some((t) => COLORS.includes(t.property));
 
 const LINK = "teqli-link";
-/** A screen of a project with its links made pressable: the core runs them as a reaction that tells the player. */
-const linked = (doc, all) => ({
+const leads = (n, all) => n.link?.back || n.link?.check || all?.has(n.link?.to);
+/** A design with its links made pressable: the core runs them as a reaction that tells the player. `all` is the project's screens. */
+const linked = (doc, all) => (doc?.nodes?.some((n) => leads(n, all)) ? {
   ...doc,
-  nodes: (doc.nodes ?? []).map((n) => (n.link?.back || all.has(n.link?.to)
+  nodes: doc.nodes.map((n) => (leads(n, all)
     ? { ...n, behavior: { ...n.behavior, rules: [...(n.behavior?.rules ?? []), { when: { press: true }, then: [{ emit: LINK }] }] } } : n)),
-});
+} : doc);
+
+const ROLES = { button: "button", checkbox: "checkbox", switch: "switch", tab: "tab", progress: "progressbar", status: "status", alert: "alert", dialog: "dialog", image: "img", heading: "heading", slider: "slider" };
+/** What a node is to a screen reader and the keyboard, or null if there's nothing to say about it. */
+function part(n) {
+  const a = n.access && typeof n.access === "object" ? n.access : {}, press = !!n.behavior?.rules?.some((r) => r.when?.press), slides = !!n.drag?.input;
+  if (a.role === "none") return { role: "", press, slides, focus: false, label: "", a };
+  const role = (Object.hasOwn(ROLES, a.role) && ROLES[a.role]) || (press ? "button" : slides ? "slider" : a.value ? "progressbar" : a.label ? "group" : "");
+  return role ? { role, press, slides, focus: press || slides, label: String(a.label || n.look.text || n.name || n.id), a } : null;
+}
+const partAttrs = (p) => (!p ? "" : !p.role ? ' aria-hidden="true"'
+  : `${p.focus ? ' tabindex="0"' : ""} role="${p.role}" aria-label="${esc(p.label)}"${p.role === "dialog" ? ' aria-modal="true"' : ""}${/^(progressbar|slider)$/.test(p.role) ? ' aria-valuemin="0" aria-valuemax="100"' : ""}`);
+const CHECKED = { checkbox: "aria-checked", switch: "aria-checked", tab: "aria-selected", button: "aria-pressed" };
+
+const UNSEEN = 0.02; // fainter than this counts as not there
+const FAINT = "8c"; // hints without a colour of their own: the text's, at 55%
 
 let engine;
 
@@ -401,36 +527,68 @@ export class TeqliPlayer extends Base {
   #ghost = null;
   #view = null;
   #swipe = null;
+  #stage;
+  #form;
+  #fields = new Map();
+  #values = new Map();
+  #counts = [];
+  #parts = [];
+  #dialogs = [];
+  #open = null;
+  #before = null;
+  #pressed = -1e9;
+  #kept = -1e9;
+  #fit;
 
   constructor() {
     super();
     const root = this.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>:host{display:block;position:relative;overflow:hidden}svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}[tabindex]{cursor:pointer;outline:none}[tabindex]:focus-visible{outline:3px solid #7c5cff;outline-offset:3px}</style><svg></svg>`;
+    root.innerHTML = `<style>:host{display:block;position:relative;overflow:hidden;overflow:clip}.stage{position:relative;width:100%;height:100%}svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}.grabs svg{touch-action:auto}.tall *{touch-action:none}[tabindex]{cursor:pointer;outline:none}[tabindex]:focus-visible{outline:3px solid #7c5cff;outline-offset:3px}[data-grab]{cursor:grab}
+form{position:absolute;left:0;top:0;width:0;height:0;margin:0;transform-origin:0 0}
+input,textarea{position:absolute;left:0;top:0;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-appearance:none;appearance:none;resize:none;cursor:text;color:var(--t);caret-color:var(--t);transform-origin:0 0}
+input:focus,textarea:focus{outline:none!important}input:disabled,textarea:disabled{opacity:1;-webkit-text-fill-color:currentColor;cursor:default}
+::placeholder{color:var(--h);opacity:1}::-webkit-search-decoration,::-webkit-search-cancel-button{display:none}
+input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-color 1e6s}
+[type=date]::-webkit-date-and-time-value{text-align:inherit}[type=date].empty:not(:focus)::-webkit-datetime-edit{opacity:0}
+.say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style><div class="stage"><svg></svg><form novalidate></form></div><div class="say" aria-live="polite"></div><div class="say" aria-live="assertive"></div>`;
     this.#svg = root.querySelector("svg");
-    const s = this.#svg;
-    s.addEventListener("pointermove", (e) => (this.#swipe ? this.#drag(e) : this.#point(e, true)));
-    s.addEventListener("pointerleave", (e) => this.#point(e, false));
-    s.addEventListener("pointercancel", (e) => { this.#swipe = null; this.#point(e, false); });
+    this.#stage = root.querySelector(".stage");
+    this.#form = root.querySelector("form");
+    const s = this.#stage;
+    s.addEventListener("pointermove", (e) => { if (!this.#other(e)) this.#swipe ? this.#drag(e) : this.#point(e, true); });
+    s.addEventListener("pointerleave", (e) => { if (!this.#other(e)) this.#point(e, false); });
+    s.addEventListener("pointercancel", (e) => { if (this.#other(e)) return; this.#swipe = null; this.#point(e, false); });
     s.addEventListener("pointerup", (e) => {
-      const swipe = this.#swipe;
+      if (this.#other(e)) return;
+      const swipe = this.#swipe, at = this.#board(e);
       this.#swipe = null;
-      if (swipe && !swipe.moved) this.#press(...this.#board(e));
+      if (swipe && !swipe.moved) this.#press(...at);
+      if (!swipe?.moved) this.#lift(...at);
       if (e.pointerType !== "mouse") this.#point(e, false);
     });
     // On a screen taller than it shows, a finger may be about to scroll: it only presses once it lifts.
+    // Not on something to drag: that is picked up at once.
     s.addEventListener("pointerdown", (e) => {
-      if (this.#view && e.pointerType !== "mouse") { s.setPointerCapture(e.pointerId); this.#swipe = { y: e.clientY, top: this.#view.top, moved: false }; }
-      else this.#press(...this.#board(e));
+      if (!this.#scene || this.#other(e)) return;
+      const at = this.#board(e), typing = this.#form.contains(e.target), grabs = this.#scene.draggableAt(...at) >= 0;
+      if (grabs && (typing || e.button > 0)) return; // choosing text in a field isn't dragging the card it's on
+      const keep = () => { try { if (!typing) this.#svg.setPointerCapture(e.pointerId); } catch { /* it's gone already */ } };
+      if (this.#view && e.pointerType !== "mouse" && !grabs) { keep(); this.#swipe = { y: e.clientY, top: this.#view.top, moved: false }; }
+      else {
+        this.#press(...at);
+        if (this.#scene.dragged >= 0) { this.#finger = e.pointerId; keep(); }
+      }
     });
+    // Clicking a button would take the focus back from the field it was just sent to.
+    s.addEventListener("mousedown", (e) => { if (performance.now() - this.#kept < 1000 && !this.#form.contains(e.target)) e.preventDefault(); });
     s.addEventListener("wheel", (e) => { if (this.#view && this.#scroll(this.#view.top + e.deltaY)) { e.preventDefault(); this.#point(e, true); } }, { passive: false });
-    s.addEventListener("keydown", (e) => {
-      const i = this.#groups.indexOf(e.target);
-      if (i < 0 || (e.key !== "Enter" && e.key !== " ")) return;
-      e.preventDefault();
-      const n = this.#scene.node(i);
-      this.#press(n.x, n.y);
-      this.#scene?.setPointer(n.x, n.y, false);
-    });
+    s.addEventListener("keydown", (e) => this.#key(e));
+    // A screen reader "clicks" without a pointer.
+    s.addEventListener("click", (e) => { const i = this.#groups.indexOf(e.target.closest?.("[data-n]")); if (e.detail === 0 && this.#parts[i]?.press) this.#pressNode(i); });
+    s.addEventListener("focusin", (e) => this.#reveal(this.#indexOf(e.target)));
+    this.#form.addEventListener("submit", (e) => e.preventDefault());
+    // What is typed here isn't a shortcut or a paste for the page around it.
+    for (const t of ["keydown", "keyup", "keypress", "cut", "copy", "paste"]) this.#form.addEventListener(t, (e) => { if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation(); });
   }
 
   connectedCallback() {
@@ -443,6 +601,8 @@ export class TeqliPlayer extends Base {
       this.wake();
     });
     this.#seen.observe(this);
+    this.#fit = new ResizeObserver(() => this.#place());
+    this.#fit.observe(this.#stage);
     this.#applyMotion();
   }
 
@@ -450,6 +610,7 @@ export class TeqliPlayer extends Base {
     this.#motion.removeEventListener("change", this.#applyMotion);
     this.#dark.removeEventListener("change", this.#applyTheme);
     this.#seen.disconnect();
+    this.#fit.disconnect();
     cancelAnimationFrame(this.#raf);
     this.#raf = 0;
   }
@@ -478,10 +639,11 @@ export class TeqliPlayer extends Base {
    * A project opens on its first screen, or on the screen with the id `at`, and follows its links.
    */
   async load(doc, at) {
-    if (typeof doc === "string" && /"(tokens|screens)"/.test(doc)) try { doc = JSON.parse(doc); } catch { /* the core says what is wrong */ }
+    if (typeof doc === "string" && /"(tokens|screens|check)"/.test(doc)) try { doc = JSON.parse(doc); } catch { /* the core says what is wrong */ }
     this.#ghost?.remove();
     this.#project = null;
-    if (!Array.isArray(doc?.screens) || !doc.screens.length) return this.#show(doc);
+    this.#values.clear();
+    if (!Array.isArray(doc?.screens) || !doc.screens.length) return this.#show(typeof doc === "string" ? doc : linked(doc));
     const { screens, pages: _, ...first } = doc, { board: _b, nodes: _n, inputs: _i, timelines: _t, madeFrom: _m, ...shared } = first;
     const all = new Map([first, ...screens.map((s) => ({ ...shared, ...s }))].map((d) => [d.board?.id, d]));
     const start = all.has(at) ? at : first.board.id, project = { all, at: start, trail: [] };
@@ -515,12 +677,15 @@ export class TeqliPlayer extends Base {
   }
 
   async #turn(id, link, back) {
-    const p = this.#project, s = this.#svg, from = link.origin ?? [50, 50], still = this.#inputs.has("reduceMotion") ? !!this.#inputs.get("reduceMotion") : !!this.#motion?.matches;
+    const p = this.#project, s = this.#stage, from = link.origin ?? [50, 50], still = this.#inputs.has("reduceMotion") ? !!this.#inputs.get("reduceMotion") : !!this.#motion?.matches;
     this.#ghost?.remove();
     const ghost = (this.#ghost = s.cloneNode(true)), how = ["slide", "rise", "fade", "grow"].includes(link.how ?? "slide") ? link.how ?? "slide" : "none";
     p.at = id;
-    Object.assign(ghost.style, { position: "absolute", inset: 0, pointerEvents: "none", background: s.style.background });
+    Object.assign(ghost.style, { position: "absolute", inset: 0, pointerEvents: "none" });
     ghost.setAttribute("aria-hidden", "true");
+    ghost.inert = true;
+    const typed = this.#form.querySelectorAll("input,textarea"); // a copy starts out empty
+    ghost.querySelectorAll("input,textarea").forEach((el, i) => { el.value = typed[i].value; el.removeAttribute("name"); });
     s.after(ghost);
     try { await this.#show(linked(p.all.get(id), p.all)); } catch (e) { ghost.remove(); throw e; }
     if (this.#project !== p) { ghost.remove(); return false; }
@@ -528,7 +693,7 @@ export class TeqliPlayer extends Base {
     else {
       // Coming in, the new screen lands on top of the old one. Going back, the old one leaves and shows it.
       const top = back ? ghost : s, under = back ? s : ghost;
-      top.style.zIndex = 1; under.style.zIndex = 0; s.style.position = "relative";
+      top.style.zIndex = 1; under.style.zIndex = 0;
       const away = { slide: { transform: "translateX(100%)" }, rise: { transform: "translateY(100%)" }, fade: { opacity: 0 }, grow: { transform: "scale(0.25)", opacity: 0 } }[how];
       const here = how === "fade" ? { opacity: 1 } : how === "grow" ? { transform: "none", opacity: 1 } : { transform: "translate(0)" };
       const time = { duration: Math.min(3, Math.max(0.05, num(link.time, 0.3))) * (1000 / this.speed), easing: "cubic-bezier(0.22, 0.8, 0.2, 1)", fill: "both" };
@@ -539,7 +704,7 @@ export class TeqliPlayer extends Base {
         ghost.remove();
         if (this.#ghost !== ghost) return;
         runs.forEach((r) => r.cancel());
-        for (const k of ["zIndex", "position", "transformOrigin"]) s.style[k] = "";
+        for (const k of ["zIndex", "transformOrigin"]) s.style[k] = "";
       });
     }
     this.#arrived();
@@ -565,22 +730,32 @@ export class TeqliPlayer extends Base {
     const s = this.#svg;
     const high = num(this.#project?.all.get(this.#project.at)?.board.scroll);
     this.#view = high > 0 && high < board.height ? { top: 0, height: high, most: board.height - high } : null;
-    this.#swipe = null;
+    this.#swipe = this.#finger = null;
     s.setAttribute("viewBox", `0 0 ${num(board.width)} ${num(this.#view?.height ?? board.height)}`);
     s.setAttribute("aria-label", name || "Teqli design");
     s.style.background = color(board.background, "");
     this.#colored = nodes.map(changesColor);
-    const live = { fill: "var(--f)", stroke: "var(--s)", text: "var(--t)" };
+    this.#parts = nodes.map(part);
+    const focused = [...this.#fields.values()].find((f) => f.el === this.shadowRoot.activeElement)?.node.id;
     s.innerHTML = nodesSvg(
       scene.doc,
-      (i) => ({ transform: liveTransform(scene.node(i)), opacity: num(scene.node(i).opacity), paint: this.#colored[i] ? live : undefined }),
-      (n) => (n.behavior?.rules?.some((r) => r.when?.press) ? ` tabindex="0" role="button" aria-label="${esc(n.look.text || n.name || n.id)}"` : ""),
+      (i) => ({ transform: liveTransform(scene.node(i)), opacity: num(scene.node(i).opacity), paint: this.#paint(i) }),
+      (n) => `${partAttrs(this.#parts[nodes.indexOf(n)])}${n.drag ? ' data-grab=""' : ""}`,
     );
     this.#groups = [...s.querySelectorAll("[data-n]")];
     this.#clips = [...s.querySelectorAll("[data-c]")];
     for (const [k, v] of this.#inputs) scene.setInput(k, v);
     this.#applyMotion();
-    this.#draw();
+    const grabs = nodes.some((n) => n.drag) && !this.#view;
+    this.#stage.className = `stage${this.#view ? " tall" : grabs ? " grabs" : ""}`;
+    this.#stage[grabs ? "addEventListener" : "removeEventListener"]("touchstart", this.#claim, { passive: false });
+    this.#counts = nodes.flatMap((n, i) => (n.counts && typeof n.counts === "object" ? [{ i, text: null }] : []));
+    this.#dialogs = this.#parts.flatMap((p, i) => (p?.role === "dialog" ? [{ i, parts: this.#attached(i) }] : []));
+    this.#open = this.#before = null;
+    this.#makeFields();
+    this.#place();
+    this.#draw(true);
+    for (const f of this.#fields.values()) if (f.node.id === focused) f.el.focus({ preventScroll: true });
     this.wake();
     this.dispatchEvent(new CustomEvent("load"));
   }
@@ -598,6 +773,11 @@ export class TeqliPlayer extends Base {
     const known = this.#scene?.setInput(id, value) ?? true;
     this.wake();
     return known;
+  }
+
+  /** An input's value now, whether the app or the design set it. Booleans are 0 or 1. */
+  input(id) {
+    return this.#scene?.input(id);
   }
 
   /** Play a timeline from its start. */
@@ -635,10 +815,10 @@ export class TeqliPlayer extends Base {
     this.#raf = awake && this.#visible ? requestAnimationFrame(this.#frame) : 0;
   };
 
-  #draw() {
-    const places = [];
+  #draw(first = false) {
+    const places = [], live = (this.#live = this.#groups.map((_, i) => this.#scene.node(i)));
     this.#groups.forEach((g, i) => {
-      const v = this.#scene.node(i);
+      const v = live[i];
       g.setAttribute("transform", (places[i] = liveTransform(v)));
       g.setAttribute("opacity", num(v.opacity));
       if (this.#colored[i]) {
@@ -649,6 +829,338 @@ export class TeqliPlayer extends Base {
       }
     });
     for (const c of this.#clips) c.setAttribute("transform", places[+c.dataset.c]);
+    for (const c of this.#counts) {
+      const { counts } = this.#node(c.i), text = countText(counts, this.#scene.input(counts.input));
+      if (text === c.text) continue;
+      this.#dress(c.i, (c.text = text));
+      if (this.#parts[c.i]?.role && !this.#parts[c.i].a.label) this.#groups[c.i].setAttribute("aria-label", text);
+    }
+    this.#tell(first);
+    for (const f of this.#fields.values()) this.#drawField(f);
+  }
+  #live = [];
+  #node(i) { return this.#scene.doc.nodes[i]; }
+  #paint(i) { return this.#colored[i] ? { fill: "var(--f)", stroke: "var(--s)", text: "var(--t)" } : undefined; }
+  /** Draw node i again with other words. `color` is for those words only. */
+  #dress(i, text, look, color) {
+    const paint = this.#paint(i);
+    this.#groups[i].innerHTML = shapeSvg(saying(this.#node(i), text, { ...look, ...(color && { textColor: color }) }), this.#scene.doc, paint && color ? { ...paint, text: color } : paint);
+  }
+  /** Node i and everything attached to it, however deep. */
+  #attached(i) {
+    const { nodes } = this.#scene.doc, at = new Map(nodes.map((n, j) => [n.id, j]));
+    return new Set(nodes.flatMap((_, j) => {
+      for (let k = j, d = 0; k !== undefined && d <= nodes.length; k = at.get(nodes[k].rig?.parent), d++) if (k === i) return [j];
+      return [];
+    }));
+  }
+
+  // ---- for screen readers and the keyboard
+
+  /** Keep roles, focus and what is said in step with what shows. */
+  #tell(first) {
+    const live = this.#live, shown = (i) => live[i].opacity >= UNSEEN;
+    const open = this.#dialogs.findLast((d) => shown(d.i)) ?? null, shut = this.#dialogs.filter((d) => !shown(d.i));
+    const set = (i, name, v) => { const g = this.#groups[i]; if (v === null) g.hasAttribute(name) && g.removeAttribute(name); else if (g.getAttribute(name) !== String(v)) g.setAttribute(name, v); };
+    const order = (i) => (this.#fields.size ? i + 1 : 0); // fields and drawings are in two lists: number them as one
+    const away = (i) => this.#scene.hidden(i) || shut.some((d) => d.parts.has(i));
+    this.#parts.forEach((p, i) => {
+      if (!p) return set(i, "aria-hidden", shown(i) ? null : "true");
+      if (!p.role) return;
+      const gone = away(i) || (p.role === "dialog" && !shown(i));
+      set(i, "aria-hidden", gone ? "true" : null);
+      p.off = !!p.a.off && !!this.#scene.input(p.a.off);
+      if (p.a.off) set(i, "aria-disabled", p.off ? "true" : null);
+      if (p.focus) set(i, "tabindex", (p.can = !gone && !p.off && (!open || open.parts.has(i))) ? order(i) : -1);
+      if (p.a.checked && CHECKED[p.role]) set(i, CHECKED[p.role], p.a.is === undefined ? !!this.#scene.input(p.a.checked) : this.#scene.input(p.a.checked) === +p.a.is);
+      const from = p.a.value ?? (p.slides ? this.#node(i).drag.input : null);
+      if (from) {
+        const v = this.#scene.input(from) ?? 0, say = Object.hasOwn(p.a.says ?? {}, v) ? String(p.a.says[v]) : null;
+        if (/^(progressbar|slider)$/.test(p.role)) { set(i, "aria-valuenow", Math.round(Math.min(1, Math.max(0, v)) * 100)); set(i, "aria-valuetext", say); }
+        if (!first && v !== p.was && say && !gone) this.#say(say);
+        p.was = v;
+      }
+      if (!first && !gone && shown(i) && !p.shown && (p.role === "alert" || p.role === "status")) this.#say(this.#groups[i].getAttribute("aria-label"), p.role === "alert");
+      p.shown = !gone && shown(i);
+    });
+    for (const f of this.#fields.values()) {
+      f.can = !away(f.i) && shown(f.i) && (!open || open.parts.has(f.i));
+      const t = f.can ? order(f.i) : -1;
+      if (f.el.tabIndex !== t) f.el.tabIndex = t;
+    }
+    if (open?.i !== this.#open?.i) this.#turnTo(open);
+  }
+  #say(text, now = false) {
+    const el = this.shadowRoot.querySelectorAll(".say")[now ? 1 : 0];
+    el.textContent = el.textContent === text ? `${text}\u00a0` : text; // the same words again are said again
+  }
+  /** A dialog opened or closed: take the focus into it, or back to where it was. */
+  #turnTo(open) {
+    const had = this.shadowRoot.activeElement, busy = had || performance.now() - this.#pressed < 1000;
+    if (open && !this.#open) this.#before = had;
+    this.#open = open;
+    if (!busy) return;
+    const back = open ? this.#stops()[0] ?? this.#groups[open.i] : this.#before;
+    if (!open) this.#before = null;
+    if (!back?.isConnected) return;
+    if (open && !back.hasAttribute("tabindex")) back.setAttribute("tabindex", "-1");
+    this.#kept = performance.now();
+    back.focus({ preventScroll: true });
+  }
+  /** What Tab goes through, in order. */
+  #stops() {
+    const all = [...this.#parts.flatMap((p, i) => (p?.focus && p.can ? [[i, this.#groups[i]]] : [])), ...[...this.#fields.values()].flatMap((f) => (f.can && !f.el.disabled ? [[f.i, f.el]] : []))];
+    return all.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  }
+  #indexOf(el) {
+    for (const f of this.#fields.values()) if (f.el === el) return f.i;
+    return this.#groups.indexOf(el);
+  }
+  #key(e) {
+    if (e.key === "Tab" && this.#open) {
+      const all = this.#stops(), at = all.indexOf(this.shadowRoot.activeElement), next = at < 0 ? (e.shiftKey ? all.length - 1 : 0) : at + (e.shiftKey ? -1 : 1);
+      e.preventDefault();
+      return all.at(next % (all.length || 1))?.focus();
+    }
+    const i = this.#groups.indexOf(e.target), p = this.#parts[i];
+    if (!p || p.off) return;
+    if (p.press && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); this.#pressNode(i); }
+    if (p.slides) this.#slide(i, e);
+  }
+  #pressNode(i) {
+    const n = this.#scene.node(i);
+    this.#press(n.x, n.y);
+    this.#lift(n.x, n.y);
+    this.#scene?.setPointer(n.x, n.y, false);
+  }
+  /** Arrow keys move a slider by one stop, or a twentieth. */
+  #slide(i, e) {
+    const { drag, id } = this.#node(i), was = this.#scene.input(drag.input), down = drag.axis === "y" ? 1 : -1;
+    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -down, ArrowDown: down, Home: -Infinity, End: Infinity }[e.key];
+    if (!by || was === undefined) return;
+    e.preventDefault();
+    const gaps = num(drag.steps) >= 2 ? Math.floor(num(drag.steps)) - 1 : 20, keep = (v) => Math.min(1, Math.max(0, v));
+    const to = num(drag.steps) >= 2 ? keep((Math.round(was * gaps) + by) / gaps) : keep(Math.round((was + by / gaps) * 1e6) / 1e6);
+    if (to === was) return;
+    this.#scene.setInput(drag.input, to);
+    this.#send(id, "dropped");
+    this.wake();
+  }
+
+  // ---- fields
+
+  #makeFields() {
+    const { nodes = [], inputs = [] } = this.#scene.doc, known = new Set(inputs.map((x) => x.id)), screen = this.#project?.at ?? "", away = masks(nodes);
+    this.#fields = new Map();
+    this.#form.replaceChildren();
+    nodes.forEach((node, i) => {
+      if (!node.field || typeof node.field !== "object" || away.has(node.id)) return;
+      const key = `${screen}\n${node.id}`, own = this.#attached(i);
+      const f = { i, node, def: node.field, key, value: this.#values.get(key) ?? plainValue(node.field, node.field.value), wrong: false, focused: false, drawn: null, off: known.has(`${node.id}.off`) };
+      // What may lie on top of it: things that stop presses, and things you can't see through.
+      f.over = nodes.flatMap((n, j) => (j > i && !own.has(j) && !away.has(n.id) && (n.stops || (n.type !== "group" && n.type !== "text" && (n.look.gradient || n.look.image || color(n.look.fill)))) ? [j] : []));
+      f.cut = clippers(nodes, i);
+      this.#fields.set(node.id, f);
+    });
+    const all = [...this.#fields.values()];
+    all.forEach((f, at) => this.#makeControl(f, all[at + 1]));
+  }
+
+  #makeControl(f, next) {
+    const { def, node } = f, k = node.look, kind = def.kind, long = kind === "long";
+    const el = (f.el = document.createElement(long ? "textarea" : "input")), size = Math.max(1, num(k.fontSize, 16));
+    // iPhones zoom in on fields with small text. Make the control bigger and show it smaller.
+    const z = (f.zoom = Math.max(1, 16 / size));
+    f.hint = String(def.hint ?? k.text ?? "");
+    f.hintColor = faint(def, k);
+    if (!long) el.type = { email: "email", password: "password", phone: "tel", search: "search", date: "date" }[kind] ?? "text";
+    const off = def.autofill === false, fill = { email: "email", password: off ? "new-password" : "current-password", phone: "tel", code: "one-time-code", text: "on" }[kind ?? "text"];
+    const attrs = {
+      name: node.id, placeholder: f.hint, autocomplete: (off && kind !== "password") || !fill ? "off" : fill,
+      inputmode: { number: "decimal", amount: "decimal", code: "numeric" }[kind], enterkeyhint: long ? null : kind === "search" ? "search" : next ? "next" : "done",
+      autocapitalize: ["email", "password", "code"].includes(kind) ? "none" : null, spellcheck: ["text", "long", undefined].includes(kind) ? null : "false",
+      maxlength: num(def.max) > 0 && !["number", "amount", "date"].includes(kind) ? Math.floor(num(def.max)) : null,
+      "aria-label": String(def.label || f.hint || node.name || node.id), "aria-required": def.required ? "true" : null,
+    };
+    for (const [name, v] of Object.entries(attrs)) if (v != null) el.setAttribute(name, v);
+    Object.assign(el.style, {
+      width: `${num(k.width) * z}px`, height: `${num(k.height) * z}px`, fontFamily: fontStack(f.hint, family(k.font)), fontSize: `${size * z}px`, fontWeight: num(k.fontWeight, 400),
+      letterSpacing: num(k.letterSpacing) ? `${num(k.letterSpacing) * z}px` : "normal", textAlign: oneOf(k.align, ["center", "left", "right"]), lineHeight: long ? num(k.lineHeight, 1.25) : "normal",
+    });
+    el.style.setProperty("--h", f.hintColor);
+    // The browser's own bits, like the calendar button, go with the text and not with the page around it.
+    el.style.colorScheme = rgb(color(k.textColor, DEFAULT_TEXT)).reduce((a, b) => a + b) > 1.5 ? "dark" : "light";
+    el.style.setProperty("--t", color(k.textColor, DEFAULT_TEXT));
+    this.#form.append(el);
+    if (def.wrong) {
+      const why = Object.assign(document.createElement("span"), { id: `why${f.i}`, hidden: true, textContent: String(def.wrong) });
+      this.#form.append(why);
+    }
+    this.#fill(f, f.value);
+    this.#tellField(f);
+    const mine = (fn) => (e) => { if (this.#fields.get(node.id) === f) fn(e); };
+    el.addEventListener("input", mine((e) => this.#typed(f, e)));
+    el.addEventListener("focus", mine(() => this.#mark(f, { focused: true })));
+    el.addEventListener("blur", mine(() => {
+      if (this.shadowRoot.activeElement === el) return; // only the window lost it
+      this.#mark(f, { focused: false, wrong: !fieldFits(def, f.value) });
+    }));
+    el.addEventListener("keydown", mine((e) => {
+      if (e.key !== "Enter" || long || e.isComposing) return;
+      e.preventDefault();
+      this.#send(node.id, "done", f.value);
+      if (this.shadowRoot.activeElement !== el) return; // the app has taken it somewhere
+      if (next?.can) next.el.focus();
+      else if (kind !== "search") el.blur();
+    }));
+  }
+
+  #typed(f, e) {
+    const { el, def } = f, plain = def.kind === "amount" || def.kind === "number";
+    let raw = el.value, caret = plain ? el.selectionStart ?? raw.length : 0;
+    // On many keyboards the decimal key is a comma.
+    if (plain && e.data === "," && !f.value.includes(".")) raw = `${raw.slice(0, caret - 1)}.${raw.slice(caret)}`;
+    const value = plainValue(def, raw), text = shownValue(def, value);
+    if (text !== el.value && def.kind !== "date") {
+      // The same digits stay to the left of the caret.
+      let left = raw.slice(0, caret).replace(/[^\d.-]/g, "").length;
+      el.value = text;
+      caret = def.kind === "amount" && text ? String(def.currency ?? "").length : 0;
+      while (left > 0 && caret < text.length) if (/[\d.-]/.test(text[caret++])) left--;
+      if (plain) el.setSelectionRange(caret, caret);
+    }
+    if (value === f.value) return this.#fill(f, value, false);
+    this.#keep(f, value);
+    this.#send(f.node.id, "changed", value);
+  }
+  #keep(f, value) {
+    f.value = value;
+    this.#values.set(f.key, value);
+    this.#fill(f, value, false);
+    this.#mark(f, { wrong: f.wrong && !fieldFits(f.def, value) });
+  }
+  /** Show a value, and which way it runs. */
+  #fill(f, value, put = true) {
+    if (put) f.el.value = shownValue(f.def, value);
+    f.el.dir = ["email", "number", "amount", "phone", "code", "date"].includes(f.def.kind) ? "ltr" : isRtl(value || f.hint) ? "rtl" : "ltr";
+    f.el.classList.toggle("empty", !value);
+  }
+  #mark(f, { focused = f.focused, wrong = f.wrong }) {
+    f.focused = focused;
+    f.wrong = wrong;
+    f.el.toggleAttribute("aria-invalid", false);
+    if (wrong) f.el.setAttribute("aria-invalid", "true");
+    if (wrong && f.def.wrong) f.el.setAttribute("aria-describedby", `why${f.i}`);
+    else f.el.removeAttribute("aria-describedby");
+    this.#tellField(f);
+    this.wake();
+  }
+  #tellField(f) {
+    for (const [k, v] of [["focused", f.focused], ["filled", f.value !== ""], ["wrong", f.wrong]]) this.#scene.setInput(`${f.node.id}.${k}`, v);
+  }
+
+  /** Put a control where its node is, or draw its words instead when something lies on top of it. */
+  #drawField(f) {
+    const { el, node, zoom: z } = f, v = this.#live[f.i], k = node.look, w = num(k.width), h = num(k.height);
+    const off = f.off && this.#scene.input(`${node.id}.off`) === 1;
+    if (el.disabled !== off) { if (off) el.blur(); el.disabled = off; }
+    const box = (j) => { const o = this.#live[j], l = this.#node(j).look, c = Math.abs(Math.cos(o.rotation)), s = Math.abs(Math.sin(o.rotation)), a = (Math.abs(o.scaleX) * num(l.width)) / 2, b = (Math.abs(o.scaleY) * num(l.height)) / 2; return [o.x - a * c - b * s, o.y - a * s - b * c, o.x + a * c + b * s, o.y + a * s + b * c]; };
+    const gone = v.opacity < UNSEEN || !f.can && this.#scene.hidden(f.i), me = f.over.length && !gone ? box(f.i) : null;
+    const covered = !!me && f.over.some((j) => {
+      const o = this.#live[j], n = this.#node(j);
+      if (o.opacity < UNSEEN) return false;
+      const b = box(j);
+      if (n.stops) return b[0] < me[2] && b[2] > me[0] && b[1] < me[3] && b[3] > me[1];
+      return o.opacity * (n.look.gradient || n.look.image ? 1 : o.fill[3]) > 0.9 && b[0] <= me[0] && b[1] <= me[1] && b[2] >= me[2] && b[3] >= me[3];
+    });
+    // A date field can't show a hint of its own.
+    const hint = !f.value && f.def.kind === "date" && !f.focused, drawn = covered || hint ? `${covered}\n${f.value}` : "";
+    if (drawn !== f.drawn) {
+      f.drawn = drawn;
+      if (drawn) this.#drawWords(f);
+      else this.#dress(f.i, "");
+    }
+    const set = (name, to) => { if (f[`_${name}`] !== to) el.style[name] = f[`_${name}`] = to; };
+    set("visibility", gone || covered ? "hidden" : "visible");
+    if (gone || covered) return;
+    set("opacity", String(num(v.opacity)));
+    set("transform", `translate(${num(v.x)}px,${num(v.y)}px) rotate(${num(v.rotation)}rad) scale(${num(v.scaleX / z)},${num(v.scaleY / z)}) translate(-50%,-50%)`);
+    if (this.#colored[f.i]) { const t = rgba(v.textColor); if (t !== f.color) el.style.setProperty("--t", (f.color = t)); }
+    // Frames cut it as they cut the drawing. By their boxes: round corners are for the drawing only.
+    let cut = [-w / 2, -h / 2, w / 2, h / 2];
+    for (const j of f.cut) {
+      const b = box(j), c = Math.cos(-v.rotation), s = Math.sin(-v.rotation), xs = [], ys = [];
+      for (const [x, y] of [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]]) { xs.push(((x - v.x) * c - (y - v.y) * s) / (v.scaleX || 1)); ys.push(((x - v.x) * s + (y - v.y) * c) / (v.scaleY || 1)); }
+      cut = [Math.max(cut[0], Math.min(...xs)), Math.max(cut[1], Math.min(...ys)), Math.min(cut[2], Math.max(...xs)), Math.min(cut[3], Math.max(...ys))];
+    }
+    const inset = [cut[1] + h / 2, w / 2 - cut[2], h / 2 - cut[3], cut[0] + w / 2].map((x) => num(x * z));
+    set("clipPath", inset.some((x) => x > 0.01) ? `inset(${inset.map((x) => `${x}px`).join(" ")})` : "none");
+  }
+  #drawWords(f) {
+    const { node, def, value } = f, k = node.look, size = num(k.fontSize, 16), hint = value ? undefined : f.hintColor;
+    if (!value) return this.#dress(f.i, f.hint, f.hint === k.text ? { lines: k.lines } : {}, hint);
+    const pen = (this.#pen ??= document.createElement("canvas").getContext("2d"));
+    pen.font = `${num(k.fontWeight, 400)} ${size}px ${fontStack(value, family(k.font))}`;
+    const room = (t) => pen.measureText(t).width <= num(k.width), text = def.kind === "password" ? "\u2022".repeat(value.length) : shownValue(def, value);
+    const fitting = (t) => { const c = [...t]; while (c.length > 1 && !room(c.join(""))) c.pop(); return c.join(""); };
+    if (def.kind !== "long") return this.#dress(f.i, fitting(text));
+    const lines = [];
+    for (const row of text.split("\n")) {
+      let line = "";
+      for (const word of row.split(/(?<=\s)/)) { if (line && !room((line + word).trimEnd())) { lines.push(line); line = ""; } line += word; }
+      lines.push(line);
+    }
+    const gap = size * num(k.lineHeight, 1.25), fits = lines.slice(0, Math.max(1, Math.floor(num(k.height) / gap))).map(fitting);
+    this.#dress(f.i, fits.join("\n"));
+    this.#groups[f.i].innerHTML = `<g transform="translate(0 ${num((fits.length * gap - num(k.height)) / 2)})">${this.#groups[f.i].innerHTML}</g>`;
+  }
+  #pen;
+
+  /** What was typed into a field, or undefined if there is no such field on this screen or one before it. */
+  value(id) {
+    return this.values()[id];
+  }
+  /** Put text into a field. Returns false if this screen has no such field. */
+  setValue(id, value) {
+    const f = this.#fields.get(id);
+    if (!f) return false;
+    const plain = plainValue(f.def, value);
+    this.#fill(f, plain);
+    this.#keep(f, plain);
+    return true;
+  }
+  /** What every field holds, by node id: this screen's, and those of screens already filled in. */
+  values() {
+    const all = {};
+    for (const [key, v] of this.#values) all[key.slice(key.indexOf("\n") + 1)] = v;
+    for (const [id, f] of this.#fields) all[id] = f.value;
+    return all;
+  }
+  /** Check every field that shows. Marks the wrong ones, goes to the first of them, and returns whether all are fine. */
+  check() {
+    let first = null;
+    for (const f of this.#fields.values()) {
+      const skip = f.el.disabled || this.#scene.node(f.i).opacity < UNSEEN, wrong = !skip && !fieldFits(f.def, f.value);
+      this.#mark(f, { wrong });
+      if (wrong) first ??= f;
+    }
+    if (first) { this.#kept = performance.now(); first.el.focus(); }
+    return !first;
+  }
+
+  /** Keep the controls on the drawing, whatever size it's shown at. */
+  #place() {
+    const b = this.#scene?.doc.board, W = this.#stage.clientWidth, H = this.#stage.clientHeight;
+    if (!b || !this.#fields.size) return;
+    const high = this.#view?.height ?? b.height, s = Math.min(W / b.width, H / high);
+    this.#form.style.transform = `translate(${num((W - b.width * s) / 2)}px,${num((H - high * s) / 2)}px) scale(${+s.toFixed(6)}) translate(0,${-num(this.#view?.top)}px)`;
+  }
+  /** Bring node i into view on a tall screen. */
+  #reveal(i) {
+    if (!this.#view || i < 0) return;
+    const { y } = this.#scene.node(i), half = num(this.#node(i).look.height) / 2 + 16, { top, height } = this.#view;
+    if (y - half < top) this.#scroll(y - half);
+    else if (y + half > top + height) this.#scroll(y + half - height);
   }
 
   /** Move what is seen of a tall screen. Returns false when it is already at that end. */
@@ -657,6 +1169,7 @@ export class TeqliPlayer extends Base {
     if (top === v.top) return false;
     v.top = top;
     this.#svg.setAttribute("viewBox", `0 ${num(top)} ${num(this.#scene.doc.board.width)} ${num(v.height)}`);
+    this.#place();
     return true;
   }
   #drag(e) {
@@ -665,6 +1178,12 @@ export class TeqliPlayer extends Base {
     this.#swipe.moved = true;
     this.#scroll(this.#swipe.top + (by * this.#view.height) / (this.#svg.clientHeight || 1));
   }
+
+  /** The finger that is dragging something. Others are ignored until it lifts. */
+  #finger = null;
+  #other(e) { return this.#finger !== null && (this.#scene?.dragged ?? -1) >= 0 && e.pointerId !== this.#finger; }
+  /** The page keeps its scrolling, except when the finger has something. */
+  #claim = (e) => { if ((this.#scene?.dragged ?? -1) >= 0) e.preventDefault(); };
 
   #board(e) {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.#svg.getScreenCTM().inverse());
@@ -679,7 +1198,13 @@ export class TeqliPlayer extends Base {
   #press(x, y) {
     if (this.#ghost?.isConnected) return; // a screen is still arriving: what's under the finger isn't where it will be
     if (!this.#scene) return;
+    this.#pressed = performance.now();
     this.#flush(this.#scene.pointerDown(x, y));
+    this.wake();
+  }
+  #lift(x, y) {
+    if (!this.#scene) return;
+    this.#flush(this.#scene.pointerUp(x, y));
     this.wake();
   }
 
@@ -687,19 +1212,23 @@ export class TeqliPlayer extends Base {
     let gone = false;
     for (const ev of events) {
       const cut = ev.lastIndexOf(":");
-      if (this.#project && ev.slice(cut + 1) === LINK) {
+      if (ev.slice(cut + 1) === LINK) {
         // Two links under one press: the one in front is the one that was meant.
         if (!gone) this.#follow(ev.slice(0, cut));
         gone = true;
         continue;
       }
-      this.dispatchEvent(new CustomEvent("teqli", { detail: { node: ev.slice(0, cut), event: ev.slice(cut + 1) }, bubbles: true, composed: true }));
+      this.#send(ev.slice(0, cut), ev.slice(cut + 1));
     }
+  }
+  #send(node, event, value) {
+    this.dispatchEvent(new CustomEvent("teqli", { detail: { node, event, ...(value !== undefined && { value }) }, bubbles: true, composed: true }));
   }
 
   #follow(id) {
     const { board, nodes } = this.#scene.doc, node = nodes.find((n) => n.id === id), link = node?.link;
     const failed = (e) => console.error("teqli-player:", e);
+    if (link?.check && !this.check()) return;
     if (link?.back) this.back().catch(failed);
     else if (link?.to) this.open(link.to, { ...link, origin: [(node.look.x / board.width) * 100, ((node.look.y - (this.#view?.top ?? 0)) / (this.#view?.height ?? board.height)) * 100] }).catch(failed);
   }

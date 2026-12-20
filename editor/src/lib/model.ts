@@ -1,4 +1,5 @@
 // The document, and every change that can be made to it without a screen.
+import { OWN, reinput } from "./uses";
 // Field names match spec/teq-v0.schema.json.
 
 export interface Look {
@@ -18,7 +19,30 @@ export interface Look {
 /** Each from -1 to 1, 0 being unchanged; hue in degrees. `duotone` is the dark colour, then the light one. */
 export interface Adjust { exposure?: number; brightness?: number; contrast?: number; warmth?: number; saturation?: number; hue?: number; duotone?: [string, string] }
 /** A named value. `dark` is used when the app or page is dark. */
-export interface Token { id: string; name: string; type: "color" | "number"; value: string | number; dark?: string | number }
+export interface Token {
+  id: string; name: string; type: "color" | "number" | "words" | "shadow"; value: TokenValue; dark?: TokenValue;
+  /** The token it points to, in light and in dark. `value` and `dark` always hold what that comes to, so players needn't look. */
+  of?: string; ofDark?: string;
+  /** One of the style's own names that was changed by hand: the style's choices leave it alone. */
+  own?: boolean; renamed?: boolean;
+}
+export type TokenValue = string | number | Letters | Shadow;
+export interface Letters { font?: string; fontSize: number; lineHeight: number; fontWeight: number; letterSpacing?: number }
+export type Shadow = NonNullable<Look["shadow"]>;
+/** The choices a whole style is made from: style.ts turns them into every name there is. */
+export interface Style {
+  name: string; primary: string; secondary: string; accent?: string; background: string; text: string;
+  fonts: { head: string; body: string }; heads: "small" | "normal" | "large"; look: "clean" | "soft" | "playful";
+  header: "left" | "center" | "big"; corners: "sharp" | "medium" | "round"; space: "tight" | "normal" | "roomy";
+  icons: { style: string; weight: string; corners: string };
+  moves: { way: "still" | "bouncy" | "gentle"; arrive?: string; leave?: string; rest?: string; personality?: Personality };
+  /** False keeps it the same on a phone that is set to dark. */
+  dark?: boolean; logos?: Asset[]; logoDark?: Asset;
+  /** Names of the standard set that were taken out. */
+  without?: string[];
+  /** The saved style it came from, and which edition. */
+  from?: { id: string; made: number };
+}
 export interface Gradient { type: "linear" | "radial" | "angular"; angle?: number; stops: { at: number; color: string }[] }
 /** Colours at places in a box, 0 to 1 each way. Kept so the picture made from them can be changed. */
 export interface Mesh { points: { x: number; y: number; color: string }[] }
@@ -43,6 +67,7 @@ export type Condition =
   | { input: string; is: boolean | number } | { state: string } | { press: true } | { hover: boolean } | { mood: Mood };
 export type Mood = "excited" | "bored" | "tired";
 export type Action =
+  | { set: string; to: boolean | number | "flip"; after?: number } | { set: string; by: number; after?: number }
   | { enable: string } | { disable: string } | { state: string } | { emit: string }
   | { impulse: [number, number] } | { pop: number } | { play: string } | { stop: string };
 export interface Rule { when: Condition; if?: Condition[]; then: Action[] }
@@ -67,12 +92,38 @@ export interface TeqNode {
   mask?: string;
   /** In a project: the screen that pressing this opens, or back to the one before. */
   link?: Link;
+  /** Something to type in. `<id>.focused`, `.filled`, `.wrong` and `.off` are inputs rules can listen to. */
+  field?: Field;
+  /** Pressing it moves it: along `axis` inside `within`, and `input` goes from 0 to 1. */
+  drag?: Drag;
+  /** Looks that go up and down with a number. */
+  bind?: Bind[];
+  /** Its words show a number. */
+  counts?: Counts;
+  /** A press on it doesn't reach what it sits in. */
+  stops?: boolean;
+  /** What a screen reader is told. */
+  access?: Access;
+  /** An element of the library: its parts are drawn from this. See elements.ts. */
+  element?: ElementInfo;
+  /** The element this was drawn for. It's drawn again whenever that changes, so it isn't changed by hand. */
+  part?: string;
   /** Which token a look property follows, by property name. `gap` is the auto-layout gap. */
   tokens?: Record<string, string>;
 }
 export type How = "slide" | "rise" | "fade" | "grow" | "none";
 /** `time` is in seconds. Going back plays it in reverse unless `reverse` is false. */
-export interface Link { to?: string; back?: true; how?: How; time?: number; reverse?: false }
+export interface Link { to?: string; back?: true; how?: How; time?: number; reverse?: false; /** Only once every field on the screen is filled in right. */ check?: boolean }
+export type FieldKind = "text" | "email" | "password" | "phone" | "number" | "amount" | "code" | "search" | "date" | "long";
+export interface Field {
+  kind?: FieldKind; label?: string; hint?: string; hintColor?: string; value?: string; required?: boolean; wrong?: string;
+  autofill?: boolean; max?: number; currency?: string; pattern?: string;
+}
+export interface Drag { axis?: "x" | "y" | "both"; within?: Rect; input?: string; steps?: number; back?: boolean }
+export interface Bind { input: string; property: Exclude<Property, "fill" | "stroke" | "textColor">; from: [number, number]; to: [number, number]; time?: number }
+export interface Counts { input: string; times?: number; before?: string; after?: string; places?: number }
+export interface Access { role?: string; label?: string; checked?: string; /** With `checked`: the number that input has when this one is picked. */ is?: number; off?: string; value?: string; says?: Record<string, string> }
+export interface ElementInfo { kind: string; look?: Style["look"]; props: Record<string, string | number | boolean> }
 export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "hold" | [number, number, number, number];
 export interface StateLook {
   x?: number; y?: number; rotation?: number; scale?: number; opacity?: number;
@@ -107,7 +158,7 @@ export interface Doc {
   pages?: { id: string; name: string; screens: string[] }[];
   screens?: Pick<Doc, "board" | "nodes" | "inputs" | "timelines" | "madeFrom">[];
   inks?: Ink[];
-  tokens?: Token[];
+  tokens?: Token[]; style?: Style;
   /** The library this design is the source of. */
   library?: string;
   /** The template it came from and the words it was last laid out with, so it can be laid out again for another size. */
@@ -115,7 +166,7 @@ export interface Doc {
   inputs?: Input[]; timelines?: Timeline[]; assets?: Record<string, Asset>; fonts?: Font[]; nodes?: TeqNode[];
 }
 
-export const FORMAT_VERSION = "0.0.5";
+export const FORMAT_VERSION = "0.0.6";
 
 /** The presets in core/src/personality.rs, so sliders can show them before anything runs. */
 export const PRESETS: Record<string, Sliders> = {
@@ -136,6 +187,14 @@ export function sliders(p?: Personality): Sliders {
 
 export const uid = (prefix = "n") =>
   `${prefix}_${Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join("")}`;
+
+/** The same in every way that counts: the order of names and what is undefined don't. */
+export function same(a: any, b: any): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a).filter((k) => a[k] !== undefined), kb = Object.keys(b).filter((k) => b[k] !== undefined);
+  return ka.length === kb.length && ka.every((k) => same(a[k], b[k]));
+}
 
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -190,14 +249,20 @@ export function removeNodes(doc: Doc, ids: string[]) {
 
 /** Copy nodes (with parts) under new ids. A part copied without its parent stays on the original. */
 export function copyNodes(source: TeqNode[], offset: number): TeqNode[] {
-  const ids = new Map(source.map((n) => [n.id, uid()]));
+  const ids = new Map(source.map((n) => [n.id, uid(n.element?.kind)]));
+  // An element's parts are named after it.
+  for (const n of source) if (n.part && ids.has(n.part) && n.id.startsWith(`${n.part}.`)) ids.set(n.id, ids.get(n.part)! + n.id.slice(n.part.length));
+  // What listened to a copied field or switch listens to the copy.
+  const heard = (id: string) => { const from = id.replace(OWN, ""); return ids.has(from) && from !== id ? ids.get(from)! + id.slice(from.length) : id; };
   return clone(source).map((n) => {
+    reinput(n, heard);
     // A copy of a main component is an instance of it.
     if (n.component) { n.instance = { of: n.id }; delete n.component; delete n.from; }
     n.id = ids.get(n.id)!;
     n.look.x += offset; n.look.y += offset;
     if (n.rig) n.rig.parent = ids.get(n.rig.parent) ?? n.rig.parent;
     if (n.mask) n.mask = ids.get(n.mask) ?? n.mask;
+    if (n.part && ids.has(n.part)) { const was = n.part; n.part = ids.get(was)!; for (const t of n.tracks ?? []) if (t.timeline.startsWith(`${was}.`)) t.timeline = n.part + t.timeline.slice(was.length); } else delete n.part;
     return n;
   });
 }
@@ -236,7 +301,8 @@ function moved(list: TeqNode[], ids: string[], to: "up" | "down" | "top" | "bott
   return nodes;
 }
 
-export const holds = (n?: TeqNode) => n?.type === "group" || n?.type === "frame";
+/** An element from the library holds only its own parts. */
+export const holds = (n?: TeqNode) => (n?.type === "group" || n?.type === "frame") && !n.element;
 /** The group or frame a node sits in, if any. */
 export const holderOf = (doc: Doc, n?: TeqNode) => {
   const p = find(doc, n?.rig?.parent);
@@ -379,9 +445,7 @@ export function renameInput(doc: Doc, from: string, to: string): boolean {
   const input = doc.inputs?.find((i) => i.id === from);
   if (!input) return false;
   input.id = to;
-  for (const n of doc.nodes ?? []) for (const r of n.behavior?.rules ?? []) {
-    for (const c of [r.when, ...(r.if ?? [])]) if ("input" in c && c.input === from) c.input = to;
-  }
+  for (const n of doc.nodes ?? []) reinput(n, (id) => (id === from ? to : id));
   return true;
 }
 
@@ -390,6 +454,14 @@ export function removeInput(doc: Doc, id: string) {
   doc.inputs = (doc.inputs ?? []).filter((i) => i.id !== id);
   const uses = (c: Condition) => "input" in c && c.input === id;
   for (const n of doc.nodes ?? []) {
-    if (n.behavior?.rules) n.behavior.rules = n.behavior.rules.filter((r) => !uses(r.when) && !r.if?.some(uses));
+    if (n.behavior?.rules) {
+      for (const r of n.behavior.rules) r.then = r.then.filter((a) => !("set" in a) || a.set !== id);
+      n.behavior.rules = n.behavior.rules.filter((r) => r.then.length && !uses(r.when) && !r.if?.some(uses));
+    }
+    if (n.drag?.input === id) delete n.drag.input;
+    if (n.counts?.input === id) delete n.counts;
+    if (n.bind) { n.bind = n.bind.filter((b) => b.input !== id); if (!n.bind.length) delete n.bind; }
+    if (n.access?.value === id) delete n.access.value;
+    if (n.access?.checked === id) delete n.access.checked;
   }
 }

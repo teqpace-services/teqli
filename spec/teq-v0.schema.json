@@ -174,23 +174,53 @@
           "type": {
             "enum": [
               "color",
-              "number"
+              "number",
+              "words",
+              "shadow"
             ]
           },
           "value": {
             "type": [
               "string",
-              "number"
-            ]
+              "number",
+              "object"
+            ],
+            "description": "A colour, a number, or an object: for words { font, fontSize, lineHeight, fontWeight, letterSpacing }, for a shadow { x, y, blur, color }."
           },
           "dark": {
             "type": [
               "string",
-              "number"
-            ]
+              "number",
+              "object"
+            ],
+            "description": "The value in the dark look."
+          },
+          "of": {
+            "type": "string",
+            "description": "Editor only: what the value was worked out from. Value and dark are always final."
+          },
+          "ofDark": {
+            "type": "string",
+            "description": "Editor only: what the dark value was worked out from."
+          },
+          "own": {
+            "type": "boolean",
+            "description": "Editor only: chosen by hand."
+          },
+          "plain": {
+            "type": "boolean",
+            "description": "Editor only."
+          },
+          "renamed": {
+            "type": "boolean",
+            "description": "Editor only: its name was changed by hand."
           }
         }
       }
+    },
+    "style": {
+      "type": "object",
+      "description": "Used by the editor; players ignore it."
     },
     "library": {
       "type": "string",
@@ -499,7 +529,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Which token each look property follows, by property name. The value is also written in the look."
+          "description": "Which token each property follows, by name. A key is a look property, \"states.<state>.<property>\" for the look of one state, or \"hintColor\" for a field's hint. The value is also written there. Players leave out the keys words, sides, ends and gap."
         },
         "from": {
           "type": "object",
@@ -519,6 +549,62 @@
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "field": {
+          "$ref": "#/$defs/field"
+        },
+        "drag": {
+          "$ref": "#/$defs/drag"
+        },
+        "bind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bind"
+          }
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "stops": {
+          "type": "boolean",
+          "description": "While it shows, presses on it don't reach what is behind it, such as the dimmed page under a dialog."
+        },
+        "access": {
+          "$ref": "#/$defs/access"
+        },
+        "element": {
+          "description": "Used by the editor; players ignore it: an element of its library, which draws its parts.",
+          "type": "object",
+          "required": [
+            "kind",
+            "props"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "look": {
+              "enum": [
+                "clean",
+                "soft",
+                "playful"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              }
+            }
+          }
+        },
+        "part": {
+          "type": "string",
+          "description": "Id of the element this was drawn for. Pictures of a design that isn't running show these nodes the way they start."
         }
       }
     },
@@ -1264,6 +1350,58 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "set",
+                  "to"
+                ],
+                "properties": {
+                  "set": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "to": {
+                    "oneOf": [
+                      {
+                        "type": [
+                          "boolean",
+                          "number"
+                        ]
+                      },
+                      {
+                        "const": "flip"
+                      }
+                    ]
+                  },
+                  "after": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Seconds to wait first. Running it again starts the wait again."
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "set",
+                  "by"
+                ],
+                "properties": {
+                  "set": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "by": {
+                    "type": "number"
+                  },
+                  "after": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Seconds to wait first. Running it again starts the wait again."
+                  }
+                },
+                "additionalProperties": false
               }
             ]
           }
@@ -1518,6 +1656,247 @@
           "type": "boolean",
           "default": true,
           "description": "Going back plays it in reverse."
+        },
+        "check": {
+          "type": "boolean",
+          "description": "Pressing first checks every field on the screen. It's only followed if all of them fit."
+        }
+      }
+    },
+    "field": {
+      "description": "Real typing, in the node's box.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "text",
+            "email",
+            "password",
+            "number",
+            "amount",
+            "phone",
+            "search",
+            "date",
+            "code",
+            "long"
+          ],
+          "default": "text"
+        },
+        "label": {
+          "type": "string",
+          "description": "What a screen reader calls it."
+        },
+        "hint": {
+          "type": "string",
+          "description": "Shows while it's empty. Left out, it's the node's own text."
+        },
+        "hintColor": {
+          "$ref": "#/$defs/color"
+        },
+        "value": {
+          "type": "string",
+          "description": "What it holds at the start: plain digits for an amount, 2026-12-31 for a date."
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "wrong": {
+          "type": "string",
+          "description": "What to say when the text doesn't fit."
+        },
+        "autofill": {
+          "type": "boolean",
+          "default": true
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most letters, or digits for a number or an amount. A code has exactly this many."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Shows before an amount."
+        },
+        "pattern": {
+          "type": "string",
+          "description": "A regular expression that the whole text has to match."
+        }
+      }
+    },
+    "drag": {
+      "description": "Can be picked up and moved.",
+      "type": "object",
+      "properties": {
+        "axis": {
+          "enum": [
+            "x",
+            "y",
+            "both"
+          ],
+          "default": "both"
+        },
+        "within": {
+          "description": "The node's box stays inside this, in board pixels. Left out, it's the behavior's bounds or the board.",
+          "type": "object",
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            }
+          }
+        },
+        "input": {
+          "type": "string",
+          "description": "A number input that says how far along it is, 0 to 1."
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "How many even stops it can rest on."
+        },
+        "back": {
+          "type": "boolean",
+          "description": "Springs home when let go."
+        }
+      }
+    },
+    "bind": {
+      "description": "A property that follows an input: from[0] to from[1] of the input becomes to[0] to to[1]. x, y and rotation are added; scale and opacity multiply.",
+      "type": "object",
+      "required": [
+        "input",
+        "property",
+        "from",
+        "to"
+      ],
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/id"
+        },
+        "property": {
+          "enum": [
+            "x",
+            "y",
+            "rotation",
+            "scale",
+            "scaleX",
+            "scaleY",
+            "opacity"
+          ]
+        },
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0.3,
+          "description": "About how many seconds it takes to get there. 0 is at once."
+        }
+      }
+    },
+    "counts": {
+      "description": "Shows an input as a number in place of the node's text.",
+      "type": "object",
+      "required": [
+        "input"
+      ],
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/id"
+        },
+        "times": {
+          "type": "number",
+          "default": 100
+        },
+        "before": {
+          "type": "string",
+          "default": ""
+        },
+        "after": {
+          "type": "string",
+          "default": "%"
+        },
+        "places": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "default": 0
+        }
+      }
+    },
+    "access": {
+      "description": "What the node is to a screen reader and the keyboard.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "enum": [
+            "button",
+            "checkbox",
+            "switch",
+            "tab",
+            "progress",
+            "status",
+            "alert",
+            "dialog",
+            "image",
+            "heading",
+            "slider",
+            "none"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "checked": {
+          "type": "string",
+          "description": "The input that says whether it's on."
+        },
+        "is": {
+          "type": "number",
+          "description": "It's on while that input equals this number. Left out, while it isn't 0."
+        },
+        "off": {
+          "type": "string",
+          "description": "While this input isn't 0 it can't be used: screen readers hear that, and the keyboard skips it."
+        },
+        "value": {
+          "type": "string",
+          "description": "The input that says how far along it is, 0 to 1."
+        },
+        "says": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Words to read out when the input gets to a value, like { \"4\": \"Done\" }."
         }
       }
     }

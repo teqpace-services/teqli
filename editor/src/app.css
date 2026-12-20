@@ -4,6 +4,9 @@
 @font-face { font-family: "Public Sans"; src: url(./fonts/PublicSans-400.ttf); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Public Sans"; src: url(./fonts/PublicSans-600.ttf); font-weight: 600; font-display: swap; }
 @font-face { font-family: "Public Sans"; src: url(./fonts/PublicSans-700.ttf); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Inter"; src: url(../../bindings/render/fonts/Inter-400.ttf); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Inter"; src: url(../../bindings/render/fonts/Inter-600.ttf); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Inter"; src: url(../../bindings/render/fonts/Inter-700.ttf); font-weight: 700; font-display: swap; }
 
 :root {
   --ground: #1c1524; --menu: #140e1b; --panel: #281f33; --soft: #3a2e48; --softer: #4a3b5b; --dialog: #2d2339;

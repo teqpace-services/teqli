@@ -8,7 +8,7 @@
   const { life }: { life: () => void } = $props();
   const n = $derived(editor.one), k = $derived(editor.selected[0]?.look);
   const prop = $derived(editor.selected.every((x) => x.type === "text") ? "textColor" as const : "fill" as const);
-  const coloured = $derived(editor.selected.some((x) => x.type !== "group" && (x.type !== "image" || x.look.icon)));
+  const coloured = $derived(editor.selected.some((x) => x.type !== "group" && !x.element && (x.type !== "image" || x.look.icon)));
   function colour() {
     editor.picking = { label: "Colour", x: 0, y: 0, value: () => editor.selected[0]?.look[prop], set: (v) => editor.set(prop === "fill" ? { fill: v, gradient: undefined } : { textColor: v }) };
   }
@@ -22,7 +22,7 @@
     <div class="bar" role="toolbar" aria-label="For what's selected">
       {#if n}<button onclick={life}><i class="life" class:still={!lifeName(n)}></i>Life</button>{/if}
       {#if coloured}<button onclick={colour}><i class="dot" style:background={k[prop] ?? "var(--softer)"}></i>Colour</button>{/if}
-      {#if n && !["group", "image", "teqon"].includes(n.type)}<button onclick={() => editor.write()}><Icon name="text" />Words</button>{/if}
+      {#if n && !["group", "image", "teqon"].includes(n.type)}<button onclick={() => (n.element ? editor.openLook() : editor.write())}><Icon name="text" />Words</button>{/if}
       <button onclick={editor.duplicate}><Icon name="copy" />Copy</button>
       <button onclick={editor.remove}><Icon name="trash" />Delete</button>
       <button onclick={() => editor.openLook()}><Icon name="more" />More</button>

@@ -1,15 +1,16 @@
 <script lang="ts">
-  import { applyBrand, type Brand } from "./brand";
+  import { asSheet, type Saved, TEQLI, wear } from "./style";
+  import { settle } from "./compose";
   import { editor } from "./editor.svelte";
   import type { Doc } from "./model";
   import { pins } from "./pins.svelte";
   import { build, type Size, SIZES, type Template } from "./templates";
   import { thumb } from "./thumb";
 
-  interface Props { t: Template; size?: Size | ""; brand?: Brand | null; tall?: number; use: (doc: Doc) => void }
-  const { t, size = "", brand = null, tall = 148, use }: Props = $props();
+  interface Props { t: Template; size?: Size | ""; dressed?: Saved | true | null; tall?: number; use: (doc: Doc) => void }
+  const { t, size = "", dressed = null, tall = 148, use }: Props = $props();
   const s = $derived(SIZES[size || t.size]);
-  const make = async () => { const doc = await build(t, size || t.size); if (brand) applyBrand(doc, brand); return doc; };
+  const make = async () => { const doc = await build(t, size || t.size); if (dressed) { const sheet = dressed === true ? { style: TEQLI, tokens: [] } : asSheet(dressed); wear(doc, { ...sheet, style: { ...sheet.style, dark: false } }); if (dressed !== true && dressed.fonts?.length) doc.fonts = dressed.fonts; settle(doc); } return doc; };
   const attempt = async (job: (doc: Doc) => void) => { try { job(await make()); } catch { editor.say("That template couldn't be made. Check your connection."); } };
   function menu(e: MouseEvent) {
     e.preventDefault(); e.stopPropagation();
@@ -21,7 +22,7 @@
 </script>
 
 <button class="card" onclick={() => attempt(use)} oncontextmenu={menu}>
-  <span class="frame" style:height="{tall}px"><img alt="" use:thumb={{ key: `${t.id}${size}${brand ? JSON.stringify([brand.main, brand.accent, brand.paper, brand.ink]) : ""}`, make }} style:aspect-ratio="{s[1]} / {s[2]}" style:max-height="{tall - 20}px" style:height={s[2] >= s[1] ? `${tall - 20}px` : undefined} style:width={s[2] < s[1] ? "100%" : undefined} /></span>
+  <span class="frame" style:height="{tall}px"><img alt="" use:thumb={{ key: `${t.id}${size}${dressed ? (dressed === true ? "teqli" : `${dressed.id}${dressed.made}`) : ""}`, make }} style:aspect-ratio="{s[1]} / {s[2]}" style:max-height="{tall - 20}px" style:height={s[2] >= s[1] ? `${tall - 20}px` : undefined} style:width={s[2] < s[1] ? "100%" : undefined} /></span>
   <b>{t.name}</b><small>{s[0]}</small>
 </button>
 

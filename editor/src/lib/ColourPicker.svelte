@@ -1,16 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { type Brand, loadBrand } from "./brand";
   import { coloursIn, fromHsv, readHex, toHsv } from "./colours";
   import { contrast } from "./looks";
   import { editor } from "./editor.svelte";
   import Icon from "./Icon.svelte";
+  import { isStandard, usual } from "./style";
+  import { styler } from "./styler.svelte";
   import { panels } from "./panels.svelte";
 
   const at = editor.picking!;
   const ICONS = { plain: "rect", gradient: "gradient", soft: "soft", picture: "image" } as const;
   let box: HTMLElement;
-  let x = $state(at.x), y = $state(at.y), brand = $state.raw<Brand | null>(null);
+  let x = $state(at.x), y = $state(at.y);
   const value = $derived(at.value());
   // Grey has no hue and black no strength, so what was chosen is kept here while it's being moved.
   const first = at.value();
@@ -21,7 +22,6 @@
 
   onMount(() => {
     const was = document.activeElement as HTMLElement | null;
-    loadBrand().then((b) => (brand = b));
     if (!panels.phone) {
       x = Math.max(10, Math.min(at.x, innerWidth - box.offsetWidth - 10));
       y = Math.max(10, Math.min(at.y, innerHeight - box.offsetHeight - 10));
@@ -48,7 +48,7 @@
   }
   const Dropper = (window as unknown as { EyeDropper?: new () => { open(): Promise<{ sRGBHex: string }> } }).EyeDropper;
   const drop = () => new Dropper!().open().then((r) => pick(readHex(r.sRGBHex)!), () => {});
-  const ours = $derived(brand ? [...new Set([brand.main, brand.accent, brand.paper, brand.ink, ...(editor.doc.tokens ?? []).filter((t) => t.type === "color").map((t) => String(t.value))])] : []);
+  const ours = $derived.by(() => { const y = editor.styling ? styler.sheet.style : editor.doc.style ?? usual.now?.style, t = (id: string) => editor.doc.tokens?.find((x) => x.id === id)?.value; return [...new Set([...(y ? [y.primary, y.secondary, y.background, y.text] : []), ...["soft", "card", "quiet"].map(t), ...(editor.doc.tokens ?? []).filter((x) => x.type === "color" && !isStandard(editor.doc.style, x.id)).map((x) => x.value)].filter((v): v is string => typeof v === "string"))].slice(0, 16); });
   const here = $derived(coloursIn(editor.doc, 10));
   const words = $derived.by(() => {
     if (a < 0.98) return null;
@@ -77,7 +77,7 @@
     <label class="field hex"><span>Hex</span><input aria-label="Hex code" spellcheck="false" value={value ?? ""} onchange={(e) => { const c = readHex(e.currentTarget.value); if (c) pick(c); else e.currentTarget.value = value ?? ""; }} /></label>
     {#if !at.solid}<label class="field per"><input aria-label="Percent solid" inputmode="numeric" value="{Math.round(a * 100)}%" onchange={(e) => { const n = parseFloat(e.currentTarget.value); if (n >= 0) { a = Math.min(1, n / 100); put(); } e.currentTarget.value = `${Math.round(a * 100)}%`; }} /></label>{/if}
   </div>
-  {#each [["Your brand", ours], ["In this design", here]] as const as [name, list]}
+  {#each [["Your style", ours], ["In this design", here]] as const as [name, list]}
     {#if list.length}<h3>{name}</h3><div class="dots">{#each list as c}<button style:background={c} class:on={value === c.toUpperCase()} aria-label={c} title={c} onclick={() => pick(c.toUpperCase())}></button>{/each}</div>{/if}
   {/each}
   {#if words}<p class:poor={words.startsWith("Words")}><Icon name={words.startsWith("Words") ? "eye" : "check"} />{words}</p>{/if}

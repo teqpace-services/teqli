@@ -127,6 +127,48 @@ pub unsafe extern "C" fn teqli_scene_pointer_down(h: *mut Handle, x: f32, y: f32
     handle(h).map_or(0, |h| h.scene.pointer_down(x, y) as u32)
 }
 
+/// The press ended at (x, y): lets go of what was dragged. Returns the number of events waiting.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_pointer_up(h: *mut Handle, x: f32, y: f32) -> u32 {
+    handle(h).map_or(0, |h| h.scene.pointer_up(x, y) as u32)
+}
+
+/// The node a press at (x, y) would pick up, or -1. For hosts that share the finger with a scrolling page.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_draggable_at(h: *mut Handle, x: f32, y: f32) -> i32 {
+    let found = handle(h).and_then(|h| h.scene.draggable_at(x, y));
+    found.map_or(-1, |i| i as i32)
+}
+
+/// The node being dragged, or -1.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_dragged(h: *mut Handle) -> i32 {
+    let held = handle(h).and_then(|h| h.scene.dragged());
+    held.map_or(-1, |i| i as i32)
+}
+
+/// 1 if the node has faded out, so it can't be pressed and shouldn't be focused or read out.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_node_hidden(h: *mut Handle, node: u32) -> u32 {
+    let node = node as usize;
+    handle(h).map_or(0, |h| {
+        (node < h.scene.node_count() && h.scene.hidden(node)) as u32
+    })
+}
+
+/// An input's value now (booleans as 0/1), or NaN if the scene has no such input.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_get_input(
+    h: *mut Handle,
+    id: *const u8,
+    id_len: usize,
+) -> f64 {
+    match (handle(h), str_arg(id, id_len)) {
+        (Some(h), Some(id)) => h.scene.input(id).unwrap_or(f64::NAN),
+        _ => f64::NAN,
+    }
+}
+
 /// Set an input (booleans as 0/1). Returns 0 if the scene has no such input.
 #[no_mangle]
 pub unsafe extern "C" fn teqli_scene_set_input(
@@ -318,6 +360,13 @@ mod tests {
             assert_eq!(i, 1);
             let name = "confirmed";
             assert_eq!(teqli_scene_set_input(h, name.as_ptr(), name.len(), 1.0), 1);
+            assert_eq!(teqli_scene_get_input(h, name.as_ptr(), name.len()), 1.0);
+            assert!(teqli_scene_get_input(h, name.as_ptr(), 2).is_nan());
+            assert_eq!(teqli_scene_draggable_at(h, 560.0, 420.0), -1);
+            assert_eq!(
+                (teqli_scene_dragged(h), teqli_scene_node_hidden(h, 9)),
+                (-1, 0)
+            );
             teqli_scene_advance_steps(h, 10);
             let out = slice::from_raw_parts(teqli_scene_output(h), 2 * OUT_STRIDE);
             let (x, y) = (out[OUT_STRIDE], out[OUT_STRIDE + 1]);

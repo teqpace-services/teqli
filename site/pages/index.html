@@ -1,0 +1,157 @@
+<!-- title: Teqli: design that comes alive -->
+<!-- about: A free, open-source design tool for apps, websites and print. Everything you draw can move, react and answer the people who use it. -->
+<main id="main" class="home">
+  <div class="hero">
+    <div class="sky" aria-hidden="true"><i style="--in:12%;--t:60s"></i><i style="--in:24%;--t:40s"></i><i style="--in:36%;--t:26s"></i></div>
+    <h1>Design that <em>comes alive</em></h1>
+    <p class="lead">Teqli is a free design tool for apps, websites and print. What you draw can move, react and answer the people who use it.</p>
+    <p class="actions"><a class="go" href="editor/">Open the editor</a></p>
+    <p class="small">Free and open source. Runs in your browser, no account needed.</p>
+    <div class="stage">
+      <teqli-player class="peek" src="live/pip.teq.json" role="img" aria-label="Pip, a coral character whose eyes follow your pointer"></teqli-player>
+      <div class="lit"><img src="media/editor.webp" width="1920" height="1200" fetchpriority="high" alt="The Teqli editor, with a wedding invitation on the canvas and a list of ways to bring its title to life"></div>
+    </div>
+  </div>
+
+  <section class="block" id="make">
+    <h2>What you can make</h2>
+    <p class="lead">These aren't videos. The app, the website and the bell were made with Teqli and are running on this page, so press them.</p>
+    <div class="bento">
+      <article class="tall">
+        <div class="shows phone"><teqli-player data-src="live/sign-up.teq.json" style="aspect-ratio:390/844"></teqli-player></div>
+        <h3>Whole apps</h3>
+        <p>Screens linked together, with fields people can type in. Try to sign up with nothing filled in.</p>
+      </article>
+      <article class="wide">
+        <div class="shows site"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><teqli-player data-src="live/website.teq.json" style="aspect-ratio:1440/900"></teqli-player></div>
+        <h3>Websites</h3>
+        <p>Computer and phone side by side, sharing one set of colours and letters.</p>
+      </article>
+      <article>
+        <div class="shows pair" style="background:#fff"><teqli-player data-src="examples/notification-bell.teq.json" style="aspect-ratio:400/300"></teqli-player><button type="button" class="ring" data-trigger="ring">Ring it</button></div>
+        <h3>Buttons and icons</h3>
+        <p>One small thing that answers when it's touched, or when your app tells it to.</p>
+      </article>
+      <article>
+        <div class="shows print"><span class="sheet"><img src="media/invitation.webp" width="560" height="700" loading="lazy" alt="A wedding invitation made from a Teqli template, with crop marks around it"></span></div>
+        <h3>Print</h3>
+        <p>PDFs for a print shop, with CMYK inks, bleed and crop marks.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="block" id="how">
+    <h2>From a blank page to something living</h2>
+    <div class="steps" data-tabs>
+      <div class="list" role="tablist" aria-label="How it works">
+        <button type="button" role="tab" id="s1" aria-controls="p1" aria-selected="true"><b>Draw</b><span>Start empty, from a linked app, or from one of 113 templates. Pen, shapes, text, pictures and 986 icons.</span></button>
+        <button type="button" role="tab" id="s2" aria-controls="p2" aria-selected="false" tabindex="-1"><b>Bring it to life</b><span>Point at a life and your own layer tries it on. Playful, shy, curious. Click to keep it.</span></button>
+        <button type="button" role="tab" id="s3" aria-controls="p3" aria-selected="false" tabindex="-1"><b>Play</b><span>Walk through it the way people will, in light or dark. Teqli points out dead ends.</span></button>
+        <button type="button" role="tab" id="s4" aria-controls="p4" aria-selected="false" tabindex="-1"><b>Ship</b><span>Send a link, save a picture, a film or a print file, or put the living design in your app.</span></button>
+      </div>
+      <div class="lit">
+        <div role="tabpanel" id="p1" aria-labelledby="s1"><img src="media/app.webp" width="1920" height="1200" loading="lazy" alt="Four linked app screens on one canvas, with layers on the left and their look on the right"></div>
+        <div role="tabpanel" id="p2" aria-labelledby="s2" hidden><img src="media/editor.webp" width="1920" height="1200" loading="lazy" alt="The Life panel, showing a title trying on Playful, Shy, Bouncy and Curious"></div>
+        <div role="tabpanel" id="p3" aria-labelledby="s3" hidden><img src="media/play.webp" width="1920" height="1200" loading="lazy" alt="A design being played, with the way through on the left and checks on the right"></div>
+        <div role="tabpanel" id="p4" aria-labelledby="s4" hidden><img src="media/share.webp" width="1920" height="1200" loading="lazy" alt="The Share menu: a link, a live file, pictures, PDF, print, video, GIF, Lottie and code"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="alive">
+    <h2>A recording repeats. This answers.</h2>
+    <p class="lead">Move towards each of them, then try to press them.</p>
+    <div class="versus">
+      <figure><teqli-player data-src="live/recording.teq.json" role="img" aria-label="A grey character swaying in a loop"></teqli-player><figcaption><b>A recording</b><span>The same three seconds, whoever is there.</span></figcaption></figure>
+      <figure class="on"><teqli-player data-src="live/alive.teq.json" role="img" aria-label="A coral character that backs away from your pointer"></teqli-player><figcaption><b>Alive</b><span>It sees you coming. Shy ones back away, and get over it.</span></figcaption></figure>
+    </div>
+    <div class="facts">
+      <p><b>No keyframes needed.</b> Each layer is a spring with a temper, worked out 120 times a second.</p>
+      <p><b>Five sliders.</b> Energy, curiosity, shyness, playfulness and calm change how everything feels.</p>
+      <p><b>Keyframes when you want them.</b> There's a timeline too, for moments you plan to the frame.</p>
+    </div>
+  </section>
+
+  <section class="part" id="style">
+    <div>
+      <h2>Set your style once</h2>
+      <p>Choose a colour and Teqli fills in the rest: shades, letters, buttons, corners, space and the dark look. Every design that uses the style follows it.</p>
+      <p>It also checks that words can be read on every colour, and says so when they can't.</p>
+      <p><a href="docs/style.html">How Style works</a></p>
+    </div>
+    <div class="looks">
+      <teqli-player data-src="live/card-clean.teq.json"></teqli-player>
+      <teqli-player data-src="live/card-soft.teq.json"></teqli-player>
+      <teqli-player data-src="live/card-playful.teq.json"></teqli-player>
+      <p>One card in the three looks: Clean, Soft and Playful</p>
+    </div>
+  </section>
+
+  <section class="part turned" id="library">
+    <div>
+      <h2>A library that already works</h2>
+      <p>Twelve elements, from buttons to dialogs, with every state drawn. The fields are real: they bring up the right keyboard and say what's wrong.</p>
+      <p>And loaders with a feeling, for the waits people care about.</p>
+      <p><a href="docs/library.html">What's in the Library</a></p>
+    </div>
+    <div class="moods">
+      <figure><teqli-player data-src="live/excited.teq.json"></teqli-player><figcaption>Excited</figcaption></figure>
+      <figure><teqli-player data-src="live/fear.teq.json"></teqli-player><figcaption>Fear of the unknown</figcaption></figure>
+      <figure><teqli-player data-src="live/patient.teq.json"></teqli-player><figcaption>Patient</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="part" id="history">
+    <div>
+      <h2>Change your mind any time</h2>
+      <p>Teqli keeps versions while you work. Look back, compare two side by side, and bring back one layer without touching the rest.</p>
+      <p>Not sure about an idea? Try it on a copy, then bring in only the changes you like.</p>
+      <p><a href="docs/history.html">How History works</a></p>
+    </div>
+    <div class="lit"><img src="media/history.webp" width="1920" height="1200" loading="lazy" alt="Two versions of a screen side by side, with two changes numbered on both"></div>
+  </section>
+
+  <section class="block" id="developers">
+    <h2>The file you design is the file that ships</h2>
+    <p class="lead">No one has to rebuild it from a video. The same <code>.teq</code> file plays in your app, takes values from it and tells it what was pressed.</p>
+    <!-- code -->
+    <p><a href="developers/">Everything for developers</a></p>
+  </section>
+
+  <section class="block" id="examples">
+    <h2>Open one and take it apart</h2>
+    <div class="cards four">
+      <article><div class="shows" style="background:#EEF3F1"><teqli-player data-src="examples/cat.teq.json" style="aspect-ratio:800/560"></teqli-player></div><h3>Cat</h3><p><a href="editor/?example=cat">Open in the editor</a></p></article>
+      <article><div class="shows" style="background:#F4F5F7"><teqli-player data-src="examples/button-set.teq.json" style="aspect-ratio:720/420"></teqli-player></div><h3>A set of buttons</h3><p><a href="editor/?example=button-set">Open in the editor</a></p></article>
+      <article><div class="shows" style="background:#EEF1F8"><teqli-player data-src="examples/moody.teq.json" style="aspect-ratio:800/560"></teqli-player></div><h3>Moody mascot</h3><p><a href="editor/?example=moody">Open in the editor</a></p></article>
+    </div>
+    <p><a href="examples/">See all fifteen examples</a></p>
+  </section>
+
+  <section class="block" id="open">
+    <h2>Open, all of it</h2>
+    <div class="cards">
+      <div><h3>Every feature is free</h3><p>There is no paid version and nothing is locked. Teqpace earns from work around Teqli, not from the tool.</p></div>
+      <div><h3>Use it in your products</h3><p>The players are MIT or Apache 2.0, the editor is MPL 2.0, and the examples are yours to copy.</p></div>
+      <div><h3>Take part</h3><p>Report what breaks, ask for what's missing, or send a change. It all happens <a href="https://github.com/teqpace-services/teqli">on GitHub</a>.</p></div>
+    </div>
+  </section>
+
+  <section class="block ask" id="questions">
+    <h2>Questions</h2>
+    <div class="asks">
+      <details><summary>What does it cost?</summary><p>Nothing. Teqli is free for personal and paid work, with no account and no limits.</p></details>
+      <details><summary>Where is my work kept?</summary><p>In your browser, on your device. Nothing is uploaded. Save a <code>.teq</code> file to move a design to another device or to keep a spare, because clearing the browser's data removes what's kept there.</p></details>
+      <details><summary>What happens when I share a link?</summary><p>The whole design is inside the link itself. Whoever opens it can play it and open a copy, and the part that holds the design is never sent to a server.</p></details>
+      <details><summary>Who owns what I make?</summary><p>You do. The file format is open too, so your designs can always be read, even without Teqli.</p></details>
+      <details><summary>Can I bring my work from Figma?</summary><p>Yes, in two ways. Copy a drawing as SVG in Figma and paste it, or use our Figma plugin to keep a frame's text, layout and pictures. The plugin isn't in Figma's store yet, so it's added by hand in their desktop app.</p></details>
+      <details><summary>Is it ready for real work?</summary><p>It's early, and we say so: the version is below 0.1. Files you save now will keep opening in later versions. Before a big print order, send the shop one small job first.</p></details>
+      <details><summary>Can we work on one design together, live?</summary><p>Not yet. Today you send a link or a file, and each person has their own copy.</p></details>
+    </div>
+  </section>
+
+  <section class="last">
+    <h2>Make something that notices</h2>
+    <p class="actions"><a class="go" href="editor/">Open the editor</a></p>
+  </section>
+</main>

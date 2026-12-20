@@ -25,6 +25,18 @@ struct Design: View {
 }
 ```
 
+A design's [fields](../../spec/README.md#fields) are real text fields, with their own keyboard, autofill and VoiceOver:
+
+```swift
+teqli.value("email")                  // what was typed. An amount is plain digits: "25000"
+teqli.setValue("email", "ada@mail.com")
+teqli.values                          // all of them, by node id
+teqli.check()                         // marks the wrong ones, goes to the first, returns whether all fit
+teqli.input("goal")                   // an input's value now, also when the design changed it
+```
+
+If you use `TeqliScene` without a view, call `release` once for every `press`.
+
 `teqli.play("intro")` plays a timeline. The view sleeps when nothing moves, and follows the system's dark colours and
 reduced motion. Without SwiftUI, use `TeqliCanvas` and give it a `TeqliScene(json:)`.
 

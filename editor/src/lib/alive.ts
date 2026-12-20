@@ -5,7 +5,7 @@ import { type BehaviorBlock, type Doc, type Ease, find, type Key, type Property,
 type Beats = Partial<Record<Property, [number, number, Ease?][]>>;
 interface Move { name: string; seconds: number; loop?: boolean; auto?: boolean; beats: Beats; hidden?: boolean }
 export interface Alive {
-  id: string; name: string; about: string; group: "Comes in" | "At rest" | "Around people" | "For icons";
+  id: string; name: string; about: string; group: "Comes in" | "Goes away" | "At rest" | "Around people" | "For icons";
   /** Icons it was made for. */
   icons?: RegExp;
   behavior?: () => BehaviorBlock; move?: Move;
@@ -36,6 +36,7 @@ export const ALIVE: Alive[] = [
   { id: "playful", name: "Playful", about: "Follows the pointer", group: "Around people", behavior: () => ({ personality: { preset: "playful" }, bounds: "board", behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }, { type: "follow" }, { type: "squash" }], rules: [{ when: { press: true }, then: [{ pop: 1 }] }] }) },
   { id: "shy", name: "Shy", about: "Runs from the pointer", group: "Around people", behavior: () => ({ personality: { preset: "shy" }, bounds: "board", behaviors: [{ type: "breathe" }, { type: "avoid" }, { type: "squash" }] }) },
   { id: "bouncy", name: "Bouncy", about: "Squashes when pressed", group: "Around people", behavior: () => ({ ...alive(), rules: [{ when: { press: true }, then: [{ pop: 1 }, { emit: "pressed" }] }] }) },
+  { id: "not-that", name: "Not that one", about: "Shakes its head when told it's wrong", group: "Around people", when: "wrong", behavior: () => alive(0.4), move: press("no", 0.5, { x: [[0, 0], [0.08, -11], [0.19, 10], [0.3, -7], [0.4, 4], [0.5, 0]], rotation: [[0, 0], [0.08, -2], [0.19, 2], [0.5, 0]] }) },
   { id: "curious", name: "Curious", about: "Leans towards you", group: "Around people", behavior: () => ({ personality: { preset: "curious" }, behaviors: [{ type: "idle" }, { type: "breathe" }, { type: "attention" }] }) },
 
   { id: "icon-ring", name: "Bell rings", about: "Rings when something new comes", group: "For icons", icons: /bell|alarm|phone|call|megaphone/, when: "news", behavior: () => alive(0.5), move: press("ringing", 1.1, { rotation: [[0, 0], [0.12, 18], [0.3, -15], [0.48, 11], [0.66, -8], [0.86, 4], [1.1, 0]] }) },
@@ -60,10 +61,43 @@ export const ALIVE: Alive[] = [
   { id: "icon-down", name: "Arrow drops in", about: "Falls as the file arrives", group: "For icons", icons: /download|arrow-down|save|import/, when: "done", behavior: () => alive(0.4), move: press("fall", 0.8, { y: [[0, 0, "in"], [0.25, 40, "hold"], [0.28, -40, "out"], [0.8, 0]], opacity: [[0, 1], [0.25, 0, "hold"], [0.28, 0], [0.55, 1]] }) },
 ];
 
+const going = (seconds: number, beats: Beats): Move => ({ name: "leave", seconds, beats });
+/** Ways to go. A layer can have one of these as well as a life. */
+export const LEAVES: Alive[] = [
+  { id: "pop-out", name: "Pop out", about: "Swells, then is gone", group: "Goes away", move: going(0.4, { scale: [[0, 1, "out"], [0.14, 1.14, "in"], [0.4, 0]], opacity: [[0, 1], [0.28, 1], [0.4, 0]] }) },
+  { id: "sink", name: "Sink", about: "Goes down and away", group: "Goes away", move: going(0.5, { y: [[0, 0, "in"], [0.5, 90]], opacity: [[0, 1, "in"], [0.5, 0]] }) },
+  { id: "slide-out", name: "Slide out", about: "Leaves to the right", group: "Goes away", move: going(0.5, { x: [[0, 0, "in"], [0.5, 220]], opacity: [[0, 1], [0.2, 1], [0.5, 0]] }) },
+  { id: "fade-out", name: "Fade out", about: "Slips off quietly", group: "Goes away", move: going(0.6, { opacity: [[0, 1, "inOut"], [0.6, 0]] }) },
+  { id: "fly-off", name: "Fly off", about: "Ducks, then shoots up", group: "Goes away", move: going(0.65, { y: [[0, 0, "out"], [0.18, 18, "in"], [0.65, -320]], scaleY: [[0, 1, "out"], [0.18, 0.8, "in"], [0.4, 1.15], [0.65, 1.15]], opacity: [[0, 1], [0.45, 1], [0.65, 0]] }) },
+];
+const goes = (timeline: string) => /^leave( \d+)?$/.test(timeline);
+const leaving = (r: { when: object; then?: object[] }) => ("input" in r.when && /\.shown$/.test(String(r.when.input))) || !!r.then?.some((a) => "set" in a && /\.shown$/.test(String(a.set)));
+/** The way it goes, if it has one. */
+export const leaveOf = (n: TeqNode) => { const t = (n.tracks ?? []).filter((x) => goes(x.timeline)); return t.length ? LEAVES.find((l) => Object.keys(l.move!.beats).sort().join() === t.map((x) => x.property).sort().join()) : undefined; };
+/** Give a layer a way to go: when it's pressed, and when something turns off its `shown`. None takes it away. */
+export function depart(doc: Doc, id: string, preset?: Alive) {
+  const n = find(doc, id);
+  if (!n) return;
+  const shown = `${id}.shown`, old = new Set((n.tracks ?? []).map((t) => t.timeline).filter(goes));
+  n.tracks = (n.tracks ?? []).filter((t) => !old.has(t.timeline));
+  if (!n.tracks.length) delete n.tracks;
+  if (n.behavior?.rules) { n.behavior.rules = n.behavior.rules.filter((r) => !leaving(r)); if (!n.behavior.rules.length) delete n.behavior.rules; if (!Object.keys(n.behavior).length) delete n.behavior; }
+  dropUnused(doc, old);
+  if (!preset) return void (doc.inputs = (doc.inputs ?? []).filter((i) => i.id !== shown));
+  const { name, keys } = timelineFor(doc, n, preset.move!, 0);
+  n.tracks = [...(n.tracks ?? []), ...keys];
+  const b = (n.behavior ??= {});
+  b.rules = [...(b.rules ?? []), { when: { press: true }, then: [{ set: shown, to: false }] }, { when: { input: shown, is: false }, then: [{ play: name }] }, { when: { input: shown, is: true }, then: [{ stop: name }] }];
+  if (!doc.inputs?.some((i) => i.id === shown)) doc.inputs = [...(doc.inputs ?? []), { id: shown, type: "boolean", default: true }];
+}
+/** Try one on, or keep it: a life, or a way to go. */
+export const giveLife = (doc: Doc, id: string, p: Alive) => (p.group === "Goes away" ? depart(doc, id, p) : enliven(doc, id, p));
+
 /** What to call the way a layer lives: the preset it still matches, or just "Alive". Empty when it's still. */
 export function lifeName(n: TeqNode): string {
-  const b = n.behavior, tracks = (n.tracks ?? []).filter((t) => ours(t.timeline));
-  if (!b && !tracks.length) return n.tracks?.length ? "Moves" : "";
+  const only = !!n.behavior && Object.keys(n.behavior).join() === "rules" && n.behavior.rules!.every(leaving);
+  const b = only ? undefined : n.behavior, tracks = (n.tracks ?? []).filter((t) => ours(t.timeline));
+  if (!b && !tracks.length) return n.tracks?.some((t) => !goes(t.timeline)) ? "Moves" : leaveOf(n)?.name ?? "";
   const types = (x?: BehaviorBlock) => (x?.behaviors ?? []).map((k) => k.type).sort().join();
   const same = ALIVE.filter((a) => {
     const own = a.behavior?.(), moves = !!a.move && tracks.length > 0 && tracks.every((t) => t.timeline.replace(/ \d+$/, "") === a.move!.name) && Object.keys(a.move.beats).sort().join() === tracks.map((t) => t.property).sort().join();
@@ -95,10 +129,24 @@ function dropUnused(doc: Doc, used: Set<string>) {
   doc.timelines = (doc.timelines ?? []).filter((t) => !used.has(t.id) || left.has(t.id));
 }
 
+function timelineFor(doc: Doc, n: TeqNode, m: Move, nth: number): { name: string; keys: NonNullable<TeqNode["tracks"]> } {
+  const taken = new Set((doc.timelines ?? []).map((t) => t.id)), wait = m.auto && !m.loop ? nth * 0.12 : 0;
+  let name = m.name;
+  for (let i = 2; taken.has(name); i++) name = `${m.name} ${i}`;
+  doc.timelines = [...(doc.timelines ?? []), { id: name, duration: +(m.seconds + wait).toFixed(2), ...(m.loop ? { loop: true } : {}), ...(m.auto ? { autoplay: true } : {}) }];
+  const size = Math.min(2.5, Math.max(0.4, Math.min(n.look.width, n.look.height) / 110));
+  return { name, keys: Object.entries(m.beats).map(([property, keys]) => ({
+    timeline: name, property: property as Property,
+    keys: [...(wait ? [{ t: 0, v: keys![0][1], ease: "hold" as Ease }] : []), ...keys!.map(([t, v, ease]): Key => ({ t: +(t + wait).toFixed(2), v: property === "x" || property === "y" ? Math.round(v * size) : v, ...(ease ? { ease } : {}) }))],
+  })) };
+}
+
 /** Bring a layer to life with one of the presets. Distances suit the layer's size. `nth` staggers several arriving together. */
 export function enliven(doc: Doc, id: string, preset: Alive, nth = 0) {
   const n: TeqNode | undefined = find(doc, id);
   if (!n) return;
+  const go = leaveOf(n);
+  if (go) { depart(doc, id); enliven(doc, id, preset, nth); return depart(doc, id, go); }
   const old = new Set((n.tracks ?? []).map((t) => t.timeline).filter(ours)), kept = (n.tracks ?? []).filter((t) => !old.has(t.timeline));
   delete n.behavior;
   if (kept.length) n.tracks = kept; else { delete n.tracks; delete n.states; }
@@ -106,15 +154,8 @@ export function enliven(doc: Doc, id: string, preset: Alive, nth = 0) {
   if (preset.behavior) n.behavior = preset.behavior();
   const m = preset.move;
   if (!m) return;
-  const taken = new Set((doc.timelines ?? []).map((t) => t.id)), wait = m.auto && !m.loop ? nth * 0.12 : 0;
-  let name = m.name;
-  for (let i = 2; taken.has(name); i++) name = `${m.name} ${i}`;
-  doc.timelines = [...(doc.timelines ?? []), { id: name, duration: +(m.seconds + wait).toFixed(2), ...(m.loop ? { loop: true } : {}), ...(m.auto ? { autoplay: true } : {}) }];
-  const size = Math.min(2.5, Math.max(0.4, Math.min(n.look.width, n.look.height) / 110));
-  n.tracks = [...kept, ...Object.entries(m.beats).map(([property, keys]) => ({
-    timeline: name, property: property as Property,
-    keys: [...(wait ? [{ t: 0, v: keys![0][1], ease: "hold" as Ease }] : []), ...keys!.map(([t, v, ease]): Key => ({ t: +(t + wait).toFixed(2), v: property === "x" || property === "y" ? Math.round(v * size) : v, ...(ease ? { ease } : {}) }))],
-  }))];
+  const { name, keys } = timelineFor(doc, n, m, nth);
+  n.tracks = [...kept, ...keys];
   if (m.auto) return;
 
   const b = (n.behavior ??= {}), rules = (b.rules = [...(b.rules ?? [])]);

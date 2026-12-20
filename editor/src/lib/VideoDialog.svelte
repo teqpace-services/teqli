@@ -6,7 +6,7 @@
   import type { Film } from "./video";
 
   const { close }: { close: () => void } = $props();
-  const board = editor.doc.board, lines = editor.doc.timelines ?? [];
+  const board = editor.doc.board, lines = editor.lines;
   let kind = $state<Film | "lottie" | "json">("mp4"), width = $state(Math.min(1920, board.width)), fps = $state(30), what = $state(""), visitor = $state(!!editor.doc.nodes?.some((n) => n.behavior));
   let seconds = $state(Math.min(30, Math.max(3, Math.ceil(Math.max(0, ...lines.filter((t) => t.autoplay).map((t) => t.duration)) + 1))));
   let done = $state(-1);

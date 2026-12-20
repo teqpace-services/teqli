@@ -4,7 +4,10 @@
 import { lifeName } from "./alive";
 import { colourWord } from "./colours";
 import { resizeTo, rotateTo, snapshot } from "./compose";
-import { clone, type Doc, type Look, removeNodes, type TeqNode, withParts } from "./model";
+import { kindOf } from "./elements";
+import { clone, type Doc, type Look, removeNodes, same, type TeqNode, withParts } from "./model";
+import type { Style } from "./model";
+import { isStandard, shownName, tell as tellToken } from "./style";
 import { freeName, type Part, type Project, unlink } from "./project";
 
 export interface Change {
@@ -22,12 +25,7 @@ export interface Change {
   short: string;
 }
 
-export function same(a: any, b: any): boolean {
-  if (a === b) return true;
-  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
-  const ka = Object.keys(a).filter((k) => a[k] !== undefined), kb = Object.keys(b).filter((k) => b[k] !== undefined);
-  return ka.length === kb.length && ka.every((k) => same(a[k], b[k]));
-}
+export { same };
 
 // ---- a layer -----------------------------------------------------------------------
 
@@ -59,10 +57,13 @@ const edge = (n: TeqNode, way: "x" | "y") => n.look[way] + (way === "x" ? holdsB
 function differs(a: Side, b: Side, x: TeqNode, y: TeqNode): string[] {
   let props = [...keysOf(x, y).filter((k) => k !== "id" && k !== "look"), ...keysOf(x.look, y.look, "look.")].filter((p) => p !== "look.lines" && !same(get(x, p), get(y, p)));
   if (x.look.image && x.look.image === y.look.image && a.doc.shared.assets?.[x.look.image]?.data !== b.doc.shared.assets?.[y.look.image]?.data) props.push("look.image");
+  // An element is as high as what it says, and its parts say nothing for themselves.
+  if (x.element && y.element) props = props.filter((p) => p !== "look.height" && p !== "access" && p !== "behavior");
   if (!props.length) return props;
   if (x.instance && y.instance) props = props.filter((p) => ITS_OWN.has(p));
   // A colour that follows a shared value changed because the value did.
-  props = props.filter((p) => !p.startsWith("look.") || !x.tokens?.[p.slice(5)] || x.tokens[p.slice(5)] !== y.tokens?.[p.slice(5)]);
+  const kept = (k: string) => !!x.tokens?.[k] && x.tokens[k] === y.tokens?.[k], letters = ["look.font", "look.fontSize", "look.lineHeight", "look.fontWeight", "look.letterSpacing"];
+  props = props.filter((p) => !(p.startsWith("look.") && kept(p.slice(5))) && !(letters.includes(p) && kept("words")) && !(p === "layout" && ["gap", "sides", "ends"].some(kept) && same({ ...x.layout, gap: 0, padding: 0 }, { ...y.layout, gap: 0, padding: 0 })) && !(p === "states" && Object.keys(x.tokens ?? {}).some((k) => k.startsWith("states.") && kept(k))));
   const drop = (...p: string[]) => { props = props.filter((q) => !p.includes(q)); };
   const p = up(a, x), q = up(b, y), k = x.look, l = y.look;
   if (x.type === "text" && y.type === "text") { if (!k.wrap && !l.wrap) drop("look.width"); drop("look.height"); }
@@ -105,6 +106,11 @@ function tell(s: Side, n: TeqNode, props: string[], before?: TeqNode): string {
   const k = n.look, out: string[] = [], on = (...p: string[]) => p.some((x) => props.includes(x)), token = (p: string) => s.doc.shared.tokens?.find((t) => t.id === n.tokens?.[p])?.name;
   const colour = (p: "fill" | "stroke" | "textColor") => token(p) ?? (k[p] ? colourWord(k[p]!) : "no colour");
   if (on("name")) out.push(`called ${n.name || "nothing"}`);
+  if (on("element") && n.element) {
+    const now = n.element.props, old = before?.element?.props ?? {}, kind = kindOf(n.element.kind);
+    if (before?.element?.look !== n.element.look) out.push(n.element.look ? `${n.element.look} look` : "the project's look");
+    for (const p of kind?.props ?? []) if (!before || !same(now[p.id], old[p.id])) out.push(/^(words|long)$/.test(p.type) ? (now[p.id] ? `“${cut(String(now[p.id]))}”` : `no ${p.name.toLowerCase()}`) : `${p.name.toLowerCase()}: ${typeof now[p.id] === "boolean" ? (now[p.id] ? "on" : "off") : p.options?.find(([v]) => v === String(now[p.id] ?? ""))?.[1].toLowerCase() ?? (now[p.id] || "none")}`);
+  }
   if (on("look.text")) out.push(k.text ? `“${cut(k.text)}”` : "no words");
   if (on("look.opacity", "shown")) out.push(k.opacity === 0 ? "hidden" : (k.opacity ?? 1) < 1 ? `${Math.round(k.opacity! * 100)}% solid` : "fully shown");
   if (on("look.icon")) out.push(k.icon ? `${k.icon.name.replace(/-/g, " ")} icon` : "no icon");
@@ -125,6 +131,11 @@ function tell(s: Side, n: TeqNode, props: string[], before?: TeqNode): string {
   if (on("look.rotation")) out.push(k.rotation ? `turned ${Math.round(k.rotation)}°` : "straight");
   if (on("behavior", "tracks")) { const life = lifeName(n); out.push(life ? (life === "Moves" ? "moves over time" : `life: ${life}`) : "still"); }
   if (on("link")) out.push(n.link?.back ? "goes back" : n.link?.to ? `opens ${s.doc.parts[n.link.to]?.board.name ?? "a screen"}` : "opens nothing");
+  if (on("field")) out.push(n.field ? "people can type in it" : "not for typing");
+  if (on("drag")) out.push(n.drag ? "can be dragged" : "can't be dragged");
+  if (on("bind")) out.push(n.bind?.length ? "follows a number" : "follows nothing");
+  if (on("counts")) out.push(n.counts ? "shows a number" : "shows its own words");
+  if (on("access")) out.push(n.access?.label ? `read aloud as “${cut(n.access.label)}”` : "read aloud as usual");
   if (on("layout")) out.push(n.layout ? `laid out as a ${n.layout.direction}` : "laid out by hand");
   if (on("lock")) out.push(n.lock ? "locked" : "not locked");
   if (on("rig")) { const p = up(s, n); out.push(p ? `in ${layerName(p)}` : "on its own"); }
@@ -138,6 +149,7 @@ function shorten(props: string[], name: string, y: TeqNode): string {
   if (only("look.fill", "look.gradient", "look.mesh", "look.stroke", "look.textColor", "tokens")) return `New colour for ${name}`;
   if (only("look.opacity", "shown") && props.includes("look.opacity")) return y.look.opacity === 0 ? `Hid ${name}` : `Showed ${name}`;
   if (only("behavior", "tracks", "states")) return y.behavior || y.tracks?.length ? `New life for ${name}` : `${name} is still again`;
+  if (only("element")) return `Changed what ${name} says or does`;
   if (only("link")) return y.link ? `Linked ${name}` : `Unlinked ${name}`;
   return `Changed ${name}`;
 }
@@ -161,7 +173,7 @@ export function compare(a: Project, b: Project): Change[] {
   for (const id of new Set([...Object.keys(a.parts), ...Object.keys(b.parts)])) {
     const p = a.parts[id], q = b.parts[id];
     if (!p || !q) {
-      const name = screenName(p ?? q), n = (p ?? q).nodes?.length ?? 0, about = `${n} ${n === 1 ? "layer" : "layers"}`;
+      const name = screenName(p ?? q), n = (p ?? q).nodes?.filter((x) => !x.part).length ?? 0, about = `${n} ${n === 1 ? "layer" : "layers"}`;
       add({ id: `${id}/screen`, kind: p ? "removed" : "added", what: "screen", screen: id, name, props: [], was: p ? about : "", now: q ? about : "", short: p ? `Took out the screen ${name}` : `Added the screen ${name}` });
       continue;
     }
@@ -176,6 +188,7 @@ export function compare(a: Project, b: Project): Change[] {
     const gone = new Set((p.nodes ?? []).filter((n) => !t.by.has(n.id)).map((n) => n.id)), fresh = new Set((q.nodes ?? []).filter((n) => !s.by.has(n.id)).map((n) => n.id));
     const layer = (n: TeqNode, kind: Change["kind"], props: string[], was: string, now: string, short: string) => add({ id: `${id}/layer/${n.id}`, kind, what: "layer", screen: id, thing: n.id, name: layerName(n), props, was, now, short });
     for (const y of q.nodes ?? []) {
+      if (y.part) continue;
       const x = s.by.get(y.id);
       if (!x) {
         if (within(t, y, (u) => fresh.has(u.id) || !!u.instance)) continue;
@@ -187,15 +200,21 @@ export function compare(a: Project, b: Project): Change[] {
         if (props.length) layer(y, "changed", props, tell(s, x, props), tell(t, y, props, x), shorten(props, layerName(y), y));
       }
     }
-    for (const x of p.nodes ?? []) if (gone.has(x.id) && !within(s, x, (u) => gone.has(u.id) || !!u.instance)) layer(x, "removed", [], "", "", `Took out ${layerName(x)}`);
-    const both = (n: TeqNode) => s.by.has(n.id) && t.by.has(n.id), order = (z: Part) => (z.nodes ?? []).filter(both).map((n) => n.id);
+    for (const x of p.nodes ?? []) if (!x.part && gone.has(x.id) && !within(s, x, (u) => gone.has(u.id) || !!u.instance)) layer(x, "removed", [], "", "", `Took out ${layerName(x)}`);
+    const both = (n: TeqNode) => s.by.has(n.id) && t.by.has(n.id) && !n.part, order = (z: Part) => (z.nodes ?? []).filter(both).map((n) => n.id);
     if (order(p).join() !== order(q).join()) add({ id: `${id}/order`, kind: "changed", what: "order", screen: id, name: "What's in front", props: ["order"], was: "", now: "in another order", short: "Changed what's in front" });
-    list("input", p.inputs, q.inputs, (i) => i.id, (i) => i.type, id);
-    list("timeline", p.timelines, q.timelines, (x) => x.id, (x) => `${x.duration} seconds${x.loop ? ", again and again" : ""}`, id);
+    // What an element or a way of going keeps for itself comes and goes with its layer.
+    const own = (x: { id: string }) => { const n = x.id.includes(".") ? (t.by.get(x.id.slice(0, x.id.indexOf("."))) ?? s.by.get(x.id.slice(0, x.id.indexOf(".")))) : undefined; return !!n; };
+    const ours = <T extends { id: string }>(v?: T[]) => v?.filter((x) => !own(x));
+    list("input", ours(p.inputs), ours(q.inputs), (i) => i.id, (i) => i.type, id);
+    list("timeline", ours(p.timelines), ours(q.timelines), (x) => x.id, (x) => `${x.duration} seconds${x.loop ? ", again and again" : ""}`, id);
   }
-  list("value", a.shared.tokens, b.shared.tokens, (t) => t.name, (t) => (t.type === "color" ? colourWord(String(t.value)) : String(t.value)));
+  // One choice in the style moves many of its names: they are told as one change. Those changed by hand are each told.
+  const restyled = !same(a.shared.style, b.shared.style), theirs = (p: Project) => p.shared.tokens?.filter((t) => !isStandard(p.shared.style, t.id) || (t.own && !!a.shared.style && !!b.shared.style));
+  list("value", theirs(a), theirs(b), (t) => shownName(t.name), (t) => (t.type === "color" ? colourWord(String(t.value)) : tellToken(t)));
   const whole = (prop: string, name: string, x: unknown, y: unknown, how: (v: any) => string) => { if (!same(x, y)) add({ id: `/project/${prop}`, kind: "changed", what: "project", thing: prop, name, props: [prop], was: how(x), now: how(y), short: prop === "name" ? `Named it ${how(y)}` : `Changed ${name[0].toLowerCase()}${name.slice(1)}` }); };
   whole("name", "The project's name", a.shared.name, b.shared.name, (v) => v || "Untitled");
+  if (restyled) add({ id: "/project/style", kind: "changed", what: "project", thing: "style", name: "The style", props: ["style"], was: a.shared.style ? aboutStyle(a.shared.style) : "", now: b.shared.style ? aboutStyle(b.shared.style) : "none", short: a.shared.style ? "Changed the style" : "Gave it a style" });
   whole("inks", "Print colours", a.shared.inks, b.shared.inks, (v) => `${v?.length ?? 0} colours`);
   whole("home", "The first screen", a.parts[b.home] ? a.home : b.home, b.parts[a.home] ? b.home : a.home, (v) => screenName(a.parts[v] ?? b.parts[v]));
   const shared = (p: Project, o: Project) => p.pages.map((x) => ({ id: x.id, name: x.name, screens: x.screens.filter((s) => o.parts[s]) })).filter((x) => x.screens.length);
@@ -305,11 +324,17 @@ function bringScreen(to: Project, from: Project, id: string) {
   if (part.board.tokens) values(to, from, Object.values(part.board.tokens));
 }
 
+const aboutStyle = (s: Style) => `${s.name}: ${colourWord(s.primary)}, ${colourWord(s.secondary)}, ${s.look}, ${s.fonts.head || "the phone's letters"}`;
 function bringShared(to: Project, from: Project, c: Change) {
   if (c.what === "value") {
     const it = from.shared.tokens?.find((t) => t.id === c.thing), mine = to.shared.tokens ?? [];
     to.shared.tokens = !it ? mine.filter((t) => t.id !== c.thing) : mine.some((t) => t.id === it.id) ? mine.map((t) => (t.id === it.id ? clone(it) : t)) : [...mine, clone(it)];
     if (!it) for (const p of Object.values(to.parts)) for (const n of [...(p.nodes ?? []), p.board]) for (const [k, v] of Object.entries(n.tokens ?? {})) if (v === c.thing) delete n.tokens![k];
+  } else if (c.thing === "style") {
+    if (from.shared.style) to.shared.style = clone(from.shared.style); else delete to.shared.style;
+    const used = new Map(from.shared.tokens?.map((t) => [t.id, t])), mine = to.shared.tokens ?? [];
+    to.shared.tokens = [...mine.map((t) => (used.has(t.id) && !t.own ? clone(used.get(t.id)!) : t)), ...clone([...used.values()].filter((t) => !mine.some((m) => m.id === t.id)))];
+    for (const f of from.shared.fonts ?? []) if (!to.shared.fonts?.some((x) => x.family === f.family && x.weight === f.weight)) to.shared.fonts = [...(to.shared.fonts ?? []), f];
   } else if (c.thing === "home") { if (to.parts[from.home]) to.home = from.home; }
   else if (c.thing === "pages") {
     const placed = new Set<string>(), next = from.pages.map((p) => ({ ...p, screens: p.screens.filter((s) => to.parts[s] && placed.add(s)) })), loose = to.pages.flatMap((p) => p.screens.filter((s) => !placed.has(s)).map((s) => [p, s] as const));

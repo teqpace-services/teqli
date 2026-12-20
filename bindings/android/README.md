@@ -28,6 +28,20 @@ controller.setInput("confirmed", true)
 controller.play("intro") // a timeline
 ```
 
+A design's [fields](../../spec/README.md#fields) are real `EditText`s, with their own keyboard, autofill and TalkBack:
+
+```kotlin
+controller.value("email")              // what was typed. An amount is plain digits: "25000"
+controller.setValue("email", "ada@mail.com")
+controller.values()                    // all of them, by node id
+controller.check()                     // marks the wrong ones, goes to the first, returns whether all fit
+controller.input("goal")               // an input's value now, also when the design changed it
+```
+
+What was typed is still there after the phone is turned, except in password fields. A design with something to drag lets the page
+around it scroll from everywhere else. If you use `TeqliScene` yourself, call `release` once for every `press`; it draws fields as
+text, and typing is up to you.
+
 The view keeps the design's shape, sleeps when nothing moves, and follows the phone's dark colours and its
 "remove animations" setting. `TeqliDocument(json)` plays a design you have as text; `TeqliScene` draws on any Android canvas.
 
