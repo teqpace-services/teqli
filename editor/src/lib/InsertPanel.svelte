@@ -28,12 +28,18 @@
   import { asLibrary, behind, bring, type Library, loadLibraries, saveLibraries, update } from "./library";
   import { boxOf, clone, find, union } from "./model";
   import { parse } from "./editor.svelte";
+  import { seen } from "./look";
+  import { contrast } from "./looks";
   import { loadTeqons, STYLES } from "./teqons";
 
   const SHOWN = 120;
   let library = $state.raw<Awaited<ReturnType<typeof loadTeqons>> | null>(null);
   let more = $state(SHOWN), styling = $state(false);
   const o = choice.o;
+  // On a tile of its own an icon already has the background it needs.
+  const shown = $derived(o.tile ? o : { fill: seen(o.fill), stroke: seen(o.stroke) });
+  // Solid icons have white details, which need a dark colour once the shape itself is nearly white.
+  const inside = (svg: string) => (o.style === "solid" && shown.fill !== o.fill && contrast(shown.fill, "#ffffff") < 3 ? svg.replace(/<defs>.*?<\/defs>|#fff\b/gs, (m) => (m === "#fff" ? "var(--tile)" : m)) : svg);
 
   onMount(() => { loadTeqons().then((l) => (library = l), () => editor.say("The icons couldn't be loaded. Check your connection.")); });
 
@@ -153,7 +159,7 @@
     <div class="icons">
       {#each found.slice(0, more) as name (name)}
         <button title={name} aria-label={name} oncontextmenu={(e) => iconMenu(e, name)} onclick={() => attempt(() => (picked ? editor.changeIcon(picked.id, { name }) : editor.addIcon(name, $state.snapshot(o))))}>
-          {@html library.renderTeqon(library.icons[name], { style: o.style, weight: o.weight, corners: o.corners, tile: o.tile, primary: o.fill, secondary: o.stroke, size: 26 })}
+          {@html inside(library.renderTeqon(library.icons[name], { style: o.style, weight: o.weight, corners: o.corners, tile: o.tile, primary: shown.fill, secondary: shown.stroke, size: 26 }))}
         </button>
       {/each}
     </div>
@@ -203,7 +209,7 @@
   .lib .new { background: var(--accent); color: var(--accent-ink); }
   .lib .quiet { color: var(--muted); }
   .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 5px; margin: 10px 0; }
-  .icons button { aspect-ratio: 1; border: 0; border-radius: 11px; background: var(--tray); display: grid; place-items: center; padding: 0; }
+  .icons button { aspect-ratio: 1; border: 0; border-radius: 11px; background: var(--tile); display: grid; place-items: center; padding: 0; }
   .icons button:hover { box-shadow: 0 0 0 2px var(--accent); }
   .icons :global(svg) { display: block; }
 </style>

@@ -82,7 +82,7 @@
   @keyframes up { from { opacity: 0; transform: translateY(14px); } }
   .in { max-width: 1200px; margin: 0 auto; padding: 44px 36px 60px; }
   header { display: flex; align-items: center; gap: 24px; }
-  header > :global(svg) { width: 84px; height: 84px; flex: none; }
+  header > :global(svg) { width: auto; height: 96px; flex: none; }
   h1 { font-size: clamp(30px, 4vw, 52px); letter-spacing: -0.03em; margin: 0; flex: 1; }
   .ask { display: flex; align-items: center; gap: 14px; height: 60px; margin: 28px 0 16px; padding: 0 10px 0 20px; border-radius: 24px; background: var(--ground); box-shadow: inset 0 0 0 1.5px var(--field-line); }
   .ask:focus-within { box-shadow: inset 0 0 0 2px var(--link); }
@@ -109,7 +109,7 @@
   .rest { margin-top: 22px; }
   @media (max-width: 860px) {
     .start { left: 0; z-index: 12; } .in { padding: 16px 16px 40px; }
-    header { gap: 14px; flex-wrap: wrap; } header > :global(svg) { width: 52px; height: 52px; } h1 { font-size: 27px; } .close { order: -1; margin-left: auto; min-height: 44px; flex: none; } h1 { flex-basis: 60%; } header > :global(svg) { order: -2; }
+    header { gap: 14px; flex-wrap: wrap; } header > :global(svg) { height: 60px; } h1 { font-size: 27px; } .close { order: -1; margin-left: auto; min-height: 44px; flex: none; } h1 { flex-basis: 60%; } header > :global(svg) { order: -2; }
     .ask { margin: 18px 0 14px; padding-left: 16px; } .ask input { font-size: 16px; } .ask .btn { min-height: 44px; }
     .sizes { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr 1fr; gap: 16px 12px; } .chips .btn { min-height: 40px; }
   }

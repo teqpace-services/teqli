@@ -7,7 +7,9 @@ scripts/build-render.sh
 rm -rf _site
 (cd editor && pnpm install --frozen-lockfile && pnpm build)
 mkdir -p _site/demos _site/bindings/web _site/examples
-cp site/index.html site/site.css _site/
+cp site/site.css _site/
+cp brand/teqli-mark-small.svg _site/favicon.svg
+cp brand/favicon.png brand/apple-touch-icon.png _site/
 cp -R site/media site/play _site/
 mkdir -p _site/fonts && cp editor/src/fonts/* _site/fonts/
 cp -R editor/dist _site/editor

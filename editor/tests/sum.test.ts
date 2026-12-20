@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { sum } from "./sum";
+import { sum } from "../src/lib/sum";
 
 test("sums typed in a number field", () => {
   expect(sum("120*2")).toBe(240);

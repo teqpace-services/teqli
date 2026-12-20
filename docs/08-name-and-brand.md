@@ -42,7 +42,8 @@ Nearby names, low risk: Teqlis (a small software agency in India), Tekli (Turkis
 ## Brand basics
 
 - **Tagline:** Teqli — design that comes alive.
-- **Colours:** Teqpace red `#BC2229` and navy `#011B33`, plus one playful accent to be chosen with the logo.
-- **Logo idea:** the wordmark "teqli" where the dot of the "i" is a small living blob that reacts (looks at the cursor on the website, blinks in the app icon). The logo itself is a Teqli file.
+- **Logo:** the living q, chosen 20 Dec 2026. Our creature is the round part of the q in "teqli", and the q alone is the app icon. It looks around and blinks on the website and while Teqli opens. Master files and rules: [`brand/`](../brand/README.md).
+- **Colours:** coral `#FF7A5C`, plum `#1C1524` and warm paper `#FFF3EC`. These replace the first idea of Teqpace red and navy.
+- **Not chosen:** the face on its own (other products have round faces too) and the face as the dot of the "i" (too small to see in a browser tab).
 - **Voice:** warm, playful, plain English; never "AI-powered" as the headline.
 - **Signature:** "Teqli by Teqpace".

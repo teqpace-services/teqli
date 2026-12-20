@@ -418,7 +418,7 @@
 {/snippet}
 {#snippet files()}
   <details class="files" bind:this={menu}>
-    {#if panels.phone}<summary title="File menu" aria-label="File menu"><Icon name="home" /></summary>{:else}<summary title="File menu"><Mascot /><b>teqli</b></summary>{/if}
+    {#if panels.phone}<summary title="File menu" aria-label="File menu"><Icon name="home" /></summary>{:else}<summary title="File menu" aria-label="File menu"><Mascot /></summary>{/if}
     <div class="menu">
       {@render row("home", "Start screen", () => { editor.playing = false; editor.choosing = true; })}
       {@render row("file", "New", () => load(JSON.stringify(blankDoc())))}
@@ -446,8 +446,7 @@
   main { flex: 1 1 0; position: relative; overflow: hidden; border-radius: 24px; background: var(--stage); min-width: 0; min-height: 0; }
 
   .rail { flex: none; width: 72px; background: var(--menu); border-radius: 26px; padding: 12px 5px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 6; }
-  .files summary { flex-direction: column; gap: 3px; padding: 2px 8px 8px; border-radius: 18px; }
-  .files summary b { font: 700 17px/1.1 var(--head); letter-spacing: -0.03em; }
+  .files summary { flex-direction: column; padding: 4px 12px 10px; border-radius: 18px; }
   .rail summary:hover :global(svg) { transform: scale(1.06) rotate(-4deg); }
   .rail summary :global(svg) { transition: transform 0.3s cubic-bezier(0.2, 2, 0.4, 1); }
   .drawers { display: contents; }

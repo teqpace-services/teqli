@@ -1,8 +1,8 @@
 {"format":"teq","formatVersion":"0.0.3","name":"Teqli app icon","board":{"id":"b","type":"component","width":1024,"height":1024},"nodes":[
-{"id":"tile","type":"rect","name":"Tile","look":{"x":512,"y":512,"width":824,"height":824,"cornerRadius":186,"gradient":{"type":"linear","angle":90,"stops":[{"at":0,"color":"#0A3358"},{"at":1,"color":"#011B33"}]}}},
-{"id":"body","type":"path","name":"Blob","look":{"x":512,"y":532,"width":520,"height":480,"fill":"#BC2229","path":"M0 -240C150 -240 260 -130 260 20C260 170 150 240 0 240C-150 240 -260 170 -260 20C-260 -130 -150 -240 0 -240Z"}},
-{"id":"el","type":"ellipse","name":"Left eye","look":{"x":424,"y":486,"width":124,"height":136,"fill":"#FFFFFF"},"rig":{"parent":"body"}},
-{"id":"er","type":"ellipse","name":"Right eye","look":{"x":600,"y":486,"width":124,"height":136,"fill":"#FFFFFF"},"rig":{"parent":"body"}},
-{"id":"pl","type":"ellipse","name":"Left pupil","look":{"x":440,"y":474,"width":60,"height":66,"fill":"#011B33"},"rig":{"parent":"el"}},
-{"id":"pr","type":"ellipse","name":"Right pupil","look":{"x":616,"y":474,"width":60,"height":66,"fill":"#011B33"},"rig":{"parent":"er"}}
+{"id":"tile","type":"rect","name":"Tile","look":{"x":512,"y":512,"width":824,"height":824,"cornerRadius":186,"fill":"#1C1524"}},
+{"id":"body","type":"path","name":"Living q","look":{"x":512,"y":512,"width":382.0,"height":527.4,"fill":"#FF7A5C","path":"M-12.5 -263.7L135 -263.7C172.3 -263.7 191 -245 191 -207.6L191 205.5C191 242.9 170.3 263.7 132.9 263.7C95.5 263.7 74.7 242.9 74.7 205.5L74.7 87.2C49.8 99.7 20.8 105.9 -12.5 105.9C-120.4 105.9 -191 31.1 -191 -78.9C-191 -188.9 -118.3 -263.7 -12.5 -263.7Z"}},
+{"id":"el","type":"ellipse","name":"Left eye","look":{"x":424.8,"y":418.6,"width":109.6,"height":132.9,"fill":"#FFFFFF"},"rig":{"parent":"body"}},
+{"id":"er","type":"ellipse","name":"Right eye","look":{"x":553.5,"y":418.6,"width":109.6,"height":132.9,"fill":"#FFFFFF"},"rig":{"parent":"body"}},
+{"id":"pl","type":"ellipse","name":"Left pupil","look":{"x":439.3,"y":402.0,"width":63.9,"height":63.9,"fill":"#1C1524"},"rig":{"parent":"el"}},
+{"id":"pr","type":"ellipse","name":"Right pupil","look":{"x":568.1,"y":402.0,"width":63.9,"height":63.9,"fill":"#1C1524"},"rig":{"parent":"er"}}
 ]}

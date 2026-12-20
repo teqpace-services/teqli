@@ -23,10 +23,11 @@ h1, h2, h3 { font-family: var(--head); color: var(--bright); line-height: 1.15; 
 .skip:focus { left: 12px; top: 12px; background: var(--bright); color: var(--ground); padding: 8px 14px; z-index: 9; }
 .bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; padding: 12px clamp(16px, 4vw, 40px); background: rgb(28 21 36 / 0.82); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
 .bar a { color: var(--ink); text-decoration: none; }
-.logo { display: inline-flex; align-items: center; gap: 10px; font: 700 24px var(--head); letter-spacing: -0.03em; }
-.bar .logo { color: var(--bright); }
-.logo svg { width: 36px; height: 36px; }
-.logo .eyes { transform-origin: 50px 45px; animation: blink 5.5s infinite; }
+.logo { display: inline-flex; }
+.logo svg { height: 42px; width: auto; display: block; margin-bottom: -6px; }
+.logo .eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 5.5s infinite; }
+.logo .pupil { animation: around 9s ease-in-out infinite; }
+@keyframes around { 0%, 30%, 100% { transform: none; } 36%, 50% { transform: translate(-7px, 4px); } 56%, 74% { transform: translate(1px, 9px); } }
 @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
 .bar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 16px; }
 .bar nav a:not(.go) { padding: 6px 0; }

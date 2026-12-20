@@ -12,7 +12,9 @@ const slug = (s) => s.toLowerCase().replace(/<[^>]+>|&#?\w+;/g, "").replace(/[^\
 
 const GUIDE = [["index", "Your first living design"], ["draw", "Drawing"], ["alive", "Bringing it to life"], ["motion", "States and timelines"], ["share", "Sharing and importing"], ["print", "Print"], ["web", "Web"], ["flutter", "Flutter"], ["android", "Android"], ["ios", "iPhone and Mac"], ["react-native", "React Native"], ["cli", "Command line"], ["plugins", "Plugins"], ["format", "File format"]];
 
-const FACE = `<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#ff7a5c" d="M50 6C76 4 95 22 94 50 93 78 74 95 48 94 22 93 5 76 6 49 7 23 25 8 50 6z"/><g class="eyes"><ellipse cx="34" cy="44" rx="12" ry="14" fill="#fff"/><ellipse cx="66" cy="44" rx="12" ry="14" fill="#fff"/><circle cx="36" cy="46" r="6" fill="#1c1524"/><circle cx="68" cy="46" r="6" fill="#1c1524"/></g></svg>`;
+// The living q, inside the page so its eyes can move.
+const LOGO = readFileSync("brand/teqli-logo-on-dark.svg", "utf8").trim().replace('role="img" aria-label="Teqli"', 'aria-hidden="true"');
+writeFileSync("_site/index.html", readFileSync("site/index.html", "utf8").replace("<!-- logo -->", () => LOGO));
 
 const page = (title, about, body, here, top = "../") => `<!doctype html>
 <html lang="en">
@@ -21,12 +23,14 @@ const page = (title, about, body, here, top = "../") => `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(title)} · Teqli</title>
   <meta name="description" content="${esc(about)}">
+  <link rel="icon" href="${top}favicon.png" sizes="48x48"><link rel="icon" href="${top}favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="${top}apple-touch-icon.png">
   <link rel="stylesheet" href="${top}site.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
   <header class="bar">
-    <a class="logo" href="${top}">${FACE}teqli</a>
+    <a class="logo" href="${top}" aria-label="Teqli, home">${LOGO}</a>
     <nav aria-label="Site">
       <a href="${top}docs/"${here === "docs" ? ' aria-current="true"' : ""}>Guide</a>
       <a href="${top}examples/"${here === "examples" ? ' aria-current="page"' : ""}>Examples</a>

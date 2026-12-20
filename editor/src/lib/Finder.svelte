@@ -9,6 +9,7 @@
   import { instanceOf } from "./compose";
   import { editor } from "./editor.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
+  import { seen } from "./look";
   import { type Doc, holderOf, type TeqNode } from "./model";
   import Moves from "./Moves.svelte";
   import { TEMPLATES } from "./template-list";
@@ -101,7 +102,7 @@
       {#each found as f, i (f.kind + f.id)}
         {#if !i || found[i - 1].kind !== f.kind}<li class="kind" role="presentation">{!words.length && f.kind === "Actions" && kind === "All" ? "Often used" : f.kind === "Life" && editor.one ? `Life for ${editor.one.name}` : f.kind}</li>{/if}
         <li id="found-{i}" role="option" aria-selected={at === i} class:at={at === i} onpointermove={() => (at = i)} onclick={() => go(f)}>
-          <span class="pic">{#if f.moves}<Moves id={f.moves} />{:else if f.node}<Thumb doc={editor.doc} node={f.node} />{:else if f.teqon && library}<span class="tile">{@html library.renderTeqon(library.icons[f.teqon], { style: "line", weight: "regular", corners: "round", primary: DEFAULT_COLOURS.fill, secondary: DEFAULT_COLOURS.stroke, size: 20 })}</span>{:else if f.colour}<span class="tile" style:background={f.colour}></span>{:else if f.icon}<Icon name={f.icon} two />{/if}</span>
+          <span class="pic">{#if f.moves}<Moves id={f.moves} />{:else if f.node}<Thumb doc={editor.doc} node={f.node} />{:else if f.teqon && library}<span class="tile">{@html library.renderTeqon(library.icons[f.teqon], { style: "line", weight: "regular", corners: "round", primary: seen(DEFAULT_COLOURS.fill), secondary: seen(DEFAULT_COLOURS.stroke), size: 20 })}</span>{:else if f.colour}<span class="tile" style:background={f.colour}></span>{:else if f.icon}<Icon name={f.icon} two />{/if}</span>
           <b>{f.name}</b><span class="note">{f.hint ?? ""}</span>{#if f.keys}<kbd>{keyText(f.keys)}</kbd>{/if}
         </li>
       {:else}<li class="none">Nothing is called that. Try a simpler word.</li>{/each}
@@ -128,6 +129,6 @@
   .pic > :global(svg:not(.art)) { width: 19px; height: 19px; }
   .pic > :global(*) { max-width: 30px; max-height: 30px; }
   .at .pic { color: var(--accent); }
-  .tile { width: 28px; height: 28px; border-radius: 9px; background: var(--tray); display: grid; place-items: center; }
+  .tile { width: 28px; height: 28px; border-radius: 9px; background: var(--tile); display: grid; place-items: center; }
   .none { padding: 22px 12px; color: var(--muted); }
 </style>

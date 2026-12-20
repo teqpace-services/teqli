@@ -384,7 +384,7 @@ try {
   const [lottie] = await Promise.all([page.waitForEvent("download"), button("Make the file").click()]);
   await lottie.saveAs(join(shots, "card.lottie"));
   await page.getByRole("dialog").waitFor({ state: "detached" });
-  await page.locator("summary", { hasText: "teqli" }).click();
+  await page.locator('summary[aria-label="File menu"]').click();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button("Open a Lottie file…").click()]);
   await chooser.setFiles(join(shots, "card.lottie"));
   await page.getByText(/^Opened/).waitFor();
@@ -393,7 +393,7 @@ try {
   await shot("16-lottie-back");
 
   // ---- soft colours, blends, cut-outs
-  await page.locator("summary", { hasText: "teqli" }).click(); await button("New").first().click();
+  await page.locator('summary[aria-label="File menu"]').click(); await button("New").first().click();
   await empty();
   const drawn = async (tool, x, y) => { await page.keyboard.press(tool); const [a, b] = await at(x, y), [c, e] = await at(x + 100, y + 100); await page.mouse.move(a, b); await page.mouse.down(); await page.mouse.move(c, e, { steps: 4 }); await page.mouse.up(); };
   await drawn("r", 40, 60); await button("Soft colours").click();
@@ -431,7 +431,7 @@ try {
   await shot("18-moods");
 
   // ---- plugins: they run in a box and only get what they may have
-  const runPlugin = async (name) => { await page.locator("summary", { hasText: "teqli" }).click(); await button("Plugins…").click(); await button(`Run ${name}`).click(); return page.frameLocator(`iframe[title="${name}"]`); };
+  const runPlugin = async (name) => { await page.locator('summary[aria-label="File menu"]').click(); await button("Plugins…").click(); await button(`Run ${name}`).click(); return page.frameLocator(`iframe[title="${name}"]`); };
   const sly = join(shots, "sly.html");
   writeFileSync(sly, `<meta name="teqli-plugin" content="Sly"><p id="out"></p><script>(async () => { const r = [];
     try { parent.document.title = "taken"; r.push("page"); } catch { r.push("no page"); }
@@ -440,7 +440,7 @@ try {
     try { await teqli.add({ type: "image", look: {} }); r.push("image"); } catch { r.push("no image"); }
     try { await teqli.add({ type: "rect", look: { x: "a" } }); r.push("bad"); } catch { r.push("no bad"); }
     document.getElementById("out").textContent = r.join(", "); })()</script>`);
-  await page.locator("summary", { hasText: "teqli" }).click(); await button("Plugins…").click();
+  await page.locator('summary[aria-label="File menu"]').click(); await button("Plugins…").click();
   const [plug] = await Promise.all([page.waitForEvent("filechooser"), button("Add a plugin file…").click()]);
   await plug.setFiles(sly); await button("Run Sly").click();
   await page.frameLocator('iframe[title="Sly"]').getByText("no page, no storage, no network, no image, no bad").waitFor({ timeout: 5000 });
@@ -461,7 +461,7 @@ try {
   await button("Use these in other designs").click();
   await page.getByText(/^Saved "/).waitFor();
   const lib = (await saved()).library;
-  await page.locator("summary", { hasText: "teqli" }).click(); await button("New").first().click();
+  await page.locator('summary[aria-label="File menu"]').click(); await button("New").first().click();
   await empty(); await tab("Insert");
   await page.locator(".lib summary").click(); await page.locator(".lib .card").first().click();
   d = await saved();
@@ -541,7 +541,7 @@ try {
   const link = await page.getByLabel("Link", { exact: true }).inputValue().then(async (v) => { for (let i = 0; !v && i < 20; i++) { await page.waitForTimeout(50); v = await page.getByLabel("Link", { exact: true }).inputValue(); } return v; });
   assert.match(link, /^https:\/\/teqli\.teqpace\.com\/play\/#[\w-]{40,}$/);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
-  await page.locator("summary", { hasText: "teqli" }).click(); await button("New").first().click();
+  await page.locator('summary[aria-label="File menu"]').click(); await button("New").first().click();
   await empty();
   await page.goto(`${page.url().split("#")[0]}#${link.split("#")[1]}`); await page.reload();
   await page.getByText("Opened your copy").waitFor();
