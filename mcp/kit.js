@@ -2607,7 +2607,7 @@ function na(e, t) {
 	let n = N(e, t);
 	if (!n) return;
 	let r = new Set((n.tracks ?? []).map((e) => e.timeline));
-	delete n.behavior, delete n.tracks, delete n.states, ra(e, r);
+	delete n.behavior, delete n.tracks, delete n.states, delete n.look.writeBy, ra(e, r);
 }
 function ra(e, t) {
 	let n = new Set((e.nodes ?? []).flatMap((e) => (e.tracks ?? []).map((e) => e.timeline)));
@@ -31038,7 +31038,7 @@ async function l5(e = "", t = 60) {
 }
 async function u5(e) {
 	let t = pb.find((t) => t.id === e.template || t.name.toLowerCase() === e.template.toLowerCase());
-	if (!t) throw Error(`There is no template "${e.template}". Search with teqli_templates.`);
+	if (!t) throw Error(`There is no template "${e.template}". Search with teqli_catalog (what: templates).`);
 	if (e.palette && !(e.palette in e8)) throw Error(`There is no palette "${e.palette}". There are: ${Object.keys(e8).join(", ")}`);
 	if (e.size && !(e.size in mb)) throw Error(`There is no size "${e.size}". There are: ${Object.keys(mb).join(", ")}`);
 	let n = {
@@ -31202,7 +31202,7 @@ async function n7(e, t) {
 				look: r
 			};
 			if (n === "teqon") {
-				if (!t.icon) throw Error("Say which icon. Find names with teqli_icons.");
+				if (!t.icon) throw Error("Say which icon. Find names with teqli_catalog (what: icons).");
 				r.stroke || (i.look.stroke = "#BC2229"), i.look.icon = await i4(t.icon, {
 					style: t.iconStyle ?? "duo",
 					fill: i.look.fill,
@@ -31229,7 +31229,7 @@ async function n7(e, t) {
 		}
 		case "element": {
 			let n = d_(t.kind) ?? l_.find((e) => e.name.toLowerCase() === t.kind.toLowerCase());
-			if (!n) throw Error(`There is no element "${t.kind}". Search with teqli_elements.`);
+			if (!n) throw Error(`There is no element "${t.kind}". Search with teqli_catalog (what: elements).`);
 			e.style || d0(e);
 			let r = t.id && !N(e, t.id) ? t.id : f4(n.id, (t) => !!N(e, t) || !!e.inputs?.some((e) => e.id.startsWith(`${t}.`))), i = Math.min(t.width ?? n.width, e.board.width - 32), a = l6(n, r, t.x ?? e.board.width / 2, t.y ?? e.board.height / 2, i, t.props);
 			return n.over && (a.fixed = !0), e.nodes = [...e.nodes ?? [], a], t.inside && (_5(e, t.inside), r6(e, [r], t.inside)), `added a ${n.name} element "${r}"`;

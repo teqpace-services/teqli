@@ -11,7 +11,7 @@
 
   const { all, life }: { all: Command[]; life: () => void } = $props();
   const at = editor.menuAt!;
-  const ON = [["copy", "paste", "duplicate", "remove"], ["style", "unstyle"], ["up", "top", "down", "bottom-most"], ["group", "ungroup", "frame", "layout", "component", "detach", "apart", "mask", "unmask", "points"], ["unite", "subtract", "intersect", "exclude"], ["spread-x", "spread-y"], ["hide", "lock", "zoom-to"]];
+  const ON = [["copy", "paste", "duplicate", "remove"], ["copy-style", "paste-style"], ["up", "top", "down", "bottom-most"], ["group", "ungroup", "frame", "layout", "component", "detach", "apart", "mask", "unmask", "points"], ["unite", "subtract", "intersect", "exclude"], ["spread-x", "spread-y"], ["hide", "lock", "zoom-to"]];
   const MANY = [["copy", "paste", "duplicate", "remove"], ["group", "frame", "layout", "spread-x", "spread-y"], ["unite", "subtract", "intersect", "exclude", "mask"], ["up", "top", "down", "bottom-most"], ["hide", "lock"]];
   const OFF = [["paste", "all"], ["picture", "template"], ["fit", "zoom-full", "bare"], ["play", "share"]];
   const picks = editor.selected.length;

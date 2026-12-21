@@ -51,7 +51,7 @@ export async function icons(search = "", most = 60) {
 
 export async function fromTemplate(o: { template: string; words?: Partial<Words>; palette?: string; size?: string; name?: string }): Promise<Doc> {
   const t = TEMPLATES.find((x) => x.id === o.template || x.name.toLowerCase() === o.template.toLowerCase());
-  if (!t) throw new Error(`There is no template "${o.template}". Search with teqli_templates.`);
+  if (!t) throw new Error(`There is no template "${o.template}". Search with teqli_catalog (what: templates).`);
   if (o.palette && !(o.palette in PALETTES)) throw new Error(`There is no palette "${o.palette}". There are: ${Object.keys(PALETTES).join(", ")}`);
   if (o.size && !(o.size in SIZES)) throw new Error(`There is no size "${o.size}". There are: ${Object.keys(SIZES).join(", ")}`);
   const words = { ...t.words, ...o.words } as Words;
@@ -179,7 +179,7 @@ async function one(doc: Doc, e: Edit): Promise<string> {
       else if (!look.fill && !look.stroke && !look.gradient && type !== "image" && type !== "group") look.fill = type === "teqon" ? "#011B33" : "#BC2229";
       const n: TeqNode = { id: e.id && !find(doc, e.id) ? e.id : freeId(doc, e.name ?? e.icon ?? type), type, name: e.name ?? (type === "teqon" ? e.icon : type === "text" ? String(look.text).slice(0, 24) : type), look: look as Look };
       if (type === "teqon") {
-        if (!e.icon) throw new Error("Say which icon. Find names with teqli_icons.");
+        if (!e.icon) throw new Error("Say which icon. Find names with teqli_catalog (what: icons).");
         if (!look.stroke) n.look.stroke = "#BC2229";
         n.look.icon = await makeIcon(e.icon, { style: e.iconStyle ?? "duo", fill: n.look.fill!, stroke: n.look.stroke! });
       }
@@ -195,7 +195,7 @@ async function one(doc: Doc, e: Edit): Promise<string> {
     }
     case "element": {
       const kind = kindOf(e.kind) ?? KINDS.find((k) => k.name.toLowerCase() === e.kind.toLowerCase());
-      if (!kind) throw new Error(`There is no element "${e.kind}". Search with teqli_elements.`);
+      if (!kind) throw new Error(`There is no element "${e.kind}". Search with teqli_catalog (what: elements).`);
       if (!doc.style) adopt(doc);
       const id = e.id && !find(doc, e.id) ? e.id : elementId(kind.id, (x) => !!find(doc, x) || !!doc.inputs?.some((i) => i.id.startsWith(`${x}.`)));
       const w = Math.min(e.width ?? kind.width, doc.board.width - 32);

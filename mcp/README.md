@@ -44,10 +44,16 @@ claude mcp add --scope user teqli -- node /path/to/teqli/mcp/server.js
 **Claude desktop app:** Settings, Developer, Edit Config, and add to `mcpServers` in `claude_desktop_config.json`:
 
 ```json
-"teqli": { "command": "node", "args": ["/path/to/teqli/mcp/server.js"] }
+"teqli": {
+  "command": "/full/path/to/node",
+  "args": ["/path/to/teqli/mcp/server.js"],
+  "env": { "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" }
+}
 ```
 
-Then quit and reopen Claude. To keep designs somewhere else, add `"env": { "TEQLI_HOME": "/some/folder" }`.
+The app doesn't read your shell's settings, so give node's full path (`which node` prints it) and a `PATH` that
+finds ffmpeg, which video exports need. Then quit and reopen Claude. To keep designs somewhere else, add
+`"TEQLI_HOME": "/some/folder"` to `env`.
 
 ## Changing it
 
