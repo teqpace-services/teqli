@@ -31,11 +31,11 @@
 {/if}
 
 <style>
-  .bar { flex: none; display: flex; justify-content: space-around; padding: 8px 4px; border-radius: 24px; background: var(--dialog); box-shadow: 0 0 0 1px var(--line); animation: up 0.18s ease-out; }
-  @keyframes up { from { opacity: 0; transform: translateY(12px); } }
-  .bar > button:not(.btn) { flex: 1; border: 0; background: none; min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 5px; padding: 0; font-size: 13px; font-weight: 600; color: var(--bright); }
-  .bar :global(svg), i { width: 23px; height: 23px; } i { border-radius: 50%; display: block; }
+  .bar { flex: none; display: flex; justify-content: space-around; padding: 0.5rem 0.25rem; border-radius: 1.5rem; background: var(--dialog); box-shadow: 0 0 0 1px var(--line); animation: up 0.18s ease-out; }
+  @keyframes up { from { opacity: 0; transform: translateY(0.75rem); } }
+  .bar > button:not(.btn) { flex: 1; border: 0; background: none; min-height: 3.5rem; display: grid; justify-items: center; align-content: center; gap: 0.3125rem; padding: 0; font-size: 0.8125rem; font-weight: 600; color: var(--bright); }
+  .bar :global(svg), i { width: 1.4375rem; height: 1.4375rem; } i { border-radius: 50%; display: block; }
   .dot { box-shadow: inset 0 0 0 1px rgb(128 110 140 / 0.5); }
-  .life { width: 13px; height: 13px; margin: 5px; background: var(--accent); box-shadow: 0 0 0 5px var(--glow); } .life.still { background: var(--steel); box-shadow: none; }
-  .words { gap: 8px; align-items: center; padding: 8px; } .words textarea { font-size: 16px; resize: none; } .words .btn { min-height: 44px; }
+  .life { width: 0.8125rem; height: 0.8125rem; margin: 0.3125rem; background: var(--accent); box-shadow: 0 0 0 0.3125rem var(--glow); } .life.still { background: var(--steel); box-shadow: none; }
+  .words { gap: 0.5rem; align-items: center; padding: 0.5rem; } .words textarea { font-size: 1rem; resize: none; } .words .btn { min-height: 2.75rem; }
 </style>

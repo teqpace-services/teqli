@@ -58,10 +58,10 @@
 </div>
 
 <style>
-  .colour { gap: 4px; }
-  .name { width: 84px; flex: none; }
-  .field { flex: 1; padding: 0 5px; }
-  .swatch { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px rgb(128 110 140 / 0.5); background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 10px 10px; transition: transform 0.15s; }
+  .colour { gap: 0.25rem; }
+  .name { width: 5.25rem; flex: none; }
+  .field { flex: 1; padding: 0 0.3125rem; }
+  .swatch { flex: none; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 0.5rem; box-shadow: inset 0 0 0 1px rgb(128 110 140 / 0.5); background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 0.625rem 0.625rem; transition: transform 0.15s; }
   .swatch:hover { transform: scale(1.1); }
-  .chip { flex: 0 1 auto; min-width: 0; border: 0; border-radius: 8px; background: var(--softer); color: var(--part); font-weight: 600; font-size: 13px; padding: 4px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip { flex: 0 1 auto; min-width: 0; border: 0; border-radius: 0.5rem; background: var(--softer); color: var(--part); font-weight: 600; font-size: 0.8125rem; padding: 0.25rem 0.5625rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

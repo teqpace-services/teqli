@@ -163,38 +163,38 @@
 </div>
 
 <style>
-  .dock { height: 100%; display: flex; flex-direction: column; position: absolute; inset: 0; border-radius: 20px; overflow: hidden; }
-  .bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 9px 10px 8px 12px; white-space: nowrap; overflow: hidden; }
-  .go { border: 0; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
-  .go :global(svg) { width: 18px; height: 18px; }
-  .title { font: 700 17px/1.2 var(--head); border: 0; background: none; border-radius: 8px; padding: 3px 7px; color: var(--bright); field-sizing: content; min-width: 40px; max-width: 170px; }
+  .dock { height: 100%; display: flex; flex-direction: column; position: absolute; inset: 0; border-radius: 1.25rem; overflow: hidden; }
+  .bar { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0.5625rem 0.625rem 0.5rem 0.75rem; white-space: nowrap; overflow: hidden; }
+  .go { border: 0; width: 2.125rem; height: 2.125rem; padding: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
+  .go :global(svg) { width: 1.125rem; height: 1.125rem; }
+  .title { font: 700 1.0625rem/1.2 var(--head); border: 0; background: none; border-radius: 0.5rem; padding: 0.1875rem 0.4375rem; color: var(--bright); field-sizing: content; min-width: 2.5rem; max-width: 10.625rem; }
   .title:hover { background: var(--soft); }
-  .other { position: relative; width: 24px; height: 28px; margin-left: -8px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
-  .other:hover { background: var(--soft); } .other :global(svg) { width: 15px; height: 15px; } .other select { position: absolute; inset: 0; opacity: 0; width: 100%; }
-  .pill { border: 0; border-radius: 99px; background-color: var(--soft) !important; color: var(--bright); font-weight: 600; font-size: 13px; min-height: 30px; padding: 3px 27px 3px 13px !important; background-position: right 8px center !important; field-sizing: content; }
-  .len { width: 112px; flex: none; }
-  .new { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 14px 3px 10px; font-size: 13px; }
-  .new :global(svg) { width: 15px; height: 15px; }
-  .edit { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px 8px 16px; }
+  .other { position: relative; width: 1.5rem; height: 1.75rem; margin-left: -0.5rem; display: grid; place-items: center; border-radius: 0.5rem; color: var(--muted); }
+  .other:hover { background: var(--soft); } .other :global(svg) { width: 0.9375rem; height: 0.9375rem; } .other select { position: absolute; inset: 0; opacity: 0; width: 100%; }
+  .pill { border: 0; border-radius: 6.1875rem; background-color: var(--soft) !important; color: var(--bright); font-weight: 600; font-size: 0.8125rem; min-height: 1.875rem; padding: 0.1875rem 1.6875rem 0.1875rem 0.8125rem !important; background-position: right 0.5rem center !important; field-sizing: content; }
+  .len { width: 7rem; flex: none; }
+  .new { margin-left: auto; display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2rem; padding: 0.1875rem 0.875rem 0.1875rem 0.625rem; font-size: 0.8125rem; }
+  .new :global(svg) { width: 0.9375rem; height: 0.9375rem; }
+  .edit { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.75rem 0.5rem 1rem; }
   .edit b { font-weight: 600; white-space: nowrap; margin-right: auto; }
-  .sheet { position: relative; overflow: auto; display: grid; grid-template-columns: 210px minmax(0, 1fr); align-content: start; flex: 1; }
-  .side { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 0; background: var(--dialog); text-align: left; min-width: 0; }
-  .head { position: sticky; top: 0; z-index: 3; height: 34px; }
-  .head .field { flex: 1; min-height: 26px; }
-  .layer { font-weight: 600; padding-top: 4px; }
+  .sheet { position: relative; overflow: auto; display: grid; grid-template-columns: 13.125rem minmax(0, 1fr); align-content: start; flex: 1; }
+  .side { height: 1.875rem; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.75rem; border: 0; background: var(--dialog); text-align: left; min-width: 0; }
+  .head { position: sticky; top: 0; z-index: 3; height: 2.125rem; }
+  .head .field { flex: 1; min-height: 1.625rem; }
+  .layer { font-weight: 600; padding-top: 0.25rem; }
   .layer span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .time { position: sticky; top: 4px; display: block; width: max-content; transform: translateX(-50%); margin-left: 1px; background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 2px 8px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .time { position: sticky; top: 0.25rem; display: block; width: max-content; transform: translateX(-50%); margin-left: 1px; background: var(--accent); color: var(--accent-ink); border-radius: 0.5rem; padding: 2px 0.5rem; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .layer.on { color: var(--link); }
-  .prop { padding-left: 38px; justify-content: space-between; color: var(--muted); }
-  .prop input { width: 64px; border: 0; border-radius: 7px; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); padding: 3px 6px; text-align: right; }
-  .lane { position: relative; height: 30px; padding: 0 14px; }
+  .prop { padding-left: 2.375rem; justify-content: space-between; color: var(--muted); }
+  .prop input { width: 4rem; border: 0; border-radius: 0.4375rem; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); padding: 0.1875rem 0.375rem; text-align: right; }
+  .lane { position: relative; height: 1.875rem; padding: 0 0.875rem; }
   .inner { position: relative; height: 100%; }
-  .ruler { position: sticky; top: 0; z-index: 2; height: 34px; background: var(--dialog); border-bottom-color: var(--line); cursor: ew-resize; touch-action: none; }
-  .tick { position: absolute; bottom: 5px; transform: translateX(-50%); color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
-  .key { position: absolute; top: 9px; width: 12px; height: 12px; margin-left: -6px; padding: 0; border: 0; border-radius: 3px; background: var(--link); transform: rotate(45deg); cursor: ew-resize; touch-action: none; }
-  .key.on { background: var(--accent); box-shadow: 0 0 0 4px var(--glow); }
-  .run { position: absolute; top: 9px; height: 12px; border-radius: 6px; background: var(--softer); }
-  .head-line { position: absolute; top: 0; bottom: 0; min-height: 100%; left: calc(224px + (100% - 238px) * var(--at)); width: 2px; margin-left: -1px; background: var(--accent); box-shadow: 0 0 10px var(--glow-strong); pointer-events: none; z-index: 2; }
-  .empty { padding: 12px; }
-  .start { margin: auto; padding: 0 24px 40px; max-width: 46ch; text-align: center; font-size: 15px; line-height: 1.5; }
+  .ruler { position: sticky; top: 0; z-index: 2; height: 2.125rem; background: var(--dialog); border-bottom-color: var(--line); cursor: ew-resize; touch-action: none; }
+  .tick { position: absolute; bottom: 0.3125rem; transform: translateX(-50%); color: var(--muted); font-size: 0.6875rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .key { position: absolute; top: 0.5625rem; width: 0.75rem; height: 0.75rem; margin-left: -0.375rem; padding: 0; border: 0; border-radius: 0.1875rem; background: var(--link); transform: rotate(45deg); cursor: ew-resize; touch-action: none; }
+  .key.on { background: var(--accent); box-shadow: 0 0 0 0.25rem var(--glow); }
+  .run { position: absolute; top: 0.5625rem; height: 0.75rem; border-radius: 0.375rem; background: var(--softer); }
+  .head-line { position: absolute; top: 0; bottom: 0; min-height: 100%; left: calc(14rem + (100% - 14.875rem) * var(--at)); width: 2px; margin-left: -1px; background: var(--accent); box-shadow: 0 0 0.625rem var(--glow-strong); pointer-events: none; z-index: 2; }
+  .empty { padding: 0.75rem; }
+  .start { margin: auto; padding: 0 1.5rem 2.5rem; max-width: 46ch; text-align: center; font-size: 0.9375rem; line-height: 1.5; }
 </style>

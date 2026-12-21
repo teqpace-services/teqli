@@ -30,13 +30,13 @@
 </section>
 
 <style>
-  .top { display: flex; align-items: center; gap: 2px; min-height: 30px; margin-bottom: 8px; }
-  .shut { padding-block: 8px !important; }
+  .top { display: flex; align-items: center; gap: 2px; min-height: 1.875rem; margin-bottom: 0.5rem; }
+  .shut { padding-block: 0.5rem !important; }
   .shut .top { margin-bottom: 0; }
   h2 { margin: 0 !important; flex: 1; min-width: 0; }
   .quiet { color: var(--muted); }
-  .title { border: 0; background: none; padding: 4px 0; display: flex; align-items: center; gap: 4px; width: 100%; text-align: left; font: inherit; letter-spacing: inherit; color: inherit; }
-  .title :global(svg) { width: 16px; height: 16px; color: var(--muted); opacity: 0; transition: transform 0.15s, opacity 0.15s; }
+  .title { border: 0; background: none; padding: 0.25rem 0; display: flex; align-items: center; gap: 0.25rem; width: 100%; text-align: left; font: inherit; letter-spacing: inherit; color: inherit; }
+  .title :global(svg) { width: 1rem; height: 1rem; color: var(--muted); opacity: 0; transition: transform 0.15s, opacity 0.15s; }
   .shut .title :global(svg) { transform: rotate(-90deg); opacity: 1; }
   .title:hover :global(svg), .title:focus-visible :global(svg) { opacity: 1; }
 </style>

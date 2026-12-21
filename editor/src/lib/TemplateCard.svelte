@@ -22,16 +22,16 @@
 </script>
 
 <button class="card" onclick={() => attempt(use)} oncontextmenu={menu}>
-  <span class="frame" style:height="{tall}px"><img alt="" use:thumb={{ key: `${t.id}${size}${dressed ? (dressed === true ? "teqli" : `${dressed.id}${dressed.made}`) : ""}`, make }} style:aspect-ratio="{s[1]} / {s[2]}" style:max-height="{tall - 20}px" style:height={s[2] >= s[1] ? `${tall - 20}px` : undefined} style:width={s[2] < s[1] ? "100%" : undefined} /></span>
+  <span class="frame" style:height="{tall / 16}rem"><img alt="" use:thumb={{ key: `${t.id}${size}${dressed ? (dressed === true ? "teqli" : `${dressed.id}${dressed.made}`) : ""}`, make }} style:aspect-ratio="{s[1]} / {s[2]}" style:max-height="{(tall - 20) / 16}rem" style:height={s[2] >= s[1] ? `${(tall - 20) / 16}rem` : undefined} style:width={s[2] < s[1] ? "100%" : undefined} /></span>
   <b>{t.name}</b><small>{s[0]}</small>
 </button>
 
 <style>
-  .card { border: 0; background: none; padding: 0; text-align: left; display: grid; min-width: 0; border-radius: 18px; align-content: start; }
-  .frame { display: grid; place-items: center; background: var(--soft); border-radius: 18px; padding: 10px; margin-bottom: 7px; overflow: hidden; transition: background 0.2s, box-shadow 0.2s; }
+  .card { border: 0; background: none; padding: 0; text-align: left; display: grid; min-width: 0; border-radius: 1.125rem; align-content: start; }
+  .frame { display: grid; place-items: center; background: var(--soft); border-radius: 1.125rem; padding: 0.625rem; margin-bottom: 0.4375rem; overflow: hidden; transition: background 0.2s, box-shadow 0.2s; }
   .card:hover .frame { background: var(--softer); box-shadow: 0 0 0 2px var(--accent); }
-  img { display: block; max-width: 100%; object-fit: contain; border-radius: 5px; transition: transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  img { display: block; max-width: 100%; object-fit: contain; border-radius: 0.3125rem; transition: transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
   .card:hover img { transform: scale(1.05) rotate(-0.6deg); }
-  b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 2px; }
-  small { color: var(--muted); font-size: 12.5px; padding-left: 2px; }
+  b { font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 2px; }
+  small { color: var(--muted); font-size: 0.7812rem; padding-left: 2px; }
 </style>

@@ -29,6 +29,6 @@
 </div>
 
 <style>
-  .props { display: grid; gap: 8px; } h3 { font-size: 13.5px; margin: 8px 0 0; } .long { align-items: flex-start; } .long span { padding-top: 8px; } textarea { flex: 1; min-width: 0; border: 0; background: none; box-shadow: none !important; resize: vertical; padding: 7px 0; color: var(--bright); font: inherit; } textarea:focus { outline: none; }
-  .one { display: grid; gap: 5px; } .one > span { color: var(--muted); font-size: 13px; } .pic { display: flex; gap: 6px; } .pic .btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; } .pic :global(svg) { width: 18px; height: 18px; } output { font-size: 13px; min-width: 38px; text-align: right; }
+  .props { display: grid; gap: 0.5rem; } h3 { font-size: 0.8438rem; margin: 0.5rem 0 0; } .long { align-items: flex-start; } .long span { padding-top: 0.5rem; } textarea { flex: 1; min-width: 0; border: 0; background: none; box-shadow: none !important; resize: vertical; padding: 0.4375rem 0; color: var(--bright); font: inherit; } textarea:focus { outline: none; }
+  .one { display: grid; gap: 0.3125rem; } .one > span { color: var(--muted); font-size: 0.8125rem; } .pic { display: flex; gap: 0.375rem; } .pic .btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.5rem; } .pic :global(svg) { width: 1.125rem; height: 1.125rem; } output { font-size: 0.8125rem; min-width: 2.375rem; text-align: right; }
 </style>

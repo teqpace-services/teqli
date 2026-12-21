@@ -17,10 +17,10 @@
 </svg>
 
 <style>
-  svg { --brand: #ff7a5c; display: block; width: auto; height: 46px; }
+  svg { --brand: #ff7a5c; display: block; width: auto; height: 2.875rem; }
   ellipse { fill: #fff; }
   circle { fill: #1c1524; }
-  .eyes { transform-origin: 44px 46px; animation: blink 5.5s infinite; }
+  .eyes { transform-origin: 2.75rem 2.875rem; animation: blink 5.5s infinite; }
   @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
   @media (prefers-reduced-motion: reduce) { .eyes { animation: none; } }
 </style>

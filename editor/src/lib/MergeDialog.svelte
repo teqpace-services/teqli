@@ -113,18 +113,18 @@
 </Dialog>
 
 <style>
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.375rem; }
   @media (max-width: 700px) { .two { grid-template-columns: 1fr; } }
-  h3 { font-size: 16px; margin: 0 0 8px; } h3:not(:first-child) { margin-top: 16px; }
-  textarea { width: 100%; font: 12px ui-monospace, monospace; white-space: pre; margin-bottom: 6px; }
-  .use { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: center; margin-bottom: 5px; }
+  h3 { font-size: 1rem; margin: 0 0 0.5rem; } h3:not(:first-child) { margin-top: 1rem; }
+  textarea { width: 100%; font: 0.75rem ui-monospace, monospace; white-space: pre; margin-bottom: 0.375rem; }
+  .use { display: grid; grid-template-columns: 1fr 9.375rem; gap: 0.5rem; align-items: center; margin-bottom: 0.3125rem; }
   .use span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .use select { padding: 7px 10px; border: 0; box-shadow: inset 0 0 0 1px var(--field-line); border-radius: 11px; background-color: var(--field) !important; background-position: right 8px center !important; }
+  .use select { padding: 0.4375rem 0.625rem; border: 0; box-shadow: inset 0 0 0 1px var(--field-line); border-radius: 0.6875rem; background-color: var(--field) !important; background-position: right 0.5rem center !important; }
   .use em { font-style: normal; color: var(--good); }
-  img { display: block; max-width: 100%; max-height: 320px; margin: 0 auto; border-radius: 8px; }
-  .step { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 10px; }
-  .empty { color: var(--muted); background: var(--field); border-radius: 18px; padding: 60px 24px; text-align: center; margin: 0; }
+  img { display: block; max-width: 100%; max-height: 20rem; margin: 0 auto; border-radius: 0.5rem; }
+  .step { display: flex; gap: 0.625rem; justify-content: center; align-items: center; margin-top: 0.625rem; }
+  .empty { color: var(--muted); background: var(--field); border-radius: 1.125rem; padding: 3.75rem 1.5rem; text-align: center; margin: 0; }
   .bad { color: var(--danger); }
-  .end { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-top: 18px; }
+  .end { display: flex; gap: 0.75rem; align-items: center; justify-content: flex-end; margin-top: 1.125rem; }
   progress { flex: 1; }
 </style>

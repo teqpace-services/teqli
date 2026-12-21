@@ -767,33 +767,33 @@
 <style>
   .bleed, .safe { fill: none; pointer-events: none; stroke: #bc2229; opacity: 0.6; }
   .safe { stroke: #2d6cdf; }
-  .stage { position: absolute; inset: 0; background: radial-gradient(circle, var(--dots) 1px, transparent 1.4px) 0 0 / 22px 22px; touch-action: none; overflow: hidden; }
-  .dropping { outline: 3px solid var(--mark); outline-offset: -3px; }
+  .stage { position: absolute; inset: 0; background: radial-gradient(circle, var(--dots) 1px, transparent 1.4px) 0 0 / 1.375rem 1.375rem; touch-action: none; overflow: hidden; }
+  .dropping { outline: 0.1875rem solid var(--mark); outline-offset: -0.1875rem; }
   svg { display: block; user-select: none; -webkit-user-select: none; }
   .drawing { cursor: crosshair; }
   .drawing [data-id], .drawing .handle { pointer-events: none; }
   .hand { cursor: grab; }
   .panning { cursor: grabbing; }
-  .paper { filter: drop-shadow(0 18px 30px rgb(0 8 18 / 0.28)); }
-  .other { pointer-events: none; } .sheet { fill: #fff; filter: drop-shadow(0 18px 30px rgb(0 8 18 / 0.2)); }
+  .paper { filter: drop-shadow(0 1.125rem 1.875rem rgb(0 8 18 / 0.28)); }
+  .other { pointer-events: none; } .sheet { fill: #fff; filter: drop-shadow(0 1.125rem 1.875rem rgb(0 8 18 / 0.2)); }
   .current { fill: none; stroke: var(--mark); pointer-events: none; } .current.soft { opacity: 0.35; }
   .fold { stroke: #ff7050; pointer-events: none; }
   .wire { pointer-events: none; } .wire path { fill: none; stroke: #ff7050; stroke-linecap: round; stroke-linejoin: round; } .wire circle { fill: #ff7050; } .wire.quiet { opacity: 0.4; }
   .pull { cursor: crosshair; } .pull circle { fill: #ff7050; stroke: #fff; } .pull .reach { fill: transparent; stroke: none; } .pull:hover circle:not(.reach) { fill: #e4532f; }
   .target { fill: rgb(255 112 80 / 0.14); stroke: #ff7050; pointer-events: none; }
-  .name { position: absolute; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: grab; user-select: none; -webkit-user-select: none; }
-  .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .name:hover { color: var(--bright); } .name.on { color: var(--mark); } .name :global(svg) { width: 15px; height: 15px; flex: none; }
-  .name input { width: 150px; border: 0; border-radius: 7px; padding: 3px 8px; background: var(--field); color: var(--bright); box-shadow: inset 0 0 0 1.5px var(--mark); font: inherit; }
-  .far { position: absolute; transform: translateY(-50%); display: flex; align-items: center; gap: 5px; white-space: nowrap; background: #e4532f; color: #fff; font-size: 12px; font-weight: 600; padding: 4px 10px 4px 7px; border-radius: 999px; pointer-events: none; } .far :global(svg) { width: 14px; height: 14px; }
-  .after { position: absolute; width: 38px; height: 38px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--panel); color: var(--steel); } .after:hover { background: var(--soft); color: var(--accent); } .after :global(svg) { width: 20px; height: 20px; }
+  .name { position: absolute; display: flex; align-items: center; gap: 0.3125rem; height: 1.625rem; padding: 0 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); cursor: grab; user-select: none; -webkit-user-select: none; }
+  .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .name:hover { color: var(--bright); } .name.on { color: var(--mark); } .name :global(svg) { width: 0.9375rem; height: 0.9375rem; flex: none; }
+  .name input { width: 9.375rem; border: 0; border-radius: 0.4375rem; padding: 0.1875rem 0.5rem; background: var(--field); color: var(--bright); box-shadow: inset 0 0 0 1.5px var(--mark); font: inherit; }
+  .far { position: absolute; transform: translateY(-50%); display: flex; align-items: center; gap: 0.3125rem; white-space: nowrap; background: #e4532f; color: #fff; font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.625rem 0.25rem 0.4375rem; border-radius: 62.4375rem; pointer-events: none; } .far :global(svg) { width: 0.875rem; height: 0.875rem; }
+  .after { position: absolute; width: 2.375rem; height: 2.375rem; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--panel); color: var(--steel); } .after:hover { background: var(--soft); color: var(--accent); } .after :global(svg) { width: 1.25rem; height: 1.25rem; }
   .marks { fill: none; stroke: var(--mark); }
   .marks.component { stroke: #7b3fc4; }
   .box { pointer-events: none; }
   .through, .behind { pointer-events: none; }
   .hovered { fill: none; stroke: var(--mark); pointer-events: none; }
-  .label { font-size: 12px; font-weight: 600; fill: var(--muted); }
+  .label { font-size: 0.75rem; font-weight: 600; fill: var(--muted); }
   .label.on { fill: var(--mark); }
-  .size { position: absolute; transform: translateX(-50%); background: var(--mark); color: #fff; font-size: 13px; font-weight: 600; line-height: 1; padding: 6px 10px; border-radius: 9px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .size { position: absolute; transform: translateX(-50%); background: var(--mark); color: #fff; font-size: 0.8125rem; font-weight: 600; line-height: 1; padding: 0.375rem 0.625rem; border-radius: 0.5625rem; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
   .size.made { background: #7b3fc4; }
   .inside { fill: none; stroke: var(--steel); pointer-events: none; }
   .handle { fill: #fff; }

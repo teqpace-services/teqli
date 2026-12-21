@@ -18,10 +18,10 @@
 </div>
 
 <style>
-  .field { margin-bottom: 8px; } .field :global(svg) { width: 17px; height: 17px; color: var(--muted); }
-  .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 330px; overflow: auto; padding: 2px; align-items: start; }
-  button { border: 0; background: var(--soft); border-radius: 13px; padding: 6px 6px 8px; display: grid; justify-items: center; gap: 3px; min-width: 0; } button:hover { background: var(--softer); }
+  .field { margin-bottom: 0.5rem; } .field :global(svg) { width: 1.0625rem; height: 1.0625rem; color: var(--muted); }
+  .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; max-height: 20.625rem; overflow: auto; padding: 2px; align-items: start; }
+  button { border: 0; background: var(--soft); border-radius: 0.8125rem; padding: 0.375rem 0.375rem 0.5rem; display: grid; justify-items: center; gap: 0.1875rem; min-width: 0; } button:hover { background: var(--softer); }
   .on, .on:hover { box-shadow: 0 0 0 2px var(--accent); background: var(--softer); }
-  .pic { display: block; width: 100%; max-height: 124px; border-radius: 7px; overflow: hidden; pointer-events: none; } .pic :global(svg) { display: block; width: 100%; height: auto; }
-  b { font-size: 12.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; } small { color: var(--muted); font-size: 11.5px; }
+  .pic { display: block; width: 100%; max-height: 7.75rem; border-radius: 0.4375rem; overflow: hidden; pointer-events: none; } .pic :global(svg) { display: block; width: 100%; height: auto; }
+  b { font-size: 0.7812rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 0.1875rem; } small { color: var(--muted); font-size: 0.7188rem; }
 </style>

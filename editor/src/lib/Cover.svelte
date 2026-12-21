@@ -38,6 +38,6 @@
   .cover { display: grid; place-items: center; height: 100%; overflow: hidden; background: var(--paper, var(--soft)); }
   img { display: block; width: 100%; height: 100%; object-fit: contain; min-width: 0; min-height: 0; }
   .many { display: flex; align-items: flex-start; gap: 6%; padding: 8% 0 0 7%; background: color-mix(in srgb, var(--paper, var(--soft)) 82%, #7b5a86); }
-  .many img { flex: none; width: 62%; height: auto; border-radius: 7px; box-shadow: 0 8px 22px -8px rgb(20 8 28 / 0.4); }
+  .many img { flex: none; width: 62%; height: auto; border-radius: 0.4375rem; box-shadow: 0 0.5rem 1.375rem -0.5rem rgb(20 8 28 / 0.4); }
   .many .tall { width: 34%; }
 </style>

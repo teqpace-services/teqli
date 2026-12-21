@@ -3,15 +3,18 @@
   import { editor } from "./editor.svelte";
   import Icon from "./Icon.svelte";
   import { EDGE, LEAST, MOST, type PanelId, panels, type Spot } from "./panels.svelte";
+  import { size as ui } from "./size.svelte";
 
   /** A panel that floats. Drag its top to move it, its edges to size it. `art` is its picture when folded. */
   interface Props { id: PanelId; name: string; folded?: string; art: Snippet; close?: () => void; children: Snippet }
   const { id, name, folded = name, art, close, children }: Props = $props();
   const p = $derived(panels.places[id]);
+  /** Widths and heights are kept for the largest size, and drawn smaller for the others. */
+  const k = $derived(ui.scale);
   const least = $derived(id === "look" || id === "past" ? 286 : LEAST.w);
   let el = $state<HTMLElement>(), held = $state<{ x: number; y: number; w: number; h: number } | null>(null), sizing = $state<{ w: number; h: number } | null>(null);
   /** The side that faces the canvas is the one that stretches. */
-  const side = $derived(p.at === "right" || (p.at === "free" && p.x + p.w / 2 > panels.area.width / 2) ? "left" : "right");
+  const side = $derived(p.at === "right" || (p.at === "free" && p.x + (p.w * k) / 2 > panels.area.width / 2) ? "left" : "right");
 
   function grab(e: PointerEvent) {
     const on = e.target as Element;
@@ -41,7 +44,7 @@
       const now = el!.getBoundingClientRect();
       held = null;
       if (u.type !== "pointerup") return;
-      if (to === "free") panels.set(id, { at: "free", w: Math.round(box.width), ...(id === "time" ? { h: Math.round(box.height) } : {}), ...panels.within(now.left - main.left, now.top - main.top, box.width) });
+      if (to === "free") panels.set(id, { at: "free", w: Math.round(box.width / k), ...(id === "time" ? { h: Math.round(box.height / k) } : {}), ...panels.within(now.left - main.left, now.top - main.top, box.width) });
       else if (to) panels.dock(id, to, (middle(to) ?? 0) > u.clientY);
     };
     addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
@@ -61,10 +64,10 @@
     const move = (m: PointerEvent) => {
       const patch: { w?: number; h?: number; x?: number } = {};
       if (across) {
-        patch.w = Math.round(Math.max(least, Math.min(id === "time" ? 2400 : MOST.w, box.width + (m.clientX - x0) * way)));
-        if (p.at === "free" && way < 0) patch.x = Math.round(x + box.width - patch.w);
+        patch.w = Math.round(Math.max(least, Math.min(id === "time" ? 2400 : MOST.w, (box.width + (m.clientX - x0) * way) / k)));
+        if (p.at === "free" && way < 0) patch.x = Math.round(x + box.width - patch.w * k);
       }
-      if (down) patch.h = Math.round(Math.max(LEAST.h, Math.min(panels.area.height - 160, box.height + (m.clientY - y0) * up)));
+      if (down) patch.h = Math.round(Math.max(LEAST.h, Math.min((panels.area.height - 160) / k, (box.height + (m.clientY - y0) * up) / k)));
       panels.set(id, patch);
       const now = el!.getBoundingClientRect();
       sizing = { w: Math.round(now.width), h: Math.round(now.height) };
@@ -77,14 +80,14 @@
     if (!by || across !== /Left|Right/.test(e.key)) return;
     e.preventDefault(); e.stopPropagation();
     if (across) panels.set(id, { w: Math.max(least, Math.min(MOST.w, p.w + by * (side === "left" ? -1 : 1))) });
-    else panels.set(id, { h: Math.max(LEAST.h, Math.min(panels.area.height - 160, el!.offsetHeight + by * (p.at === "bottom" ? -1 : 1))) });
+    else panels.set(id, { h: Math.max(LEAST.h, Math.min((panels.area.height - 160) / k, el!.offsetHeight / k + by * (p.at === "bottom" ? -1 : 1))) });
   }
   function menu(e: MouseEvent) {
     if (panels.phone || (e.target as Element).closest("input, textarea")) return;
     e.preventDefault(); e.stopPropagation();
     editor.menuAt = { x: e.clientX, y: e.clientY, under: [], items: [
       [...(id !== "time" ? [...(p.at !== "left" ? [{ name: "Move to the left side", icon: "left" as const, run: () => panels.dock(id, "left") }] : []), ...(p.at !== "right" ? [{ name: "Move to the right side", icon: "right" as const, run: () => panels.dock(id, "right") }] : [])] : p.at !== "bottom" ? [{ name: "Move to the bottom", icon: "bottom" as const, run: () => panels.dock(id, "bottom") }] : []),
-        ...(p.at !== "free" ? [{ name: "Let it float", icon: "free" as const, run: () => { const b = el!.getBoundingClientRect(), m = el!.closest("main")!.getBoundingClientRect(); panels.set(id, { at: "free", w: Math.round(b.width), ...panels.within(b.left - m.left + (p.at === "right" ? -60 : 60), Math.min(b.top - m.top + 30, panels.area.height - 300), b.width) }); } }] : []),
+        ...(p.at !== "free" ? [{ name: "Let it float", icon: "free" as const, run: () => { const b = el!.getBoundingClientRect(), m = el!.closest("main")!.getBoundingClientRect(); panels.set(id, { at: "free", w: Math.round(b.width / k), ...panels.within(b.left - m.left + (p.at === "right" ? -60 : 60), Math.min(b.top - m.top + 30, panels.area.height - 300), b.width) }); } }] : []),
         { name: "Fold it away", icon: "minus", run: () => panels.fold(id) }],
       [{ name: "Its usual size", icon: "ratio", run: () => panels.set(id, { w: id === "look" || id === "past" ? 318 : 254, h: id === "time" ? 262 : 0 }) }, { name: "Put panels back", icon: "undo", run: () => panels.reset() }],
     ] };
@@ -92,8 +95,8 @@
   const style = $derived.by(() => {
     if (panels.phone) return "";
     if (held) return `position:absolute;left:${held.x}px;top:${held.y}px;width:${held.w}px;height:${held.h}px`;
-    const size = `width:${p.at === "bottom" ? "auto" : `${p.w}px`};${p.h ? `height:${p.h}px;` : ""}`;
-    return p.at === "free" ? `${size}left:${p.x}px;top:${p.y}px;max-height:calc(100% - ${p.y + EDGE}px)` : size;
+    const size = `width:${p.at === "bottom" ? "auto" : `${p.w * k}px`};${p.h ? `height:${p.h * k}px;` : ""}`;
+    return p.at === "free" ? `${size}left:${p.x}px;top:${p.y}px;max-height:calc(100% - ${p.y + EDGE * k}px)` : size;
   });
 </script>
 
@@ -124,40 +127,40 @@
 {/if}
 
 <style>
-  .float { position: relative; flex: 0 1 auto; min-height: 110px; display: flex; flex-direction: column; background: var(--dialog); border-radius: 20px; box-shadow: 0 0 0 1px var(--line), var(--shadow); pointer-events: auto; animation: come 0.2s ease-out; max-width: 100%; }
-  @keyframes come { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
+  .float { position: relative; flex: 0 1 auto; min-height: 6.875rem; display: flex; flex-direction: column; background: var(--dialog); border-radius: 1.25rem; box-shadow: 0 0 0 1px var(--line), var(--shadow); pointer-events: auto; animation: come 0.2s ease-out; max-width: 100%; }
+  @keyframes come { from { opacity: 0; transform: translateY(0.5rem) scale(0.985); } }
   .free { position: absolute; }
   .bottom { flex: 1; min-width: 0; }
-  .held { z-index: 9; transform: rotate(2deg); box-shadow: 0 0 0 2px var(--accent), 0 40px 80px -10px rgb(0 0 0 / 0.8); opacity: 0.97; pointer-events: none; animation: none; max-width: none; }
+  .held { z-index: 9; transform: rotate(2deg); box-shadow: 0 0 0 2px var(--accent), 0 2.5rem 5rem -0.625rem rgb(0 0 0 / 0.8); opacity: 0.97; pointer-events: none; animation: none; max-width: none; }
   .sizing { animation: none; }
-  .scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border-radius: 20px; scrollbar-width: thin; scrollbar-color: var(--softer) transparent; overscroll-behavior: contain; }
+  .scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border-radius: 1.25rem; scrollbar-width: thin; scrollbar-color: var(--softer) transparent; overscroll-behavior: contain; }
   .float :global([data-grab]) { cursor: grab; touch-action: none; }
 
   .edge { position: absolute; touch-action: none; outline: none; z-index: 4; }
-  .edge.across { top: 20px; bottom: 20px; width: 10px; cursor: ew-resize; }
-  .across.right { right: -5px; } .across.left { left: -5px; }
-  .edge.down { left: 22px; right: 22px; bottom: -5px; height: 10px; cursor: ns-resize; }
-  .down.above { bottom: auto; top: -5px; }
-  .edge.across::after, .edge.down::after { content: ""; position: absolute; border-radius: 9px; background: var(--accent); opacity: 0; transition: opacity 0.15s; }
-  .across::after { top: 0; bottom: 0; left: 3px; width: 4px; }
-  .down::after { left: 0; right: 0; top: 3px; height: 4px; }
+  .edge.across { top: 1.25rem; bottom: 1.25rem; width: 0.625rem; cursor: ew-resize; }
+  .across.right { right: -0.3125rem; } .across.left { left: -0.3125rem; }
+  .edge.down { left: 1.375rem; right: 1.375rem; bottom: -0.3125rem; height: 0.625rem; cursor: ns-resize; }
+  .down.above { bottom: auto; top: -0.3125rem; }
+  .edge.across::after, .edge.down::after { content: ""; position: absolute; border-radius: 0.5625rem; background: var(--accent); opacity: 0; transition: opacity 0.15s; }
+  .across::after { top: 0; bottom: 0; left: 0.1875rem; width: 0.25rem; }
+  .down::after { left: 0; right: 0; top: 0.1875rem; height: 0.25rem; }
   .edge:hover::after, .edge:focus-visible::after, .sizing .edge::after { opacity: 1; }
-  .corner { width: 22px; height: 22px; bottom: 1px; color: var(--muted); display: grid; place-items: center; z-index: 5; }
+  .corner { width: 1.375rem; height: 1.375rem; bottom: 1px; color: var(--muted); display: grid; place-items: center; z-index: 5; }
   .corner.right { right: 1px; cursor: nwse-resize; } .corner.left { left: 1px; cursor: nesw-resize; }
   .corner.left svg { transform: scaleX(-1); }
   .corner:hover, .sizing .corner { color: var(--accent); }
-  .tag { position: absolute; top: calc(100% + 10px); background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 9px; white-space: nowrap; z-index: 6; font-variant-numeric: tabular-nums; }
+  .tag { position: absolute; top: calc(100% + 0.625rem); background: var(--accent); color: var(--accent-ink); font-size: 0.8125rem; font-weight: 700; padding: 0.1875rem 0.625rem; border-radius: 0.5625rem; white-space: nowrap; z-index: 6; font-variant-numeric: tabular-nums; }
   .tag.right { right: 0; } .tag.left { left: 0; }
-  .bottom .tag { top: auto; bottom: calc(100% + 10px); }
+  .bottom .tag { top: auto; bottom: calc(100% + 0.625rem); }
 
-  .pill { flex: none; border: 0; display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 14px 0 9px; border-radius: 16px; background: var(--dialog); box-shadow: 0 0 0 1px var(--line), var(--shadow); color: var(--bright); font-weight: 600; pointer-events: auto; white-space: nowrap; animation: come 0.2s ease-out; }
+  .pill { flex: none; border: 0; display: inline-flex; align-items: center; gap: 0.5625rem; height: 2.875rem; padding: 0 0.875rem 0 0.5625rem; border-radius: 1rem; background: var(--dialog); box-shadow: 0 0 0 1px var(--line), var(--shadow); color: var(--bright); font-weight: 600; pointer-events: auto; white-space: nowrap; animation: come 0.2s ease-out; }
   .pill:hover { background: var(--soft); }
-  .pill > :global(svg) { width: 17px; height: 17px; color: var(--muted); }
-  .pic { width: 30px; height: 30px; border-radius: 9px; background: var(--softer); display: grid; place-items: center; overflow: hidden; color: var(--steel); --second: var(--accent); }
-  .pic :global(svg) { width: 20px; height: 20px; }
+  .pill > :global(svg) { width: 1.0625rem; height: 1.0625rem; color: var(--muted); }
+  .pic { width: 1.875rem; height: 1.875rem; border-radius: 0.5625rem; background: var(--softer); display: grid; place-items: center; overflow: hidden; color: var(--steel); --second: var(--accent); }
+  .pic :global(svg) { width: 1.25rem; height: 1.25rem; }
 
-  .pull { position: relative; flex: none; height: 14px; z-index: 5; }
-  .pull i { position: absolute; top: 9px; left: 50%; margin-left: -20px; width: 40px; height: 5px; border-radius: 5px; background: var(--softer); }
-  .pull .btn { position: absolute; top: 18px; right: 14px; min-height: 44px; padding-inline: 20px; }
-  @media (max-width: 860px) { .float { width: auto; max-width: none; border-radius: 26px 26px 0 0; flex: 1; animation: sheet 0.25s ease-out; } @keyframes sheet { from { transform: translateY(40%); } } .scroll { border-radius: 0; } .float :global([data-grab]) { padding-right: 96px !important; min-height: 48px; touch-action: auto; } }
+  .pull { position: relative; flex: none; height: 0.875rem; z-index: 5; }
+  .pull i { position: absolute; top: 0.5625rem; left: 50%; margin-left: -1.25rem; width: 2.5rem; height: 0.3125rem; border-radius: 0.3125rem; background: var(--softer); }
+  .pull .btn { position: absolute; top: 1.125rem; right: 0.875rem; min-height: 2.75rem; padding-inline: 1.25rem; }
+  @media (max-width: 860px) { .float { width: auto; max-width: none; border-radius: 1.625rem 1.625rem 0 0; flex: 1; animation: sheet 0.25s ease-out; } @keyframes sheet { from { transform: translateY(40%); } } .scroll { border-radius: 0; } .float :global([data-grab]) { padding-right: 6rem !important; min-height: 3rem; touch-action: auto; } }
 </style>

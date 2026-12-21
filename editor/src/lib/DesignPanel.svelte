@@ -424,40 +424,40 @@
 {/if}
 
 <style>
-  .give { display: inline-flex; align-items: center; gap: 8px; }
-  .styled { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 13px; background: var(--soft); padding: 9px 11px; } .styled:hover { background: var(--softer); } .styled span { display: flex; } .styled i { width: 22px; height: 22px; border-radius: 50%; margin-right: -7px; box-shadow: 0 0 0 2px var(--dialog), inset 0 0 0 1px rgb(128 128 128 / 0.4); } .styled b { flex: 1; text-align: left; margin-left: 8px; font-weight: 600; } .styled :global(svg) { width: 16px; }
-  .acts { display: flex; flex-wrap: wrap; gap: 2px; margin: 8px 0 0 -6px; }
-  .pair { margin-top: 8px; }
-  .pair input { width: 80px; flex: 1; }
+  .give { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .styled { display: flex; align-items: center; gap: 0.625rem; width: 100%; border: 0; border-radius: 0.8125rem; background: var(--soft); padding: 0.5625rem 0.6875rem; } .styled:hover { background: var(--softer); } .styled span { display: flex; } .styled i { width: 1.375rem; height: 1.375rem; border-radius: 50%; margin-right: -0.4375rem; box-shadow: 0 0 0 2px var(--dialog), inset 0 0 0 1px rgb(128 128 128 / 0.4); } .styled b { flex: 1; text-align: left; margin-left: 0.5rem; font-weight: 600; } .styled :global(svg) { width: 1rem; }
+  .acts { display: flex; flex-wrap: wrap; gap: 2px; margin: 0.5rem 0 0 -0.375rem; }
+  .pair { margin-top: 0.5rem; }
+  .pair input { width: 5rem; flex: 1; }
   .aligns .seg { flex: 1; }
   .aligns .seg button { padding: 0 2px; }
-  .label { margin: 14px 0 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
-  .pins { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .grid1 { display: grid; gap: 8px; }
-  .pinbox { position: relative; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); border-radius: 11px; }
-  .pinbox u { position: absolute; inset: 24px 34px; border: 1.5px solid var(--steel); border-radius: 5px; pointer-events: none; }
+  .label { margin: 0.875rem 0 0.5rem; font-size: 0.7812rem; font-weight: 600; color: var(--muted); }
+  .pins { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .grid1 { display: grid; gap: 0.5rem; }
+  .pinbox { position: relative; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); border-radius: 0.6875rem; }
+  .pinbox u { position: absolute; inset: 1.5rem 2.125rem; border: 1.5px solid var(--steel); border-radius: 0.3125rem; pointer-events: none; }
   .pinbox button { position: absolute; border: 0; background: none; padding: 0; display: grid; place-items: center; }
-  .pinbox s { display: block; border-radius: 2px; background: var(--softer); width: 3px; height: 13px; }
-  .pinbox .left s, .pinbox .right s { width: 19px; height: 3px; }
+  .pinbox s { display: block; border-radius: 2px; background: var(--softer); width: 0.1875rem; height: 0.8125rem; }
+  .pinbox .left s, .pinbox .right s { width: 1.1875rem; height: 0.1875rem; }
   .pinbox button:hover s { background: var(--steel); }
   .pinbox [aria-pressed="true"] s { background: var(--mark); }
-  .pinbox .top, .pinbox .bottom { left: 34px; right: 34px; height: 24px; top: 0; }
+  .pinbox .top, .pinbox .bottom { left: 2.125rem; right: 2.125rem; height: 1.5rem; top: 0; }
   .pinbox .bottom { top: auto; bottom: 0; }
-  .pinbox .left, .pinbox .right { top: 20px; bottom: 20px; width: 32px; left: 1px; }
+  .pinbox .left, .pinbox .right { top: 1.25rem; bottom: 1.25rem; width: 2rem; left: 1px; }
   .pinbox .right { left: auto; right: 1px; }
-  .kinds { margin-bottom: 8px; }
-  .kinds button { flex: 1 1 auto; padding-inline: 7px; font-size: 13px; gap: 5px; }
-  .kinds :global(svg) { width: 15px; height: 15px; }
-  .cut { margin-top: 10px; }
-  .gap { margin-top: 8px; }
-  .read { display: flex; align-items: center; gap: 8px; margin: 6px 0 8px !important; }
-  .read i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
+  .kinds { margin-bottom: 0.5rem; }
+  .kinds button { flex: 1 1 auto; padding-inline: 0.4375rem; font-size: 0.8125rem; gap: 0.3125rem; }
+  .kinds :global(svg) { width: 0.9375rem; height: 0.9375rem; }
+  .cut { margin-top: 0.625rem; }
+  .gap { margin-top: 0.5rem; }
+  .read { display: flex; align-items: center; gap: 0.5rem; margin: 0.375rem 0 0.5rem !important; }
+  .read i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); flex: none; }
   .poor { color: var(--danger); }
   .poor i { background: var(--danger); }
-  .name { width: 84px; flex: none; }
-  .num { width: 42px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
-  .check { margin: 0; gap: 6px; white-space: nowrap; font-size: 13px; }
+  .name { width: 5.25rem; flex: none; }
+  .num { width: 2.625rem; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+  .check { margin: 0; gap: 0.375rem; white-space: nowrap; font-size: 0.8125rem; }
   .wide { flex: 1; }
-  .stop { margin-top: 8px; }
-  .stop .row { padding-left: 80px; margin-top: 4px; }
+  .stop { margin-top: 0.5rem; }
+  .stop .row { padding-left: 5rem; margin-top: 0.25rem; }
 </style>

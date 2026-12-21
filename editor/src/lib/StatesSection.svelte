@@ -88,12 +88,12 @@
 </Section>
 
 <style>
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  .graph { list-style: none; margin: 0 0 8px; padding: 0; }
-  .graph li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-  .graph b { font-weight: 600; background: var(--soft); border-radius: 12px; padding: 3px 12px; }
-  .graph i { flex: 1; font-style: normal; color: var(--muted); border-bottom: 1px solid var(--line); position: relative; text-align: center; font-size: 12px; }
-  .graph i::after { content: ""; position: absolute; right: 0; bottom: -4px; border: 3.5px solid transparent; border-left-color: var(--muted); border-right: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 0.5rem; }
+  .graph { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+  .graph li { display: flex; align-items: center; gap: 0.5rem; padding: 0.1875rem 0; }
+  .graph b { font-weight: 600; background: var(--soft); border-radius: 0.75rem; padding: 0.1875rem 0.75rem; }
+  .graph i { flex: 1; font-style: normal; color: var(--muted); border-bottom: 1px solid var(--line); position: relative; text-align: center; font-size: 0.75rem; }
+  .graph i::after { content: ""; position: absolute; right: 0; bottom: -0.25rem; border: 0.2188rem solid transparent; border-left-color: var(--muted); border-right: 0; }
   .full { grid-column: 1 / -1; }
-  .gap { margin-top: 8px; }
+  .gap { margin-top: 0.5rem; }
 </style>

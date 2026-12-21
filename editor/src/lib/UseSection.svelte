@@ -88,5 +88,5 @@
 </Section>
 
 <style>
-  .turn { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; } .in { display: grid; gap: 8px; padding: 4px 0 10px; } .bound { background: var(--soft); border-radius: 14px; padding: 8px 10px 10px; margin-bottom: 8px; } .bound .row { justify-content: space-between; } .hint { margin: 0; } .add { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0; } .add :global(svg) { width: 16px; } .gap { margin-top: 8px; }
+  .turn { display: flex; align-items: center; justify-content: space-between; gap: 0.625rem; min-height: 2.125rem; } .in { display: grid; gap: 0.5rem; padding: 0.25rem 0 0.625rem; } .bound { background: var(--soft); border-radius: 0.875rem; padding: 0.5rem 0.625rem 0.625rem; margin-bottom: 0.5rem; } .bound .row { justify-content: space-between; } .hint { margin: 0; } .add { display: inline-flex; align-items: center; gap: 0.375rem; margin: 0.25rem 0; } .add :global(svg) { width: 1rem; } .gap { margin-top: 0.5rem; }
 </style>

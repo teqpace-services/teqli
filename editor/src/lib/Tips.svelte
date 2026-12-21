@@ -30,7 +30,7 @@
 {#if tip}<div class="tip" class:up={tip.up} aria-hidden="true" style:left="{tip.x}px" style:top="{tip.y}px">{tip.text}{#if tip.keys}<kbd>{tip.keys}</kbd>{/if}</div>{/if}
 
 <style>
-  .tip { position: fixed; z-index: 80; translate: -50% 0; max-width: 240px; width: max-content; background: var(--on); color: var(--on-ink); font-size: 12.5px; font-weight: 600; line-height: 1.35; padding: 5px 10px; border-radius: 10px; pointer-events: none; box-shadow: var(--shadow); }
+  .tip { position: fixed; z-index: 80; translate: -50% 0; max-width: 15rem; width: max-content; background: var(--on); color: var(--on-ink); font-size: 0.7812rem; font-weight: 600; line-height: 1.35; padding: 0.3125rem 0.625rem; border-radius: 0.625rem; pointer-events: none; box-shadow: var(--shadow); }
   .tip.up { translate: -50% -100%; }
-  kbd { background: none; color: inherit; opacity: 0.65; margin-left: 4px; }
+  kbd { background: none; color: inherit; opacity: 0.65; margin-left: 0.25rem; }
 </style>

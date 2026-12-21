@@ -26,7 +26,7 @@
 </Dialog>
 
 <style>
-  p { margin: 0 0 12px; line-height: 1.5; }
-  .gap { margin: 12px 0; gap: 8px; }
+  p { margin: 0 0 0.75rem; line-height: 1.5; }
+  .gap { margin: 0.75rem 0; gap: 0.5rem; }
   a.btn { text-decoration: none; }
 </style>

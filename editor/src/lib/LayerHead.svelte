@@ -28,15 +28,15 @@
 </header>
 
 <style>
-  header { padding: 4px 12px 8px 16px; }
+  header { padding: 0.25rem 0.75rem 0.5rem 1rem; }
   .who { display: flex; align-items: center; gap: 2px; }
   .pic { display: grid; }
-  .names { flex: 1; min-width: 0; display: grid; justify-items: start; margin-left: 8px; }
-  .names input, .names b { width: 100%; min-width: 0; border: 0; background: none; padding: 1px 6px; margin-left: -6px; border-radius: 7px; font: 700 16px/1.3 var(--head); color: var(--bright); text-overflow: ellipsis; }
+  .names { flex: 1; min-width: 0; display: grid; justify-items: start; margin-left: 0.5rem; }
+  .names input, .names b { width: 100%; min-width: 0; border: 0; background: none; padding: 1px 0.375rem; margin-left: -0.375rem; border-radius: 0.4375rem; font: 700 1rem/1.3 var(--head); color: var(--bright); text-overflow: ellipsis; }
   .names input:hover { background: var(--soft); }
-  .life { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; padding: 1px 0 1px 3px; font-size: 13px; color: var(--muted); }
-  .life:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
-  .life i { width: 7px; height: 7px; border-radius: 50%; background: var(--softer); }
-  .life.on i { background: var(--accent); box-shadow: 0 0 0 3px var(--glow); animation: alive 2.6s ease-in-out infinite; }
+  .life { display: inline-flex; align-items: center; gap: 0.4375rem; border: 0; background: none; padding: 1px 0 1px 0.1875rem; font-size: 0.8125rem; color: var(--muted); }
+  .life:hover { color: var(--link); text-decoration: underline; text-underline-offset: 0.1875rem; }
+  .life i { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--softer); }
+  .life.on i { background: var(--accent); box-shadow: 0 0 0 0.1875rem var(--glow); animation: alive 2.6s ease-in-out infinite; }
   @keyframes alive { 50% { transform: scale(0.6); } }
 </style>

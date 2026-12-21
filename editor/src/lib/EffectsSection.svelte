@@ -69,11 +69,11 @@
 
 
 <style>
-  .name { width: 80px; flex: none; }
-  .num { width: 42px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+  .name { width: 5rem; flex: none; }
+  .num { width: 2.625rem; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
   .wide { flex: 1; }
-  .gap { margin-top: 8px; }
-  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; margin: 8px 0; }
-  .looks { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
-  .more { border: 0; background: none; padding: 10px 0 6px; font-weight: 600; color: var(--link); }
+  .gap { margin-top: 0.5rem; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 0.5rem; margin: 0.5rem 0; }
+  .looks { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.625rem; }
+  .more { border: 0; background: none; padding: 0.625rem 0 0.375rem; font-weight: 600; color: var(--link); }
 </style>

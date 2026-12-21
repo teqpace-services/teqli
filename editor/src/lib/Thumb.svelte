@@ -26,13 +26,13 @@
 {#if art}
   <svg class="art" class:all width={all ? undefined : size} height={size} viewBox={all ? `${k.x - k.width * 0.54} ${k.y - k.height * 0.54} ${k.width * 1.08} ${k.height * 1.08}` : `${-box / 2} ${-box / 2} ${box} ${box}`} aria-hidden="true">{@html art}</svg>
 {:else}
-  <span class="kind" class:made={node.component || node.instance} style:width="{size}px"><Icon name={kind || (holds(node) ? "group" : "image")} /></span>
+  <span class="kind" class:made={node.component || node.instance} style:width="{size / 16}rem"><Icon name={kind || (holds(node) ? "group" : "image")} /></span>
 {/if}
 
 <style>
-  .art { flex: none; border-radius: 6px; background: color-mix(in srgb, var(--steel) 38%, var(--panel)); display: block; }
+  .art { flex: none; border-radius: 0.375rem; background: color-mix(in srgb, var(--steel) 38%, var(--panel)); display: block; }
   .all { background: none; width: 100%; }
   .kind { flex: none; display: grid; place-items: center; color: var(--steel); }
-  .kind :global(svg) { width: 17px; height: 17px; }
+  .kind :global(svg) { width: 1.0625rem; height: 1.0625rem; }
   .made { color: var(--part); }
 </style>

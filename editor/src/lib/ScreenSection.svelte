@@ -39,11 +39,11 @@
 {/if}
 
 <style>
-  header { display: flex; align-items: center; gap: 12px; padding: 4px 12px 10px 18px; } header > :global(svg) { width: 24px; height: 24px; color: var(--steel); flex: none; }
-  header div { flex: 1; min-width: 0; } header input { display: block; width: 100%; border: 0; background: none; border-radius: 7px; padding: 1px 6px; margin-left: -6px; font: 700 16px/1.3 var(--head); color: var(--bright); } header input:hover { background: var(--soft); }
-  small { color: var(--muted); font-size: 13px; }
-  .lead, .warn { border: 0; display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; border-radius: 11px; padding: 7px 12px; min-height: 36px; background: var(--soft); margin-top: 6px; }
+  header { display: flex; align-items: center; gap: 0.75rem; padding: 0.25rem 0.75rem 0.625rem 1.125rem; } header > :global(svg) { width: 1.5rem; height: 1.5rem; color: var(--steel); flex: none; }
+  header div { flex: 1; min-width: 0; } header input { display: block; width: 100%; border: 0; background: none; border-radius: 0.4375rem; padding: 1px 0.375rem; margin-left: -0.375rem; font: 700 1rem/1.3 var(--head); color: var(--bright); } header input:hover { background: var(--soft); }
+  small { color: var(--muted); font-size: 0.8125rem; }
+  .lead, .warn { border: 0; display: flex; align-items: center; gap: 0.5625rem; width: 100%; text-align: left; border-radius: 0.6875rem; padding: 0.4375rem 0.75rem; min-height: 2.25rem; background: var(--soft); margin-top: 0.375rem; }
   .lead:hover, .warn:hover { background: var(--softer); } .lead span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lead b { white-space: nowrap; }
-  .lead :global(svg) { width: 17px; height: 17px; color: var(--accent); flex: none; }
-  .warn { background: none; padding-left: 4px; align-items: flex-start; } .warn :global(svg) { width: 18px; height: 18px; color: var(--warn); flex: none; }
+  .lead :global(svg) { width: 1.0625rem; height: 1.0625rem; color: var(--accent); flex: none; }
+  .warn { background: none; padding-left: 0.25rem; align-items: flex-start; } .warn :global(svg) { width: 1.125rem; height: 1.125rem; color: var(--warn); flex: none; }
 </style>

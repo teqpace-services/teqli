@@ -32,7 +32,7 @@
 </Dialog>
 
 <style>
-  ul { list-style: none; margin: 0 0 12px; padding: 0; }
-  li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  ul { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+  li { display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0; border-bottom: 1px solid var(--line); }
   li span { flex: 1; }
 </style>

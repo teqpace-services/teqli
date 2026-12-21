@@ -111,24 +111,24 @@
 </div>
 
 <style>
-  .veil { position: fixed; inset: 0; z-index: 50; background: var(--scrim); display: grid; justify-items: center; align-items: start; padding: min(14vh, 130px) 14px 14px; }
-  .box { width: min(620px, 100%); max-height: min(560px, 74vh); display: flex; flex-direction: column; background: var(--dialog); border-radius: 26px; box-shadow: 0 0 0 1px var(--line), var(--shadow); overflow: hidden; animation: in 0.18s cubic-bezier(0.2, 1.3, 0.4, 1); }
-  @keyframes in { from { opacity: 0; transform: translateY(-10px) scale(0.98); } }
-  .ask { display: flex; align-items: center; gap: 12px; padding: 16px 20px 10px; }
-  .ask > :global(svg) { width: 22px; height: 22px; color: var(--accent); flex: none; }
-  .ask input { flex: 1; min-width: 0; border: 0; background: none; font-size: 18px; color: var(--bright); outline: none; padding: 4px 0; }
-  .kinds { display: flex; gap: 5px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-  .kinds .btn { min-height: 28px; padding: 3px 12px; font-size: 13px; }
-  ul { list-style: none; margin: 0; padding: 4px 8px 10px; overflow: auto; }
-  .kind { font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 12px 4px; }
-  li[role="option"] { display: flex; align-items: center; gap: 12px; padding: 5px 12px; min-height: 42px; border-radius: 13px; cursor: pointer; }
+  .veil { position: fixed; inset: 0; z-index: 50; background: var(--scrim); display: grid; justify-items: center; align-items: start; padding: min(14vh, 8.125rem) 0.875rem 0.875rem; }
+  .box { width: min(38.75rem, 100%); max-height: min(35rem, 74vh); display: flex; flex-direction: column; background: var(--dialog); border-radius: 1.625rem; box-shadow: 0 0 0 1px var(--line), var(--shadow); overflow: hidden; animation: in 0.18s cubic-bezier(0.2, 1.3, 0.4, 1); }
+  @keyframes in { from { opacity: 0; transform: translateY(-0.625rem) scale(0.98); } }
+  .ask { display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem 0.625rem; }
+  .ask > :global(svg) { width: 1.375rem; height: 1.375rem; color: var(--accent); flex: none; }
+  .ask input { flex: 1; min-width: 0; border: 0; background: none; font-size: 1.125rem; color: var(--bright); outline: none; padding: 0.25rem 0; }
+  .kinds { display: flex; gap: 0.3125rem; padding: 0 1rem 0.75rem; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .kinds .btn { min-height: 1.75rem; padding: 0.1875rem 0.75rem; font-size: 0.8125rem; }
+  ul { list-style: none; margin: 0; padding: 0.25rem 0.5rem 0.625rem; overflow: auto; }
+  .kind { font-size: 0.75rem; font-weight: 600; color: var(--muted); padding: 0.625rem 0.75rem 0.25rem; }
+  li[role="option"] { display: flex; align-items: center; gap: 0.75rem; padding: 0.3125rem 0.75rem; min-height: 2.625rem; border-radius: 0.8125rem; cursor: pointer; }
   li.at { background: var(--soft); }
   li b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
-  li .note { flex: 1; color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pic { width: 30px; height: 30px; flex: none; display: grid; place-items: center; color: var(--steel); }
-  .pic > :global(svg:not(.art)) { width: 19px; height: 19px; }
-  .pic > :global(*) { max-width: 30px; max-height: 30px; }
+  li .note { flex: 1; color: var(--muted); font-size: 0.8125rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pic { width: 1.875rem; height: 1.875rem; flex: none; display: grid; place-items: center; color: var(--steel); }
+  .pic > :global(svg:not(.art)) { width: 1.1875rem; height: 1.1875rem; }
+  .pic > :global(*) { max-width: 1.875rem; max-height: 1.875rem; }
   .at .pic { color: var(--accent); }
-  .tile { width: 28px; height: 28px; border-radius: 9px; background: var(--tile); display: grid; place-items: center; }
-  .none { padding: 22px 12px; color: var(--muted); }
+  .tile { width: 1.75rem; height: 1.75rem; border-radius: 0.5625rem; background: var(--tile); display: grid; place-items: center; }
+  .none { padding: 1.375rem 0.75rem; color: var(--muted); }
 </style>

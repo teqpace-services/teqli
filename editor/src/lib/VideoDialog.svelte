@@ -57,7 +57,7 @@
 </Dialog>
 
 <style>
-  fieldset { border: 0; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
-  .tick { display: flex; gap: 8px; align-items: center; }
-  progress { width: 100%; margin-bottom: 10px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 0.875rem; display: grid; gap: 0.5rem; }
+  .tick { display: flex; gap: 0.5rem; align-items: center; }
+  progress { width: 100%; margin-bottom: 0.625rem; }
 </style>

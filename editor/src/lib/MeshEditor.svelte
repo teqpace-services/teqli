@@ -33,7 +33,7 @@
   <button class="btn" disabled={points.length <= 2} onclick={() => put(points.filter((_, j) => j !== i))}>Remove colour</button></div>
 
 <style>
-  .pad { position: relative; border-radius: 16px; background-size: 100% 100%; margin: 4px 8px 12px; touch-action: none; }
-  .dot { position: absolute; width: 18px; height: 18px; margin: -9px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); cursor: grab; }
-  .dot.on { width: 24px; height: 24px; margin: -12px; box-shadow: 0 0 0 2px var(--mark); z-index: 1; }
+  .pad { position: relative; border-radius: 1rem; background-size: 100% 100%; margin: 0.25rem 0.5rem 0.75rem; touch-action: none; }
+  .dot { position: absolute; width: 1.125rem; height: 1.125rem; margin: -0.5625rem; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); cursor: grab; }
+  .dot.on { width: 1.5rem; height: 1.5rem; margin: -0.75rem; box-shadow: 0 0 0 2px var(--mark); z-index: 1; }
 </style>

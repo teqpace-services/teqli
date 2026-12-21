@@ -322,40 +322,40 @@
 {/if}
 
 <style>
-  .told { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 14px; } .told .btn { font-family: ui-monospace, monospace; font-size: 12px; flex: none; }
-  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  .told { display: flex; align-items: center; justify-content: space-between; gap: 0.625rem; margin-bottom: 0.375rem; font-size: 0.875rem; } .told .btn { font-family: ui-monospace, monospace; font-size: 0.75rem; flex: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.3125rem; margin-bottom: 0.625rem; }
   .chips .btn { text-transform: none; }
   .chips .btn::first-letter { text-transform: uppercase; }
-  .small { min-height: 29px; padding: 3px 12px; font-size: 13px; }
-  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .card { border: 0; display: grid; align-content: start; text-align: left; padding: 8px 11px 10px; border-radius: 15px; background: var(--soft); min-width: 0; line-height: 1.3; transition: background 0.15s; }
+  .small { min-height: 1.8125rem; padding: 0.1875rem 0.75rem; font-size: 0.8125rem; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .card { border: 0; display: grid; align-content: start; text-align: left; padding: 0.5rem 0.6875rem 0.625rem; border-radius: 0.9375rem; background: var(--soft); min-width: 0; line-height: 1.3; transition: background 0.15s; }
   .card:hover, .card:focus-visible { background: var(--softer); }
   .card.now { box-shadow: 0 0 0 2px var(--accent); }
-  .card small { color: var(--muted); font-size: 12.5px; }
-  .art { height: 50px; display: grid; place-items: center; overflow: hidden; }
-  .demo { display: grid; place-items: center; width: 64px; }
+  .card small { color: var(--muted); font-size: 0.7812rem; }
+  .art { height: 3.125rem; display: grid; place-items: center; overflow: hidden; }
+  .demo { display: grid; place-items: center; width: 4rem; }
   .card:hover .demo, .card:focus-visible .demo { animation: nod 0.7s cubic-bezier(0.2, 1.8, 0.4, 1); }
   @keyframes nod { 35% { transform: scale(1.12, 0.84); } 60% { transform: scale(0.94, 1.1); } }
-  .name { width: 80px; flex: none; }
-  .num { width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
-  .trait { margin-top: 6px; }
+  .name { width: 5rem; flex: none; }
+  .num { width: 2.25rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .trait { margin-top: 0.375rem; }
   .kind .hint { margin: 0; }
-  .indent { padding-left: 27px; }
+  .indent { padding-left: 1.6875rem; }
   .wide { flex: 1; min-width: 0; }
-  .gap { margin-top: 8px; }
-  .rule { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); border-radius: 14px; padding: 9px 10px; margin-bottom: 8px; color: var(--muted); }
-  .rule :global(.pill) { field-sizing: content; width: auto; min-width: 28px; max-width: 190px; border: 0; border-radius: 9px; background-color: var(--softer) !important; color: var(--bright); font-weight: 600; padding: 3px 10px; min-height: 28px; }
-  .rule :global(select.pill) { background-position: right 7px center !important; padding-right: 25px !important; }
+  .gap { margin-top: 0.5rem; }
+  .rule { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); border-radius: 0.875rem; padding: 0.5625rem 0.625rem; margin-bottom: 0.5rem; color: var(--muted); }
+  .rule :global(.pill) { field-sizing: content; width: auto; min-width: 1.75rem; max-width: 11.875rem; border: 0; border-radius: 0.5625rem; background-color: var(--softer) !important; color: var(--bright); font-weight: 600; padding: 0.1875rem 0.625rem; min-height: 1.75rem; }
+  .rule :global(select.pill) { background-position: right 0.4375rem center !important; padding-right: 1.5625rem !important; }
   .rule :global(.pill:hover) { filter: brightness(1.12); }
   .rule .num { text-align: center; }
-  .cut { border: 0; background: none; padding: 0; width: 20px; height: 26px; margin-left: -4px; color: var(--muted); display: grid; place-items: center; border-radius: 7px; }
+  .cut { border: 0; background: none; padding: 0; width: 1.25rem; height: 1.625rem; margin-left: -0.25rem; color: var(--muted); display: grid; place-items: center; border-radius: 0.4375rem; }
   .cut:hover { color: var(--danger); background: var(--soft); }
-  .cut :global(svg) { width: 13px; height: 13px; }
-  .more { display: flex; gap: 2px; width: 100%; margin: 2px 0 -3px -6px; }
-  .more button { border: 0; background: none; display: flex; align-items: center; gap: 4px; padding: 4px 7px; border-radius: 8px; font-size: 12.5px; color: var(--muted); }
+  .cut :global(svg) { width: 0.8125rem; height: 0.8125rem; }
+  .more { display: flex; gap: 2px; width: 100%; margin: 2px 0 -0.1875rem -0.375rem; }
+  .more button { border: 0; background: none; display: flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.4375rem; border-radius: 0.5rem; font-size: 0.7812rem; color: var(--muted); }
   .more button:hover { background: var(--soft); color: var(--bright); }
-  .more :global(svg) { width: 14px; height: 14px; }
+  .more :global(svg) { width: 0.875rem; height: 0.875rem; }
   .more .bin { margin-left: auto; }
-  .start { margin: 0; gap: 5px; white-space: nowrap; }
-  .startnum { width: 104px; }
+  .start { margin: 0; gap: 0.3125rem; white-space: nowrap; }
+  .startnum { width: 6.5rem; }
 </style>

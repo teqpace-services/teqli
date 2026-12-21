@@ -36,10 +36,10 @@
 {/if}
 
 <style>
-  .gap { margin-top: 8px; }
-  .gap span { width: 72px; flex: none; }
-  b { width: 42px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
-  svg { display: block; width: 100%; margin-top: 8px; background: var(--field); border-radius: 14px; }
+  .gap { margin-top: 0.5rem; }
+  .gap span { width: 4.5rem; flex: none; }
+  b { width: 2.625rem; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+  svg { display: block; width: 100%; margin-top: 0.5rem; background: var(--field); border-radius: 0.875rem; }
   path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .edge { stroke: var(--field-line); stroke-width: 1; stroke-dasharray: 3 4; }
 </style>

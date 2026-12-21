@@ -161,26 +161,26 @@
 {/if}
 
 <style>
-  .quick { position: absolute; z-index: 2; display: flex; align-items: center; gap: 2px; height: 42px; padding: 5px; width: max-content; border-radius: 16px; background: var(--dialog); box-shadow: 0 0 0 1px var(--field-line), var(--shadow); animation: in 0.14s ease-out; }
-  @keyframes in { from { opacity: 0; transform: translateY(5px); } }
-  .quick > button { border: 0; background: none; height: 32px; border-radius: 11px; color: var(--ink); display: flex; align-items: center; justify-content: center; white-space: nowrap; transition: background 0.12s; }
+  .quick { position: absolute; z-index: 2; display: flex; align-items: center; gap: 2px; height: 2.625rem; padding: 0.3125rem; width: max-content; border-radius: 1rem; background: var(--dialog); box-shadow: 0 0 0 1px var(--field-line), var(--shadow); animation: in 0.14s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(0.3125rem); } }
+  .quick > button { border: 0; background: none; height: 2rem; border-radius: 0.6875rem; color: var(--ink); display: flex; align-items: center; justify-content: center; white-space: nowrap; transition: background 0.12s; }
   .quick > button:hover { background: var(--soft); color: var(--bright); }
   .quick > .on { background: var(--softer); color: var(--bright); }
-  .b { width: 36px; padding: 0; } .b :global(svg) { width: 19px; height: 19px; }
-  .t { gap: 5px; padding: 0 9px; font-weight: 600; font-size: 13.5px; } .t :global(svg) { width: 14px; height: 14px; color: var(--muted); }
-  hr { border: 0; width: 1px; height: 20px; background: var(--line); margin: 0 3px; flex: none; }
-  .dot, .ring { display: block; width: 21px; height: 21px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(128 110 140 / 0.5); }
+  .b { width: 2.25rem; padding: 0; } .b :global(svg) { width: 1.1875rem; height: 1.1875rem; }
+  .t { gap: 0.3125rem; padding: 0 0.5625rem; font-weight: 600; font-size: 0.8438rem; } .t :global(svg) { width: 0.875rem; height: 0.875rem; color: var(--muted); }
+  hr { border: 0; width: 1px; height: 1.25rem; background: var(--line); margin: 0 0.1875rem; flex: none; }
+  .dot, .ring { display: block; width: 1.3125rem; height: 1.3125rem; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(128 110 140 / 0.5); }
   .dot.none { background: linear-gradient(135deg, transparent 47%, var(--danger) 47% 53%, transparent 53%), var(--field); }
-  .ring { border: 3.5px solid; } .ring.none { border-color: var(--softer); }
-  .life i { width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
+  .ring { border: 0.2188rem solid; } .ring.none { border-color: var(--softer); }
+  .life i { width: 0.5rem; height: 0.5rem; margin: 0 0.1875rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0.1875rem var(--glow); }
   .life.still i { background: var(--steel); box-shadow: none; }
-  .pop { position: absolute; top: calc(100% + 8px); left: 0; min-width: 160px; max-height: 262px; overflow: auto; padding: 6px; border-radius: 16px; background: var(--dialog); box-shadow: 0 0 0 1px var(--field-line), var(--shadow); }
-  .up .pop { top: auto; bottom: calc(100% + 8px); }
-  .pop.slim { min-width: 84px; left: 70px; }
-  .pop button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; border: 0; background: none; border-radius: 10px; padding: 6px 10px; text-align: left; color: var(--bright); }
+  .pop { position: absolute; top: calc(100% + 0.5rem); left: 0; min-width: 10rem; max-height: 16.375rem; overflow: auto; padding: 0.375rem; border-radius: 1rem; background: var(--dialog); box-shadow: 0 0 0 1px var(--field-line), var(--shadow); }
+  .up .pop { top: auto; bottom: calc(100% + 0.5rem); }
+  .pop.slim { min-width: 5.25rem; left: 4.375rem; }
+  .pop button { display: flex; align-items: center; justify-content: space-between; gap: 0.875rem; width: 100%; border: 0; background: none; border-radius: 0.625rem; padding: 0.375rem 0.625rem; text-align: left; color: var(--bright); }
   .pop button:hover { background: var(--soft); }
-  .pop :global(svg) { width: 16px; height: 16px; color: var(--accent); }
-  .pad { display: grid; gap: 4px; width: 250px; padding: 10px 14px; }
-  .pad label { display: flex; align-items: center; gap: 10px; white-space: nowrap; } .pad input { flex: 1; }
-  .words { width: 270px; padding: 8px; } .words textarea { display: block; min-height: 64px; }
+  .pop :global(svg) { width: 1rem; height: 1rem; color: var(--accent); }
+  .pad { display: grid; gap: 0.25rem; width: 15.625rem; padding: 0.625rem 0.875rem; }
+  .pad label { display: flex; align-items: center; gap: 0.625rem; white-space: nowrap; } .pad input { flex: 1; }
+  .words { width: 16.875rem; padding: 0.5rem; } .words textarea { display: block; min-height: 4rem; }
 </style>

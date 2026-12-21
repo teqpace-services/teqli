@@ -99,28 +99,28 @@
 {/if}
 
 <style>
-  header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 14px 10px 8px 18px; background: var(--dialog); }
-  h2 { flex: 1; font-size: 17px; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  h3 { font: 600 13px "Public Sans", system-ui, sans-serif; letter-spacing: 0; color: var(--muted); margin: 14px 20px 6px; }
-  .two { display: flex; gap: 8px; padding: 2px 14px 14px; border-bottom: 1px solid var(--line); } .two .btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 10px; } .two :global(svg) { width: 17px; height: 17px; }
-  .ask { margin: 12px 14px 0; } .ask .field { flex: 1; min-height: 38px; } .ask > :global(svg) { width: 17px; height: 17px; } .ask.field { min-height: 38px; }
+  header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 0.25rem; padding: 0.875rem 0.625rem 0.5rem 1.125rem; background: var(--dialog); }
+  h2 { flex: 1; font-size: 1.0625rem; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  h3 { font: 600 0.8125rem "Public Sans", system-ui, sans-serif; letter-spacing: 0; color: var(--muted); margin: 0.875rem 1.25rem 0.375rem; }
+  .two { display: flex; gap: 0.5rem; padding: 2px 0.875rem 0.875rem; border-bottom: 1px solid var(--line); } .two .btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.375rem; padding: 0 0.625rem; } .two :global(svg) { width: 1.0625rem; height: 1.0625rem; }
+  .ask { margin: 0.75rem 0.875rem 0; } .ask .field { flex: 1; min-height: 2.375rem; } .ask > :global(svg) { width: 1.0625rem; height: 1.0625rem; } .ask.field { min-height: 2.375rem; }
   .ask input:focus { outline: none; }
-  .pad { padding: 4px 20px 12px; margin-top: 8px; }
-  .copy { margin: 0 14px 12px; padding: 12px 14px; border-radius: 16px; background: var(--soft); display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; } .copy p { margin: 0; color: var(--muted); font-size: 13px; } .copy b { display: block; font-size: 14px; } .copy .btn { grid-column: 1 / -1; min-height: 38px; } .copy :global(svg) { width: 21px; height: 21px; color: var(--part); }
-  .aside { display: flex; align-items: center; gap: 10px; padding: 4px 14px 4px 20px; } .aside b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .aside :global(svg) { width: 18px; height: 18px; flex: none; color: var(--part); }
-  .version { display: flex; align-items: center; margin: 2px 8px; border-radius: 16px; padding-right: 4px; } .version:hover { background: var(--soft); }
+  .pad { padding: 0.25rem 1.25rem 0.75rem; margin-top: 0.5rem; }
+  .copy { margin: 0 0.875rem 0.75rem; padding: 0.75rem 0.875rem; border-radius: 1rem; background: var(--soft); display: grid; grid-template-columns: 1.375rem 1fr; gap: 0.625rem; align-items: start; } .copy p { margin: 0; color: var(--muted); font-size: 0.8125rem; } .copy b { display: block; font-size: 0.875rem; } .copy .btn { grid-column: 1 / -1; min-height: 2.375rem; } .copy :global(svg) { width: 1.3125rem; height: 1.3125rem; color: var(--part); }
+  .aside { display: flex; align-items: center; gap: 0.625rem; padding: 0.25rem 0.875rem 0.25rem 1.25rem; } .aside b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .aside :global(svg) { width: 1.125rem; height: 1.125rem; flex: none; color: var(--part); }
+  .version { display: flex; align-items: center; margin: 2px 0.5rem; border-radius: 1rem; padding-right: 0.25rem; } .version:hover { background: var(--soft); }
   .version.on { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent); }
   .version .tiny { opacity: 0; } .version:hover .tiny, .version:focus-within .tiny, .version.on .tiny { opacity: 1; }
-  .see { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 8px; border-radius: 16px; text-align: left; }
-  .now { padding: 8px; } .now:hover { background: none; }
-  .now .told { margin-left: 12px; }
-  .pic { flex: none; width: 42px; height: 54px; border-radius: 8px; overflow: hidden; background: var(--tile); display: grid; place-items: center; box-shadow: 0 0 0 1px var(--line); } .pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-  .new { color: var(--steel); } .new :global(svg) { width: 20px; height: 20px; }
-  .told { min-width: 0; display: grid; justify-items: start; line-height: 1.35; } .told b { font-weight: 600; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .told small { color: var(--muted); font-size: 12.5px; }
-  .told i { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--part); background: color-mix(in srgb, var(--part) 16%, transparent); border-radius: 999px; padding: 1px 9px 1px 6px; margin-bottom: 2px; } .told i :global(svg) { width: 14px; height: 14px; flex: none; }
-  .renamed { flex: 1; min-width: 0; margin: 8px; border: 0; border-radius: 10px; background: var(--field); box-shadow: inset 0 0 0 2px var(--link); padding: 9px 11px; color: var(--bright); outline: none; } .version > .pic { margin-left: 8px; }
-  .step { display: grid; width: calc(100% - 16px); margin: 2px 8px; padding: 9px 12px; border: 0; background: none; border-radius: 14px; text-align: left; } .step b::first-letter { text-transform: uppercase; } .step:hover { background: var(--soft); } .step span, .step small { color: var(--muted); font-size: 13px; } .step b { font-weight: 600; }
-  .foot { color: var(--muted); font-size: 12.5px; margin: 14px 0 0; padding: 12px 20px 18px; border-top: 1px solid var(--line); }
-  @media (max-width: 860px) { .version .tiny { opacity: 1; width: 44px; height: 44px; } header .tiny { width: 44px; height: 44px; } .two .btn, .copy .btn, .aside .btn, .ask .btn, .ask .field { min-height: 44px; } }
+  .see { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; border: 0; background: none; padding: 0.5rem; border-radius: 1rem; text-align: left; }
+  .now { padding: 0.5rem; } .now:hover { background: none; }
+  .now .told { margin-left: 0.75rem; }
+  .pic { flex: none; width: 2.625rem; height: 3.375rem; border-radius: 0.5rem; overflow: hidden; background: var(--tile); display: grid; place-items: center; box-shadow: 0 0 0 1px var(--line); } .pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .new { color: var(--steel); } .new :global(svg) { width: 1.25rem; height: 1.25rem; }
+  .told { min-width: 0; display: grid; justify-items: start; line-height: 1.35; } .told b { font-weight: 600; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .told small { color: var(--muted); font-size: 0.7812rem; }
+  .told i { display: inline-flex; align-items: center; gap: 0.3125rem; max-width: 100%; font-style: normal; font-size: 0.7812rem; font-weight: 700; color: var(--part); background: color-mix(in srgb, var(--part) 16%, transparent); border-radius: 62.4375rem; padding: 1px 0.5625rem 1px 0.375rem; margin-bottom: 2px; } .told i :global(svg) { width: 0.875rem; height: 0.875rem; flex: none; }
+  .renamed { flex: 1; min-width: 0; margin: 0.5rem; border: 0; border-radius: 0.625rem; background: var(--field); box-shadow: inset 0 0 0 2px var(--link); padding: 0.5625rem 0.6875rem; color: var(--bright); outline: none; } .version > .pic { margin-left: 0.5rem; }
+  .step { display: grid; width: calc(100% - 1rem); margin: 2px 0.5rem; padding: 0.5625rem 0.75rem; border: 0; background: none; border-radius: 0.875rem; text-align: left; } .step b::first-letter { text-transform: uppercase; } .step:hover { background: var(--soft); } .step span, .step small { color: var(--muted); font-size: 0.8125rem; } .step b { font-weight: 600; }
+  .foot { color: var(--muted); font-size: 0.7812rem; margin: 0.875rem 0 0; padding: 0.75rem 1.25rem 1.125rem; border-top: 1px solid var(--line); }
+  @media (max-width: 860px) { .version .tiny { opacity: 1; width: 2.75rem; height: 2.75rem; } header .tiny { width: 2.75rem; height: 2.75rem; } .two .btn, .copy .btn, .aside .btn, .ask .btn, .ask .field { min-height: 2.75rem; } }
   @media (hover: none) { .version .tiny { opacity: 1; } }
 </style>

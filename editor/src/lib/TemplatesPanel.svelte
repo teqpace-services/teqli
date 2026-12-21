@@ -24,8 +24,8 @@
 {#if found.length > more}<div class="rest"><button class="btn" onclick={() => (more += 40)}>Show more of {found.length}</button></div>{/if}
 
 <style>
-  .chips { display: flex; gap: 5px; margin: 10px 4px 2px 0; flex-wrap: wrap; }
-  .chips .btn { min-height: 28px; padding: 3px 11px; font-size: 13px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; padding: 4px 14px 18px; }
-  .rest { padding: 0 14px 18px; } .hint { padding: 0 18px 18px; }
+  .chips { display: flex; gap: 0.3125rem; margin: 0.625rem 0.25rem 2px 0; flex-wrap: wrap; }
+  .chips .btn { min-height: 1.75rem; padding: 0.1875rem 0.6875rem; font-size: 0.8125rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.875rem 0.625rem; padding: 0.25rem 0.875rem 1.125rem; }
+  .rest { padding: 0 0.875rem 1.125rem; } .hint { padding: 0 1.125rem 1.125rem; }
 </style>

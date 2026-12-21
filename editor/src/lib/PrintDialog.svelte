@@ -93,22 +93,22 @@
 </Dialog>
 
 <style>
-  .two { display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; margin-bottom: 16px; }
+  .two { display: grid; grid-template-columns: 1fr 1.15fr; gap: 1.5rem; margin-bottom: 1rem; }
   @media (max-width: 700px) { .two { grid-template-columns: 1fr; } }
-  h3 { font-size: 16px; margin: 0 0 8px; }
-  section h3:not(:first-child) { margin-top: 18px; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
-  .shop { margin-top: 10px; grid-template-columns: auto 1fr; }
+  h3 { font-size: 1rem; margin: 0 0 0.5rem; }
+  section h3:not(:first-child) { margin-top: 1.125rem; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; align-items: center; }
+  .shop { margin-top: 0.625rem; grid-template-columns: auto 1fr; }
   .shop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tick { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
-  ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-  .note { border: 0; background: var(--warn-soft); color: var(--ink); text-align: left; padding: 10px 14px; border-radius: 14px; width: 100%; font: inherit; cursor: pointer; }
+  .tick { display: flex; gap: 0.5rem; align-items: center; margin: 0.625rem 0; }
+  ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.375rem; }
+  .note { border: 0; background: var(--warn-soft); color: var(--ink); text-align: left; padding: 0.625rem 0.875rem; border-radius: 0.875rem; width: 100%; font: inherit; cursor: pointer; }
   .note:hover { box-shadow: 0 0 0 1px var(--warn); }
   .ok { color: var(--good); margin: 0; }
-  .inks { display: grid; gap: 5px; max-height: 340px; overflow: auto; }
-  .ink { display: grid; grid-template-columns: 34px repeat(4, 42px) 1fr 32px; gap: 4px; align-items: center; }
-  .ink i { height: 24px; border-radius: 8px; }
-  .ink input { width: 100%; min-width: 0; padding: 5px; border: 0; box-shadow: inset 0 0 0 1px var(--field-line); background: var(--field); border-radius: 8px; font: inherit; font-size: 12px; text-align: right; appearance: textfield; }
+  .inks { display: grid; gap: 0.3125rem; max-height: 21.25rem; overflow: auto; }
+  .ink { display: grid; grid-template-columns: 2.125rem repeat(4, 2.625rem) 1fr 2rem; gap: 0.25rem; align-items: center; }
+  .ink i { height: 1.5rem; border-radius: 0.5rem; }
+  .ink input { width: 100%; min-width: 0; padding: 0.3125rem; border: 0; box-shadow: inset 0 0 0 1px var(--field-line); background: var(--field); border-radius: 0.5rem; font: inherit; font-size: 0.75rem; text-align: right; appearance: textfield; }
   .ink input.spot { text-align: left; }
   .ink input.own { font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--link); }
 </style>

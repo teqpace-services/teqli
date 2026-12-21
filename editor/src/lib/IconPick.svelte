@@ -28,8 +28,8 @@
 </div>
 
 <style>
-  .now { width: 100%; text-align: left; border: 0; color: var(--bright); } .now b { flex: 1; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .now b::first-letter { text-transform: uppercase; } .now i { display: grid; } .now :global(svg) { width: 19px; height: 19px; flex: none; }
-  .tray { display: grid; gap: 8px; margin-top: 6px; padding: 8px; border-radius: 14px; background: var(--soft); } .tray .field :global(svg) { width: 17px; color: var(--muted); }
-  .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; max-height: 190px; overflow: auto; } .all button { aspect-ratio: 1; min-height: 34px; border: 0; background: none; border-radius: 10px; display: grid; place-items: center; padding: 0; color: var(--text); } .all button:hover { background: var(--softer); } .all .on { background: var(--accent); color: var(--accent-ink); } .all :global(svg) { width: 20px; height: 20px; }
-  @media (max-width: 860px) { .all { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); } }
+  .now { width: 100%; text-align: left; border: 0; color: var(--bright); } .now b { flex: 1; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .now b::first-letter { text-transform: uppercase; } .now i { display: grid; } .now :global(svg) { width: 1.1875rem; height: 1.1875rem; flex: none; }
+  .tray { display: grid; gap: 0.5rem; margin-top: 0.375rem; padding: 0.5rem; border-radius: 0.875rem; background: var(--soft); } .tray .field :global(svg) { width: 1.0625rem; color: var(--muted); }
+  .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.125rem, 1fr)); gap: 0.25rem; max-height: 11.875rem; overflow: auto; } .all button { aspect-ratio: 1; min-height: 2.125rem; border: 0; background: none; border-radius: 0.625rem; display: grid; place-items: center; padding: 0; color: var(--text); } .all button:hover { background: var(--softer); } .all .on { background: var(--accent); color: var(--accent-ink); } .all :global(svg) { width: 1.25rem; height: 1.25rem; }
+  @media (max-width: 860px) { .all { grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); } }
 </style>

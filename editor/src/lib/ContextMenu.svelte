@@ -60,16 +60,16 @@
 </div>
 
 <style>
-  .menu { position: fixed; z-index: 60; width: 254px; max-height: calc(100vh - 16px); overflow: auto; padding: 6px; border-radius: 18px; background: var(--dialog); box-shadow: 0 0 0 1px var(--line), var(--shadow); outline: none; animation: in 0.12s ease-out; }
+  .menu { position: fixed; z-index: 60; width: 15.875rem; max-height: calc(100vh - 1rem); overflow: auto; padding: 0.375rem; border-radius: 1.125rem; background: var(--dialog); box-shadow: 0 0 0 1px var(--line), var(--shadow); outline: none; animation: in 0.12s ease-out; }
   @keyframes in { from { opacity: 0; transform: scale(0.97); } }
-  button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; border-radius: 10px; padding: 6px 10px; min-height: 33px; text-align: left; color: var(--bright); }
+  button { display: flex; align-items: center; gap: 0.625rem; width: 100%; border: 0; background: none; border-radius: 0.625rem; padding: 0.375rem 0.625rem; min-height: 2.0625rem; text-align: left; color: var(--bright); }
   button:hover, button:focus { background: var(--soft); outline: none; }
-  button > :global(svg:not(.art)) { width: 17px; height: 17px; color: var(--steel); flex: none; }
-  b { width: 17px; height: 17px; border-radius: 6px; flex: none; box-shadow: inset 0 0 0 1px rgb(128 110 140 / 0.5); }
-  em { width: 17px; flex: none; }
+  button > :global(svg:not(.art)) { width: 1.0625rem; height: 1.0625rem; color: var(--steel); flex: none; }
+  b { width: 1.0625rem; height: 1.0625rem; border-radius: 0.375rem; flex: none; box-shadow: inset 0 0 0 1px rgb(128 110 140 / 0.5); }
+  em { width: 1.0625rem; flex: none; }
   span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  hr { border: 0; border-top: 1px solid var(--line); margin: 5px 10px; }
-  p { margin: 4px 10px; font-size: 12px; color: var(--muted); }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 0.3125rem 0.625rem; }
+  p { margin: 0.25rem 0.625rem; font-size: 0.75rem; color: var(--muted); }
   .life { font-weight: 700; }
-  i { width: 9px; height: 9px; margin: 0 4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--glow); }
+  i { width: 0.5625rem; height: 0.5625rem; margin: 0 0.25rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0.25rem var(--glow); }
 </style>

@@ -55,11 +55,11 @@
 {/if}
 
 <style>
-  .list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
-  .one { display: flex; align-items: center; min-width: 0; border-radius: 10px; }
+  .list { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.5rem; }
+  .one { display: flex; align-items: center; min-width: 0; border-radius: 0.625rem; }
   .one:hover { background: var(--soft); }
-  .swatch { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 4px; border: 0; background: none; text-align: left; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-  i { flex: none; width: 24px; height: 24px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgb(128 110 140 / 0.5); }
-  .tiny { width: 24px; height: 24px; font-size: 12px; font-weight: 600; }
-  .tiny :global(svg) { width: 14px; height: 14px; }
+  .swatch { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; padding: 0.25rem; border: 0; background: none; text-align: left; font-size: 0.7812rem; font-variant-numeric: tabular-nums; }
+  i { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 0.5rem; box-shadow: inset 0 0 0 1px rgb(128 110 140 / 0.5); }
+  .tiny { width: 1.5rem; height: 1.5rem; font-size: 0.75rem; font-weight: 600; }
+  .tiny :global(svg) { width: 0.875rem; height: 0.875rem; }
 </style>

@@ -30,8 +30,8 @@
 </Dialog>
 
 <style>
-  .row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 12px; }
-  .row .btn { margin-right: -8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.375rem 0.875rem; align-items: center; margin-bottom: 0.75rem; }
+  .row .btn { margin-right: -0.5rem; }
   .row .main { margin: 0; }
-  pre { background: #140e1b; color: #e9dfe8; border-radius: 16px; padding: 18px; margin: 0 0 12px; overflow: auto; max-height: 46vh; font-size: 12px; line-height: 1.5; }
+  pre { background: #140e1b; color: #e9dfe8; border-radius: 1rem; padding: 1.125rem; margin: 0 0 0.75rem; overflow: auto; max-height: 46vh; font-size: 0.75rem; line-height: 1.5; }
 </style>

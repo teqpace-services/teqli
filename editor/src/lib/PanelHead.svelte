@@ -17,9 +17,9 @@
 </div>
 
 <style>
-  .head { position: sticky; top: 0; z-index: 3; background: var(--dialog); padding: 12px 10px 8px 14px; }
-  .line { display: flex; align-items: center; gap: 2px; min-height: 34px; padding-left: 4px; }
-  h2 { font-size: 18px; margin: 0; flex: 1; }
-  .head :global(.field) { margin: 8px 4px 0 0; }
-  .head :global(.field svg) { width: 17px; height: 17px; color: var(--muted); flex: none; }
+  .head { position: sticky; top: 0; z-index: 3; background: var(--dialog); padding: 0.75rem 0.625rem 0.5rem 0.875rem; }
+  .line { display: flex; align-items: center; gap: 2px; min-height: 2.125rem; padding-left: 0.25rem; }
+  h2 { font-size: 1.125rem; margin: 0; flex: 1; }
+  .head :global(.field) { margin: 0.5rem 0.25rem 0 0; }
+  .head :global(.field svg) { width: 1.0625rem; height: 1.0625rem; color: var(--muted); flex: none; }
 </style>

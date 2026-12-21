@@ -44,5 +44,5 @@
 {/if}
 
 <style>
-  .btn { margin-top: 8px; } .hint { margin: 0 0 4px; } b { color: var(--bright); }
+  .btn { margin-top: 0.5rem; } .hint { margin: 0 0 0.25rem; } b { color: var(--bright); }
 </style>

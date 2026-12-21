@@ -136,7 +136,7 @@
       <li data-layer={n.id} class:on={editor.selection.includes(n.id)} class:within={!editor.selection.includes(n.id) && !search && editor.selection.includes(n.rig?.parent ?? "-")} class:hover={editor.hover === n.id} class:off class:taken={moving.includes(n.id)}
         class:front={over?.id === n.id && over.where === "front"} class:behind={over?.id === n.id && over.where === "behind"} class:into={over?.id === n.id && over.where === "into"} style:--d={d}
         onpointerdown={(e) => grab(e, n)} onpointerenter={() => (editor.hover = n.id)} oncontextmenu={(e) => menu(e, n)}>
-        {#each { length: d } as _, i}<s style:left="{17 + i * 15}px"></s>{/each}
+        {#each { length: d } as _, i}<s style:left="{(17 + i * 15) / 16}rem"></s>{/each}
         {#if renaming === n.id}
           <!-- svelte-ignore a11y_autofocus -->
           <input aria-label="Layer name" value={n.name ?? n.id} autofocus use:focus onblur={(e) => rename(n, e.currentTarget.value)}
@@ -164,12 +164,12 @@
 {/snippet}
 
 <style>
-  .title { display: flex; align-items: center; padding: 6px 10px 2px 18px; } h3 { flex: 1; margin: 0; font-size: 14px; }
-  .pages { padding-bottom: 6px; } .pages > li:not(.within) { padding-left: 10px; } .pages > .within { display: block; height: auto; padding: 0 0 0 12px; background: none !important; } .pages .within > :global(ul) { padding: 0 0 6px; }
-  .pages .pickit > :global(svg) { width: 19px; height: 19px; color: var(--steel); flex: none; } .pages small { color: var(--muted); padding-right: 12px; } .here > .pickit span { color: var(--bright); font-weight: 700; }
-  em { padding-right: 10px; } em :global(svg) { width: 16px; height: 16px; display: block; color: var(--accent); }
-  ul { list-style: none; margin: 0; padding: 0 8px 20px; }
-  li { --in: calc(6px + var(--d) * 15px); display: flex; align-items: center; border-radius: 10px; position: relative; min-width: 0; padding-left: calc(var(--in) + 14px); height: 34px; user-select: none; -webkit-user-select: none; }
+  .title { display: flex; align-items: center; padding: 0.375rem 0.625rem 2px 1.125rem; } h3 { flex: 1; margin: 0; font-size: 0.875rem; }
+  .pages { padding-bottom: 0.375rem; } .pages > li:not(.within) { padding-left: 0.625rem; } .pages > .within { display: block; height: auto; padding: 0 0 0 0.75rem; background: none !important; } .pages .within > :global(ul) { padding: 0 0 0.375rem; }
+  .pages .pickit > :global(svg) { width: 1.1875rem; height: 1.1875rem; color: var(--steel); flex: none; } .pages small { color: var(--muted); padding-right: 0.75rem; } .here > .pickit span { color: var(--bright); font-weight: 700; }
+  em { padding-right: 0.625rem; } em :global(svg) { width: 1rem; height: 1rem; display: block; color: var(--accent); }
+  ul { list-style: none; margin: 0; padding: 0 0.5rem 1.25rem; }
+  li { --in: calc(0.375rem + var(--d) * 0.9375rem); display: flex; align-items: center; border-radius: 0.625rem; position: relative; min-width: 0; padding-left: calc(var(--in) + 0.875rem); height: 2.125rem; user-select: none; -webkit-user-select: none; }
   s { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
   li.hover, li:hover { background: var(--soft); }
   li.within { background: color-mix(in srgb, var(--soft) 55%, transparent); border-radius: 0; }
@@ -178,25 +178,25 @@
   li.off .pickit { opacity: 0.45; }
   li.taken { opacity: 0.4; }
   li.into { box-shadow: inset 0 0 0 2px var(--mark); }
-  li.front::before, li.behind::before { content: ""; position: absolute; left: var(--in); right: 4px; height: 2px; border-radius: 2px; background: var(--mark); top: -1px; z-index: 2; }
+  li.front::before, li.behind::before { content: ""; position: absolute; left: var(--in); right: 0.25rem; height: 2px; border-radius: 2px; background: var(--mark); top: -1px; z-index: 2; }
   li.behind::before { top: auto; bottom: -1px; }
   .moving, .moving * { cursor: grabbing !important; }
-  .fold { position: absolute; left: calc(var(--in) - 3px); border: 0; background: none; width: 18px; height: 34px; padding: 0; z-index: 1; color: var(--muted); }
-  .fold :global(svg) { width: 14px; height: 14px; display: block; margin: auto; transition: transform 0.15s; }
+  .fold { position: absolute; left: calc(var(--in) - 0.1875rem); border: 0; background: none; width: 1.125rem; height: 2.125rem; padding: 0; z-index: 1; color: var(--muted); }
+  .fold :global(svg) { width: 0.875rem; height: 0.875rem; display: block; margin: auto; transition: transform 0.15s; }
   .fold.shut :global(svg) { transform: rotate(-90deg); }
-  .pickit { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; border: 0; background: none; padding: 0; text-align: left; }
+  .pickit { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; height: 100%; border: 0; background: none; padding: 0; text-align: left; }
   .made span { color: var(--part) !important; }
   span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-  i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--glow); margin-right: 10px; flex: none; animation: alive 2.6s ease-in-out infinite; }
+  i { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0.1875rem var(--glow); margin-right: 0.625rem; flex: none; animation: alive 2.6s ease-in-out infinite; }
   @keyframes alive { 50% { transform: scale(0.6); } }
-  .acts { display: flex; padding-right: 4px; }
-  .acts button { border: 0; background: none; width: 0; height: 28px; padding: 0; overflow: hidden; border-radius: 8px; color: var(--muted); display: grid; place-items: center; }
-  .acts button.stay, li:hover .acts button, .acts:focus-within button { width: 24px; }
+  .acts { display: flex; padding-right: 0.25rem; }
+  .acts button { border: 0; background: none; width: 0; height: 1.75rem; padding: 0; overflow: hidden; border-radius: 0.5rem; color: var(--muted); display: grid; place-items: center; }
+  .acts button.stay, li:hover .acts button, .acts:focus-within button { width: 1.5rem; }
   .acts button:hover { color: var(--bright); background: var(--softer); }
   li.on .acts button:hover { background: var(--dialog); }
   .acts .stay { color: var(--bright); }
-  .acts :global(svg) { width: 16px; height: 16px; }
-  @media (hover: none) { .acts button { width: 26px; } }
-  li input { width: 100%; border: 0; border-radius: 8px; padding: 5px 8px; margin-right: 6px; background: var(--field); color: var(--bright); }
-  .hint { padding: 2px 12px 12px 6px; }
+  .acts :global(svg) { width: 1rem; height: 1rem; }
+  @media (hover: none) { .acts button { width: 1.625rem; } }
+  li input { width: 100%; border: 0; border-radius: 0.5rem; padding: 0.3125rem 0.5rem; margin-right: 0.375rem; background: var(--field); color: var(--bright); }
+  .hint { padding: 2px 0.75rem 0.75rem 0.375rem; }
 </style>

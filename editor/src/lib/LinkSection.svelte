@@ -36,9 +36,9 @@
 </Section>
 
 <style>
-  .gap { margin-top: 10px; } .sub { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 8px; font-weight: 600; color: var(--bright); }
-  .small { min-height: 30px; padding: 3px 12px 3px 8px; font-size: 13px; display: flex; align-items: center; gap: 5px; } .small :global(svg) { width: 16px; height: 16px; }
-  .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; } .ways button { border: 0; border-radius: 12px; background: var(--soft); min-height: 38px; padding: 0 11px; display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 13.5px; } .ways button:hover { background: var(--softer); }
-  .ways .on, .ways .on:hover { box-shadow: 0 0 0 2px var(--accent); background: var(--softer); color: var(--bright); } .ways :global(svg) { width: 17px; height: 17px; color: var(--steel); } .ways .on :global(svg) { color: var(--accent); }
-  .name { width: 48px; } .num { width: 48px; text-align: right; font-variant-numeric: tabular-nums; } input[type="range"] { flex: 1; min-width: 0; }
+  .gap { margin-top: 0.625rem; } .sub { display: flex; justify-content: space-between; align-items: center; margin: 0.875rem 0 0.5rem; font-weight: 600; color: var(--bright); }
+  .small { min-height: 1.875rem; padding: 0.1875rem 0.75rem 0.1875rem 0.5rem; font-size: 0.8125rem; display: flex; align-items: center; gap: 0.3125rem; } .small :global(svg) { width: 1rem; height: 1rem; }
+  .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4375rem; } .ways button { border: 0; border-radius: 0.75rem; background: var(--soft); min-height: 2.375rem; padding: 0 0.6875rem; display: flex; align-items: center; gap: 0.5625rem; font-weight: 600; font-size: 0.8438rem; } .ways button:hover { background: var(--softer); }
+  .ways .on, .ways .on:hover { box-shadow: 0 0 0 2px var(--accent); background: var(--softer); color: var(--bright); } .ways :global(svg) { width: 1.0625rem; height: 1.0625rem; color: var(--steel); } .ways .on :global(svg) { color: var(--accent); }
+  .name { width: 3rem; } .num { width: 3rem; text-align: right; font-variant-numeric: tabular-nums; } input[type="range"] { flex: 1; min-width: 0; }
 </style>
