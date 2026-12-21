@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { join, normalize } from "node:path";
-import { atRest, countText, documentSvg, fieldFits, plainValue, shownValue, themed } from "../player.js";
+import { atRest, countText, documentSvg, fieldFits, plainValue, shapeSvg, shownValue, themed, writtenUnits } from "../player.js";
 
 const root = new URL("../../..", import.meta.url).pathname, shots = process.env.SHOTS;
 const { chromium } = createRequire(join(root, "editor/package.json"))("playwright-core");
@@ -17,6 +17,16 @@ assert.deepEqual([[0.256, {}], [1234.5, { times: 1, after: "", places: 1 }], [-0
 // Time: the number is seconds.
 assert.deepEqual([[0.3, { as: "time", times: 220 }], [3725, { as: "time", times: 1 }], [59.99, { as: "time", times: 1, after: " left" }], [-65, { as: "time", times: 1 }], [NaN, { as: "time" }]].map(([v, c]) => countText(c, v)),
   ["1:06", "1:02:05", "0:59 left", "-1:05", "0:00"]);
+// Words that write themselves in: the rest of each line is there but clear, so nothing moves.
+{
+  const said = (written, writeBy) => shapeSvg({ id: "t", type: "text", look: { x: 0, y: 0, width: 200, height: 40, text: "Hello there", lines: ["Hello there", "Ada Obi"], written, writeBy } });
+  assert.equal(writtenUnits("Hello there Ada Obi"), 16);
+  assert.equal(writtenUnits("Hello there Ada Obi", "words"), 4);
+  assert.match(said(0.5), />Hello the<tspan fill-opacity="0" stroke-opacity="0">re<\/tspan>/);
+  assert.match(said(0.5), /><tspan fill-opacity="0" stroke-opacity="0">Ada Obi<\/tspan>/);
+  assert.match(said(0.75, "words"), />Ada<tspan fill-opacity="0" stroke-opacity="0"> Obi<\/tspan>/);
+  assert.doesNotMatch(said(1), /fill-opacity="0"/);
+}
 const amount = { kind: "amount", currency: "₦", max: 9 };
 assert.deepEqual(["₦25,000", "0012", "1.2.3", "١٢٣", "", "1234567890123", "."].map((t) => plainValue(amount, t)), ["25000", "12", "1.23", "123", "", "123456789", "0."]);
 assert.equal(shownValue(amount, "1234567.5"), "₦1,234,567.5");

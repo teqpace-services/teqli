@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Teqli design</title>
+<style>
+  :root { color-scheme: light dark; --ink: #011B33; --quiet: #5B6675; --line: #E3E6EA; --paper: #FFFFFF; --coral: #BC2229; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #F4F1EA; --quiet: #A9B0BA; --line: #2B313A; --paper: #15181D; } }
+  :root[data-theme="dark"] { --ink: #F4F1EA; --quiet: #A9B0BA; --line: #2B313A; --paper: #15181D; }
+  :root[data-theme="light"] { --ink: #011B33; --quiet: #5B6675; --line: #E3E6EA; --paper: #FFFFFF; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; font: 14px/1.4 -apple-system, "Segoe UI", Inter, sans-serif; color: var(--ink); background: transparent; }
+  .stage { display: grid; place-items: center; background: repeating-conic-gradient(#8881 0 25%, transparent 0 50%) 0 0 / 16px 16px; border-radius: 10px; padding: 12px; }
+  img { display: block; max-width: 100%; max-height: 460px; border-radius: 4px; box-shadow: 0 1px 4px #0002; }
+  .bar { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .name { font-weight: 600; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .name small { display: block; font-weight: 400; color: var(--quiet); font-size: 12px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button.main { background: var(--coral); border-color: var(--coral); color: #fff; }
+  button:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+  #note { color: var(--quiet); }
+  @media (prefers-reduced-motion: reduce) { #pause { display: none; } }
+</style>
+<div id="note" role="status">Opening the design…</div>
+<div id="view" hidden>
+  <div class="stage"><img id="pic" alt=""></div>
+  <div class="bar">
+    <div class="name"><span id="name"></span><small id="size"></small></div>
+    <button id="pause" hidden>Pause</button>
+    <button id="play" class="main">Try it live</button>
+    <button id="edit">Open in the editor</button>
+  </div>
+</div>
+<script type="module">
+  // The design arrives as pictures, made by the connector: this page can't run Teqli's engine.
+  // "Try it live" opens the play page, where it moves and reacts for real.
+  let next = 1, data = null, timer = 0, frame = 0, paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const waiting = new Map(), $ = (id) => document.getElementById(id);
+  const post = (m) => parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
+  const ask = (method, params) => new Promise((done) => { const id = next++; waiting.set(id, done); post({ id, method, params }); });
+  const tell = (method, params = {}) => post({ method, params });
+  let told = "";
+  const fit = () => {
+    const size = { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight };
+    if (JSON.stringify(size) !== told) { told = JSON.stringify(size); tell("ui/notifications/size-changed", size); }
+  };
+
+  function show(d) {
+    if (!d?.frames?.length) return;
+    data = d; frame = 0;
+    $("name").textContent = d.name;
+    $("size").textContent = `${d.width} × ${d.height}${d.frames.length > 1 ? " · moves" : ""}`;
+    $("pic").alt = `${d.name}, a Teqli design`;
+    $("pic").src = `data:image/jpeg;base64,${d.frames[0]}`;
+    $("pause").hidden = d.frames.length < 2;
+    $("note").hidden = true; $("view").hidden = false;
+    clearInterval(timer);
+    if (d.frames.length > 1) timer = setInterval(() => {
+      if (paused) return;
+      frame = (frame + 1) % (d.frames.length + Math.round(d.fps)); // rests a second on the last picture
+      $("pic").src = `data:image/jpeg;base64,${d.frames[Math.min(frame, d.frames.length - 1)]}`;
+    }, 1000 / d.fps);
+    $("pic").onload = fit;
+  }
+  const open = (url) => ask("ui/open-link", { url });
+  $("play").onclick = () => data && open(data.play);
+  $("edit").onclick = () => data && open(data.editor);
+  $("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "Play" : "Pause"; };
+
+  addEventListener("message", (e) => {
+    if (e.source !== parent) return;
+    const m = e.data;
+    if (m?.id != null && waiting.has(m.id)) { waiting.get(m.id)(m.result); waiting.delete(m.id); return; }
+    if (m?.method === "ui/notifications/tool-result") {
+      if (m.params?.isError) { $("note").textContent = m.params.content?.[0]?.text ?? "That didn't work."; fit(); }
+      else show(m.params?.structuredContent);
+    }
+    if (m?.method === "ui/notifications/host-context-changed" && m.params?.theme) document.documentElement.dataset.theme = m.params.theme;
+    if (m?.method === "ui/resource-teardown" && m.id != null) { clearInterval(timer); post({ id: m.id, result: {} }); }
+  });
+  const hello = await ask("ui/initialize", { protocolVersion: "2026-01-26", appCapabilities: {}, clientInfo: { name: "teqli-view", version: "0.1.0" } });
+  if (hello?.hostContext?.theme) document.documentElement.dataset.theme = hello.hostContext.theme;
+  tell("ui/notifications/initialized");
+  fit();
+</script>
+</html>

@@ -229,7 +229,7 @@ pub extern "C" fn teqli_output_stride() -> u32 {
 
 /// `node_count * stride` floats: x, y, scaleX, scaleY, rotation, lookX, lookY,
 /// blink, interest, awake, opacity, then fill, stroke and text colour as four
-/// floats each. Valid until the scene is freed.
+/// floats each, then how much of the words show. Valid until the scene is freed.
 #[no_mangle]
 pub unsafe extern "C" fn teqli_scene_output(h: *mut Handle) -> *const f32 {
     handle(h).map_or(std::ptr::null(), |h| h.scene.output().as_ptr())

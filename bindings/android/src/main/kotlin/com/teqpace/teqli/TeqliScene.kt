@@ -154,6 +154,8 @@ class TeqliNode internal constructor(f: FloatArray, at: Int) {
     /** Includes the opacity of everything it's attached to. */
     val opacity = f[at + 10]
     val fill = color(f, at + 11); val stroke = color(f, at + 15); val textColor = color(f, at + 19)
+    /** How much of the words show, 0 to 1. */
+    val write = f.getOrElse(at + 23) { 1f }.coerceIn(0f, 1f)
 
     internal fun matrix() = Matrix().apply { setScale(scaleX, scaleY); postRotate(Math.toDegrees(rotation.toDouble()).toFloat()); postTranslate(x, y) }
     private fun color(f: FloatArray, i: Int): Int {

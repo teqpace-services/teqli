@@ -2,6 +2,8 @@ export interface LiveNode {
   x: number; y: number; scaleX: number; scaleY: number; rotation: number;
   lookX: number; lookY: number; blink: number; interest: number; awake: number;
   opacity: number; fill: number[]; stroke: number[]; textColor: number[];
+  /** How much of the words show, 0 to 1. */
+  write: number;
 }
 export interface Personality {
   energy: number; curiosity: number; shyness: number; playfulness: number; calm: number;

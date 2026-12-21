@@ -1,5 +1,6 @@
 // One click, and a layer moves. Each of these is made of the same behaviors,
 // rules and timelines that the Pro panels edit, so nothing here is a dead end.
+import { writtenUnits } from "../../../bindings/web/player.js";
 import { type BehaviorBlock, type Doc, type Ease, find, type Key, type Property, type TeqNode } from "./model";
 
 type Beats = Partial<Record<Property, [number, number, Ease?][]>>;
@@ -13,6 +14,10 @@ export interface Alive {
   when?: string;
   /** Pressing changes to this look, and pressing again changes back. */
   turns?: { fill?: string; scale?: number; says: [string, string] };
+  /** For words only: they write themselves in, a letter or a word at a time. It takes as long as the words need. */
+  writes?: "letters" | "words";
+  /** For a layer with parts, such as a list: they come in one after another, from the top. */
+  parts?: boolean;
 }
 
 const arrive = (beats: Beats, seconds = 0.7): Move => ({ name: "arrive", seconds, auto: true, beats });
@@ -25,6 +30,9 @@ export const ALIVE: Alive[] = [
   { id: "slide-up", name: "Slide up", about: "Rises into its place", group: "Comes in", move: arrive({ y: [[0, 90, "out"], [0.7, 0]], opacity: [[0, 0, "out"], [0.5, 1]] }) },
   { id: "slide-in", name: "Slide in", about: "Arrives from the left", group: "Comes in", move: arrive({ x: [[0, -160, "out"], [0.7, 0]], opacity: [[0, 0, "out"], [0.4, 1]] }) },
   { id: "fade-in", name: "Fade in", about: "Appears quietly", group: "Comes in", move: arrive({ opacity: [[0, 0, "inOut"], [0.9, 1]] }, 0.9) },
+  { id: "write-in", name: "Writes itself", about: "A letter at a time, as if typed", group: "Comes in", writes: "letters", move: { name: "write", seconds: 1, auto: true, beats: { write: [[0, 0, "linear"], [1, 1]] } } },
+  { id: "word-by-word", name: "Word by word", about: "One word after another", group: "Comes in", writes: "words", move: { name: "words", seconds: 1, auto: true, beats: { write: [[0, 0, "linear"], [1, 1]] } } },
+  { id: "one-by-one", name: "One by one", about: "Its rows come in one after another", group: "Comes in", parts: true },
   { id: "drop", name: "Drop", about: "Falls and settles", group: "Comes in", move: arrive({ y: [[0, -260, "in"], [0.35, 0, "out"], [0.5, -34, "in"], [0.65, 0]], scaleY: [[0, 1], [0.34, 1], [0.4, 0.82], [0.5, 1.05], [0.68, 1]], opacity: [[0, 0], [0.12, 1]] }, 0.8) },
 
   { id: "breathing", name: "Breathing", about: "Quietly alive, stays put", group: "At rest", behavior: () => ({ personality: { preset: "sleepy" }, behaviors: [{ type: "breathe" }] }) },
@@ -101,7 +109,7 @@ export function lifeName(n: TeqNode): string {
   const types = (x?: BehaviorBlock) => (x?.behaviors ?? []).map((k) => k.type).sort().join();
   const same = ALIVE.filter((a) => {
     const own = a.behavior?.(), moves = !!a.move && tracks.length > 0 && tracks.every((t) => t.timeline.replace(/ \d+$/, "") === a.move!.name) && Object.keys(a.move.beats).sort().join() === tracks.map((t) => t.property).sort().join();
-    return !!own === !!b && (a.move ? moves : !tracks.length) && own?.personality?.preset === b?.personality?.preset && types(own) === types(b);
+    return !!own === !!b && (a.move ? moves : !tracks.length) && (!a.writes || a.writes === (n.look.writeBy ?? "letters")) && own?.personality?.preset === b?.personality?.preset && types(own) === types(b);
   });
   return same[0]?.name ?? (b?.personality?.preset ? b.personality.preset[0].toUpperCase() + b.personality.preset.slice(1) : b ? "Alive" : "Moves");
 }
@@ -120,7 +128,7 @@ export function still(doc: Doc, id: string) {
   const n = find(doc, id);
   if (!n) return;
   const used = new Set((n.tracks ?? []).map((t) => t.timeline));
-  delete n.behavior; delete n.tracks; delete n.states;
+  delete n.behavior; delete n.tracks; delete n.states; delete n.look.writeBy;
   dropUnused(doc, used);
 }
 /** Timelines nothing is on any more go too. */
@@ -141,10 +149,31 @@ function timelineFor(doc: Doc, n: TeqNode, m: Move, nth: number): { name: string
   })) };
 }
 
+/** Writing takes as long as the words need: quick for a title, longer for a sentence, never more than a few seconds. */
+function writeFor(n: TeqNode, m: Move, by: "letters" | "words"): Move {
+  const seconds = +Math.min(3.5, Math.max(0.5, writtenUnits(n.look.text, by) * (by === "words" ? 0.16 : 0.045))).toFixed(2);
+  return { ...m, seconds, beats: { write: [[0, 0, "linear"], [seconds, 1]] } };
+}
+/** Words a preset can write in: a text layer's. */
+export const canWrite = (n: TeqNode | null | undefined) => n?.type === "text" && !!n.look.text?.trim();
+
+/** What is attached straight to a layer, from the top down: the rows "one by one" brings in. */
+export const partsOf = (doc: Doc, id: string) =>
+  (doc.nodes ?? []).filter((x) => x.rig?.parent === id && !x.part).sort((a, b) => a.look.y - b.look.y || a.look.x - b.look.x);
+/** A layer with rows of its own to bring in. An element's parts are its own business. */
+export const canStagger = (doc: Doc, n: TeqNode | null | undefined) => !!n && !n.element && partsOf(doc, n.id).length > 1;
+
 /** Bring a layer to life with one of the presets. Distances suit the layer's size. `nth` staggers several arriving together. */
 export function enliven(doc: Doc, id: string, preset: Alive, nth = 0) {
   const n: TeqNode | undefined = find(doc, id);
   if (!n) return;
+  if (preset.parts) {
+    // Each row slides up a moment after the one above it. With no rows, the layer itself does.
+    const up = ALIVE.find((a) => a.id === "slide-up")!, rows = partsOf(doc, id);
+    if (rows.length) rows.forEach((r, i) => enliven(doc, r.id, up, nth + i));
+    else enliven(doc, id, up, nth);
+    return;
+  }
   const go = leaveOf(n);
   if (go) { depart(doc, id); enliven(doc, id, preset, nth); return depart(doc, id, go); }
   const old = new Set((n.tracks ?? []).map((t) => t.timeline).filter(ours)), kept = (n.tracks ?? []).filter((t) => !old.has(t.timeline));
@@ -152,7 +181,9 @@ export function enliven(doc: Doc, id: string, preset: Alive, nth = 0) {
   if (kept.length) n.tracks = kept; else { delete n.tracks; delete n.states; }
   dropUnused(doc, old);
   if (preset.behavior) n.behavior = preset.behavior();
-  const m = preset.move;
+  if (preset.writes === "words") n.look.writeBy = "words";
+  else delete n.look.writeBy;
+  const m = preset.move && preset.writes ? writeFor(n, preset.move, preset.writes) : preset.move;
   if (!m) return;
   const { name, keys } = timelineFor(doc, n, m, nth);
   n.tracks = [...kept, ...keys];

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ALIVE, enliven, lifeName } from "../src/lib/alive";
+import { ALIVE, canStagger, canWrite, enliven, lifeName } from "../src/lib/alive";
 import {
   align, blankDoc, boxOf, copyNodes, createNode, type Doc, makeFace, moveNodes, possibleParents, PRESETS,
   readableOn, removeInput, removeNodes, renameInput, reorder, resized, sliders, snap, withParts,
@@ -97,13 +97,48 @@ it("picks a label colour that can be read", () => {
 });
 
 it("knows what to call the way a layer lives", () => {
-  for (const a of ALIVE) {
+  // "One by one" lives in the rows, not in the layer that holds them.
+  for (const a of ALIVE.filter((x) => !x.parts)) {
     const doc = blankDoc(), n = createNode(doc, "rect", { x: 0, y: 0, width: 100, height: 40 });
     doc.nodes = [n];
     expect(lifeName(n)).toBe("");
     enliven(doc, n.id, a);
     expect(lifeName(n)).toBe(a.name);
   }
+});
+
+it("writes words in a letter or a word at a time, taking as long as they need", () => {
+  const doc = blankDoc(), n = createNode(doc, "text", { x: 0, y: 0, width: 300, height: 40 });
+  n.look.text = "Plants that forgive a missed week";
+  doc.nodes = [n];
+  enliven(doc, n.id, ALIVE.find((a) => a.id === "write-in")!);
+  expect(n.tracks?.map((t) => [t.property, t.keys.map((k) => k.v)])).toEqual([["write", [0, 1]]]);
+  // 28 letters, a little under 0.05 seconds each.
+  expect(doc.timelines?.find((t) => t.id === n.tracks![0].timeline)).toMatchObject({ duration: 1.26, autoplay: true });
+  expect(n.look.writeBy).toBeUndefined();
+  enliven(doc, n.id, ALIVE.find((a) => a.id === "word-by-word")!);
+  expect(n.look.writeBy).toBe("words");
+  expect(lifeName(n)).toBe("Word by word");
+  expect(doc.timelines?.find((t) => t.id === n.tracks![0].timeline)?.duration).toBe(0.96);
+  // A shape has no words to write.
+  expect(canWrite(n)).toBe(true);
+  expect(canWrite(createNode(doc, "rect", { x: 0, y: 0, width: 10, height: 10 }))).toBe(false);
+});
+
+it("brings a list's rows in one after another, from the top", () => {
+  const doc = blankDoc(), list = createNode(doc, "group", { x: 100, y: 100, width: 200, height: 150 });
+  const rows = [2, 0, 1].map((r) => ({ ...createNode(doc, "rect", { x: 100, y: 50 + r * 50, width: 200, height: 40 }), rig: { parent: list.id } }));
+  doc.nodes = [list, ...rows];
+  expect(canStagger(doc, list)).toBe(true);
+  expect(canStagger(doc, rows[0])).toBe(false);
+  enliven(doc, list.id, ALIVE.find((a) => a.id === "one-by-one")!);
+  expect(list.tracks).toBeUndefined();
+  // The top row starts at once, the next a moment later, and so on.
+  const wait = (n: typeof rows[0]) => doc.timelines!.find((t) => t.id === n.tracks![0].timeline)!.duration;
+  const [top, middle, bottom] = [rows[1], rows[2], rows[0]];
+  expect(lifeName(top)).toBe("Slide up");
+  expect(wait(top)).toBeLessThan(wait(middle));
+  expect(wait(middle)).toBeLessThan(wait(bottom));
 });
 
 it("keeps a movement made by hand when the life changes", () => {

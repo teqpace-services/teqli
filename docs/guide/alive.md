@@ -11,11 +11,15 @@ its life away again. A movement you made yourself on the timeline stays.
 | --- | --- |
 | Around people | Playful, Shy, Bouncy, Curious, Not that one |
 | At rest | Breathing, Floating, Swaying, Pulsing, Turning |
-| Comes in | Bounce in, Slide up, Slide in, Fade in, Drop |
+| Comes in | Bounce in, Slide up, Slide in, Fade in, Drop, and for words and lists: Writes itself, Word by word, One by one |
 | Goes away | Pop out, Sink, Slide out, Fade out, Fly off |
 | For this icon | What suits the icon: a bell rings, a heart pops, a bin shakes |
 
 With nothing selected, **Life** brings the whole design in, one layer after another.
+
+**Writes itself** and **Word by word** show only for text: its words appear a letter or a word at a time, without the line
+moving. The longer the text, the longer it takes. **One by one** shows for a group or a frame with several layers inside: its
+rows come in from the top, one after another.
 
 A layer that goes away can still have another life while it's here. [The Library](library.html#coming-and-going) says how an
 app makes it leave.

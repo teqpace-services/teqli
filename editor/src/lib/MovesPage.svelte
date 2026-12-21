@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { type Alive, ALIVE, giveLife, LEAVES } from "./alive";
+  import { type Alive, ALIVE, canStagger, canWrite, giveLife, LEAVES } from "./alive";
+  import { settle } from "./compose";
   import { editor } from "./editor.svelte";
   import type { Kind } from "./element-kit";
   import { sample } from "./element-samples";
@@ -14,6 +15,22 @@
   const val = (id: string) => String(sheet.tokens.find((t) => t.id === id)?.value ?? "#2457F5");
   const arriving = ALIVE.filter((a) => a.group === "Comes in"), shake = ALIVE.find((a) => a.id === "not-that")!;
   function card(p: Alive, i: number): Doc {
+    if (p.writes) {
+      const d = blankDoc(220, 150, "component");
+      delete d.board.background;
+      d.nodes = [{ id: "it", type: "text", look: { x: 110, y: 75, width: 190, height: 70, text: p.writes === "words" ? "Plants that forgive a missed week" : "Hello, Ada", wrap: true, align: "center", fontSize: p.writes === "words" ? 21 : 26, fontWeight: 700, lineHeight: 1.2, textColor: dark ? "#F6F2FA" : "#1C1524" } }];
+      settle(d);
+      giveLife(d, "it", p);
+      return d;
+    }
+    if (p.parts) {
+      const d = blankDoc(220, 150, "component");
+      delete d.board.background;
+      d.nodes = [{ id: "it", type: "group", look: { x: 110, y: 75, width: 170, height: 114 } }, ...[0, 1, 2].map((r) => ({ id: `row${r}`, type: "rect" as const, rig: { parent: "it" }, look: { x: 110, y: 35 + r * 40, width: 170, height: 32, cornerRadius: 10, fill: val(COLOURS[r]) } }))];
+      giveLife(d, "it", p);
+      return d;
+    }
+    i %= ICONS.length;
     const d = blankDoc(220, 150, "component"), icon = iconNow(ICONS[i], { style: "line", weight: "regular", corners: "round" });
     delete d.board.background;
     d.nodes = [{ id: "it", type: "rect", look: { x: 110, y: 75, width: 96, height: 66, cornerRadius: 18, fill: val(COLOURS[i]) } }, ...(icon ? [{ id: "sign", type: "teqon" as const, rig: { parent: "it" }, look: { x: 110, y: 75, width: 30, height: 30, fill: readableOn(val(COLOURS[i])), stroke: readableOn(val(COLOURS[i])), icon } }] : [])];
@@ -51,7 +68,7 @@
 
 {#snippet one(id: string, name: string, about: string, doc: Doc, again: (p: Player) => unknown, p?: Alive, k?: Kind)}
   <div class="one"><button class="play" aria-label="{name}: see it" onclick={() => go(id)}><span class="show" style:background={k ? val("paper") : undefined} use:player={{ id, doc, again }}></span><b>{name}</b><small>{about}</small></button>
-    {#if p && picked}<button class="use" onclick={() => use(p)}>Use it</button>{:else if k}<button class="use" onclick={() => add(k)}>Add it</button>{/if}</div>
+    {#if p && picked && (!p.writes || canWrite(picked)) && (!p.parts || canStagger(editor.doc, picked))}<button class="use" onclick={() => use(p)}>Use it</button>{:else if k}<button class="use" onclick={() => add(k)}>Add it</button>{/if}</div>
 {/snippet}
 
 <div class="moves">

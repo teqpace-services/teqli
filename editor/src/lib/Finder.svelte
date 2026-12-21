@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ALIVE, enliven } from "./alive";
+  import { ALIVE, canStagger, canWrite, enliven } from "./alive";
   import { type Command, usable } from "./commands";
   import { instanceOf } from "./compose";
   import { editor } from "./editor.svelte";
@@ -54,7 +54,7 @@
       out.push(...list.slice(0, kind === "All" ? 7 : 99).map(([s, c]): [number, Found] => [s + 0.3, { id: c.id, name: c.name, kind: "Actions", hint: c.group, keys: c.keys, icon: c.icon, run: c.run }]));
     }
     if (want("Life") && one) {
-      const list = q ? best(ALIVE.filter((a) => !a.icons || one.look.icon), (a) => score(a.name, `${a.about} ${a.group} alive life move animate`)) : ALIVE.filter((a) => !a.icons).map((a) => [1, a] as const);
+      const list = q ? best(ALIVE.filter((a) => (!a.icons || one.look.icon) && (!a.writes || canWrite(one)) && (!a.parts || canStagger(editor.doc, one))), (a) => score(a.name, `${a.about} ${a.group} alive life move animate`)) : ALIVE.filter((a) => !a.icons && !a.writes && !a.parts).map((a) => [1, a] as const);
       out.push(...list.slice(0, kind === "All" ? (q ? 4 : 3) : 99).map(([s, a]): [number, Found] => [s + 0.2, { id: `life-${a.id}`, name: a.name, kind: "Life", hint: a.about, moves: a.id, run: () => { editor.change((d) => enliven(d, one.id, a)); editor.say(`${a.name}. Press Play to see it.`); } }]));
     }
     if (want("Layers") && (q || kind === "Layers")) {

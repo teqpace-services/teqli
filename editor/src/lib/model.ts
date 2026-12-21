@@ -7,6 +7,8 @@ export interface Look {
   rotation?: number; opacity?: number;
   fill?: string; stroke?: string; strokeWidth?: number; cornerRadius?: number;
   text?: string; textColor?: string; fontSize?: number; fontWeight?: number;
+  /** When a track writes the words in: a letter at a time, or a word at a time. */
+  writeBy?: "letters" | "words";
   font?: string; align?: "left" | "center" | "right"; lineHeight?: number; wrap?: boolean; lines?: string[];
   gradient?: Gradient;
   path?: string; evenOdd?: boolean; cap?: "butt" | "round" | "square"; join?: "miter" | "round" | "bevel";
@@ -145,7 +147,7 @@ export interface StateLook {
   fill?: string; stroke?: string; textColor?: string; duration?: number; ease?: Ease;
 }
 export interface Timeline { id: string; duration: number; loop?: boolean; autoplay?: boolean }
-export type Property = "x" | "y" | "rotation" | "scale" | "scaleX" | "scaleY" | "opacity" | "fill" | "stroke" | "textColor";
+export type Property = "x" | "y" | "rotation" | "scale" | "scaleX" | "scaleY" | "opacity" | "fill" | "stroke" | "textColor" | "write";
 export interface Key { t: number; v: number | string; ease?: Ease }
 export interface Track { timeline: string; property: Property; keys: Key[] }
 export interface Layout {

@@ -20,6 +20,17 @@ final class FormTests: XCTestCase {
         return s.form.fields[0]
     }
 
+    func testWordsWriteThemselvesIn() {
+        let lines = ["Hello there", "Ada Obi"]
+        XCTAssertEqual(Writing.cuts(lines, 0, nil), [0, 0])
+        // 16 letters, so half is 8: "Hello the".
+        XCTAssertEqual(Writing.cuts(lines, 0.5, nil), [9, 0])
+        XCTAssertEqual(Writing.cuts(lines, 1, nil), [11, 7])
+        // Four words: a little more than half shows two of them, the whole of the first line.
+        XCTAssertEqual(Writing.cuts(lines, 0.6, "words"), [11, 0])
+        XCTAssertEqual(Writing.cuts(lines, 0.75, "words"), [11, 3])
+    }
+
     func testNumbersAsWords() {
         XCTAssertEqual(countText([:], 0.25), "25%")
         XCTAssertEqual(countText(["times": 250000, "before": "₦", "after": ""], 0.5), "₦125,000")

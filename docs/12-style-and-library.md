@@ -329,8 +329,10 @@ adding a 72 KB library, and real Git reads the result.
 **Done on 20 Dec 2026:** the desktop app keeps a real Git folder (**Keep in a Git folder…**, then every named version goes
 there), `teqli diff` and `teqli merge` work as Git's own diff and merge for `.teq` files, and a style has numbered editions
 with a note, a mark when names were taken out, and before and after pictures of each design.
-**Not built yet:** GitHub, and pull requests with pictures. Copies to try are separate projects, not branches in the saved
-Git folder.
+**Done on 21 Dec 2026:** pull requests with pictures. A GitHub check (`.github/workflows/designs.yml`) adds before and after
+pictures of each changed design and the list of changes.
+**Not built yet:** sending and receiving a project with GitHub. Copies to try are separate projects, not branches in the
+saved Git folder.
 
 ## 3.7 What waits
 
@@ -373,13 +375,13 @@ What designers get to test. Complete in what it does, small in how much there is
 | Projects with pages and many linked screens | Live editing together, comments |
 | Style, Simple and Advanced, filled in, Light and Dark | More modes, community styles |
 | `/` to use a value in any field that can follow one | |
-| History: named versions, going back, copies to try | GitHub, pull request pictures |
+| History: named versions, going back, copies to try | GitHub send and receive. *Built 21 Dec 2026:* pull request pictures |
 | 12 elements in three looks, with all their states | *Built 20 Dec 2026:* the other 76 elements, seven looks, living things and decoration |
-| Real typing, dragging, and values that fill bars | Scrolling, charts, background blur (needed for Glass) |
+| Real typing, dragging, and values that fill bars | *Built 21 Dec 2026:* scrolling, swipes, 7 charts, background blur and the Glass look |
 | 6 loaders: dots, ring, bar, excited, fear of the unknown, patient | *Built 20 Dec 2026:* the other 18 loaders |
-| 5 ways to arrive, 5 to leave, success and failure | Screen-to-screen movement, words and lists |
-| One flow made from it all: sign up, code check, welcome | More flows, website sections |
-| Accessibility, real content tests and the speed limit | Vibration, sounds, bringing in from Figma, community pieces |
+| 5 ways to arrive, 5 to leave, success and failure | *Built 20 and 21 Dec 2026:* screen-to-screen movement (slide, rise, fade, grow), words that write themselves in a letter or a word at a time, and lists whose rows come in one by one |
+| One flow made from it all: sign up, code check, welcome | *Built 21 Dec 2026:* sending money, when things go wrong, and a website home page made of sections |
+| Accessibility, real content tests and the speed limit | *Built:* vibration and sounds, bringing in from Figma, community pieces |
 
 The 12: button, icon button, text field, search, checkbox, switch, card, list row, bottom tabs, toast, dialog, progress bar.
 

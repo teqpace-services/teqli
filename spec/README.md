@@ -74,6 +74,11 @@ property on one timeline. `x`, `y` and `rotation` are **added** to where the nod
 **multiply**, and colours replace, so keyframes and personality can work on a node together. A timeline does
 nothing until it first plays, and holds its last frame when it ends.
 
+`write` makes words write themselves in: 0 shows none of the text and 1 shows all of it, and it multiplies like `opacity`.
+The look's `writeBy` says whether that goes a letter at a time (`letters`, the default) or a whole word at a time
+(`words`). A player lays the whole text out first and draws the part not yet written clear, so lines never move. `write`
+can also follow an input with `bind`, so words can write themselves in as a page scrolls.
+
 ## States
 
 Rules move a node between named states; it starts in `idle`. `states` gives a look to any of them, and the
@@ -128,7 +133,7 @@ rules run then, on letting go.
 ## Numbers that show
 
 `bind` makes properties follow an input: `{ "input": "goal", "property": "x", "from": [0, 1], "to": [-320, 0] }`. As the input goes
-from 0 to 1, `x` goes from -320 to 0. `property` is `x`, `y` or `rotation` (added), or `scale`, `scaleX`, `scaleY` or `opacity`
+from 0 to 1, `x` goes from -320 to 0. `property` is `x`, `y` or `rotation` (added), or `scale`, `scaleX`, `scaleY`, `opacity` or `write`
 (multiplied). `time` is about how many seconds it takes to get there: 0.3 if left out, 0 for at once. Outside `from` it stays at
 the nearest end.
 

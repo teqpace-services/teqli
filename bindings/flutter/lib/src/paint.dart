@@ -372,11 +372,11 @@ void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing 
     case 'teqon':
       _paintIcon(canvas, look['icon'], rect, v, drawing);
   }
-  if (words == null) return _paintText(canvas, look, rect, v.textColor, drawing);
+  if (words == null) return _paintText(canvas, look, rect, v.textColor, drawing, written: v.write);
   final color = hexColor(words.color, v.textColor);
   if (!words.typed) {
     final lines = words.text == look['text'] ? look['lines'] : null;
-    return _paintText(canvas, {...look, 'text': words.text, 'lines': lines}, rect, color, drawing);
+    return _paintText(canvas, {...look, 'text': words.text, 'lines': lines}, rect, color, drawing, written: v.write);
   }
   // What is typed may not fit its box: it's cut off there, as a field would.
   canvas.save();
@@ -498,7 +498,7 @@ final _rtl = RegExp('[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
 TextDirection directionOf(String text) =>
     _rtl.hasMatch(_letter.firstMatch(text)?[0] ?? '') ? TextDirection.rtl : TextDirection.ltr;
 
-void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color, _Drawing drawing) {
+void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color, _Drawing drawing, {double written = 1}) {
   final text = look['text'];
   if (text is! String || text.isEmpty || color.a == 0) return;
   final broken = look['lines'];
@@ -537,6 +537,7 @@ void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color
     final metrics = path.computeMetrics().toList();
     if (metrics.isEmpty) return;
     final m = metrics.first, all = lines.join(' ');
+    final cut = written < 1 ? writtenCuts([all], written, look['writeBy'] as String?)[0] : all.length;
     for (final paint in passes) {
       final whole = layout(all, paint), base = whole.computeDistanceToActualBaseline(TextBaseline.alphabetic);
       final start = switch (along is String ? look['align'] : null) {
@@ -548,7 +549,7 @@ void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color
       var at = 0;
       for (final g in all.characters) {
         final boxes = whole.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at += g.length));
-        if (boxes.isEmpty || g == ' ') continue;
+        if (boxes.isEmpty || g == ' ' || at > cut) continue;
         final mid = (boxes.first.left + boxes.first.right) / 2, where = m.getTangentForOffset(start + mid);
         if (where == null || start + mid < 0 || start + mid > m.length) continue;
         final one = layout(g, paint);
@@ -563,8 +564,12 @@ void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color
     }
     return;
   }
+  // Words still to be written are left out where they will be, so the lines never move.
+  final cuts = written < 1 ? writtenCuts(lines, written, look['writeBy'] as String?) : null;
   for (final paint in passes) {
     for (var i = 0; i < lines.length; i++) {
+      final cut = cuts?[i] ?? lines[i].length;
+      if (cut <= 0) continue;
       final painter = layout(lines[i], paint);
       final x = switch (look['align']) {
         'left' => rect.left,
@@ -572,8 +577,52 @@ void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color
         _ => -painter.width / 2,
       };
       final baseline = (i - (lines.length - 1) / 2) * gap + size * 0.35;
-      painter.paint(canvas, Offset(x, baseline - painter.computeDistanceToActualBaseline(TextBaseline.alphabetic)));
+      final at = Offset(x, baseline - painter.computeDistanceToActualBaseline(TextBaseline.alphabetic));
+      if (cut >= lines[i].length) {
+        painter.paint(canvas, at);
+      } else {
+        // Between where the line starts and where the cut falls: left to right or right to left alike.
+        final a = painter.getOffsetForCaret(const TextPosition(offset: 0), Rect.zero).dx;
+        final b = painter.getOffsetForCaret(TextPosition(offset: cut), Rect.zero).dx;
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(x + math.min(a, b) - (a <= b ? size : 0), at.dy - size, x + math.max(a, b) + (a <= b ? 0 : size), at.dy + gap + size));
+        painter.paint(canvas, at);
+        canvas.restore();
+      }
       painter.dispose();
     }
   }
+}
+
+/// Where each line is cut when [w] (0 to 1) of the words show: a letter at a time, or with [by] 'words' a word
+/// at a time. Spaces come free. Matches `writtenCuts` in bindings/web/player.js.
+List<int> writtenCuts(List<String> lines, double w, String? by) {
+  final words = RegExp(r'\S+'), space = RegExp(r'\s');
+  final units = by == 'words'
+      ? lines.fold<int>(0, (all, l) => all + words.allMatches(l).length)
+      : lines.fold<int>(0, (all, l) => all + l.runes.where((r) => !space.hasMatch(String.fromCharCode(r))).length);
+  var left = by == 'words' ? (w * units + 1e-6).floor() : (w * units).round();
+  return [
+    for (final l in lines)
+      () {
+        var cut = 0;
+        if (by == 'words') {
+          for (final m in words.allMatches(l)) {
+            if (left <= 0) break;
+            left--;
+            cut = m.end;
+          }
+        } else {
+          for (final r in l.runes) {
+            final ch = String.fromCharCode(r);
+            if (!space.hasMatch(ch)) {
+              if (left <= 0) break;
+              left--;
+            }
+            cut += ch.length;
+          }
+        }
+        return cut;
+      }(),
+  ];
 }

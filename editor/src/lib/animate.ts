@@ -4,6 +4,7 @@ import { type Doc, type Ease, find, type Key, type Property, type TeqNode, type 
 export const PROPERTIES: [Property, string][] = [
   ["x", "Across"], ["y", "Down"], ["rotation", "Turn"], ["scale", "Size"], ["scaleX", "Stretch across"], ["scaleY", "Stretch down"],
   ["opacity", "Opacity"], ["fill", "Fill"], ["stroke", "Outline"], ["textColor", "Colour of the words"],
+  ["write", "Words written"],
 ];
 export const EASES: [string, string][] = [
   ["inOut", "Soft"], ["linear", "Even"], ["in", "Starts slowly"], ["out", "Ends slowly"], ["back", "Springy"], ["hold", "Jumps"],

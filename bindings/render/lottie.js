@@ -131,6 +131,7 @@ export function toLottie(doc, scene, renderer, { seconds = 4, fps = 30, timeline
     if (hidden.has(n.id) || n.type === "group" || takes[i].every((v) => v.opacity < 0.002)) continue;
     if (k.shadow || k.blur) lost.add("shadows and blur");
     if (k.adjust) lost.add("picture colours");
+    if ([...(n.tracks ?? []), ...(n.bind ?? [])].some((t) => t.property === "write")) lost.add("words writing themselves in");
     if (k.icon?.layers?.some((l) => l.cut?.length)) lost.add("gaps in icons");
     const plain = { ...k, shadow: undefined, blur: undefined, adjust: undefined };
     if (k.gradient?.type === "angular") { lost.add("angular gradients"); plain.gradient = { ...k.gradient, type: "linear" }; }

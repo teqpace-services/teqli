@@ -57,9 +57,17 @@ can leave has an input called `shown`. When it turns off, the layer goes. When i
 **Try real words** puts long names, other languages, words that run right to left and large letters into every element, so you
 see what breaks before people do.
 
-## Sign up, code, welcome
+## Whole screens
 
-Under **Screens** there are three linked screens that work from start to end. Play them, then **Add these 3 screens** and change anything.
+Under **Insert → Screens** are screens that work from start to end, made only from the Library and drawn in your style. Play
+them, then add them and change anything.
+
+| Screens | What they show |
+| --- | --- |
+| Sign up, code, welcome | A form that checks itself, a code from an email that can be wrong, and a welcome |
+| Send money | A balance, an amount that must be filled in, where it is paid from, a receipt to check, and sent |
+| When things go wrong | No internet, nothing there yet, rows that come in one by one, and a careful question before removing one |
+| A home page | One long page for a website: a heading that writes itself in, what it does, prices, what people say, questions |
 
 ## From the community
 

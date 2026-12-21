@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Teqli view, in a pretend host</title>
+<!-- Shows ../view.html as Claude would, with test/sample.json (made by test/check.mjs) as the tool's result. -->
+<style>body { font: 14px sans-serif; margin: 20px; background: #f4f4f4; } iframe { width: 520px; border: 1px solid #ccc; background: #fff; border-radius: 12px; } pre { font-size: 12px; }</style>
+<iframe id="view" src="../view.html" sandbox="allow-scripts allow-same-origin"></iframe>
+<pre id="log"></pre>
+<script type="module">
+  const frame = document.getElementById("view"), log = (t) => (document.getElementById("log").textContent += t + "\n");
+  const sample = await fetch("sample.json").then((r) => r.json());
+  const to = (m) => frame.contentWindow.postMessage({ jsonrpc: "2.0", ...m }, "*");
+  addEventListener("message", (e) => {
+    const m = e.data;
+    log(`view → ${m.method ?? "reply"} ${JSON.stringify(m.params ?? {}).slice(0, 140)}`);
+    if (m.method === "ui/initialize") to({ id: m.id, result: { protocolVersion: "2026-01-26", hostCapabilities: {}, hostInfo: { name: "pretend", version: "1" }, hostContext: { theme: "light", displayMode: "inline" } } });
+    if (m.method === "ui/notifications/initialized") { to({ method: "ui/notifications/tool-input", params: { arguments: {} } }); to({ method: "ui/notifications/tool-result", params: { content: [], structuredContent: sample } }); }
+    if (m.method === "ui/notifications/size-changed") frame.style.height = `${m.params.height}px`;
+    if (m.method === "ui/open-link") to({ id: m.id, result: {} });
+  });
+</script>

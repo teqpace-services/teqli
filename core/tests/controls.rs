@@ -340,8 +340,12 @@ fn play(s: &mut Scene) -> u64 {
             s.pointer_down((i * 11 % 800) as f32, (i * 29 % 560) as f32);
         }
         s.advance_steps(2);
-        for v in s.output() {
-            sum = (sum ^ v.to_bits() as u64).wrapping_mul(0x100_0000_01b3);
+        // The sums were made when a layer had 23 numbers. Those still move the same; what came after is new.
+        for node in s.output().chunks(OUT_STRIDE) {
+            for v in &node[..23] {
+                sum = (sum ^ v.to_bits() as u64).wrapping_mul(0x100_0000_01b3);
+            }
+            assert_eq!(node[out::WRITE], 1.0, "old files show all their words");
         }
     }
     sum

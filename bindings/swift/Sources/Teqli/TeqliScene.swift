@@ -16,6 +16,8 @@ public struct TeqliNode {
     /// Includes the opacity of everything it's attached to.
     public let opacity: CGFloat
     public let fill, stroke, textColor: CGColor
+    /// How much of the words show, 0 to 1.
+    public let write: CGFloat
     let colors: [Float]
 
     init(_ f: UnsafePointer<Float>) {
@@ -25,6 +27,7 @@ public struct TeqliNode {
         func color(_ i: Int32) -> CGColor { CGColor(colorSpace: sRGB, components: [v(i), v(i + 1), v(i + 2), v(i + 3)])! }
         (fill, stroke, textColor) = (color(11), color(15), color(19))
         colors = (11..<23).map { f[$0] }
+        write = min(1, max(0, v(23)))
     }
     var transform: CGAffineTransform {
         CGAffineTransform(translationX: x, y: y).rotated(by: rotation).scaledBy(x: scaleX, y: scaleY)

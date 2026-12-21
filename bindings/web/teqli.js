@@ -147,7 +147,7 @@ export class TeqliScene {
   }
 
   /** The live values of node i: x, y, scaleX, scaleY, rotation, lookX, lookY, blink, interest, awake,
-   *  opacity, and fill, stroke, textColor as [r, g, b, a] from 0 to 1. */
+   *  opacity, fill, stroke, textColor as [r, g, b, a] from 0 to 1, and write: how much of the words show. */
   node(i) {
     const s = this.t.stride;
     const f = new Float32Array(this.t.x.memory.buffer, this.t.x.teqli_scene_output(this.h) + i * s * 4, s);
@@ -156,6 +156,7 @@ export class TeqliScene {
     o.fill = [...f.subarray(11, 15)];
     o.stroke = [...f.subarray(15, 19)];
     o.textColor = [...f.subarray(19, 23)];
+    o.write = s > 23 ? f[23] : 1;
     return o;
   }
 

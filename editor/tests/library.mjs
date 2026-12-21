@@ -74,8 +74,16 @@ try {
   await button("Add these 3 screens").click();
   await page.getByText("Three screens added").waitFor();
   assert.equal((await saved()).screens.length, 3, "three more, beside the one there was");
+  // A website's home page: one long screen that scrolls, with a heading that writes itself in.
+  await tab("Screens").click(); await page.getByRole("button", { name: /^A home page/ }).click();
+  await page.locator(".device.wide teqli-player").waitFor();
+  await button("Add this screen").click();
+  await page.getByText("A screen added").waitFor();
+  const home = (await saved()).screens.find((s) => s.board.width === 1440);
+  assert.ok(home.board.width === 1440 && home.board.scroll === 900 && home.board.height > 1500, "a tall page that scrolls");
+  assert.equal(home.nodes.find((n) => n.id === "title").look.writeBy, "words", "its heading writes itself in");
   assert.deepEqual(errors, [], "errors on the page");
-  console.log("ok: elements, their words and looks, leaving, the sign-up flow");
+  console.log("ok: elements, their words and looks, leaving, the sign-up flow, a home page");
 } catch (e) {
   failed = true;
   await page.screenshot({ path: join(shots, "failed.png") }).catch(() => {});

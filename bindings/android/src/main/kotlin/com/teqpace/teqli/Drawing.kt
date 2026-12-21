@@ -133,7 +133,7 @@ internal class Drawing(private val scene: TeqliScene) {
         val look = looks[i]
         val blur = look.num("blur").coerceIn(0f, 200f)
         val adjust = adjustMatrix(look.optJSONObject("adjust"))
-        val key = listOf<Any>(v.fill, v.stroke, v.textColor, scale, scene.form.words(i) ?: 0)
+        val key = listOf<Any>(v.fill, v.stroke, v.textColor, scale, scene.form.words(i) ?: 0, v.write)
         look.optJSONObject("shadow")?.let { s ->
             val spread = hypot(s.num("blur").coerceIn(0f, 200f), blur)
             val kept = shadows[i]?.takeIf { it.key == key } ?: filtered(i, v, scale, spread, null, key).also { shadows[i] = it }
@@ -295,7 +295,7 @@ internal class Drawing(private val scene: TeqliScene) {
             }
             "teqon" -> icon(c, look.obj("icon"), r, v)
         }
-        words(c, i, r, v.textColor)
+        words(c, i, r, v.textColor, v.write)
     }
 
     private fun gradient(look: JSONObject): Shader? {
@@ -362,9 +362,9 @@ internal class Drawing(private val scene: TeqliScene) {
     }
 
     /** A node's words: a number's or a field's instead of the design's, if it has those. */
-    private fun words(c: Canvas, i: Int, r: RectF, color: Int) {
+    private fun words(c: Canvas, i: Int, r: RectF, color: Int, written: Float = 1f) {
         val look = looks[i]
-        val w = scene.form.words(i) ?: return text(c, look, r, color)
+        val w = scene.form.words(i) ?: return text(c, look, r, color, written = written)
         val ink = hex(w.color, color)
         if (!w.typed) return if (w.text == look.text("text")) text(c, look, r, ink) else text(c, look, r, ink, w.text.split("\n"))
         val size = max(1f, look.num("fontSize", 16f))
@@ -384,7 +384,7 @@ internal class Drawing(private val scene: TeqliScene) {
         return List(min(rows, set.lineCount)) { text.substring(set.getLineStart(it), set.getLineEnd(it)).trimEnd('\n') }
     }
 
-    private fun text(c: Canvas, look: JSONObject, r: RectF, color: Int, instead: List<String>? = null) {
+    private fun text(c: Canvas, look: JSONObject, r: RectF, color: Int, instead: List<String>? = null, written: Float = 1f) {
         val lines = instead ?: look.optJSONArray("lines").items().filterIsInstance<String>().ifEmpty { (look.text("text") ?: return).split("\n") }
         if (look.text("text").isNullOrEmpty() && instead == null || Color.alpha(color) == 0) return
         val size = max(1f, look.num("fontSize", 16f))
@@ -395,9 +395,11 @@ internal class Drawing(private val scene: TeqliScene) {
 
         val along = look.text("textPath")?.takeIf { it.isNotEmpty() }
         val path = if (along != null) outline(along) else curve(look, size)
+        val by = look.text("writeBy")
         if (path != null) {
             val track = PathMeasure(path, false)
             val joined = lines.joinToString(" ")
+            val cut = if (written < 1f) Writing.cuts(listOf(joined), written, by)[0] else joined.length
             val width = ink.measureText(joined)
             val start = when (if (along != null) look.text("align") else null) { "left" -> 0f; "right" -> track.length - width; else -> (track.length - width) / 2 }
             val rtl = Character.getDirectionality(joined.firstOrNull { it.isLetter() } ?: 'a').let { it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
@@ -411,7 +413,7 @@ internal class Drawing(private val scene: TeqliScene) {
                     // Each letter is placed by where it falls in the whole line, so kerning and direction are kept.
                     val mid = (ink.getRunAdvance(joined, 0, joined.length, 0, joined.length, rtl, a) + ink.getRunAdvance(joined, 0, joined.length, 0, joined.length, rtl, b)) / 2
                     val d = start + if (rtl) width - mid else mid
-                    if (joined[a] != ' ' && d >= 0 && d <= track.length && track.getPosTan(d, place, turn)) {
+                    if (joined[a] != ' ' && a < cut && d >= 0 && d <= track.length && track.getPosTan(d, place, turn)) {
                         val s = c.save()
                         c.translate(place[0], place[1])
                         c.rotate(Math.toDegrees(atan2(turn[1], turn[0]).toDouble()).toFloat())
@@ -424,10 +426,21 @@ internal class Drawing(private val scene: TeqliScene) {
             }
             return
         }
+        // Words still to be written are left out where they will be, so the lines never move.
+        val cuts = if (written < 1f) Writing.cuts(lines, written, by) else null
         for (p in passes) lines.forEachIndexed { i, line ->
             val width = ink.measureText(line)
             val x = when (look.text("align")) { "left" -> r.left; "right" -> r.right - width; else -> -width / 2 }
-            c.drawText(line, x, (i - (lines.size - 1) / 2f) * gap + size * 0.35f, p)
+            val y = (i - (lines.size - 1) / 2f) * gap + size * 0.35f
+            val cut = cuts?.get(i) ?: line.length
+            if (cut <= 0) return@forEachIndexed
+            if (cut >= line.length) { c.drawText(line, x, y, p); return@forEachIndexed }
+            val rtl = Character.getDirectionality(line.firstOrNull { it.isLetter() } ?: 'a').let { it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+            val done = ink.getRunAdvance(line, 0, line.length, 0, line.length, rtl, cut)
+            val s = c.save()
+            if (rtl) c.clipRect(x + width - done, y - size * 2, x + width + size, y + size) else c.clipRect(x - size, y - size * 2, x + done, y + size)
+            c.drawText(line, x, y, p)
+            c.restoreToCount(s)
         }
     }
 

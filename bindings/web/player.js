@@ -175,6 +175,24 @@ const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E900
 export const isRtl = (t) => { const c = String(t).match(/\p{L}/u)?.[0]; return !!c && RTL.test(c); };
 // An isolate keeps punctuation on the right side of such a line without moving the line.
 const line = (t) => (isRtl(t) ? `\u2067${esc(t)}\u2069` : esc(t));
+/** A line with its first `cut` characters drawn and the rest there but clear, so nothing moves as it writes. */
+const writing = (t, cut) => {
+  if (cut >= t.length) return line(t);
+  const a = esc(t.slice(0, cut)), b = `<tspan fill-opacity="0" stroke-opacity="0">${esc(t.slice(cut))}</tspan>`;
+  return isRtl(t) ? `\u2067${a}${b}\u2069` : `${a}${b}`;
+};
+/** How much of words written a letter or a word at a time shows: the number of letters or words. */
+export const writtenUnits = (text, by) => (by === "words" ? String(text ?? "").match(/\S+/g)?.length ?? 0 : Array.from(String(text ?? "").replace(/\s+/g, "")).length);
+/** Where each line is cut when `w` (0 to 1) of the words are written. Spaces come free, so a word never waits on one. */
+function writtenCuts(lines, w, by) {
+  let left = by === "words" ? Math.floor(w * writtenUnits(lines.join(" "), "words") + 1e-6) : Math.round(w * writtenUnits(lines.join(""), "letters"));
+  return lines.map((l) => {
+    let cut = 0;
+    if (by === "words") for (const m of l.matchAll(/\S+/g)) { if (left <= 0) break; left--; cut = m.index + m[0].length; }
+    else for (const ch of l) { if (!/\s/.test(ch)) { if (left <= 0) break; left--; } cut += ch.length; }
+    return cut;
+  });
+}
 
 /**
  * The line text bent by `curve` sits on: an arc as long as the box is wide. `curve` is how many degrees it
@@ -203,15 +221,17 @@ function textSvg(k, fill, attrs = "") {
   const side = oneOf(k.align, ["center", "left", "right"]);
   const x = side === "left" ? -w / 2 : side === "right" ? w / 2 : 0;
   const anchor = { left: "start", center: "middle", right: "end" }[side];
-  const pen = color(k.textStroke, ""), width = num(k.textStrokeWidth, 1);
+  const pen = color(k.textStroke, ""), width = num(k.textStrokeWidth, 1), written = Math.min(1, Math.max(0, num(k.written, 1)));
   const look = `font-family="${fontStack(k.text, family(k.font))}" font-size="${size}" font-weight="${num(k.fontWeight, 400)}" fill="${fill}"${num(k.letterSpacing) ? ` letter-spacing="${num(k.letterSpacing)}"` : ""}${pen && width > 0 ? ` stroke="${pen}" stroke-width="${num(width * 2)}" stroke-linejoin="round" paint-order="stroke"` : ""} ${attrs}`;
   const on = pathData(k.textPath) || curvePath(k)?.d;
   if (on) {
     const id = newId(), at = { left: "0%", center: "50%", right: "100%" }[pathData(k.textPath) ? side : "center"];
-    return `<defs><path id="${id}" d="${on}"/></defs><text text-anchor="${pathData(k.textPath) ? anchor : "middle"}" ${look}><textPath href="#${id}" startOffset="${at}">${line(lines.join(" "))}</textPath></text>`;
+    const all = lines.join(" ");
+    return `<defs><path id="${id}" d="${on}"/></defs><text text-anchor="${pathData(k.textPath) ? anchor : "middle"}" ${look}><textPath href="#${id}" startOffset="${at}">${written < 1 ? writing(all, writtenCuts([all], written, k.writeBy)[0]) : line(all)}</textPath></text>`;
   }
+  const cuts = written < 1 ? writtenCuts(lines, written, k.writeBy) : null;
   const spans = lines
-    .map((t, i) => `<tspan x="${x}" y="${num((i - (lines.length - 1) / 2) * gap + size * 0.35)}">${line(t)}</tspan>`)
+    .map((t, i) => `<tspan x="${x}" y="${num((i - (lines.length - 1) / 2) * gap + size * 0.35)}">${cuts ? writing(t, cuts[i]) : line(t)}</tspan>`)
     .join("");
   return `<text text-anchor="${anchor}" ${look}>${spans}</text>`;
 }
@@ -342,7 +362,8 @@ function nodesSvg(doc, place, attrs = () => "") {
   return nodes
     .map((n, i) => {
       const p = place(i), blend = blendStyle(n.look);
-      let out = `<g data-n="${i}" transform="${p.transform}" opacity="${p.opacity}"${attrs(n)}>${hidden.has(n.id) ? "" : shapeSvg(p.text === undefined ? n : saying(n, p.text), doc, p.paint)}</g>`;
+      const said = p.text === undefined ? n : saying(n, p.text), shown = p.written < 1 ? { ...said, look: { ...said.look, written: p.written } } : said;
+      let out = `<g data-n="${i}" transform="${p.transform}" opacity="${p.opacity}"${attrs(n)}>${hidden.has(n.id) ? "" : shapeSvg(shown, doc, p.paint)}</g>`;
       const soft = hidden.has(n.id) ? 0 : backBlur(n.look);
       if (soft) out = behindSvg(doc, i, soft, names, p) + out;
       for (const j of clippers(nodes, i).reverse()) {
@@ -474,7 +495,7 @@ export function documentSvg(doc, scene) {
     };
   };
   const place = scene
-    ? (i) => { const v = scene.node(i); return { transform: liveTransform(v), opacity: num(v.opacity), paint: livePaint(v), text: nodes[i].counts ? countText(nodes[i].counts, scene.input?.(nodes[i].counts.input)) : undefined }; }
+    ? (i) => { const v = scene.node(i); return { transform: liveTransform(v), opacity: num(v.opacity), paint: livePaint(v), text: nodes[i].counts ? countText(nodes[i].counts, scene.input?.(nodes[i].counts.input)) : undefined, written: num(v.write, 1) }; }
     : (i) => still(nodes[i]);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${num(height)}" viewBox="0 0 ${num(width)} ${num(height)}">${faces ? `<style>${faces}</style>` : ""}${bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ""}${nodesSvg(doc, place)}</svg>`;
 }
@@ -800,6 +821,9 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     this.#stage.className = `stage${this.#view ? " tall" : grabs ? " grabs" : ""}`;
     this.#stage[grabs ? "addEventListener" : "removeEventListener"]("touchstart", this.#claim, { passive: false });
     this.#counts = nodes.flatMap((n, i) => (n.counts && typeof n.counts === "object" ? [{ i, text: null }] : []));
+    // Words that write themselves in are drawn again only when one more letter or word shows.
+    const writes = (n) => [...(n.tracks ?? []), ...(n.bind ?? [])].some((t) => t.property === "write");
+    this.#writers = nodes.flatMap((n, i) => (n.look.text && writes(n) ? [{ i, units: writtenUnits(n.look.text, n.look.writeBy), shown: -1 }] : []));
     this.#dialogs = this.#parts.flatMap((p, i) => (p?.role === "dialog" ? [{ i, parts: this.#attached(i) }] : []));
     this.#open = this.#before = null;
     this.#makeFields();
@@ -886,10 +910,17 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
       this.#dress(c.i, (c.text = text));
       if (this.#parts[c.i]?.role && !this.#parts[c.i].a.label) this.#groups[c.i].setAttribute("aria-label", text);
     }
+    for (const w of this.#writers) {
+      const n = this.#node(w.i), v = Math.min(1, Math.max(0, num(live[w.i].write, 1))), shown = n.look.writeBy === "words" ? Math.floor(v * w.units + 1e-6) : Math.round(v * w.units);
+      if (shown === w.shown) continue;
+      w.shown = shown;
+      this.#groups[w.i].innerHTML = shapeSvg(v < 1 ? { ...n, look: { ...n.look, written: v } } : n, this.#scene.doc, this.#paint(w.i));
+    }
     this.#tell(first);
     for (const f of this.#fields.values()) this.#drawField(f);
   }
   #live = [];
+  #writers = [];
   #node(i) { return this.#scene.doc.nodes[i]; }
   #paint(i) { return this.#colored[i] ? { fill: "var(--f)", stroke: "var(--s)", text: "var(--t)" } : undefined; }
   /** Draw node i again with other words. `color` is for those words only. */

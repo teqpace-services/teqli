@@ -31,7 +31,8 @@ enum {
   TEQLI_OUT_OPACITY = 10, /* includes its parents' */
   TEQLI_OUT_FILL = 11,    /* r, g, b, a; 0-1 */
   TEQLI_OUT_STROKE = 15,
-  TEQLI_OUT_TEXT = 19
+  TEQLI_OUT_TEXT = 19,
+  TEQLI_OUT_WRITE = 23    /* 0..1, how much of the words show */
 };
 
 size_t teqli_format_version(uint8_t *out, size_t cap);

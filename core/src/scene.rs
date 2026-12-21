@@ -26,7 +26,7 @@ const TAP_SLOP: f32 = 6.0;
 const UNSEEN: f32 = 0.02;
 
 /// Floats per node in [`Scene::output`].
-pub const OUT_STRIDE: usize = 23;
+pub const OUT_STRIDE: usize = 24;
 /// Index of each value inside a node's output.
 pub mod out {
     pub const X: usize = 0;
@@ -45,6 +45,8 @@ pub mod out {
     pub const FILL: usize = 11;
     pub const STROKE: usize = 15;
     pub const TEXT: usize = 19;
+    /// How much of the words show, 0 to 1. Not passed on to attached layers.
+    pub const WRITE: usize = 23;
 }
 
 /// The built-in input every scene has.
@@ -1147,6 +1149,7 @@ impl NodeSim {
         o[out::FILL..out::FILL + 4].copy_from_slice(&pose.fill);
         o[out::STROKE..out::STROKE + 4].copy_from_slice(&pose.stroke);
         o[out::TEXT..out::TEXT + 4].copy_from_slice(&pose.text);
+        o[out::WRITE] = pose.write;
     }
 }
 

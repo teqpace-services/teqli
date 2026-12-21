@@ -37,6 +37,17 @@ class FormTest {
     }
     private fun field(def: String) = TeqliScene("""{"format":"teq","formatVersion":"0.0.6","board":{"id":"b","width":100,"height":100},"nodes":[{"id":"f","type":"text","look":{"x":50,"y":50,"width":80,"height":20},"field":{$def}}]}""").form.fields[0]
 
+    @Test fun wordsWriteThemselvesIn() {
+        val lines = listOf("Hello there", "Ada Obi")
+        assertEquals(listOf(0, 0), Writing.cuts(lines, 0f, null))
+        // 16 letters, so half is 8: "Hello the".
+        assertEquals(listOf(9, 0), Writing.cuts(lines, 0.5f, null))
+        assertEquals(listOf(11, 7), Writing.cuts(lines, 1f, null))
+        // Four words: a little more than half shows two of them, the whole of the first line.
+        assertEquals(listOf(11, 0), Writing.cuts(lines, 0.6f, "words"))
+        assertEquals(listOf(11, 3), Writing.cuts(lines, 0.75f, "words"))
+    }
+
     @Test fun numbersAsWords() {
         fun t(c: String, v: Double) = countText(JSONObject("{$c}"), v)
         assertEquals("25%", t("", 0.25))

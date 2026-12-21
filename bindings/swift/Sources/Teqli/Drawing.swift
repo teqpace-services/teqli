@@ -114,7 +114,7 @@ final class Drawing {
     private func paintWithEffects(_ c: CGContext, _ i: Int, _ v: TeqliNode, _ scale: CGFloat) {
         let look = looks[i], blur = clamp(number(look["blur"]), 0, 200), matrix = adjustMatrix(look["adjust"])
         if let s = look["shadow"] as? Object {
-            let spread = clamp(number(s["blur"]), 0, 200), key = v.colors + [Float(scale), words(i)]
+            let spread = clamp(number(s["blur"]), 0, 200), key = v.colors + [Float(scale), words(i), Float(v.write)]
             if shadows[i]?.key != key {
                 let color = hex(s["color"], CGColor(colorSpace: sRGB, components: [0, 0, 0, 0.4])!), p = color.components ?? [0, 0, 0, 1]
                 shadows[i] = filtered(i, v, scale, room: (blur + spread) * 3, key: key) { image in
@@ -127,7 +127,7 @@ final class Drawing {
             if let image = shadows[i]?.image, let b = shadows[i]?.box { draw(c, image, b.offsetBy(dx: number(s["x"]), dy: number(s["y"]))) }
         }
         guard blur > 0 || matrix != nil else { return node(c, i, v) }
-        let key = v.colors + [Float(scale), words(i)]
+        let key = v.colors + [Float(scale), words(i), Float(v.write)]
         if softened[i]?.key != key {
             softened[i] = filtered(i, v, scale, room: blur * 3, key: key) { image in
                 var out = image
@@ -245,7 +245,7 @@ final class Drawing {
         case "teqon": icon(c, object(look["icon"]), r, v)
         default: break
         }
-        guard let w = scene.form.words(i) else { return text(c, look, r, v.textColor) }
+        guard let w = scene.form.words(i) else { return text(c, look, r, v.textColor, written: v.write) }
         var said = look
         said["text"] = w.text
         c.saveGState()
@@ -254,7 +254,7 @@ final class Drawing {
             said["lines"] = lines
             if w.long { c.translateBy(x: 0, y: (CGFloat(lines.count) * max(1, number(look["fontSize"], 16)) * number(look["lineHeight"], 1.25) - r.height) / 2) }
         }
-        text(c, said, r, w.color.map { hex($0, v.textColor) } ?? v.textColor)
+        text(c, said, r, w.color.map { hex($0, v.textColor) } ?? v.textColor, written: v.write)
         c.restoreGState()
     }
     /// A number that changes when the words do, for what is kept.
@@ -358,7 +358,7 @@ final class Drawing {
         #endif
     }
 
-    private func text(_ c: CGContext, _ look: Object, _ r: CGRect, _ color: CGColor) {
+    private func text(_ c: CGContext, _ look: Object, _ r: CGRect, _ color: CGColor, written: CGFloat = 1) {
         guard let all = look["text"] as? String, !all.isEmpty, color.alpha > 0 else { return }
         let broken = (look["lines"] as? [Any])?.compactMap { $0 as? String } ?? [], lines = broken.isEmpty ? all.components(separatedBy: "\n") : broken
         let size = max(1, number(look["fontSize"], 16)), gap = size * number(look["lineHeight"], 1.25), space = number(look["letterSpacing"])
@@ -377,23 +377,31 @@ final class Drawing {
         }
         let along = look["textPath"] as? String ?? ""
         if let track = along.isEmpty ? curve(look, size) : Track(outline(along)) {
-            let joined = lines.joined(separator: " "), (whole, width) = line(joined)
+            let joined = lines.joined(separator: " "), (whole, width) = line(joined), cut = written < 1 ? Writing.cuts([joined], Double(written), look["writeBy"] as? String)[0] : joined.utf16.count
             let side = along.isEmpty ? nil : look["align"] as? String, start = side == "left" ? 0 : side == "right" ? track.length - width : (track.length - width) / 2
             // Each letter is placed by where it falls in the whole line, so kerning and direction are kept.
             var at = 0
             for g in joined {
                 let n = g.utf16.count, a = CTLineGetOffsetForStringIndex(whole, at, nil), b = CTLineGetOffsetForStringIndex(whole, at + n, nil)
                 at += n
-                guard g != " ", let p = track.at(start + (a + b) / 2) else { continue }
+                guard g != " ", at <= cut, let p = track.at(start + (a + b) / 2) else { continue }
                 let (one, w) = line(String(g))
                 c.saveGState(); c.translateBy(x: p.point.x, y: p.point.y); c.rotate(by: p.angle); put(one, -(w - space) / 2, 0); c.restoreGState()
             }
             return
         }
+        // Words still to be written are left out where they will be, so the lines never move.
+        let cuts = written < 1 ? Writing.cuts(lines, Double(written), look["writeBy"] as? String) : nil
         for (i, s) in lines.enumerated() {
             let (l, width) = line(s), y = (CGFloat(i) - CGFloat(lines.count - 1) / 2) * gap + size * 0.35
-            let side = look["align"] as? String
-            put(l, side == "left" ? r.minX : side == "right" ? r.maxX - width : -width / 2, y)
+            let side = look["align"] as? String, x = side == "left" ? r.minX : side == "right" ? r.maxX - width : -width / 2
+            let cut = cuts?[i] ?? s.utf16.count
+            if cut <= 0 { continue }
+            if cut >= s.utf16.count { put(l, x, y); continue }
+            // Between where the line starts and where the cut falls: left to right or right to left alike.
+            let a = CTLineGetOffsetForStringIndex(l, 0, nil), b = CTLineGetOffsetForStringIndex(l, cut, nil)
+            let from = a <= b ? x + a - size : x + b, to = a <= b ? x + b : x + a + size
+            c.saveGState(); c.clip(to: CGRect(x: from, y: y - size * 2, width: to - from, height: size * 3)); put(l, x, y); c.restoreGState()
         }
     }
 

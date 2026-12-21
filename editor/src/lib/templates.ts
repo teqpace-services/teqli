@@ -26,7 +26,7 @@ type Role = "paper" | "ink" | "main" | "onMain" | "accent" | "onAccent" | "soft"
 export const ROLES: [Role, string][] = [["paper", "Page"], ["ink", "Text"], ["main", "Main"], ["onMain", "Text on main"], ["accent", "Accent"], ["onAccent", "Text on accent"], ["soft", "Soft"]];
 const palette = (paper: string, ink: string, main: string, accent: string, soft: string) =>
   ({ paper, ink, main, accent, soft, onMain: readableOn(main), onAccent: readableOn(accent) }) as Record<Role, string>;
-const PALETTES = {
+export const PALETTES = {
   teqpace: palette("#FFFFFF", "#011B33", "#BC2229", "#011B33", "#F3E9E4"),
   navy: palette("#011B33", "#FFFFFF", "#BC2229", "#FFC857", "#0D2F50"),
   forest: palette("#F5F1E6", "#12352A", "#1F6B4F", "#E9A23B", "#DDE6D5"),

@@ -26,10 +26,10 @@ Nearby names, low risk: Teqlis (a small software agency in India), Tekli (Turkis
 
 ## To do
 
-- [ ] Create GitHub org `teqli`
+- [ ] Create GitHub org `teqli` (the code lives at `teqpace-services/teqli` for now)
 - [ ] Publish placeholder packages: npm `teqli` and `@teqli/web`, crates.io `teqli`, pub.dev `teqli`
 - [ ] Register teqli.app and teqli.dev if free
-- [ ] Set up teqli.teqpace.com (landing page + email signup)
+- [x] Set up teqli.teqpace.com: the site, docs and web app are live. No email signup yet
 - [ ] WIPO Global Brand Database search, classes 9 and 42
 - [ ] Reserve social handles: @teqli on X, Instagram, TikTok, YouTube, LinkedIn page
 

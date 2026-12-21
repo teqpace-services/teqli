@@ -115,13 +115,13 @@ export function movements(doc: Doc, node: TeqNode): Movement[] {
   return (doc.timelines ?? []).map((t) => ({ name: t.id, seconds: t.duration, loop: !!t.loop, tracks: (node.tracks ?? []).filter((k) => k.timeline === t.id && k.keys.length) })).filter((m) => m.tracks.length);
 }
 
-const ORDER = ["x", "y", "rotation", "scale", "scaleX", "scaleY", "opacity", "fill", "stroke", "textColor"];
+const ORDER = ["x", "y", "rotation", "scale", "scaleX", "scaleY", "opacity", "fill", "stroke", "textColor", "write"];
 const sorted = (m: Movement) => [...m.tracks].sort((a, b) => ORDER.indexOf(a.property) - ORDER.indexOf(b.property));
 
 export function moveCode(doc: Doc, id: string, timeline: string, kind: MoveKind): string {
   const node = find(doc, id)!, m = movements(doc, node).find((x) => x.name === timeline)!, all = sorted(m);
-  const plain = all.filter((t) => !isColour(t.property)), left = all.length - plain.length;
-  const note = (mark: string) => (left ? `${mark} Its colour changes are left out here.\n` : "");
+  const plain = all.filter((t) => !isColour(t.property) && t.property !== "write"), left = all.filter((t) => isColour(t.property)).length, writes = all.some((t) => t.property === "write");
+  const note = (mark: string) => (left ? `${mark} Its colour changes are left out here.\n` : "") + (writes ? `${mark} Its words writing themselves in are left out here: show the text a little more each frame.\n` : "");
   const start = (t: Track) => Number(t.keys[0].v);
 
   if (kind === "css") {
@@ -130,6 +130,8 @@ export function moveCode(doc: Doc, id: string, timeline: string, kind: MoveKind)
       x: (v) => `transform: translateX(${f(+v)}px)`, y: (v) => `transform: translateY(${f(+v)}px)`, rotation: (v) => `transform: rotate(${f(+v)}deg)`,
       scale: (v) => `transform: scale(${f(+v)})`, scaleX: (v) => `transform: scaleX(${f(+v)})`, scaleY: (v) => `transform: scaleY(${f(+v)})`, opacity: (v) => `opacity: ${f(+v)}`,
       fill: (v) => `${node.type === "rect" || node.type === "frame" || node.type === "ellipse" ? "background-color" : "fill"}: ${v}`, stroke: (v) => `border-color: ${v}`, textColor: (v) => `color: ${v}`,
+      // Words writing in, shown as a curtain drawn back from the end of the line.
+      write: (v) => `clip-path: inset(0 ${f((1 - +v) * 100)}% 0 0)`,
     };
     const frames = all.map((t) => `@keyframes ${name}-${word(t.property)} {\n${legs(t.keys, m.seconds).map((l) =>
       `  ${f((l.at / m.seconds) * 100)}% { ${css[t.property](l.from)}; animation-timing-function: ${l.curve ? `cubic-bezier(${l.curve.join(", ")})` : "step-end"}; }`).join("\n")}\n  100% { ${css[t.property](t.keys.at(-1)!.v)}; }\n}`);

@@ -224,7 +224,8 @@ class TeqliNode {
         opacity = f[10],
         fill = _color(f, 11),
         stroke = _color(f, 15),
-        textColor = _color(f, 19);
+        textColor = _color(f, 19),
+        write = f.length > 23 ? f[23].clamp(0.0, 1.0) : 1.0;
 
   static Color _color(List<double> f, int i) =>
       Color.from(red: f[i], green: f[i + 1], blue: f[i + 2], alpha: f[i + 3]);
@@ -234,6 +235,9 @@ class TeqliNode {
   /// Includes the opacity of everything it's attached to.
   final double opacity;
   final Color fill, stroke, textColor;
+
+  /// How much of the words show, 0 to 1.
+  final double write;
 }
 
 class Personality {

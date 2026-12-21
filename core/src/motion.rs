@@ -137,6 +137,8 @@ pub enum Property {
     Fill,
     Stroke,
     TextColor,
+    /// How much of the words show, from 0 to 1. The rest is there but clear, so lines never move.
+    Write,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -167,6 +169,8 @@ pub struct Pose {
     pub scale_x: f32,
     pub scale_y: f32,
     pub opacity: f32,
+    /// How much of the words show, 0 to 1.
+    pub write: f32,
     pub fill: Rgba,
     pub stroke: Rgba,
     pub text: Rgba,
@@ -185,6 +189,7 @@ impl Pose {
             scale_x: 1.0,
             scale_y: 1.0,
             opacity: look.opacity.unwrap_or(1.0).clamp(0.0, 1.0),
+            write: 1.0,
             fill: color(&look.fill),
             stroke: color(&look.stroke),
             text: look
@@ -207,6 +212,7 @@ impl Pose {
             scale_x: k,
             scale_y: k,
             opacity: s.opacity.unwrap_or(design.opacity).clamp(0.0, 1.0),
+            write: design.write,
             fill: color(&s.fill, design.fill),
             stroke: color(&s.stroke, design.stroke),
             text: color(&s.text_color, design.text),
@@ -222,6 +228,7 @@ impl Pose {
             scale_x: n(a.scale_x, b.scale_x),
             scale_y: n(a.scale_y, b.scale_y),
             opacity: n(a.opacity, b.opacity).clamp(0.0, 1.0),
+            write: n(a.write, b.write).clamp(0.0, 1.0),
             fill: mix_color(a.fill, b.fill, k),
             stroke: mix_color(a.stroke, b.stroke, k),
             text: mix_color(a.text, b.text, k),
@@ -242,6 +249,7 @@ impl Pose {
             (Property::Opacity, Sample::Number(v)) => {
                 self.opacity = (self.opacity * v).clamp(0.0, 1.0)
             }
+            (Property::Write, Sample::Number(v)) => self.write = (self.write * v).clamp(0.0, 1.0),
             (Property::Fill, Sample::Color(c)) => self.fill = *c,
             (Property::Stroke, Sample::Color(c)) => self.stroke = *c,
             (Property::TextColor, Sample::Color(c)) => self.text = *c,

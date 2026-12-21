@@ -12,7 +12,7 @@
   const numbers = $derived((editor.doc.inputs ?? []).filter((i) => i.type === "number"));
   const field = (patch: Partial<Field>) => own((x) => { const f = { ...x.field, ...patch } as Record<string, unknown>; for (const k of Object.keys(f)) if (f[k] === undefined || f[k] === "") delete f[k]; x.field = f as Field; }, `field ${Object.keys(patch)}`);
   const PROPS: [Bind["property"], string, (n: TeqNode) => [number, number]][] = [
-    ["x", "Across", () => [-100, 0]], ["y", "Down", () => [60, 0]], ["rotation", "Turn", () => [0, 180]], ["scale", "Size", () => [0.5, 1]], ["scaleX", "Width", () => [0, 1]], ["scaleY", "Height", () => [0, 1]], ["opacity", "See-through", () => [0, 1]],
+    ["x", "Across", () => [-100, 0]], ["y", "Down", () => [60, 0]], ["rotation", "Turn", () => [0, 180]], ["scale", "Size", () => [0.5, 1]], ["scaleX", "Width", () => [0, 1]], ["scaleY", "Height", () => [0, 1]], ["opacity", "See-through", () => [0, 1]], ["write", "Words written", () => [0, 1]],
   ];
   /** A number to follow: one there is, or a new one. */
   function number(d: { inputs?: Input[] }, want = "amount"): string {

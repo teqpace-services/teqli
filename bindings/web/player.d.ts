@@ -79,3 +79,5 @@ export class TeqliPlayer extends HTMLElement {
   stop(timeline: string): boolean;
   wake(): void;
 }
+/** How many letters, or words with by "words", a text has to write in. */
+export function writtenUnits(text: string | undefined, by?: string): number;

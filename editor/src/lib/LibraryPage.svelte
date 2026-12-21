@@ -7,7 +7,7 @@
   import ElementPic from "./ElementPic.svelte";
   import { inLight, sample } from "./element-samples";
   import { KINDS, kindOf } from "./elements";
-  import { FLOW_NAMES, madeFrom, signUp } from "./flow";
+  import { FLOWS, madeFrom } from "./flow";
   import Icon, { type IconName } from "./Icon.svelte";
   import { clone, FORMAT_VERSION, LOOK_NAMES, type LookId } from "./model";
   import MovesPage from "./MovesPage.svelte";
@@ -30,7 +30,7 @@
   const colour = (id: string) => String(sheet.tokens.find((t) => t.id === id)?.value ?? "#888"), paper = $derived(colour("paper")), quiet = $derived(colour("quiet")), ink = $derived(colour("ink"));
   const go = (to: string) => { editor.library = { page: to }; told = {}; again = {}; };
   const close = () => (editor.library = null);
-  const MORE: [string, string, IconName][] = [["loaders", "Waiting", "loader"], ["moves", "Coming and going", "motion"], ["words", "Real words", "text"], ["flow", "Sign up, code, welcome", "screens"]];
+  const MORE: [string, string, IconName][] = [["loaders", "Waiting", "loader"], ["moves", "Coming and going", "motion"], ["words", "Real words", "text"], ...FLOWS.map((f): [string, string, IconName] => [f.id, f.name, f.icon])];
 
   // ---- one element ----------------------------------------------------------------
   let told = $state<Record<string, Props>>({});
@@ -72,10 +72,12 @@
 
   // ---- whole screens --------------------------------------------------------------
   let again = $state<object>({}), flowLook = $state<Look | "">("");
-  const flow = $derived(ready && page === "flow" ? signUp(flowLook && flowLook !== project ? styler.seen({ look: flowLook }) : mine) : []);
-  const whole3 = $derived(flow.length ? join({ shared: { format: "teq", formatVersion: FORMAT_VERSION, name: "Sign up", style: mine.style, tokens: mine.tokens, ...(editor.doc.fonts && { fonts: editor.doc.fonts }) } as never, pages: [{ id: "p1", name: "App", screens: flow.map((p) => p.board.id) }], parts: Object.fromEntries(flow.map((p) => [p.board.id, p])), home: flow[0].board.id }) : null);
+  const flowNow = $derived(FLOWS.find((f) => f.id === page));
+  const flow = $derived(ready && flowNow ? flowNow.build(flowLook && flowLook !== project ? styler.seen({ look: flowLook }) : mine) : []);
+  const wide = $derived((flow[0]?.board.width ?? 0) > 600);
+  const whole3 = $derived(flow.length ? join({ shared: { format: "teq", formatVersion: FORMAT_VERSION, name: flowNow!.name, style: mine.style, tokens: mine.tokens, ...(editor.doc.fonts && { fonts: editor.doc.fonts }) } as never, pages: [{ id: "p1", name: "App", screens: flow.map((p) => p.board.id) }], parts: Object.fromEntries(flow.map((p) => [p.board.id, p])), home: flow[0].board.id }) : null);
   function player(el: HTMLElement, doc: Doc) { const p = document.createElement("teqli-player") as HTMLElement & { load(d: object): Promise<void> }; p.setAttribute("theme", dark ? "dark" : "light"); el.append(p); void p.load(clone(doc)); return { destroy: () => p.remove() }; }
-  function addFlow() { const parts = clone(flow); close(); if (flowLook && flowLook !== project) styler.whole({ look: flowLook }); else if (!editor.doc.style) editor.change((d) => editor.needStyle(d)); editor.addFlow(parts, FLOW_NAMES); editor.say("Three screens added. Press Play and sign up."); }
+  function addFlow() { const parts = clone(flow), names = flowNow!.names; close(); if (flowLook && flowLook !== project) styler.whole({ look: flowLook }); else if (!editor.doc.style) editor.change((d) => editor.needStyle(d)); editor.addFlow(parts, names); editor.say(`${["A screen", "Two screens", "Three screens", "Four screens"][names.length - 1] ?? `${names.length} screens`} added. Press Play to try ${names.length === 1 ? "it" : "them"}.`); }
   const title = $derived(kind?.name ?? MORE.find(([id]) => id === page)?.[1] ?? "Library");
 </script>
 
@@ -136,11 +138,11 @@
       <div class="stages" role="group" aria-label="Part of the story">{#each STAGES as s, i}<button aria-pressed={stage === i + 1} onclick={() => { clearTimeout(playing); stage = i + 1; }}>{s}</button>{/each}</div>
       <button class="btn main" onclick={whole}>Play the whole story</button><button class="btn" onclick={() => add(waits, waits.group === "With a feeling" ? { worn } : {})}><Icon name="plus" />Add {waits.name.toLowerCase()}</button></section></aside>
   {:else if page === "moves"}<MovesPage {sheet} {mine} {dark} add={(k) => add(k)} />
-  {:else if page === "flow" && whole3}
-    <div class="middle phone"><div class="device">{#key [again, flowLook, project, dark]}<div class="screen" use:player={whole3}></div>{/key}</div></div>
-    <aside class="right"><section><h3>Sign up, code, welcome</h3><p class="hint">Add it whole, in your style, then change anything.</p>{@render lookPick(flowLook || project, (l) => (flowLook = l))}</section>
-      <section><h3>Try it</h3><ol><li>Press “Send my code” with nothing filled in</li><li>Type a name, an email, then four numbers</li><li>Type 0000 to see it go wrong</li></ol><button class="btn" onclick={() => (again = {})}>Start again</button></section>
-      <section><h3>Made from</h3>{#each madeFrom(flow) as [id, n] (id)}{@const k = kindOf(id)!}<p class="from"><Icon name={k.icon} /><span>{k.name}</span><b>{n}</b></p>{/each}<button class="btn main" onclick={addFlow}><Icon name="plus" />Add these 3 screens</button></section></aside>
+  {:else if flowNow && whole3}
+    <div class="middle phone"><div class="device" class:wide>{#key [again, flowLook, project, dark, page]}<div class="screen" use:player={whole3}></div>{/key}</div></div>
+    <aside class="right"><section><h3>{flowNow.name}</h3><p class="hint">{flowNow.about} Add it whole, in your style, then change anything.</p>{@render lookPick(flowLook || project, (l) => (flowLook = l))}</section>
+      <section><h3>Try it</h3><ol>{#each flowNow.tries as t}<li>{t}</li>{/each}</ol><button class="btn" onclick={() => (again = {})}>Start again</button></section>
+      <section><h3>Made from</h3>{#each madeFrom(flow) as [id, n] (id)}{@const k = kindOf(id)!}<p class="from"><Icon name={k.icon} /><span>{k.name}</span><b>{n}</b></p>{/each}<button class="btn main" onclick={addFlow}><Icon name="plus" />{flow.length === 1 ? "Add this screen" : `Add these ${flow.length} screens`}</button></section></aside>
   {/if}
 </section>
 
@@ -158,7 +160,7 @@
   .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; border-radius: 20px; padding: 16px 14px; } .three > div { display: flex; flex-direction: column; gap: 4px; align-items: center; min-width: 0; } .three h3 { color: inherit; align-self: flex-start; padding-left: 8px; } .case { min-height: 42px; } .case span { flex: 1; } .case i { color: var(--good); display: grid; } .case i :global(svg) { width: 18px; height: 18px; }
   .line { display: flex; align-items: center; justify-content: space-between; } .worn { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; } .worn .seg button { padding: 0 12px; } .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .one { border: 0; border-radius: 20px; background: var(--soft); padding: 14px 16px 15px; display: grid; text-align: left; gap: 1px; } .one > span { height: 160px; margin-bottom: 9px; border-radius: 13px; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; pointer-events: none; overflow: hidden; } .one small { color: var(--muted); font-size: 13px; } .one.on { box-shadow: 0 0 0 2px var(--accent); } .calm { display: flex; gap: 9px; align-items: center; } .calm :global(svg) { width: 18px; }
   .scene { border-radius: 18px; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 300px; overflow: hidden; } .stages { display: flex; flex-wrap: wrap; gap: 4px; } .stages button { flex: 1 0 auto; border: 0; background: var(--field); border-radius: 10px; min-height: 34px; padding: 0 9px; font-size: 13px; font-weight: 600; color: var(--muted); } .stages [aria-pressed="true"] { background: var(--softer); color: var(--bright); }
-  .phone { align-items: center; justify-content: center; } .device { height: min(100%, 780px); aspect-ratio: 390 / 844; border-radius: 46px; padding: 9px; background: #0a0710; box-shadow: 0 0 0 1px var(--field-line), var(--shadow); } .screen { height: 100%; border-radius: 37px; overflow: hidden; } .screen :global(teqli-player) { display: block; width: 100%; height: 100%; } ol { margin: 0; padding-left: 20px; font-size: 14px; display: grid; gap: 5px; } .from { display: flex; align-items: center; gap: 10px; margin: 0; } .from span { flex: 1; } .from b { color: var(--muted); font-weight: 400; } .from :global(svg) { width: 18px; color: var(--steel); }
+  .phone { align-items: center; justify-content: center; } .device { height: min(100%, 780px); aspect-ratio: 390 / 844; max-width: 100%; border-radius: 46px; padding: 9px; background: #0a0710; box-shadow: 0 0 0 1px var(--field-line), var(--shadow); } .screen { height: 100%; border-radius: 37px; overflow: hidden; } .device.wide { height: auto; width: min(100%, 1100px); aspect-ratio: 1440 / 900; border-radius: 18px; padding: 6px; } .wide .screen { border-radius: 13px; } .screen :global(teqli-player) { display: block; width: 100%; height: 100%; } ol { margin: 0; padding-left: 20px; font-size: 14px; display: grid; gap: 5px; } .from { display: flex; align-items: center; gap: 10px; margin: 0; } .from span { flex: 1; } .from b { color: var(--muted); font-weight: 400; } .from :global(svg) { width: 18px; color: var(--steel); }
   @media (min-width: 861px) and (max-width: 1180px) { .page { grid-template-columns: 190px minmax(0, 1fr) 262px; gap: 10px; } }
   .small { display: flex; flex-direction: column; padding: 8px; gap: 10px; overflow: auto; border-radius: 22px; z-index: 12; } .small > * { flex: none; max-height: none; align-self: stretch; overflow: visible; } .bar { display: flex; gap: 6px; align-items: center; position: sticky; top: 0; z-index: 3; background: var(--stage); padding: 2px 0 6px; } .bar .field { flex: 1; min-height: 46px; } .bar .btn { min-height: 46px; display: inline-flex; align-items: center; gap: 6px; } .bar .tiny { width: 44px; height: 44px; } .small .three, .small .cards { grid-template-columns: 1fr; } .small .own { opacity: 1; min-height: 40px; } .small .device { height: 620px; } .small .one > span { height: 130px; }
   .mode { margin: 12px 2px 2px; } .small .mode { margin: 0; }

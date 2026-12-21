@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import { DEFAULT_COLOURS, type IconOptions } from "./teqons";
+  import { FLOWS } from "./flow";
   // Kept outside the panel so switching tabs doesn't lose them.
   const choice = $state<{ look: "" | LookId; search: string; category: string; sets: number; o: IconOptions }>({
     look: "", search: "", category: "", sets: -1, o: { style: "line", weight: "regular", corners: "round", tile: false, ...DEFAULT_COLOURS },
@@ -166,9 +167,9 @@
   {/each}
   {#if !searching}<section class="section"><div class="two"><button class="btn" onclick={() => see("loaders")}>Play a whole wait</button><button class="btn" onclick={() => see("moves")}>Coming and going</button></div></section>{/if}
 {/if}
-{#if searching ? matching("Sign up, code, welcome screens login account") : tab === "screens"}
-<section class="section">
-  <button class="flow" onclick={() => see("flow")}><span><Icon name="screens" /></span><b>Sign up, code, welcome</b><small>Three screens that work, in your style</small></button>
+{#if searching ? FLOWS.some((f) => matching(`${f.name} ${f.about} screens flow`)) : tab === "screens"}
+<section class="section flows">
+  {#each FLOWS.filter((f) => !searching || matching(`${f.name} ${f.about} screens flow`)) as f (f.id)}<button class="flow" onclick={() => see(f.id)}><span><Icon name={f.icon} /></span><b>{f.name}</b><small>{f.names.length === 1 ? "A whole page that works" : `${f.names.length} screens that work`}, in your style</small></button>{/each}
   {#if !searching}<p class="hint foot">Whole screens for apps, websites and print are in Templates.</p><button class="btn" onclick={() => (editor.drawer = "templates")}>Open Templates</button>{/if}
 </section>
 {/if}
@@ -259,7 +260,7 @@
   .show { display: grid; height: 66px; padding: 5px; border-radius: 13px; overflow: hidden; transition: transform 0.2s cubic-bezier(0.2, 2, 0.4, 1), box-shadow 0.15s; pointer-events: none; } .show.live { height: 84px; } .add:hover .show, .add:focus-visible .show { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--accent); }
   .eye { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border: 0; border-radius: 9px; background: var(--dialog); color: var(--bright); display: grid; place-items: center; padding: 0; opacity: 0; } .tile:hover .eye, .eye:focus-visible { opacity: 1; } .eye :global(svg) { width: 16px; height: 16px; }
   .foot { margin: 14px 0 10px; } .two { display: grid; gap: 8px; } .two .btn { min-height: 38px; } .two .btn { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 8px; } .two .btn :global(svg) { width: 17px; height: 17px; }
-  .flow { width: 100%; border: 0; border-radius: 18px; background: var(--soft); padding: 16px; display: grid; text-align: left; gap: 3px; } .flow:hover { background: var(--softer); } .flow span :global(svg) { width: 30px; height: 30px; color: var(--accent); } .flow small { color: var(--muted); font-size: 13px; }
+  .flows { display: grid; gap: 8px; } .flow { width: 100%; border: 0; border-radius: 18px; background: var(--soft); padding: 16px; display: grid; text-align: left; gap: 3px; } .flow:hover { background: var(--softer); } .flow span :global(svg) { width: 30px; height: 30px; color: var(--accent); } .flow small { color: var(--muted); font-size: 13px; }
   @media (max-width: 860px) { .eye { opacity: 1; width: 36px; height: 36px; } .tabs button { min-height: 40px; padding: 0 14px; } .show { height: 84px; } .two .btn { min-height: 46px; } }
   .living { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
   .living button { border: 0; background: none; padding: 0; display: grid; gap: 3px; justify-items: center; min-width: 0; }

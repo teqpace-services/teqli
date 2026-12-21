@@ -1,0 +1,11 @@
+{
+  "name": "@teqpace/teqli-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Teqli connector for Claude: make, change, see and export Teqli designs from a chat.",
+  "type": "module",
+  "license": "MPL-2.0",
+  "bin": { "teqli-mcp": "server.js" },
+  "engines": { "node": ">=20" },
+  "scripts": { "build": "cd ../editor && pnpm build:agent", "test": "node --test test/check.mjs" }
+}

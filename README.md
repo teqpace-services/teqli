@@ -9,7 +9,7 @@ Teqli is an open-source, all-in-one design tool by [Teqpace](https://teqpace.com
 - **Think of it as:** Figma's components and layout + Canva's templates + CorelDraw's vectors and print + a short list of Photoshop's image tools + Rive-style live motion, in one engine.
 - **File format:** `.teq`
 - **Icons:** Teqons, built in (986 duotone icons, recolourable and animatable)
-- **License:** fully open source (runtimes MIT OR Apache-2.0, editor MPL-2.0, spec CC-BY-4.0, examples CC0). Everything outside `editor/`, `desktop/` and `plugins/` is MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)), except the Inter font used for exports (SIL Open Font License).
+- **License:** fully open source (runtimes MIT OR Apache-2.0, editor MPL-2.0, spec CC-BY-4.0, examples CC0). Everything outside `editor/`, `desktop/`, `mcp/` and `plugins/` is MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)), except the Inter font used for exports (SIL Open Font License).
 - **Website (for now):** teqli.teqpace.com
 - **Formerly:** Moteq (renamed 17 Dec 2026 when the scope grew from a motion tool into a full design tool)
 
@@ -55,6 +55,7 @@ The editor: `cd editor && pnpm install && pnpm dev` ([more](editor/README.md)).
 | [render/](render/), [bindings/render/](bindings/render/) | PNG, JPG, PDF, print, Lottie and list export, Rust to WebAssembly |
 | [plugins/](plugins/) | The editor plugins that come with Teqli, and the Figma exporter |
 | [cli/](cli/) | `teqli validate`, `build`, `render` and `merge` for scripts and build servers |
+| [mcp/](mcp/) | The Teqli connector for Claude: make, change, see and export designs from a chat (MPL-2.0) |
 | [site/](site/), [docs/guide/](docs/guide/) | The website and its guide, put together by `scripts/build-site.sh` |
 | [spec/](spec/) | `.teq` v0 JSON Schema and notes (CC-BY-4.0) |
 | [examples/](examples/) | Fifteen `.teq.json` files to open and take apart (CC0) |

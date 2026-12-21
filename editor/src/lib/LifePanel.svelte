@@ -1,7 +1,7 @@
 <script lang="ts">
   import Section from "./Section.svelte";
   import { feel } from "../../../bindings/web/player.js";
-  import { ALIVE, type Alive, depart, enliven, giveLife, iconPresets, leaveOf, LEAVES, lifeName, still } from "./alive";
+  import { ALIVE, type Alive, canStagger, canWrite, depart, enliven, giveLife, iconPresets, leaveOf, LEAVES, lifeName, still } from "./alive";
   import { inputName, isOurs, offered } from "./element-kit";
   import { kindOf as elementKind } from "./elements";
   import ConditionSelect from "./ConditionSelect.svelte";
@@ -109,7 +109,7 @@
   const GROUPS = $derived([...(icon ? ["For this icon"] : []), "Around people", "At rest", "Comes in", ...(n?.element ? [] : ["Goes away"])]);
   let chosen = $state("");
   const group = $derived(GROUPS.includes(chosen) ? chosen : GROUPS[0]);
-  const cards = $derived(group === "For this icon" ? [...iconPresets(icon!).fits, ...iconPresets(icon!).rest] : group === "Goes away" ? LEAVES : ALIVE.filter((a) => a.group === group));
+  const cards = $derived(group === "For this icon" ? [...iconPresets(icon!).fits, ...iconPresets(icon!).rest] : group === "Goes away" ? LEAVES : ALIVE.filter((a) => a.group === group && (!a.writes || canWrite(n)) && (!a.parts || canStagger(editor.doc, n))));
   const now = $derived(n ? (group === "Goes away" ? leaveOf(n)?.name ?? "" : lifeName(n)) : "");
   let timer = 0;
   const tryOn = (p: Alive) => { clearTimeout(timer); editor.trying = p.id; };

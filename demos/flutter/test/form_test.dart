@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teqli/src/form.dart';
+import 'package:teqli/src/paint.dart' show writtenCuts;
 import 'package:teqli/teqli.dart';
 
 TeqliScene screen(String id) {
@@ -32,6 +33,17 @@ Field field(Map def) => Field(0, const {'id': 'f', 'look': {}}, def);
 
 void main() {
   final skip = Platform.environment['TEQLI_LIB'] == null ? 'set TEQLI_LIB to the host build of libteqli' : null;
+
+  test('words write themselves in', () {
+    const lines = ['Hello there', 'Ada Obi'];
+    expect(writtenCuts(lines, 0, null), [0, 0]);
+    // 16 letters, so half is 8: "Hello the".
+    expect(writtenCuts(lines, 0.5, null), [9, 0]);
+    expect(writtenCuts(lines, 1, null), [11, 7]);
+    // Four words: a little more than half shows two of them, the whole of the first line.
+    expect(writtenCuts(lines, 0.6, 'words'), [11, 0]);
+    expect(writtenCuts(lines, 0.75, 'words'), [11, 3]);
+  });
 
   test('numbers as words', () {
     expect(countText({}, 0.25), '25%');

@@ -692,6 +692,10 @@
           "minimum": 100,
           "maximum": 900
         },
+        "writeBy": {
+          "enum": ["letters", "words"],
+          "description": "When a track writes the words in: a letter at a time (the default) or a whole word at a time."
+        },
         "path": {
           "type": "string",
           "pattern": "^[MLCZ0-9eE ,.+-]*$",
@@ -1670,7 +1674,8 @@
             "opacity",
             "fill",
             "stroke",
-            "textColor"
+            "textColor",
+            "write"
           ]
         },
         "keys": {
@@ -1851,7 +1856,7 @@
       }
     },
     "bind": {
-      "description": "A property that follows an input: from[0] to from[1] of the input becomes to[0] to to[1]. x, y and rotation are added; scale and opacity multiply.",
+      "description": "A property that follows an input: from[0] to from[1] of the input becomes to[0] to to[1]. x, y and rotation are added; scale, opacity and write multiply.",
       "type": "object",
       "required": [
         "input",
@@ -1871,8 +1876,9 @@
             "scale",
             "scaleX",
             "scaleY",
-            "opacity"
-          ]
+            "opacity",
+              "write"
+            ]
         },
         "from": {
           "type": "array",
