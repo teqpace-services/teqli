@@ -54,6 +54,7 @@ final class Controls {
             guard place.shows else { continue }
             let off = scene.form.isOff(f)
             if c.accepts == off { if off, f.focused { drop() }; c.accepts = !off }
+            if f.kind == "password" { reveal(n, scene.form.isShown(f)) }
             let style = [k] + (v.textColor.components ?? [])
             if styles[n] != style {
                 styles[n] = style
@@ -107,6 +108,13 @@ private func side(_ look: Object) -> NSTextAlignment { look["align"] as? String 
 extension Controls {
     func focus(_ c: any FieldControl) { c.becomeFirstResponder() }
     func drop() { view.endEditing(true) }
+    /// A password field shows what is typed, or hides it again.
+    fileprivate func reveal(_ n: Int, _ on: Bool) {
+        guard let c = all[n].control as? LineControl, c.isSecureTextEntry == on else { return }
+        let typed = c.text
+        c.isSecureTextEntry = !on
+        c.text = typed // so typing goes on from the end, not over it
+    }
 }
 private func makeControl(_ f: Field, _ look: Object, last: Bool) -> any FieldControl {
     f.kind == "long" ? LongControl(f, look) : LineControl(f, look, last: last)
@@ -224,6 +232,19 @@ final class PartElement: UIAccessibilityElement {
 extension Controls {
     func focus(_ c: any FieldControl) { view.window?.makeFirstResponder((c as? LongControl)?.page ?? c) }
     func drop() { view.window?.makeFirstResponder(nil) }
+    /// A password field shows what is typed, or hides it again. AppKit hides with a class of its own, so the control is swapped.
+    fileprivate func reveal(_ n: Int, _ on: Bool) {
+        let (f, c) = all[n]
+        guard (c is SecretControl) == on else { return }
+        let look = object(scene.nodes[f.i]["look"]), now: any FieldControl = on ? LineControl(f, look) : SecretControl(f, look)
+        (now.owner, now.place, now.typed) = (self, n, c.typed)
+        let had = f.focused
+        c.removeFromSuperview()
+        view.addSubview(now)
+        all[n].control = now
+        styles[n] = nil
+        if had { focus(now) }
+    }
 }
 private func makeControl(_ f: Field, _ look: Object, last: Bool) -> any FieldControl {
     f.kind == "long" ? LongControl(f, look) : f.kind == "password" ? SecretControl(f, look) : LineControl(f, look)

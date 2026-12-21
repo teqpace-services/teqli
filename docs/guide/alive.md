@@ -57,11 +57,11 @@ Attach one swinging part to the next for a tail or an antenna. See the [cat](../
 Each reaction is a sentence you can read and change: *When **pressed** it **pops** and **changes to** active.*
 
 - **Add a sentence** starts one, **And also** adds another thing that happens, **Only when** adds a condition.
-- **When:** it's pressed, the pointer is over it, it's in a state or a mood, or an app input has a value.
+- **When:** it's pressed or swiped (left, right, up or down), the pointer is over it, it's in a state or a mood, or an app input has a value.
 - **It:** changes to another look, play or stop a timeline, pop, push, turn a behavior on or off, or tell the app.
 
 Reactions to an input, a state, a mood or the pointer last as long as the reason does. When it ends, the layer goes back to how it
-was. A press happens once.
+was. A press or a swipe happens once. A swipe is a drag of at least 40 points, mostly one way, on something that does not scroll or move with the drag.
 
 ## Moods
 

@@ -4,7 +4,7 @@
   import { pickFiles } from "./files";
   import Icon from "./Icon.svelte";
   import { readImage } from "./media";
-  import { type TeqNode, uid } from "./model";
+  import { LOOK_NAMES, type LookId, type TeqNode, uid } from "./model";
   import PropFields from "./PropFields.svelte";
   import Section from "./Section.svelte";
   import { styler } from "./styler.svelte";
@@ -12,7 +12,7 @@
   /** One element from the library: what it says and does, and whose look it has. */
   const { n }: { n: TeqNode } = $props();
   const kind = $derived(kindOf(n.element!.kind)), now = $derived({ ...kind?.start, ...n.element!.props });
-  const LOOKS = [["clean", "Clean"], ["soft", "Soft"], ["playful", "Playful"]] as const;
+  const LOOKS = LOOK_NAMES;
   const project = $derived(editor.doc.style?.look ?? "soft"), name = (id: string) => LOOKS.find(([l]) => l === id)![1];
   async function picture() {
     const id = n.id;
@@ -33,13 +33,13 @@
   </Section>
   <Section title="Look of this one" id="element-look">
     {#if n.element!.look}
-      <div class="seg" role="group" aria-label="Look of this one">{#each LOOKS as [id, title]}<button aria-pressed={n.element!.look === id} onclick={() => editor.elementLook(n.id, id)}>{title}</button>{/each}</div>
+      <label class="field"><select aria-label="Look of this one" value={n.element!.look} onchange={(e) => editor.elementLook(n.id, e.currentTarget.value as LookId)}>{#each LOOKS as [id, title]}<option value={id}>{title}</option>{/each}</select></label>
       <button class="btn" onclick={() => editor.elementLook(n.id)}>Follow the project again</button>
     {:else}<p class="hint">Follows the project: <b>{name(project)}</b></p><button class="btn" onclick={() => editor.elementLook(n.id, project)}>Give it its own look</button>{/if}
   </Section>
   <Section title="Whole project" id="element-all" folded>
     <p class="hint">Change the look, and {editor.elements.count === 1 ? "this element follows" : `${editor.elements.count} elements on ${editor.elements.screens === 1 ? "this screen" : `${editor.elements.screens} screens`} follow`}.</p>
-    <div class="seg" role="group" aria-label="Look of every element">{#each LOOKS as [id, title]}<button aria-pressed={project === id} onclick={() => styler.whole({ look: id })}>{title}</button>{/each}</div>
+    <label class="field"><select aria-label="Look of every element" value={project} onchange={(e) => styler.whole({ look: e.currentTarget.value as LookId })}>{#each LOOKS as [id, title]}<option value={id}>{title}</option>{/each}</select></label>
   </Section>
 {/if}
 

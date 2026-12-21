@@ -268,6 +268,11 @@ const finite = (v, fallback = 0) => (Number.isFinite(+v) ? +v : fallback);
 const grouped = (digits) => digits.replace(/\B(?=(\d{3})+$)/g, ",");
 /** What a node with `counts` shows for the input's value: before + number + after. */
 export function countText(c, value) {
+  if (c.as === "time") {
+    const n = finite(value) * finite(c.times ?? 100, 100), all = Math.min(1e12, Math.floor(Math.abs(n) + 1e-9));
+    const h = Math.floor(all / 3600), m = Math.floor(all / 60) % 60, sec = String(all % 60).padStart(2, "0");
+    return `${c.before ?? ""}${n < 0 && all ? "-" : ""}${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${sec}${c.after ?? ""}`;
+  }
   const places = Math.min(6, Math.max(0, Math.round(finite(c.places)))), n = finite(value) * finite(c.times ?? 100, 100);
   const digits = String(Math.min(1e15, Math.floor(Math.abs(n) * 10 ** places + 0.5))).padStart(places + 1, "0");
   const whole = digits.slice(0, digits.length - places), rest = places ? `.${digits.slice(-places)}` : "";
@@ -333,18 +338,36 @@ export const masks = (nodes) => new Set(nodes.map((n) => n.mask).filter((id) => 
  * Elements carry data-n (the node) and data-c (a clip that follows a node).
  */
 function nodesSvg(doc, place, attrs = () => "") {
-  const nodes = doc.nodes ?? [], hidden = masks(nodes);
+  const nodes = doc.nodes ?? [], hidden = masks(nodes), glass = nodes.some((n) => backBlur(n.look) > 0), names = nodes.map(() => (glass ? newId() : ""));
   return nodes
     .map((n, i) => {
       const p = place(i), blend = blendStyle(n.look);
       let out = `<g data-n="${i}" transform="${p.transform}" opacity="${p.opacity}"${attrs(n)}>${hidden.has(n.id) ? "" : shapeSvg(p.text === undefined ? n : saying(n, p.text), doc, p.paint)}</g>`;
+      const soft = hidden.has(n.id) ? 0 : backBlur(n.look);
+      if (soft) out = behindSvg(doc, i, soft, names, p) + out;
       for (const j of clippers(nodes, i).reverse()) {
         const id = newId();
         out = `<clipPath id="${id}">${outlineSvg(nodes[j], `data-c="${j}" transform="${place(j).transform}"`)}</clipPath><g clip-path="url(#${id})">${out}</g>`;
       }
-      return blend ? `<g${blend}>${out}</g>` : out;
+      if (blend) out = `<g${blend}>${out}</g>`;
+      return glass ? `<g id="${names[i]}">${out}</g>` : out;
     })
     .join("");
+}
+
+/** How much a node blurs what is behind it. */
+const backBlur = (look) => Math.min(100, Math.max(0, num(look?.backBlur)));
+
+/**
+ * What is behind node i, blurred, inside its shape: everything drawn before it, again.
+ * The shape follows the node (data-c) and so does how much shows (data-o).
+ */
+function behindSvg(doc, i, soft, names, p) {
+  const { width, height, background } = doc.board, clip = newId(), blur = newId(), pad = soft * 3;
+  const under = names.slice(0, i).map((id) => `<use href="#${id}"/>`).join("");
+  return `<clipPath id="${clip}">${outlineSvg(doc.nodes[i], `data-c="${i}" transform="${p.transform}"`)}</clipPath>`
+    + `<filter id="${blur}" filterUnits="userSpaceOnUse" x="${num(-pad)}" y="${num(-pad)}" width="${num(width + pad * 2)}" height="${num(height + pad * 2)}" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${num(soft)}" edgeMode="duplicate"/></filter>`
+    + `<g data-o="${i}" opacity="${p.opacity}" clip-path="url(#${clip})"><g filter="url(#${blur})">${background ? `<rect x="${num(-pad)}" y="${num(-pad)}" width="${num(width + pad * 2)}" height="${num(height + pad * 2)}" fill="${color(background, "#FFFFFF")}"/>` : ""}${under}</g></g>`;
 }
 
 /** A node with other words in it. */
@@ -365,7 +388,7 @@ const faint = (f, k) => color(f.hintColor, color(k.textColor, DEFAULT_TEXT).slic
  */
 export function atRest(node, inputs = []) {
   const k = node.look, starts = new Map(inputs.map((x) => [x.id, finite(x.default)])), start = (id) => starts.get(id) ?? 0;
-  const so = (c) => starts.has(c?.input) && start(c.input) === +c.is;
+  const so = (c) => starts.has(c?.input) && start(c.input) === (typeof c.is === "object" ? start(c.is?.input) : +c.is);
   const said = (node.behavior?.rules ?? []).findLast((r) => so(r.when) && (r.if ?? []).every(so) && r.then?.some((a) => a.state));
   const name = said?.then.findLast((a) => a.state).state ?? "idle", s = Object.hasOwn(node.states ?? {}, name) ? node.states[name] : {};
   const out = {
@@ -388,7 +411,7 @@ export function atRest(node, inputs = []) {
   if (node.counts) out.text = countText(node.counts, start(node.counts.input));
   else if (node.field) {
     const value = plainValue(node.field, node.field.value);
-    out.text = !value ? String(node.field.hint ?? k.text ?? "") : node.field.kind === "password" ? "\u2022".repeat(value.length) : shownValue(node.field, value);
+    out.text = !value ? String(node.field.hint ?? k.text ?? "") : node.field.kind === "password" && !start(`${node.id}.shown`) ? "\u2022".repeat(value.length) : shownValue(node.field, value);
     if (!value) out.textColor = faint(node.field, k);
   }
   return Object.keys(was).some((key) => out[key] !== was[key]) ? out : null;
@@ -477,6 +500,33 @@ const changesColor = (n) =>
   Object.values(n.states ?? {}).some((s) => COLORS.some((c) => s?.[c])) || (n.tracks ?? []).some((t) => COLORS.includes(t.property));
 
 const LINK = "teqli-link";
+
+// Buzzes and small sounds, when a design turns them on. Phones that can't buzz from a web page (iPhones) just don't.
+const BUZZES = { tap: [8], tick: [5], done: [10, 60, 14], oops: [30, 50, 30], firm: [24] };
+/** Each sound is a few short notes: [pitch, start, length] in hertz and seconds. Quiet, and made here, so nothing is loaded. */
+const SOUNDS = { tap: [[1100, 0, 0.03]], tick: [[1900, 0, 0.018]], done: [[660, 0, 0.07], [990, 0.07, 0.11]], oops: [[330, 0, 0.09], [247, 0.1, 0.13]], firm: [[140, 0, 0.07]] };
+let hearing = null;
+/** Buzzes or plays a feel by itself, such as to try one out. */
+export function feel(kind, { buzz = true, sound: play = true } = {}) {
+  if (buzz) navigator.vibrate?.(BUZZES[kind] ?? 0);
+  if (play) sound(kind);
+}
+function sound(kind) {
+  const notes = SOUNDS[kind];
+  if (!notes || typeof AudioContext === "undefined") return;
+  hearing ??= new AudioContext();
+  const now = hearing.currentTime;
+  for (const [pitch, at, long] of notes) {
+    const tone = hearing.createOscillator(), level = hearing.createGain();
+    tone.type = kind === "firm" ? "triangle" : "sine";
+    tone.frequency.value = pitch;
+    level.gain.setValueAtTime(0.0001, now + at);
+    level.gain.exponentialRampToValueAtTime(0.06, now + at + 0.005);
+    level.gain.exponentialRampToValueAtTime(0.0001, now + at + long);
+    tone.connect(level).connect(hearing.destination);
+    tone.start(now + at); tone.stop(now + at + long + 0.02);
+  }
+}
 const leads = (n, all) => n.link?.back || n.link?.check || all?.has(n.link?.to);
 /** A design with its links made pressable: the core runs them as a reaction that tells the player. `all` is the project's screens. */
 const linked = (doc, all) => (doc?.nodes?.some((n) => leads(n, all)) ? {
@@ -510,6 +560,8 @@ export class TeqliPlayer extends Base {
   #scene = null;
   #groups = [];
   #clips = [];
+  /** Blurs behind a node, which show as much as it does. */
+  #fades = [];
   #colored = [];
   #raf = 0;
   #last = 0;
@@ -525,8 +577,8 @@ export class TeqliPlayer extends Base {
   speed = 1;
   #project = null;
   #ghost = null;
+  /** On a screen taller than it shows: how much shows. The engine does the scrolling. */
   #view = null;
-  #swipe = null;
   #stage;
   #form;
   #fields = new Map();
@@ -555,33 +607,30 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     this.#stage = root.querySelector(".stage");
     this.#form = root.querySelector("form");
     const s = this.#stage;
-    s.addEventListener("pointermove", (e) => { if (!this.#other(e)) this.#swipe ? this.#drag(e) : this.#point(e, true); });
+    s.addEventListener("pointermove", (e) => { if (!this.#other(e)) this.#point(e, true); });
     s.addEventListener("pointerleave", (e) => { if (!this.#other(e)) this.#point(e, false); });
-    s.addEventListener("pointercancel", (e) => { if (this.#other(e)) return; this.#swipe = null; this.#point(e, false); });
+    s.addEventListener("pointercancel", (e) => { if (this.#other(e)) return; this.#point(e, false); });
     s.addEventListener("pointerup", (e) => {
       if (this.#other(e)) return;
-      const swipe = this.#swipe, at = this.#board(e);
-      this.#swipe = null;
-      if (swipe && !swipe.moved) this.#press(...at);
-      if (!swipe?.moved) this.#lift(...at);
+      this.#lift(...this.#board(e));
+      this.#finger = null;
       if (e.pointerType !== "mouse") this.#point(e, false);
     });
-    // On a screen taller than it shows, a finger may be about to scroll: it only presses once it lifts.
-    // Not on something to drag: that is picked up at once.
+    // Where something can scroll, the engine waits for the finger to lift before it presses.
     s.addEventListener("pointerdown", (e) => {
       if (!this.#scene || this.#other(e)) return;
       const at = this.#board(e), typing = this.#form.contains(e.target), grabs = this.#scene.draggableAt(...at) >= 0;
       if (grabs && (typing || e.button > 0)) return; // choosing text in a field isn't dragging the card it's on
       const keep = () => { try { if (!typing) this.#svg.setPointerCapture(e.pointerId); } catch { /* it's gone already */ } };
-      if (this.#view && e.pointerType !== "mouse" && !grabs) { keep(); this.#swipe = { y: e.clientY, top: this.#view.top, moved: false }; }
-      else {
-        this.#press(...at);
-        if (this.#scene.dragged >= 0) { this.#finger = e.pointerId; keep(); }
-      }
+      this.#press(...at);
+      if (this.#scene.dragged >= 0 || grabs) { this.#finger = e.pointerId; keep(); }
     });
     // Clicking a button would take the focus back from the field it was just sent to.
     s.addEventListener("mousedown", (e) => { if (performance.now() - this.#kept < 1000 && !this.#form.contains(e.target)) e.preventDefault(); });
-    s.addEventListener("wheel", (e) => { if (this.#view && this.#scroll(this.#view.top + e.deltaY)) { e.preventDefault(); this.#point(e, true); } }, { passive: false });
+    s.addEventListener("wheel", (e) => {
+      const k = (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.#svg.clientHeight : 1) * this.#perPixel();
+      if (this.#scene?.scrollBy(...this.#board(e), e.deltaX * k, e.deltaY * k)) { e.preventDefault(); this.#flush(); this.#point(e, true); }
+    }, { passive: false });
     s.addEventListener("keydown", (e) => this.#key(e));
     // A screen reader "clicks" without a pointer.
     s.addEventListener("click", (e) => { const i = this.#groups.indexOf(e.target.closest?.("[data-n]")); if (e.detail === 0 && this.#parts[i]?.press) this.#pressNode(i); });
@@ -659,7 +708,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
   /** How wide and how tall what is shown is: less than the whole board when it scrolls. */
   get size() {
     const b = this.#scene?.doc.board;
-    return b ? { width: b.width, height: this.#view?.height ?? b.height, top: this.#view?.top ?? 0 } : null;
+    return b ? { width: b.width, height: this.#view?.height ?? b.height, top: this.#top } : null;
   }
 
   /** Go to another screen of the project. `link` says how: { how: "slide", "rise", "fade", "grow" or "none", time }. */
@@ -728,9 +777,9 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     const { board, nodes = [], name } = scene.doc;
     loadFonts(scene.doc);
     const s = this.#svg;
-    const high = num(this.#project?.all.get(this.#project.at)?.board.scroll);
-    this.#view = high > 0 && high < board.height ? { top: 0, height: high, most: board.height - high } : null;
-    this.#swipe = this.#finger = null;
+    const high = num(board.scroll);
+    this.#view = high > 0 && high < board.height ? { height: high } : null;
+    this.#finger = null;
     s.setAttribute("viewBox", `0 0 ${num(board.width)} ${num(this.#view?.height ?? board.height)}`);
     s.setAttribute("aria-label", name || "Teqli design");
     s.style.background = color(board.background, "");
@@ -744,9 +793,10 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     );
     this.#groups = [...s.querySelectorAll("[data-n]")];
     this.#clips = [...s.querySelectorAll("[data-c]")];
+    this.#fades = [...s.querySelectorAll("[data-o]")];
     for (const [k, v] of this.#inputs) scene.setInput(k, v);
     this.#applyMotion();
-    const grabs = nodes.some((n) => n.drag) && !this.#view;
+    const grabs = nodes.some((n) => n.drag || n.scroll) && !this.#view;
     this.#stage.className = `stage${this.#view ? " tall" : grabs ? " grabs" : ""}`;
     this.#stage[grabs ? "addEventListener" : "removeEventListener"]("touchstart", this.#claim, { passive: false });
     this.#counts = nodes.flatMap((n, i) => (n.counts && typeof n.counts === "object" ? [{ i, text: null }] : []));
@@ -829,6 +879,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
       }
     });
     for (const c of this.#clips) c.setAttribute("transform", places[+c.dataset.c]);
+    for (const f of this.#fades) f.setAttribute("opacity", num(live[+f.dataset.o].opacity));
     for (const c of this.#counts) {
       const { counts } = this.#node(c.i), text = countText(counts, this.#scene.input(counts.input));
       if (text === c.text) continue;
@@ -956,7 +1007,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     nodes.forEach((node, i) => {
       if (!node.field || typeof node.field !== "object" || away.has(node.id)) return;
       const key = `${screen}\n${node.id}`, own = this.#attached(i);
-      const f = { i, node, def: node.field, key, value: this.#values.get(key) ?? plainValue(node.field, node.field.value), wrong: false, focused: false, drawn: null, off: known.has(`${node.id}.off`) };
+      const f = { i, node, def: node.field, key, value: this.#values.get(key) ?? plainValue(node.field, node.field.value), wrong: false, focused: false, drawn: null, off: known.has(`${node.id}.off`), shows: node.field.kind === "password" && known.has(`${node.id}.shown`), shown: false };
       // What may lie on top of it: things that stop presses, and things you can't see through.
       f.over = nodes.flatMap((n, j) => (j > i && !own.has(j) && !away.has(n.id) && (n.stops || (n.type !== "group" && n.type !== "text" && (n.look.gradient || n.look.image || color(n.look.fill)))) ? [j] : []));
       f.cut = clippers(nodes, i);
@@ -1064,6 +1115,9 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     const { el, node, zoom: z } = f, v = this.#live[f.i], k = node.look, w = num(k.width), h = num(k.height);
     const off = f.off && this.#scene.input(`${node.id}.off`) === 1;
     if (el.disabled !== off) { if (off) el.blur(); el.disabled = off; }
+    // A password shows what is typed while its `.shown` input is on.
+    const shown = f.shows && this.#scene.input(`${node.id}.shown`) === 1;
+    if (shown !== f.shown) { f.shown = shown; el.type = shown ? "text" : "password"; f.drawn = null; }
     const box = (j) => { const o = this.#live[j], l = this.#node(j).look, c = Math.abs(Math.cos(o.rotation)), s = Math.abs(Math.sin(o.rotation)), a = (Math.abs(o.scaleX) * num(l.width)) / 2, b = (Math.abs(o.scaleY) * num(l.height)) / 2; return [o.x - a * c - b * s, o.y - a * s - b * c, o.x + a * c + b * s, o.y + a * s + b * c]; };
     const gone = v.opacity < UNSEEN || !f.can && this.#scene.hidden(f.i), me = f.over.length && !gone ? box(f.i) : null;
     const covered = !!me && f.over.some((j) => {
@@ -1101,7 +1155,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     if (!value) return this.#dress(f.i, f.hint, f.hint === k.text ? { lines: k.lines } : {}, hint);
     const pen = (this.#pen ??= document.createElement("canvas").getContext("2d"));
     pen.font = `${num(k.fontWeight, 400)} ${size}px ${fontStack(value, family(k.font))}`;
-    const room = (t) => pen.measureText(t).width <= num(k.width), text = def.kind === "password" ? "\u2022".repeat(value.length) : shownValue(def, value);
+    const room = (t) => pen.measureText(t).width <= num(k.width), text = def.kind === "password" && !f.shown ? "\u2022".repeat(value.length) : shownValue(def, value);
     const fitting = (t) => { const c = [...t]; while (c.length > 1 && !room(c.join(""))) c.pop(); return c.join(""); };
     if (def.kind !== "long") return this.#dress(f.i, fitting(text));
     const lines = [];
@@ -1153,37 +1207,26 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     const b = this.#scene?.doc.board, W = this.#stage.clientWidth, H = this.#stage.clientHeight;
     if (!b || !this.#fields.size) return;
     const high = this.#view?.height ?? b.height, s = Math.min(W / b.width, H / high);
-    this.#form.style.transform = `translate(${num((W - b.width * s) / 2)}px,${num((H - high * s) / 2)}px) scale(${+s.toFixed(6)}) translate(0,${-num(this.#view?.top)}px)`;
+    this.#form.style.transform = `translate(${num((W - b.width * s) / 2)}px,${num((H - high * s) / 2)}px) scale(${+s.toFixed(6)})`;
   }
+  /** How far the screen has scrolled. */
+  get #top() { return this.#scene?.scrolled() ?? 0; }
+  /** Board pixels for one pixel on screen. */
+  #perPixel() { return (this.#view?.height ?? this.#scene?.doc.board.height ?? 1) / (this.#svg.clientHeight || 1); }
   /** Bring node i into view on a tall screen. */
   #reveal(i) {
-    if (!this.#view || i < 0) return;
-    const { y } = this.#scene.node(i), half = num(this.#node(i).look.height) / 2 + 16, { top, height } = this.#view;
-    if (y - half < top) this.#scroll(y - half);
-    else if (y + half > top + height) this.#scroll(y + half - height);
-  }
-
-  /** Move what is seen of a tall screen. Returns false when it is already at that end. */
-  #scroll(to) {
-    const v = this.#view, top = Math.min(v.most, Math.max(0, to));
-    if (top === v.top) return false;
-    v.top = top;
-    this.#svg.setAttribute("viewBox", `0 ${num(top)} ${num(this.#scene.doc.board.width)} ${num(v.height)}`);
-    this.#place();
-    return true;
-  }
-  #drag(e) {
-    const by = this.#swipe.y - e.clientY;
-    if (!this.#swipe.moved && Math.abs(by) < 8) return;
-    this.#swipe.moved = true;
-    this.#scroll(this.#swipe.top + (by * this.#view.height) / (this.#svg.clientHeight || 1));
+    if (!this.#view || i < 0 || !this.#scene) return;
+    const { y } = this.#scene.node(i), half = num(this.#node(i).look.height) / 2 + 16, height = this.#view.height, top = this.#top;
+    // Where it is drawn has the scroll in it already.
+    const by = y - half < 0 ? y - half : y + half > height ? y + half - height : 0;
+    if (by) { this.#scene.setInput("screen.scroll", top + by); this.wake(); }
   }
 
   /** The finger that is dragging something. Others are ignored until it lifts. */
   #finger = null;
   #other(e) { return this.#finger !== null && (this.#scene?.dragged ?? -1) >= 0 && e.pointerId !== this.#finger; }
   /** The page keeps its scrolling, except when the finger has something. */
-  #claim = (e) => { if ((this.#scene?.dragged ?? -1) >= 0) e.preventDefault(); };
+  #claim = (e) => { if ((this.#scene?.dragged ?? -1) >= 0 || this.#finger !== null) e.preventDefault(); };
 
   #board(e) {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.#svg.getScreenCTM().inverse());
@@ -1211,7 +1254,15 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
   #flush(events = this.#scene.events()) {
     let gone = false;
     for (const ev of events) {
-      const cut = ev.lastIndexOf(":");
+      const cut = ev.lastIndexOf(":"), from = ev.slice(0, cut);
+      if (from === "teqli-buzz" || from === "teqli-sound") {
+        // `quiet` on the player keeps it still and silent, whatever the design says.
+        // With `buzz-out`, the page that holds the player buzzes instead (a web view can't), told by a `teqli-buzz` event.
+        const kind = ev.slice(cut + 1), out = from === "teqli-buzz" && this.hasAttribute("buzz-out");
+        if (out) this.dispatchEvent(new CustomEvent("teqli-buzz", { detail: { kind, pattern: BUZZES[kind] ?? [] }, bubbles: true, composed: true }));
+        else if (!this.hasAttribute("quiet")) from === "teqli-buzz" ? navigator.vibrate?.(BUZZES[kind] ?? 0) : sound(kind);
+        continue;
+      }
       if (ev.slice(cut + 1) === LINK) {
         // Two links under one press: the one in front is the one that was meant.
         if (!gone) this.#follow(ev.slice(0, cut));
@@ -1230,7 +1281,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     const failed = (e) => console.error("teqli-player:", e);
     if (link?.check && !this.check()) return;
     if (link?.back) this.back().catch(failed);
-    else if (link?.to) this.open(link.to, { ...link, origin: [(node.look.x / board.width) * 100, ((node.look.y - (this.#view?.top ?? 0)) / (this.#view?.height ?? board.height)) * 100] }).catch(failed);
+    else if (link?.to) this.open(link.to, { ...link, origin: [(node.look.x / board.width) * 100, ((node.look.y - this.#top) / (this.#view?.height ?? board.height)) * 100] }).catch(failed);
   }
 }
 

@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: 22
       - run: scripts/build-site.sh
-      - run: pnpm check && pnpm test && pnpm e2e
+      - run: pnpm check && pnpm test && pnpm e2e && pnpm build:vcs
         working-directory: editor
       - run: node --test
         working-directory: cli

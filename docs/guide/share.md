@@ -33,5 +33,6 @@ don't exist in Lottie, and the window tells you what was left out.
 | SVG | Drop the file on the canvas, or paste it |
 | Figma, one drawing | In Figma, **Copy as SVG**, then paste in Teqli |
 | Figma, a whole frame | The [plugin](https://github.com/teqpace-services/teqli/tree/main/plugins/figma) keeps text, auto-layout and pictures. Import it in Figma's desktop app under **Plugins → Development** |
+| A design system | A design tokens file, or Figma's variables through the plugin: **Style → More → Bring in tokens…** ([more](style.md#a-design-system-you-already-have)) |
 
 From Lottie, these don't come across: outlines that change shape, trimmed lines, repeaters and formulas. Teqli lists what it skipped.

@@ -4,20 +4,35 @@
   button + button { background: none; color: inherit; border-color: var(--figma-color-border, #d4dbe3); }
   button:disabled { opacity: 0.4; cursor: default; }
   p { margin: 0 0 12px; }
+  hr { border: 0; border-top: 1px solid var(--figma-color-border, #d4dbe3); margin: 8px 0 14px; }
 </style>
 <p id="what" role="status">Reading what you picked…</p>
 <button id="open" disabled>Open in Teqli</button>
 <button id="save" disabled>Save .teq file</button>
 <p id="lost"></p>
+<hr>
+<p>Your colours and sizes as variables? Bring them into a Teqli style.</p>
+<button id="tokens">Save variables as tokens</button>
+<p id="told" role="status"></p>
 <script>
   const $ = (id) => document.getElementById(id);
   let doc = null;
+  const keep = (name, text) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click(); };
   onmessage = ({ data: { pluginMessage: m } }) => {
+    if (m.variables) {
+      const v = m.variables;
+      if (v.error) return void ($("told").textContent = `They couldn't be read: ${v.error}`);
+      if (!v.count) return void ($("told").textContent = "This file has no colour or number variables.");
+      keep("figma.tokens.json", JSON.stringify(v.tokens, null, 2));
+      $("told").textContent = `${v.count} saved. In Teqli: Style, More, Bring in tokens.${v.skipped.length ? ` Left out: ${v.skipped.join(" and ")} variables.` : ""}`;
+      return;
+    }
     doc = m.doc || null;
     $("open").disabled = $("save").disabled = !doc;
     $("what").textContent = m.pick ? "Pick one frame, group or layer." : m.error ? `That couldn't be read: ${m.error}` : `${doc.name}: ${doc.nodes.length} layers.`;
     $("lost").textContent = [m.lost?.length && `Not carried over: ${m.lost.join(", ")}.`, m.fonts?.length && `Add these fonts in Teqli: ${m.fonts.join(", ")}.`].filter(Boolean).join(" ");
   };
+  $("tokens").onclick = () => parent.postMessage({ pluginMessage: "variables" }, "*");
   $("save").onclick = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" }));

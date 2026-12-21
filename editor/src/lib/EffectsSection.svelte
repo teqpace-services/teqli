@@ -29,6 +29,7 @@
     <span class="num">{Math.round((look.opacity ?? 1) * 100)}%</span></label>
   {#if full}
     <label class="row"><span class="name">Blur</span><input type="range" min="0" max="40" step="0.5" aria-label="Blur" value={look.blur ?? 0} oninput={(e) => set({ blur: +e.currentTarget.value || undefined })} /><span class="num">{look.blur ?? 0}</span></label>
+    <label class="row"><span class="name" title="Blur what is behind it, like frosted glass">Behind</span><input type="range" min="0" max="40" step="0.5" aria-label="Blur behind" value={look.backBlur ?? 0} oninput={(e) => set({ backBlur: +e.currentTarget.value || undefined })} /><span class="num">{look.backBlur ?? 0}</span></label>
     <label class="row"><span class="name">Mix</span><span class="field wide"><select aria-label="Blend mode" value={look.blend ?? "normal"} onchange={(e) => set({ blend: e.currentTarget.value === "normal" ? undefined : e.currentTarget.value })}>
       {#each BLENDS as b}<option value={b}>{b[0].toUpperCase() + b.slice(1).replace("-", " ")}</option>{/each}
     </select></span></label>

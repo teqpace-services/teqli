@@ -10,7 +10,7 @@
   // have a field for the part that can't be listed.
   const choices = $derived.by(() => {
     const list: [string, Condition][] = [];
-    if (press) list.push(["pressed", { press: true }]);
+    if (press) list.push(["pressed", { press: true }], ["swiped left", { swipe: "left" }], ["swiped right", { swipe: "right" }], ["swiped up", { swipe: "up" }], ["swiped down", { swipe: "down" }]);
     list.push(["pointed at", { hover: true }], ["the pointer is away", { hover: false }]);
     for (const i of offered(editor.doc)) {
       const name = inputName(editor.doc, i.id);
@@ -18,7 +18,7 @@
       else if (i.type === "trigger") list.push([`the app says ${name}`, { input: i.id, is: true }]);
       else list.push([`${name} is on`, { input: i.id, is: true }], [`${name} is off`, { input: i.id, is: false }]);
     }
-    for (const f of editor.doc.nodes ?? []) if (f.field && !f.part) for (const [k, text] of [["focused", "is being typed in"], ["filled", "has something in it"], ["wrong", "is filled in wrong"]]) list.push([`${f.field.label || f.name || "The field"} ${text}`, { input: `${f.id}.${k}`, is: true }]);
+    for (const f of editor.doc.nodes ?? []) if (f.field && !f.part) for (const [k, text] of [["focused", "is being typed in"], ["filled", "has something in it"], ["wrong", "is filled in wrong"], ...(f.field.kind === "password" ? [["shown", "shows what was typed"]] : [])]) list.push([`${f.field.label || f.name || "The field"} ${text}`, { input: `${f.id}.${k}`, is: true }]);
     for (const mood of moods) list.push([`it gets ${mood}`, { mood }]);
     list.push(["it looks like", { state: "" }]);
     return list;

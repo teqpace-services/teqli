@@ -120,15 +120,30 @@ void paintTeq(Canvas canvas, TeqliScene scene) {
   );
 
   final live = [for (var i = 0; i < nodes.length; i++) scene.node(i)];
-  for (var i = 0; i < nodes.length; i++) {
+  void one(int i, bool behind) {
     final v = live[i];
-    if (v.opacity <= 0 || nodes[i]['type'] == 'group' || drawing.masks.contains(nodes[i]['id'])) continue;
+    if (v.opacity <= 0 || nodes[i]['type'] == 'group' || drawing.masks.contains(nodes[i]['id'])) return;
     final look = nodes[i]['look'] as Map<String, dynamic>;
     final blend = _blends[look['blend']];
     final letters = [for (final j in drawing.clippers[i]) if (nodes[j]['type'] == 'text') j];
     canvas.save();
     for (final j in drawing.clippers[i]) {
       if (!letters.contains(j)) canvas.clipPath(_shape(nodes[j], drawing).transform(matrixOf(live[j])));
+    }
+    // Frosted glass: what is behind, blurred, inside its shape. Once: glass behind glass is drawn plain.
+    final soft = behind ? 0.0 : _n(look['backBlur']).clamp(0.0, 100.0);
+    if (soft > 0) {
+      canvas.save();
+      canvas.clipPath(_shape(nodes[i], drawing).transform(matrixOf(v)));
+      canvas.saveLayer(null, Paint()
+        ..color = Color.fromRGBO(0, 0, 0, v.opacity)
+        ..imageFilter = ui.ImageFilter.blur(sigmaX: soft, sigmaY: soft, tileMode: TileMode.clamp));
+      canvas.drawRect(Offset.zero & Size(_n(board['width']), _n(board['height'])), Paint()..color = hexColor(board['background'] as String?, const Color(0x00000000)));
+      for (var j = 0; j < i; j++) {
+        one(j, true);
+      }
+      canvas.restore();
+      canvas.restore();
     }
     final layer = v.opacity < 1 || blend != null || letters.isNotEmpty;
     if (layer) {
@@ -150,6 +165,10 @@ void paintTeq(Canvas canvas, TeqliScene scene) {
     }
     if (layer) canvas.restore();
     canvas.restore();
+  }
+
+  for (var i = 0; i < nodes.length; i++) {
+    one(i, false);
   }
 }
 

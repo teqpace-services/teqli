@@ -1,9 +1,9 @@
 // The Style page's own copy of the style: changed freely, and put on the design only when asked.
-import { loadFonts } from "../../../bindings/web/player.js";
+import { documentSvg, loadFonts } from "../../../bindings/web/player.js";
 import { editor } from "./editor.svelte";
 import { history } from "./history.svelte";
-import { clone, type Font, type Style, type Token, uid } from "./model";
-import { asSheet, bare, isStandard, loadStyles, resolved, type Saved, saveStyle, saveStyles, type Sheet, sheetOf, TEQLI, usual } from "./style";
+import { clone, type Doc, type Font, type Style, type Token, uid } from "./model";
+import { asSheet, bare, isStandard, loadStyles, resolved, type Saved, saveStyle, saveStyles, type Sheet, sheetOf, since, TEQLI, usual, wear } from "./style";
 
 export type Part = "palette" | "jobs" | "words" | "space" | "corners" | "lines" | "shadows" | "movement" | "icons" | "logo" | "elements" | "others";
 class Styler {
@@ -115,17 +115,26 @@ class Styler {
     editor.wearStyle({ style, tokens: resolved(style, now.tokens) });
     if (!this.changed) this.load(sheetOf(editor.file()), false);
   }
-  async save() {
-    const s = await saveStyle(this.sheet, clone($state.snapshot(this.#own()) as Font[]));
+  async save(note = "") {
+    const s = await saveStyle(this.sheet, clone($state.snapshot(this.#own()) as Font[]), note);
     this.saved = await loadStyles();
     usual.now = this.saved[0];
     const changed = this.changed;
     this.sheet = { ...this.sheet, style: { ...this.sheet.style, from: { id: s.id, made: s.made } } };
     this.changed = changed || !editor.doc.style;
     if (!changed && editor.doc.style) editor.change((d) => { d.style!.from = { id: s.id, made: s.made }; });
-    editor.say(`Saved “${s.style.name}”. New designs can start from it.`);
+    editor.say(s.edition && s.edition > 1 ? `Saved “${s.style.name}” ${s.edition}. Designs that use it can update when they're ready.` : `Saved “${s.style.name}”. New designs can start from it.`);
   }
   async forget(id: string) { const list = this.saved.filter((s) => s.id !== id); await saveStyles(list); this.saved = list; usual.now = list[0]; }
+  /** What each edition since this design's said, oldest first. */
+  told = $derived.by(() => { const n = this.newer, from = editor.doc.style?.from; return n && from ? since(n, from.made) : []; });
+  /** This design now, and with the newer edition, as pictures. */
+  beforeAfter() {
+    const s = this.newer;
+    if (!s) return null;
+    const now = editor.file(), then = clone(now), pic = (d: Doc) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(documentSvg(d))}`;
+    try { wear(then, asSheet(s)); return { before: pic(now), after: pic(then) }; } catch { return null; }
+  }
   /** Bring the design up to the newer edition of the style it came from. */
   update() {
     const s = this.newer;

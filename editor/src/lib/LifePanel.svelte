@@ -1,5 +1,6 @@
 <script lang="ts">
   import Section from "./Section.svelte";
+  import { feel } from "../../../bindings/web/player.js";
   import { ALIVE, type Alive, depart, enliven, giveLife, iconPresets, leaveOf, LEAVES, lifeName, still } from "./alive";
   import { inputName, isOurs, offered } from "./element-kit";
   import { kindOf as elementKind } from "./elements";
@@ -44,7 +45,9 @@
     ["play", "plays", { play: "" }],
     ["stop", "stops", { stop: "" }],
     ["set", "switches", { set: "", to: true }],
+    ["feel", "buzzes and sounds", { feel: "done" }],
   ];
+  const FEELS = [["tap", "a tap"], ["tick", "a tick"], ["done", "it went well"], ["oops", "something went wrong"], ["firm", "a thud"]] as const;
 
   const n = $derived(editor.one);
   const from = $derived(n && !n.component ? instanceOf(editor.doc, n) : undefined);
@@ -176,6 +179,8 @@
           {#if j}<span>and</span>{/if}
           <select class="pill" aria-label="Action" value={actionKey(a)} onchange={(e) => put(fresh(e.currentTarget.value))}>{#each choices as [k, text]}<option value={k}>{text}</option>{/each}</select>
           {#if "pop" in a}{#if a.pop !== 1}<span>by</span>{/if}<input class="pill num" type="number" step="0.1" min="-3" max="3" aria-label="How hard" title="How hard: 1 is the usual" value={a.pop} onchange={(e) => put({ pop: Math.min(3, Math.max(-3, e.currentTarget.valueAsNumber || 1)) })} />
+          {:else if "feel" in a}<select class="pill" aria-label="Which feel" value={a.feel} onchange={(e) => { const f = e.currentTarget.value as typeof a.feel; put({ feel: f }); feel(f); }}>{#each FEELS as [k, text]}<option value={k}>{text}</option>{/each}</select>
+            {#if !editor.doc.feel}<span class="hint">Turn on buzzes or sounds in Style, Movement</span>{/if}
           {:else if "emit" in a}<input class="pill" aria-label="Event name" title="The word your app hears" value={a.emit} onchange={(e) => put({ emit: e.currentTarget.value.trim() || "pressed" })} />
           {:else if "state" in a}<input class="pill" aria-label="State to set" title="One of its looks, below" value={a.state} onchange={(e) => put({ state: e.currentTarget.value.trim() || "active" })} />
           {:else if "impulse" in a}<input class="pill num" type="number" step="10" aria-label="Push sideways" title="Sideways" value={a.impulse[0]} onchange={(e) => put({ impulse: [e.currentTarget.valueAsNumber || 0, a.impulse[1]] })} /><input class="pill num" type="number" step="10" aria-label="Push down" title="Down, or up when it's below 0" value={a.impulse[1]} onchange={(e) => put({ impulse: [a.impulse[0], e.currentTarget.valueAsNumber || 0] })} />

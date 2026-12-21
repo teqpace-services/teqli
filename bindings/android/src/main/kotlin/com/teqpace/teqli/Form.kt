@@ -18,6 +18,12 @@ private fun JSONObject.whole(key: String) = num(key).coerceIn(0f, 1e6f).toInt()
 
 /** What a node with `counts` shows for the input's value: before + number + after. */
 internal fun countText(c: JSONObject, value: Double): String {
+    if (c.text("as") == "time") {
+        val n = (if (value.isFinite()) value else 0.0) * ((c.opt("times") as? Number)?.toDouble() ?: 100.0)
+        val all = min(1e12, floor(abs(n) + 1e-9)).toLong()
+        val h = all / 3600; val m = all / 60 % 60; val s = (all % 60).toString().padStart(2, '0')
+        return (c.text("before") ?: "") + (if (n < 0 && all > 0) "-" else "") + (if (h > 0) "$h:" + m.toString().padStart(2, '0') else "$m") + ":" + s + (c.text("after") ?: "")
+    }
     val places = min(6, c.whole("places"))
     val n = (if (value.isFinite()) value else 0.0) * ((c.opt("times") as? Number)?.toDouble() ?: 100.0)
     val digits = min(1e15, floor(abs(n) * 10.0.pow(places) + 0.5)).toLong().toString()
@@ -129,8 +135,8 @@ internal class Form(private val scene: TeqliScene) {
     val fields = nodes.mapIndexedNotNull { i, n -> n.optJSONObject("field")?.takeIf { i !in masks }?.let { Field(i, n, it) } }
     val parts = nodes.mapIndexedNotNull { i, n -> Part.of(i, n) }
     private val typing = fields.associateBy { it.i }
-    /** Documents with something to drag let the page around them scroll from everywhere else. */
-    val drags = nodes.any { it.optJSONObject("drag") != null }
+    /** Documents with something to drag or scroll let the page around them scroll from everywhere else. */
+    val drags = nodes.any { it.optJSONObject("drag") != null || it.optString("scroll").isNotEmpty() }
     /** Events waiting to be heard, and the field that wants the focus after a check. */
     val said = mutableListOf<String>()
     var goTo: Field? = null
@@ -185,6 +191,8 @@ internal class Form(private val scene: TeqliScene) {
         return goTo == null
     }
     fun isOff(f: Field) = (scene.input("${f.id}.off") ?: 0.0) != 0.0
+    /** A password shows what is typed while its `.shown` input is on. */
+    fun isShown(f: Field) = f.kind == "password" && (scene.input("${f.id}.shown") ?: 0.0) != 0.0
     private fun shows(i: Int) = scene.node(i).opacity >= UNSEEN
 
     /** The part of a field's box that can be seen, around its centre, or null when it's faded, covered or cut away. */
@@ -216,7 +224,7 @@ internal class Form(private val scene: TeqliScene) {
         // Hints without a colour of their own get the text's, at 55%.
         if (f.value.isEmpty()) return Words(f.hint, f.def.text("hintColor") ?: ((looks[i].text("textColor") ?: "#1D1B29").take(7) + "8C"), f.hint != looks[i].text("text") || f.kind == "long", f.kind == "long")
         if (f.controlled) return Words("", typed = true)
-        return Words(if (f.kind == "password") "\u2022".repeat(f.value.length) else f.shown(), typed = true, long = f.kind == "long")
+        return Words(if (f.kind == "password" && !isShown(f)) "\u2022".repeat(f.value.length) else f.shown(), typed = true, long = f.kind == "long")
     }
 
     // ---- TalkBack

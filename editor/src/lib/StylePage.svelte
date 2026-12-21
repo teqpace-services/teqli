@@ -2,13 +2,13 @@
   import { ALIVE } from "./alive";
   import { colourWord } from "./colours";
   import { editor } from "./editor.svelte";
-  import { pickFiles } from "./files";
+  import { pickFiles, saveAs } from "./files";
   import { OURS } from "./fonts";
   import Icon, { type IconName } from "./Icon.svelte";
   import { contrast } from "./looks";
   import { readFont, readImage } from "./media";
   import type { Entry } from "./menus";
-  import { readableOn, type Style } from "./model";
+  import { LOOK_NAMES, readableOn, type Style } from "./model";
   import { panels } from "./panels.svelte";
   import { asCode, inkOf, type Lang, PAIRS, ramp, shownName } from "./style";
   import StyleAdvanced from "./StyleAdvanced.svelte";
@@ -17,7 +17,9 @@
   import { styler } from "./styler.svelte";
   import { loadTeqons } from "./teqons";
   import { onMount } from "svelte";
+  import { feel } from "../../../bindings/web/player.js";
   import { styleGuide } from "./style-guide";
+  import { bringIn, fromTokensFile, toTokensFile } from "./tokens-file";
 
   const s = $derived(styler.sheet.style);
   let lib = $state.raw<Awaited<ReturnType<typeof loadTeqons>> | null>(null), open = $state("");
@@ -25,7 +27,7 @@
 
   const MAIN = ["#2457F5", "#7B2FBE", "#1F7A4D", "#0E7490", "#BE2457", "#1E2A44"], SECOND = ["#FFB020", "#34C796", "#FF7A9A", "#5FB2FF"];
   const PAGES: [string, string][] = [["#FFFFFF", "#151A2D"], ["#F2F5FC", "#151A2D"], ["#FDF6EC", "#2B1A12"], ["#10131C", "#F5F7FF"]];
-  const LOOKS = [["clean", "Clean", "Flat and quiet"], ["soft", "Soft", "Gentle shadow"], ["playful", "Playful", "A little wobbly"]] as const;
+  const LOOKS = LOOK_NAMES;
   const ICONS: [Style["icons"], string][] = [[{ style: "line", weight: "regular", corners: "round" }, "Line"], [{ style: "duo", weight: "regular", corners: "round" }, "Two tones"], [{ style: "solid", weight: "regular", corners: "round" }, "Solid"]];
   const WAYS = [["still", "Still"], ["bouncy", "Bouncy"], ["gentle", "Gentle"]] as const;
   const val = (id: string, dark = styler.dark) => { const t = styler.by.get(id); return String((dark ? t?.dark : undefined) ?? t?.value ?? "#000000"); };
@@ -38,6 +40,11 @@
     const r = e.currentTarget.getBoundingClientRect();
     editor.picking = { label, x: Math.min(r.right + 12, innerWidth - 300), y: r.top - 40, value: () => styler.sheet.style[key], set: (v) => v && styler.choose({ [key]: v.slice(0, 7) }), solid: true };
   }
+  /** Saving again makes a new edition: a few words say what changed, for the designs that use it. */
+  let noting = $state(false), note = $state("");
+  const savedBefore = $derived(!!s.from && styler.saved.some((x) => x.id === s.from!.id));
+  const store = () => { if (savedBefore && !noting) { noting = true; note = ""; return; } noting = false; attempt(() => styler.save(note)); };
+  const pictures = $derived(styler.newer ? styler.beforeAfter() : null);
   async function attempt(job: () => Promise<unknown>) { try { await job(); } catch (e) { editor.say(e instanceof Error ? e.message : String(e)); } }
   const myFont = (which: "head" | "body" | "both") => attempt(async () => {
     const files = await pickFiles(".ttf,.otf", true);
@@ -48,19 +55,36 @@
   });
   const logo = (dark = false) => attempt(async () => { const [f] = await pickFiles("image/png,image/jpeg,image/webp,image/svg+xml"); if (!f) return; const pic = await readImage(f, f.name); styler.choose(dark ? { logoDark: pic } : { logos: [pic, ...(s.logos ?? []).slice(1)] }); });
 
+  /** A tokens file from Figma's variables, Tokens Studio or any design system, into this style. */
+  const bring = () => attempt(async () => {
+    const [f] = await pickFiles(".json,application/json");
+    if (!f) return;
+    const reading = fromTokensFile(await f.text());
+    if (!reading.tokens.length) throw new Error(`Nothing in ${f.name} could be used${reading.left.length ? `: Teqli has no ${reading.left.join(", ")} yet` : ""}.`);
+    const { sheet, added, changed } = bringIn(styler.sheet, reading);
+    if (!added && !changed) return editor.say("Everything in it is already the same here.");
+    styler.put(sheet);
+    const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
+    editor.say([added && `${n(added, "name")} added`, changed && `${n(changed, "name")} changed`].filter(Boolean).join(", ") + `${reading.left.length ? `. Left out: ${reading.left.join(", ")}` : ""}.`, { name: "Undo", run: styler.undo });
+  });
+  const sendOut = () => attempt(async () => {
+    const name = (s.name || "style").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "style";
+    await saveAs(`${name}.tokens.json`, new Blob([JSON.stringify(toTokensFile(styler.sheet.tokens, s.name), null, 2)], { type: "application/json" }));
+  });
   const copy = (lang: Lang) => navigator.clipboard.writeText(asCode(styler.sheet.tokens, lang)).then(() => editor.say("Copied. Paste it in your code."), () => editor.say("This browser wouldn't copy it."));
   function more(e: MouseEvent & { currentTarget: HTMLElement }) {
     const r = e.currentTarget.getBoundingClientRect();
     const items: Entry[][] = [
-      [{ name: "Start from another style…", icon: "style", run: () => (styler.starting = true) }, { name: "Save for other designs", icon: "save", run: () => attempt(() => styler.save()) }],
+      [{ name: "Start from another style…", icon: "style", run: () => (styler.starting = true) }, { name: "Save for other designs", icon: "save", run: store }],
       [{ name: "Add a style guide to this project", icon: "book", run: () => { if (styler.changed) styler.use(); editor.styling = false; editor.addAsScreen(styleGuide(styler.sheet), "Style guide"); editor.say("Added as a screen. Share or print it like any other."); } }],
+      [{ name: "Bring in tokens…", icon: "open", run: bring }, { name: "Save as a tokens file", icon: "download", run: sendOut }],
       ([["css", "Copy as CSS"], ["dart", "Copy for Flutter"], ["kotlin", "Copy for Android"], ["swift", "Copy for iPhone"]] as [Lang, string][]).map(([l, name]) => ({ name, icon: "code", run: () => copy(l) })),
       ...(s.without?.length ? [[{ name: `Put back ${s.without.length === 1 ? "the name" : `${s.without.length} names`} taken out`, icon: "undo" as const, run: () => styler.choose({ without: undefined }) }]] : []),
       ...(styler.hand.length ? [[{ name: `Undo ${styler.hand.length === 1 ? "the change" : `all ${styler.hand.length} changes`} made by hand`, icon: "undo" as const, run: () => styler.release(styler.hand.map((t) => t.id)) }]] : []),
     ];
     editor.menuAt = { x: r.left, y: r.bottom + 6, under: [], items };
   }
-  const ROWS: [string, string, () => string][] = [["colours", "Colours", () => `${nameOf(s.primary)} and ${nameOf(s.secondary).toLowerCase()}`], ["letters", "Letters", () => `${s.fonts.head || "Phone's own"}, ${s.heads} headings`], ["buttons", "Buttons", () => LOOKS.find(([id]) => id === s.look)![1]], ["shape", "Corners and space", () => `${s.corners[0].toUpperCase()}${s.corners.slice(1)}, ${s.space}`], ["icons", "Icons and logo", () => `${ICONS.find(([i]) => i.style === s.icons.style)?.[1] ?? "Teqons"}${s.logos?.length ? ", your logo" : ""}`], ["moves", "Movement", () => WAYS.find(([id]) => id === s.moves.way)![1]]];
+  const ROWS: [string, string, () => string][] = [["colours", "Colours", () => `${nameOf(s.primary)} and ${nameOf(s.secondary).toLowerCase()}`], ["letters", "Letters", () => `${s.fonts.head || "Phone's own"}, ${s.heads} headings`], ["buttons", "Buttons", () => LOOKS.find(([id]) => id === s.look)![1]], ["shape", "Corners and space", () => `${s.corners[0].toUpperCase()}${s.corners.slice(1)}, ${s.space}`], ["icons", "Icons and logo", () => `${ICONS.find(([i]) => i.style === s.icons.style)?.[1] ?? "Teqons"}${s.logos?.length ? ", your logo" : ""}`], ["moves", "Movement", () => `${WAYS.find(([id]) => id === s.moves.way)![1]}${s.feel?.buzz || s.feel?.sound ? `, ${[s.feel.buzz && "buzzes", s.feel.sound && "sounds"].filter(Boolean).join(" and ")}` : ""}`]];
 </script>
 
 {#snippet seg(label: string, list: readonly (readonly [string, string])[], now: string, set: (v: string) => void)}
@@ -80,7 +104,7 @@
 {/snippet}
 {#snippet buttons()}
   <section class="w4"><h3>Buttons <small>and every other element</small></h3>
-    <div class="three">{#each LOOKS as [id, name, about]}<button class="pic" class:on={s.look === id} aria-pressed={s.look === id} onclick={() => styler.choose({ look: id })}><span class="show" style:background={val("paper", false)}><u class={id} style:--p={val("main", false)} style:--t={val("onMain", false)} style:--e={val("accent", false)} style:--i={val("ink", false)}>Reserve</u></span><b>{name}</b><small>{about}</small></button>{/each}</div></section>
+    <div class="three five">{#each LOOKS as [id, name, about]}<button class="pic" class:on={s.look === id} aria-pressed={s.look === id} onclick={() => styler.choose({ look: id })}><span class="show" style:background={val("paper", false)}><u class={id} style:--p={val("main", false)} style:--t={val("onMain", false)} style:--e={val("accent", false)} style:--i={val("ink", false)}>Reserve</u></span><b>{name}</b><small>{about}</small></button>{/each}</div></section>
 {/snippet}
 {#snippet logos()}
   <section class="w2"><h3>Logo</h3>
@@ -107,7 +131,10 @@
 {/snippet}
 {#snippet corners()}<section class="w2 short"><h3>Corners</h3>{@render seg("Corners", [["sharp", "Sharp"], ["medium", "Medium"], ["round", "Round"]], s.corners, (v) => styler.choose({ corners: v as "round" }))}</section>{/snippet}
 {#snippet space()}<section class="w2 short"><h3>Space</h3>{@render seg("Space", [["tight", "Tight"], ["normal", "Normal"], ["roomy", "Roomy"]], s.space, (v) => styler.choose({ space: v as "normal" }))}</section>{/snippet}
-{#snippet moves()}<section class="w2 short"><h3>Movement</h3>{@render seg("Movement", WAYS, s.moves.way, (v) => styler.choose({ moves: { way: v as "bouncy" } }))}</section>{/snippet}
+{#snippet moves()}<section class="w2 short"><h3>Movement</h3>{@render seg("Movement", WAYS, s.moves.way, (v) => styler.choose({ moves: { way: v as "bouncy" } }))}
+  {#each [["buzz", "Buzz when pressed", "On phones that can"], ["sound", "Small sounds", "Quiet clicks and chimes"]] as const as [k, name, more]}
+    <label class="turn"><span>{name}<small>{more}</small></span><input type="checkbox" role="switch" checked={!!s.feel?.[k]} onchange={(e) => { const on = e.currentTarget.checked, f = { ...s.feel, [k]: on || undefined }; styler.choose({ feel: f.buzz || f.sound ? f : undefined }); if (on) feel("done", { buzz: k === "buzz", sound: k === "sound" }); }} /></label>
+  {/each}</section>{/snippet}
 {#snippet kept()}{#if styler.hand.length}<p class="kept"><Icon name="pencil" /><span>{styler.hand.length === 1 ? `You changed ${shownName(styler.hand[0].name)} by hand, so it stays.` : `You changed ${styler.hand.length} names by hand, so they stay.`}</span><button class="btn" onclick={() => styler.release(styler.hand.map((t) => t.id))}>Fill {styler.hand.length === 1 ? "it" : "them"} in again</button></p>{/if}{/snippet}
 
 {#snippet sample()}
@@ -127,9 +154,14 @@
       <button class="tiny" aria-label="More about this style" title="More" onclick={more}><Icon name="caret" /></button>
       {#if !panels.phone}<button class="tiny" aria-label="Undo" title="Undo" disabled={!styler.canUndo} onclick={styler.undo}><Icon name="undo" /></button><button class="tiny" aria-label="Redo" title="Redo" disabled={!styler.canRedo} onclick={styler.redo}><Icon name="redo" /></button>{/if}</div>
     {#if !panels.phone}{@render tabs()}{/if}
-    <div class="isle">{#if !panels.phone}<button class="btn" onclick={() => attempt(() => styler.save())}>Save for other designs</button>{/if}<button class="btn main" onclick={() => styler.use()}><Icon name="check" />{panels.phone ? "Use it" : "Use in this design"}</button></div>
+    <div class="isle">{#if !panels.phone}<button class="btn" onclick={store}>Save for other designs</button>{/if}<button class="btn main" onclick={() => styler.use()}><Icon name="check" />{panels.phone ? "Use it" : "Use in this design"}</button></div>
   </header>
-  {#if styler.newer}<div class="newer"><Icon name="style" /><span><b>“{styler.newer.style.name}” has changed</b> since this project took it.</span><button class="btn" onclick={() => styler.stay()}>Stay on this one</button><button class="btn main" onclick={() => styler.update()}>Update this project</button></div>{/if}
+  {#if noting}<form class="newer" onsubmit={(e) => { e.preventDefault(); store(); }}><Icon name="save" /><label class="field note"><span class="sr">What changed</span><input placeholder="What changed? Designs that use it will see this" bind:value={note} maxlength="140" {@attach (el) => el.focus()} /></label><button type="button" class="btn" onclick={() => (noting = false)}>Cancel</button><button class="btn main">Save {s.name} {(styler.saved.find((x) => x.id === s.from?.id)?.edition ?? 1) + 1}</button></form>{/if}
+  {#if styler.newer}{@const n = styler.newer}{@const told = styler.told}<div class="newer ready"><Icon name="style" /><span><b>“{n.style.name}”{n.edition ? ` ${n.edition}` : ""} is ready</b>{#if told.some((t) => t.big)}<em class="big">Names were taken out</em>{/if}
+      {#each told.filter((t) => t.note) as t}<small>{t.edition}: {t.note}</small>{/each}
+      {#if told.some((t) => t.gone?.length)}<small>This design keeps its own copy of {told.flatMap((t) => t.gone ?? []).slice(0, 4).join(", ")}, so nothing in it breaks.</small>{/if}</span>
+    {#if pictures}<span class="pair" aria-label="This design before and after"><figure><img alt="Now" src={pictures.before} /><figcaption>Now</figcaption></figure><figure><img alt="With the update" src={pictures.after} /><figcaption>Updated</figcaption></figure></span>{/if}
+    <button class="btn" onclick={() => styler.stay()}>Stay on this one</button><button class="btn main" onclick={() => styler.update()}>Update this project</button></div>{/if}
 
   {#if panels.phone}
     <div class="phone">{@render tabs()}
@@ -137,7 +169,7 @@
         <div class="peek"><StyleSample style={s} tokens={styler.sheet.tokens} dark={styler.dark && s.dark !== false} brief /></div>{@render kept()}
         {#each ROWS as [id, name, now]}<button class="go" onclick={() => (open = id)}><b>{name}</b><span>{now()}</span><Icon name="next" /></button>{/each}
         <button class="go" onclick={() => (open = "sample")}><b>See it all</b><span>On a whole screen</span><Icon name="next" /></button>
-        <button class="go" onclick={() => attempt(() => styler.save())}><b>Save</b><span>For other designs</span><Icon name="save" /></button>
+        <button class="go" onclick={store}><b>Save</b><span>For other designs</span><Icon name="save" /></button>
       {/if}</div>
     {#if open}<div class="sheet" role="dialog" aria-label={ROWS.find(([id]) => id === open)?.[1] ?? "Sample"}><div class="grab"><h2>{ROWS.find(([id]) => id === open)?.[1] ?? "Sample"}</h2><button class="btn" onclick={() => { open = ""; editor.picking = null; }}>Done</button></div>
       {#if open === "colours"}{@render main()}{@render second()}{@render paper()}{:else if open === "letters"}{@render letters()}{@render heads()}{:else if open === "buttons"}{@render buttons()}{:else if open === "shape"}{@render corners()}{@render space()}{@render header()}{:else if open === "icons"}{@render icons()}{@render logos()}{:else if open === "moves"}{@render moves()}{:else}{@render sample()}{/if}</div>{/if}
@@ -154,13 +186,13 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; } .isle { display: flex; align-items: center; gap: 6px; height: 58px; padding: 0 9px; border-radius: 20px; background: var(--dialog); box-shadow: 0 0 0 1px var(--line); } .isle .btn { min-height: 40px; padding: 0 17px; display: inline-flex; align-items: center; gap: 7px; }
   .name > div { display: grid; } .name input { font: 700 17px/1.2 var(--head); letter-spacing: -0.015em; color: var(--bright); background: none; border: 0; border-radius: 8px; padding: 1px 7px; width: 190px; text-overflow: ellipsis; } .name input:hover { background: var(--soft); } .name span { color: var(--muted); font-size: 12px; padding-left: 7px; line-height: 1.25; }
   .switch { display: flex; background: var(--menu); box-shadow: 0 0 0 1px var(--line); border-radius: 999px; padding: 4px; gap: 2px; } .switch button { border: 0; background: none; border-radius: 999px; padding: 0 20px; min-height: 34px; font-weight: 600; color: var(--muted); } .switch button[aria-selected="true"] { background: var(--on); color: var(--on-ink); }
-  .newer { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-radius: 18px; background: var(--soft); flex: none; } .newer span { flex: 1; } .newer :global(svg) { width: 20px; flex: none; }
+  .newer { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-radius: 18px; background: var(--soft); flex: none; } .newer span { flex: 1; } .newer :global(svg) { width: 20px; flex: none; } .newer span small { display: block; color: var(--muted); margin-top: 2px; } .big { font-style: normal; font-size: 12px; font-weight: 600; margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--paper); } .note { flex: 1; } .note input { width: 100%; } .pair { display: flex; gap: 8px; flex: none !important; } .pair figure { margin: 0; text-align: center; font-size: 11.5px; color: var(--muted); } .pair img { display: block; height: 64px; max-width: 110px; object-fit: contain; border-radius: 8px; background: var(--paper); box-shadow: 0 0 0 1px var(--line); } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .simple { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr); gap: 12px; } .choices { overflow: auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; align-content: start; border-radius: 20px; }
   section section, .try { background: var(--dialog); border-radius: 20px; box-shadow: inset 0 0 0 1px var(--line); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; } section.short { gap: 10px; } .w3 { grid-column: span 3; } .w4 { grid-column: span 4; } .w2 { grid-column: span 2; } .stack { display: grid; gap: 10px; align-content: start; } .hint { margin: 0 !important; line-height: 1.4; } .warn { color: var(--warn); display: flex; gap: 8px; } .warn :global(svg) { width: 17px; flex: none; }
   .dots { display: flex; flex-wrap: wrap; gap: 9px 8px; } .dot { width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0; box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.35); transition: transform 0.15s; } .dot:hover { transform: scale(1.08); } .dot.on, .aa.on, .pic.on, .list .on { outline: 2px solid var(--accent); outline-offset: 2px; } .dot.more { background: var(--soft); color: var(--bright); box-shadow: none; display: grid; place-items: center; } .dot.more :global(svg) { width: 17px; }
   .ramp { display: flex; height: 13px; border-radius: 7px; overflow: hidden; } .ramp i { flex: 1; }
-  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .pic { border: 0; padding: 0; border-radius: 14px; background: var(--field); overflow: clip; text-align: left; display: grid; } .pic b { padding: 8px 12px 0; } .pic > small { padding: 0 12px 10px; color: var(--muted); } .pic.on { outline-offset: 0; }
-  .show { height: 68px; display: grid; place-items: center; } .show u { text-decoration: none; background: var(--p); color: var(--t); font: 600 14px "Public Sans", sans-serif; padding: 9px 17px; border-radius: 10px; } .show .soft { border-radius: 12px; box-shadow: 0 8px 18px -5px var(--p); } .show .playful { border-radius: 13px; box-shadow: 0 0 0 2px var(--i), 4px 5px 0 1px var(--e); rotate: -3deg; } .show :global(svg) { width: 28px; height: 28px; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .five { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .pic { border: 0; padding: 0; border-radius: 14px; background: var(--field); overflow: clip; text-align: left; display: grid; } .pic b { padding: 8px 12px 0; } .pic > small { padding: 0 12px 10px; color: var(--muted); } .pic.on { outline-offset: 0; }
+  .show { height: 68px; display: grid; place-items: center; } .show u { text-decoration: none; background: var(--p); color: var(--t); font: 600 14px "Public Sans", sans-serif; padding: 9px 17px; border-radius: 10px; } .show .soft { border-radius: 12px; box-shadow: 0 8px 18px -5px var(--p); } .show .playful { border-radius: 13px; box-shadow: 0 0 0 2px var(--i), 4px 5px 0 1px var(--e); rotate: -3deg; } .show .outline { background: transparent; color: var(--i); box-shadow: inset 0 0 0 1.5px var(--i); } .show .bold { border-radius: 8px; box-shadow: 0 0 0 2.5px var(--i), 4px 4px 0 2.5px var(--i); } .show .round { border-radius: 99px; box-shadow: 0 8px 18px -5px var(--p); } .show .raised { border-radius: 12px; box-shadow: 0 14px 26px -6px var(--p); translate: 0 -3px; } .show .glass { background: color-mix(in srgb, var(--p) 72%, transparent); border-radius: 14px; box-shadow: inset 0 0 0 1px #FFFFFF66, 0 10px 24px -8px var(--p); } .show .paper { border-radius: 4px; box-shadow: 0 2px 0 color-mix(in srgb, var(--p) 60%, #000); } .show .glow { border-radius: 12px; box-shadow: 0 0 22px 2px color-mix(in srgb, var(--p) 70%, transparent); } .show :global(svg) { width: 28px; height: 28px; }
   .bar .show { height: 52px; position: relative; } .bar i { position: absolute; left: 12px; top: 11px; width: 12px; height: 12px; border-radius: 4px; background: var(--p); } .bar s { position: absolute; right: 12px; top: 15px; width: 16px; height: 4px; border-radius: 2px; background: var(--q); } .bar s + s { right: 33px; } .bar em { display: none; } .center i { left: calc(50% - 6px); } .center s + s { right: auto; left: 12px; } .bar.big em { display: block; position: absolute; left: 12px; bottom: 10px; width: 46%; height: 8px; border-radius: 4px; background: var(--i); } .bar.big s + s { display: none; }
   .logo { display: flex; align-items: center; gap: 10px; min-width: 0; } .logo span { flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; font: 700 21px var(--head); } .logo img { height: 44px; max-width: 90px; object-fit: contain; background: #fff; border-radius: 10px; padding: 4px; } .logo .btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .link { border: 0; background: none; color: var(--link); font: 600 13px "Public Sans", sans-serif; display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px; letter-spacing: 0; } .link :global(svg) { width: 15px; }
@@ -168,7 +200,7 @@
   .aa { height: 44px; border: 0; border-radius: 12px; font: 700 17px var(--head); box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.3); } .own { display: flex; gap: 8px; } .own .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; } .own i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.5); }
   .seg.big { padding: 4px; } .seg.big button { height: 34px; padding: 0 4px; } .seg.big button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
   .kept { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 0; background: var(--warn-soft); color: var(--warn); border-radius: 16px; padding: 9px 10px 9px 15px; } .kept span { flex: 1; } .kept :global(svg) { width: 18px; flex: none; }
-  .try { min-height: 0; gap: 10px; } .head { display: flex; justify-content: space-between; align-items: center; min-height: 34px; } .head .seg button { padding: 0 11px; } .scroll { flex: 1; min-height: 0; overflow: auto; border-radius: 20px; } .read { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--good); font-size: 13px; } .read.poor { color: var(--danger); } .read :global(svg) { width: 18px; flex: none; } .turn { font-size: 13.5px; min-height: 24px; }
+  .try { min-height: 0; gap: 10px; } .head { display: flex; justify-content: space-between; align-items: center; min-height: 34px; } .head .seg button { padding: 0 11px; } .scroll { flex: 1; min-height: 0; overflow: auto; border-radius: 20px; } .read { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--good); font-size: 13px; } .read.poor { color: var(--danger); } .read :global(svg) { width: 18px; flex: none; } .turn { font-size: 13.5px; min-height: 24px; } .turn small { display: block; color: var(--muted); font-size: 12px; }
   .phone { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; } .phone > :global(*) { flex: none; } .phone .switch { align-self: stretch; } .phone .switch button { flex: 1; min-height: 44px; } .peek { border-radius: 20px; overflow: hidden; } .go { display: flex; align-items: center; gap: 10px; min-height: 56px; border: 0; border-radius: 17px; background: var(--dialog); padding: 0 14px; text-align: left; } .go span { margin-left: auto; color: var(--muted); } .go :global(svg) { width: 18px; color: var(--steel); }
   .sheet { position: absolute; inset: auto 0 0; max-height: 72%; overflow: auto; background: var(--dialog); border-radius: 26px 26px 0 0; padding: 0 8px 14px; box-shadow: var(--shadow), 0 0 0 1px var(--line); animation: up 0.2s ease-out; } @keyframes up { from { transform: translateY(30px); opacity: 0; } } .sheet section, .sheet .try { box-shadow: none; padding: 8px 10px 12px; } .grab { position: sticky; top: 0; z-index: 2; background: var(--dialog); display: flex; justify-content: space-between; align-items: center; padding: 14px 10px 8px; } .grab h2 { margin: 0; font-size: 19px; } .grab .btn, .sheet .btn { min-height: 44px; } .sheet .scroll { overflow: visible; }
   @media (max-width: 860px) { .page { padding: 8px; gap: 8px; z-index: 12; border-radius: 22px; } .isle { height: 52px; padding: 0 5px; min-width: 0; } .name { flex: 1; } .name > div { flex: 1; min-width: 0; } .name input { width: 100%; min-height: 44px; } .tiny { width: 44px; height: 44px; } .dot { width: 44px; height: 44px; } .seg.big button { height: 44px; } .newer { flex-wrap: wrap; } }

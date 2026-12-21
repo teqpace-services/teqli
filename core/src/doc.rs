@@ -13,7 +13,7 @@ use serde_json::Value;
 use crate::motion::{Property, StateLook, TimelineDef, Track};
 
 /// The format version this core writes, and the newest it reads.
-pub const FORMAT_VERSION: &str = "0.0.6";
+pub const FORMAT_VERSION: &str = "0.0.7";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +29,51 @@ pub struct Document {
     pub timelines: Vec<TimelineDef>,
     #[serde(default)]
     pub nodes: Vec<Node>,
+    /// Whether presses and `feel` reactions buzz and make small sounds. Both are off unless turned on.
+    #[serde(default, skip_serializing_if = "Feel::is_off")]
+    pub feel: Feel,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Feel {
+    #[serde(default)]
+    pub buzz: bool,
+    #[serde(default)]
+    pub sound: bool,
+}
+
+impl Feel {
+    pub fn is_off(&self) -> bool {
+        !self.buzz && !self.sound
+    }
+}
+
+/// A small buzz and sound. Players make them in the way their system does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FeelKind {
+    /// Pressing something.
+    Tap,
+    /// A switch, a check box or a step of a slider.
+    Tick,
+    /// Something went well.
+    Done,
+    /// Something went wrong.
+    Oops,
+    /// Something heavy landed.
+    Firm,
+}
+
+impl FeelKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            FeelKind::Tap => "tap",
+            FeelKind::Tick => "tick",
+            FeelKind::Done => "done",
+            FeelKind::Oops => "oops",
+            FeelKind::Firm => "firm",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,6 +86,9 @@ pub struct Board {
     pub height: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<String>,
+    /// How much of a taller screen shows at once. The rest scrolls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scroll: Option<f32>,
 }
 
 fn default_board_type() -> String {
@@ -94,6 +142,12 @@ pub struct Node {
     /// While it shows, a press on it doesn't reach the nodes behind it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stops: bool,
+    /// Its parts can be moved inside it with a finger or a wheel, along this axis.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scroll: Option<Axis>,
+    /// Stays where it is when the screen scrolls, like a header or tabs.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fixed: bool,
     /// The editor's: an element of its library, and the element this was drawn for. Kept, and otherwise ignored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub element: Option<serde_json::Value>,
@@ -389,6 +443,20 @@ pub enum Condition {
     Hover {
         hover: bool,
     },
+    /// A finger or the mouse was swept across the node, this way.
+    Swipe {
+        swipe: Way,
+    },
+}
+
+/// Which way a swipe went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Way {
+    Left,
+    Right,
+    Up,
+    Down,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -429,6 +497,10 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<f32>,
     },
+    /// A buzz and a small sound, when the design has them on.
+    Feel {
+        feel: FeelKind,
+    },
     /// Add to a number input.
     Add {
         set: String,
@@ -438,12 +510,16 @@ pub enum Action {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum To {
     Bool(bool),
     Number(f64),
     Flip(Flip),
+    /// What another input holds when it is set.
+    Input {
+        input: String,
+    },
 }
 
 /// On if it was off, off if it was on.

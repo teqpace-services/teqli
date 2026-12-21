@@ -35,6 +35,9 @@ A field's `changed` and `done` events carry its `value`. For a password too: don
 
 On Android, a list around a design with something to drag doesn't scroll from inside the design.
 
+A design whose style turns on **buzzes** buzzes on Android when the app asks for `android.permission.VIBRATE` in its manifest.
+iPhones stay still here: React Native has only a long buzz for them. **Small sounds** play on both.
+
 It runs the web player in a WebView, so it looks the same as on the web and needs no native build of its own. Each view is a
 WebView: fine for a hero, a button or a mascot, heavy for a long list of them. For native drawing use the Compose, SwiftUI or
 Flutter player.

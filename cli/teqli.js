@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The teqli command. MIT OR Apache-2.0.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -30,6 +30,19 @@ const HELP = `teqli: check, build and render .teq files
                           --flat makes PDF/X-1a, --profile shop.icc uses the shop's own colours
       --seconds 4         how long a film is, and --fps 30 how smooth. Films need ffmpeg installed.
                           .lottie and .json (Lottie) are films too, and need nothing
+
+  teqli diff <old> <new>
+      What changed between two versions of a design, in words. Git can use it:
+      git config diff.teqli.command "teqli diff", and "*.teq.json diff=teqli" in .gitattributes.
+
+  teqli merge <where both started> <ours> <theirs> [-o out.teq.json]
+      Joins two people's work on one design. What only one side changed is taken; where both changed the same
+      thing, ours stays and the clash is listed, and it ends with 1. Without -o it writes into <ours>, which is
+      what Git needs: git config merge.teqli.driver "teqli merge %O %A %B %P", and "*.teq.json merge=teqli".
+
+  teqli report <base> -o folder
+      For a pull request: every .teq.json changed since the Git commit <base>, with what changed in words
+      and pictures before and after. Writes folder/report.md and the pictures beside it.
 
   teqli merge <file> <table.csv> -o folder [--kind png]
       One picture for each row of the table. Text like {{Name}} is filled in from the column called Name,
@@ -167,7 +180,63 @@ async function render([file], o) {
   return 0;
 }
 
-async function merge([file, table], o) {
+const asDoc = (file) => {
+  if (file === "/dev/null") return null;
+  try { return JSON.parse(read(file)); } catch (e) { throw e instanceof Wrong ? e : new Wrong(`${file}: isn't a .teq file (${e.message})`); }
+};
+const versions = () => import(new URL("vcs.js", import.meta.url));
+
+async function diff(args) {
+  // Git hands an outside diff seven things: the path, then the old and the new file with their ids and modes.
+  const [name, a, b] = args.length === 7 ? [args[0], args[1], args[4]] : [args.length === 2 ? "" : undefined, args[0], args[1]];
+  if (!a || !b || name === undefined) throw new Wrong("Say two versions of a design. Try: teqli diff old.teq.json new.teq.json");
+  const { diffLines } = await versions(), was = asDoc(a), now = asDoc(b);
+  if (name) console.log(`${name}`);
+  const lines = !was ? ["+ A new design"] : !now ? ["- The design is gone"] : diffLines(was, now);
+  console.log(lines.length ? lines.join("\n") : "Nothing changed");
+  return 0;
+}
+
+async function join3([base, ours, theirs, name], o) {
+  const { joinThree } = await versions(), [b, a, c] = [base, ours, theirs].map(asDoc);
+  if (!a || !c) throw new Wrong("Both sides need a design to join");
+  const { doc, taken, clashes } = joinThree(b ?? a, a, c), to = o.output ?? ours;
+  writeFileSync(to, JSON.stringify(doc, null, 2) + "\n");
+  console.error(`${name ?? to}: took ${taken.length} ${taken.length === 1 ? "change" : "changes"} from theirs${clashes.length ? `, ${clashes.length} both changed` : ""}`);
+  for (const { theirs: t } of clashes) console.error(`  both changed ${t.name}. Kept ours. Theirs: ${t.now || t.short.toLowerCase()}`);
+  return clashes.length ? 1 : 0;
+}
+
+async function report([since], o) {
+  if (!since || !o.output) throw new Wrong("Say the commit to compare with and a folder. Try: teqli report origin/main -o pictures");
+  const git = (...a) => { const r = spawnSync("git", a, { encoding: "buffer", maxBuffer: 1 << 28 }); if (r.status) throw new Wrong(`git ${a[0]}: ${r.stderr.toString().trim()}`); return r.stdout; };
+  const files = git("diff", "--name-status", "--no-renames", `${since}...HEAD`, "--", "*.teq.json").toString().trim().split("\n").filter(Boolean).map((l) => l.split("\t"));
+  mkdirSync(o.output, { recursive: true });
+  const { diffLines } = await versions(), { documentSvg } = await import(new URL("web/player.js", base)), teqli = await engine();
+  const picture = async (text, to) => {
+    const doc = teqli.load(text).doc, r = await rendererFor(doc);
+    writeFileSync(join(o.output, to), r.render(documentSvg(doc), "png", { scale: 1 }));
+    return to;
+  };
+  const out = [`## Designs changed (${files.length})`, ""];
+  for (const [how, path] of files) {
+    const slug = path.replace(/[^\w.-]+/g, "-"), was = how === "A" ? null : git("show", `${since}:${path}`).toString(), now = how === "D" ? null : readFileSync(path, "utf8");
+    out.push(`### ${path}`, "");
+    try {
+      const lines = !was ? ["+ A new design"] : !now ? ["- The design was taken out"] : diffLines(JSON.parse(was), JSON.parse(now));
+      out.push(...(lines.length ? lines : ["Nothing a person would see changed"]).map((l) => `- ${l.replace(/^[-+~] /, "")}`), "");
+      const pics = [was && `before: ${await picture(was, `${slug}.before.png`)}`, now && `after: ${await picture(now, `${slug}.after.png`)}`].filter(Boolean);
+      out.push(`Pictures: ${pics.join(", ")}`, "");
+    } catch (e) { out.push(`It couldn't be read: ${e.message}`, ""); }
+  }
+  writeFileSync(join(o.output, "report.md"), out.join("\n"));
+  console.log(join(o.output, "report.md"));
+  return 0;
+}
+
+async function merge(args, o) {
+  if ((args.length === 3 || args.length === 4) && !args.some((f) => /\.(csv|tsv|txt)$/i.test(f))) return join3(args, o);
+  const [file, table] = args;
   if (!file || !table || !o.output) throw new Wrong("Say the design, the table and the folder. Try: teqli merge badge.teq.json people.csv -o badges");
   const { parseTable, fieldsOf, fillIn, nameRows, fontMeasure } = await import(new URL("render/merge.js", base));
   const kind = (o.kind ?? (o.print ? "pdf" : "png")).toLowerCase().replace("jpeg", "jpg");
@@ -272,8 +341,8 @@ async function main(argv) {
   } catch (e) { throw new Wrong(e.message); }
   const { values, positionals: [command, ...files] } = parsed;
   if (values.help || !command || command === "help") { console.log(HELP); return 0; }
-  const job = { validate, build, render, merge }[command];
-  if (!job) throw new Wrong(`There is no "${command}" command. Use validate, build, render or merge.`);
+  const job = { validate, build, render, merge, diff, report }[command];
+  if (!job) throw new Wrong(`There is no "${command}" command. Use validate, build, render, diff, merge or report.`);
   return job(files, values);
 }
 

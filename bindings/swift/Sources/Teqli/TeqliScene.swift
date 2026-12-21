@@ -37,6 +37,8 @@ public final class TeqliScene {
     public let document: Object
     public let nodeCount: Int
     public var size: CGSize { let b = object(document["board"]); return CGSize(width: number(b["width"]), height: number(b["height"])) }
+    /// What shows: less tall than `size` when the screen scrolls.
+    public var shown: CGSize { let b = object(document["board"]), h = number(b["height"]), s = number(b["scroll"]); return CGSize(width: number(b["width"]), height: s > 0 && s < h ? s : h) }
     let nodes: [Object]
     lazy var drawing = Drawing(self)
     private(set) lazy var form = Form(self, cuts: drawing.clippers, masks: drawing.hidden)
@@ -128,12 +130,17 @@ public final class TeqliScene {
     public var dragged: Int? { let i = teqli_scene_dragged(handle); return i < 0 ? nil : Int(i) }
     /// Whether a node has faded out, so it can't be pressed.
     public func isHidden(_ i: Int) -> Bool { teqli_scene_node_hidden(handle, UInt32(i)) != 0 }
+    /// Told of each buzz (``Feel/buzz``) and sound (``Feel/sound``) the design asks for. ``TeqliView`` makes them.
+    public var onFeel: ((String, String) -> Void)?
     /// The events waiting since the last call. Rules can send them between presses.
     public func events() -> [String] {
         var out = [String]()
         while case let n = teqli_scene_next_event(handle), n > 0 {
             let e = Self.text(teqli_text_ptr(handle), n)
-            if e.hasSuffix(":" + Form.check) { _ = form.checkAll() } else { out.append(e) }
+            if e.hasSuffix(":" + Form.check) { _ = form.checkAll() }
+            // Buzzes and sounds go to the view, not the app.
+            else if let cut = e.firstIndex(of: ":"), [Feel.buzz, Feel.sound].contains(String(e[..<cut])) { onFeel?(String(e[..<cut]), String(e[e.index(after: cut)...])) }
+            else { out.append(e) }
         }
         out += form.said
         form.said = []

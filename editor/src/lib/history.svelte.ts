@@ -2,7 +2,7 @@
 // and brought back. Nothing in here changes the design without keeping how it was first.
 import { bring, type Change, compare, mend, summary } from "./compare";
 import { editor } from "./editor.svelte";
-import { keepFile } from "./files";
+import { desktop, keepFile } from "./files";
 import { clone, type Doc } from "./model";
 import { join, type Project, split } from "./project";
 import { recent } from "./recent";
@@ -86,6 +86,8 @@ class History {
       if (id !== this.#id) return;
       this.#take(s);
       this.#look();
+      // A named version goes into the project's Git folder too.
+      if (more.name && this.folder) this.git(true).catch((e) => editor.say(typeof e === "string" ? e : "The Git folder couldn't be brought up to date."));
     }, () => { editor.say("This version couldn't be kept. The device may be full."); });
   }
 
@@ -169,12 +171,36 @@ class History {
     editor.say(`${n} ${n === 1 ? "change" : "changes"} brought in. The copy is still in your projects.`);
   }
 
-  async git() {
+  /** In the desktop app, the folder each project is kept in, and the last version written there. */
+  get folder() { return folders()[this.#id]?.folder ?? ""; }
+  /** As a Git folder: in the desktop app a real folder, kept up to date with named versions; on the web a .zip. */
+  async git(again = false) {
     const doc = editor.file(), dir = (doc.name || "design").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "design";
     const files = await asGit(this.#id, doc);
-    await keepFile(doc, "git.zip", new Blob([zip(files.map((f) => ({ ...f, name: `${dir}/${f.name}` }))) as BlobPart], { type: "application/zip" }));
+    if (!desktop) {
+      await keepFile(doc, "git.zip", new Blob([zip(files.map((f) => ({ ...f, name: `${dir}/${f.name}` }))) as BlobPart], { type: "application/zip" }));
+      return;
+    }
+    const was = folders()[this.#id], head = new TextDecoder().decode(files.find((f) => f.name === ".git/refs/heads/main")!.bytes);
+    const headers: Record<string, string> = again && was ? { folder: encodeURIComponent(was.folder), was: was.head } : {};
+    const folder = await desktop<string | null>("keep_folder", pack(files), { headers });
+    if (!folder) return;
+    setFolders({ ...folders(), [this.#id]: { folder, head: head.trim() } });
+    if (!again) editor.say(`Kept in ${folder.split(/[\\/]/).pop()}. Any Git tool can open it, and named versions go there too.`);
   }
 }
+
+/** Files for the desktop app: each as a name and its bytes, with their lengths. */
+function pack(files: { name: string; bytes: Uint8Array }[]): Uint8Array {
+  const enc = new TextEncoder(), parts = files.flatMap((f) => [enc.encode(f.name), f.bytes]);
+  const out = new Uint8Array(parts.reduce((n, p) => n + 4 + p.length, 0)), view = new DataView(out.buffer);
+  let at = 0;
+  for (const p of parts) { view.setUint32(at, p.length); out.set(p, at + 4); at += 4 + p.length; }
+  return out;
+}
+const FOLDERS = "teqli-git-folders";
+const folders = (): Record<string, { folder: string; head: string }> => { try { return JSON.parse(localStorage.getItem(FOLDERS) ?? "{}"); } catch { return {}; } };
+const setFolders = (v: Record<string, { folder: string; head: string }>) => { try { localStorage.setItem(FOLDERS, JSON.stringify(v)); } catch { /* private window */ } };
 
 export const history = new History();
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.hidden) { editor.flush(); history.keep(); } });

@@ -99,6 +99,96 @@ fn decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Where a folder kept by Teqli has a mark of its own, so it never writes into someone else's.
+const MARK: &str = ".git/teqli";
+
+/// A project as an ordinary Git folder: the design's files and its versions as commits. The body is the files, each
+/// as a 4-byte name length, the name, a 4-byte length and the bytes. With a `folder` header it goes into a folder the
+/// person picked before, if Teqli made it and nobody has added versions since (`was`, the last version Teqli wrote);
+/// otherwise they pick an empty folder. Returns the folder, or nothing if they cancelled.
+#[tauri::command(async)]
+fn keep_folder(
+    app: AppHandle,
+    picked: State<Picked>,
+    request: Request<'_>,
+) -> Result<Option<PathBuf>, String> {
+    let InvokeBody::Raw(body) = request.body() else {
+        return Err("expected files".into());
+    };
+    let header = |k: &str| {
+        let v = request.headers().get(k)?.to_str().ok()?;
+        (!v.is_empty()).then(|| decode(v))
+    };
+    let files = unpack(body)?;
+    let known = header("folder")
+        .map(PathBuf::from)
+        .filter(|p| picked.0.lock().unwrap().contains(p) && p.join(MARK).exists());
+    let folder = match known {
+        Some(f) => {
+            let now = std::fs::read_to_string(f.join(".git/refs/heads/main")).unwrap_or_default();
+            if header("was").is_some_and(|was| was.trim() != now.trim()) {
+                return Err("Someone added versions to that folder outside Teqli. Pick another folder.".into());
+            }
+            f
+        }
+        None => {
+            let Some(f) = app.dialog().file().blocking_pick_folder() else {
+                return Ok(None);
+            };
+            let f = f.into_path().map_err(|e| e.to_string())?;
+            let empty = std::fs::read_dir(&f)
+                .map_err(|e| e.to_string())?
+                .flatten()
+                .all(|e| e.file_name().to_string_lossy().starts_with('.') && e.file_name() != ".git");
+            if !empty && !f.join(MARK).exists() {
+                return Err("That folder already has things in it. Pick an empty one.".into());
+            }
+            f
+        }
+    };
+    put_folder(&folder, &files).map_err(|e| format!("It couldn't be saved: {e}"))?;
+    picked.0.lock().unwrap().insert(folder.clone());
+    Ok(Some(folder))
+}
+
+fn unpack(mut b: &[u8]) -> Result<Vec<(String, &[u8])>, String> {
+    fn take<'a>(b: &mut &'a [u8]) -> Result<&'a [u8], String> {
+        let n = b.get(..4).ok_or("cut short")?;
+        let n = u32::from_be_bytes(n.try_into().unwrap()) as usize;
+        let v = b.get(4..4 + n).ok_or("cut short")?;
+        *b = &b[4 + n..];
+        Ok(v)
+    }
+    let mut out = vec![];
+    while !b.is_empty() {
+        let name = String::from_utf8(take(&mut b)?.to_vec()).map_err(|e| e.to_string())?;
+        let bytes = take(&mut b)?;
+        // Only plain names inside the folder.
+        let fine = !name.is_empty()
+            && !name.starts_with('/')
+            && !name.contains('\\')
+            && name.split('/').all(|p| !p.is_empty() && p != "." && p != "..");
+        if !fine {
+            return Err(format!("{name}: not a name for a file in the folder"));
+        }
+        out.push((name, bytes));
+    }
+    Ok(out)
+}
+
+/// Objects are named by what's in them, so ones already there are left alone; the rest are written whole or not at all.
+fn put_folder(folder: &std::path::Path, files: &[(String, &[u8])]) -> std::io::Result<()> {
+    for (name, bytes) in files {
+        let to = folder.join(name);
+        if name.starts_with(".git/objects/") && to.exists() {
+            continue;
+        }
+        std::fs::create_dir_all(to.parent().unwrap())?;
+        write(&to, bytes)?;
+    }
+    std::fs::write(folder.join(MARK), "This folder is kept by Teqli.\n")
+}
+
 #[tauri::command]
 fn open_link(app: AppHandle, url: String) -> Result<(), String> {
     let ours = [
@@ -127,11 +217,12 @@ fn main() {
         .manage(Picked::default());
 
     #[cfg(not(feature = "smoke"))]
-    let builder = builder.invoke_handler(tauri::generate_handler![open_teq, save_file, open_link]);
+    let builder = builder.invoke_handler(tauri::generate_handler![open_teq, save_file, keep_folder, open_link]);
     #[cfg(feature = "smoke")]
     let builder = builder.invoke_handler(tauri::generate_handler![
         open_teq,
         save_file,
+        keep_folder,
         open_link,
         smoke_result
     ]);
@@ -180,6 +271,34 @@ mod tests {
             "bọtó\u{301}n 100%.teq.json"
         );
         assert_eq!(decode("50%"), "50%");
+    }
+
+    #[test]
+    fn a_folder_takes_only_names_inside_it() {
+        let pack = |names: &[&str]| {
+            let mut b = vec![];
+            for n in names {
+                b.extend((n.len() as u32).to_be_bytes());
+                b.extend(n.as_bytes());
+                b.extend(2u32.to_be_bytes());
+                b.extend(b"hi");
+            }
+            b
+        };
+        let fine = pack(&["design.json", ".git/objects/ab/cdef"]);
+        assert_eq!(unpack(&fine).unwrap().len(), 2);
+        for bad in ["../x", "/etc/x", "a/../../x", "a//b", "a\\b", ""] {
+            assert!(unpack(&pack(&[bad])).is_err(), "{bad}");
+        }
+        assert!(unpack(&fine[..fine.len() - 1]).is_err());
+
+        let dir = std::env::temp_dir().join(format!("teqli-folder-{}", std::process::id()));
+        let files = unpack(&fine).unwrap();
+        put_folder(&dir, &files).unwrap();
+        put_folder(&dir, &files).unwrap();
+        assert_eq!(std::fs::read(dir.join(".git/objects/ab/cdef")).unwrap(), b"hi");
+        assert!(dir.join(MARK).exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

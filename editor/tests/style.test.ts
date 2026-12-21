@@ -116,11 +116,14 @@ test("an app to start from has nothing wrong with it, in every look", () => {
   assert.deepEqual(p.pages[0].screens.map((id) => p.parts[id].board.name), ["Welcome", "Sign up", "Code", "Home"]);
   assert.deepEqual(troubles(p), []);
   assert.deepEqual(p.shared.style!.fonts, TEQLI.fonts);
+  const home = Object.values(p.parts).find((x) => x.board.name === "Home")!;
+  assert.ok(home.board.scroll && home.board.height > home.board.scroll, "home is longer than a phone, so it scrolls");
+  assert.ok(home.nodes!.find((n) => n.element?.kind === "tabs")!.fixed, "and its tabs stay put");
   for (const part of Object.values(p.parts)) for (const n of part.nodes ?? []) if (n.link?.to) assert.ok(p.parts[n.link.to], "links lead to a screen that is there");
   for (const look of ["clean", "soft", "playful"] as const) for (const part of Object.values(p.parts)) {
     const doc = { ...clone(p.shared), ...clone(part) } as Doc;
     wear(doc, { style: { ...doc.style!, look }, tokens: [] }); settle(doc);
-    const tops = doc.nodes!.filter((n) => !n.rig?.parent && !n.part && n.look.height < 700).sort((a, b) => a.look.y - b.look.y);
+    const tops = doc.nodes!.filter((n) => !n.rig?.parent && !n.part && !n.fixed && n.look.height < 700).sort((a, b) => a.look.y - b.look.y);
     for (let i = 1; i < tops.length; i++) if (tops[i].type !== "ellipse" && tops[i - 1].look.x === tops[i].look.x) assert.ok(tops[i].look.y - tops[i].look.height / 2 >= tops[i - 1].look.y + tops[i - 1].look.height / 2 - 1, `${look}, ${part.board.name}: ${tops[i].id} is on ${tops[i - 1].id}`);
   }
 });
@@ -129,4 +132,27 @@ test("the first designs shown are of many kinds", () => {
   const first = mixed(TEMPLATES).slice(0, 10);
   assert.equal(new Set(first.map((t) => t.category)).size, 10);
   assert.equal(mixed(TEMPLATES).length, TEMPLATES.length);
+});
+
+test("each save of a style is the next edition, with what it changed", async () => {
+  const kept = new Map<string, string>();
+  (globalThis as any).localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+  const { saveStyle, since, goneFrom } = await import("../src/lib/style");
+  const sheet = sheetOf({ ...aBlank(), style: clone(TEQLI) } as Doc, TEQLI);
+  const one = await saveStyle(sheet);
+  assert.equal(one.edition, 1);
+  await new Promise((r) => setTimeout(r, 2));
+  const mine = { ...sheet, style: { ...sheet.style, from: { id: one.id, made: one.made } } };
+  const two = await saveStyle(mine, [], "  A warmer main colour ");
+  assert.equal(two.id, one.id);
+  assert.equal(two.edition, 2);
+  assert.deepEqual(two.notes!.map((n) => [n.edition, n.note ?? "", !!n.big]), [[1, "", false], [2, "A warmer main colour", false]]);
+  await new Promise((r) => setTimeout(r, 2));
+  const fewer = without(mine, mine.tokens.at(-1)!.id);
+  const three = await saveStyle(fewer, [], "Tidied up");
+  assert.equal(three.edition, 3);
+  assert.ok(three.notes!.at(-1)!.big, "taking a name out is a big change");
+  assert.deepEqual(three.notes!.at(-1)!.gone, goneFrom(sheet, fewer));
+  // A design on edition 1 is told about 2 and 3.
+  assert.deepEqual(since(three, one.made).map((n) => n.edition), [2, 3]);
 });

@@ -43,3 +43,27 @@ it("a Figma frame comes across", async () => {
   expect(by("Button").look).toMatchObject({ x: 50, width: 80 });
   expect(documentSvg(doc)).toContain("Pay now");
 });
+
+it("a Figma file's variables go out as tokens Teqli brings in", async () => {
+  const { fromTokensFile } = await import("../src/lib/tokens-file");
+  const vars: Record<string, object> = {
+    a: { name: "Brand/Blue", resolvedType: "COLOR", valuesByMode: { l: { r: 0, g: 0.4, b: 1, a: 1 }, d: { r: 0.5, g: 0.6, b: 1, a: 1 } } },
+    b: { name: "Action/Normal", resolvedType: "COLOR", valuesByMode: { l: { type: "VARIABLE_ALIAS", id: "a" }, d: { type: "VARIABLE_ALIAS", id: "a" } } },
+    c: { name: "Space/Small", resolvedType: "FLOAT", valuesByMode: { l: 8, d: 8 } },
+    e: { name: "Copy/Hello", resolvedType: "STRING", valuesByMode: { l: "Hi", d: "Hi" } },
+  };
+  const figma = { variables: {
+    getLocalVariableCollectionsAsync: async () => [{ name: "Theme", modes: [{ modeId: "l", name: "Light" }, { modeId: "d", name: "Dark" }], variableIds: Object.keys(vars) }],
+    getVariableByIdAsync: async (id: string) => vars[id],
+  } };
+  const variablesFile = new Function(`${readFileSync("../plugins/figma/code.js", "utf8").replace(/if \(typeof figma[\s\S]*$/, "")}; return variablesFile;`)();
+  const { tokens, count, skipped } = await variablesFile(figma);
+  expect([count, skipped]).toEqual([3, ["string"]]);
+  expect(tokens.Brand.Blue).toEqual({ $type: "color", $value: "#0066FF", $extensions: { "com.teqli": { dark: "#8099FF" } } });
+  expect(tokens.Action.Normal.$value).toBe("{Brand.Blue}");
+  expect(fromTokensFile(JSON.stringify(tokens)).tokens).toEqual([
+    { name: "Brand/Blue", type: "color", value: "#0066FF", dark: "#8099FF" },
+    { name: "Action/Normal", type: "color", value: "#0066FF", dark: "#8099FF", to: "Brand/Blue", toDark: undefined },
+    { name: "Space/Small", type: "number", value: 8 },
+  ].map((t) => Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined))));
+});

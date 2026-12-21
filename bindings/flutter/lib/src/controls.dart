@@ -96,7 +96,7 @@ class FieldBox extends StatefulWidget {
 }
 
 /// What its looks depend on. It's only built again when one of these changes.
-typedef _Seen = ({Rect? place, bool off, Color color, bool wrong, TextDirection direction});
+typedef _Seen = ({Rect? place, bool off, bool shown, Color color, bool wrong, TextDirection direction});
 
 class _FieldBoxState extends State<FieldBox> {
   late final _text = TextEditingController(text: _f.shown());
@@ -113,6 +113,7 @@ class _FieldBoxState extends State<FieldBox> {
     return (
       place: place,
       off: _form.isOff(_f),
+      shown: _form.isShown(_f),
       color: widget.typing.scene.node(_f.i).textColor,
       wrong: _f.wrong,
       direction: directionOf(_f.value),
@@ -202,7 +203,7 @@ class _FieldBoxState extends State<FieldBox> {
       cursorColor: _seen.color,
       textAlign: switch (look['align']) { 'left' => TextAlign.left, 'right' => TextAlign.right, _ => TextAlign.center },
       textDirection: _seen.direction,
-      obscureText: secret,
+      obscureText: secret && !_seen.shown,
       autocorrect: !plain,
       // On Android, Flutter mixes "no suggestions" into the kind of keyboard, and an email field loses its @ key.
       enableSuggestions: !plain || kind == 'email',

@@ -44,6 +44,12 @@ class FormTest {
         assertEquals("-1,234.50", t(""""times":1,"places":2,"after":""""", -1234.5))
         assertEquals("0.0", t(""""times":1,"places":1,"after":""""", -0.01))
         assertEquals("0%", t("", Double.NaN))
+        // Time: the number is seconds.
+        assertEquals("1:06", t(""""as":"time","times":220""", 0.3))
+        assertEquals("1:02:05", t(""""as":"time","times":1""", 3725.0))
+        assertEquals("0:59 left", t(""""as":"time","times":1,"after":" left"""", 59.99))
+        assertEquals("-1:05", t(""""as":"time","times":1""", -65.0))
+        assertEquals("0:00", t(""""as":"time"""", Double.NaN))
     }
     @Test fun whatIsTypedBecomesAValue() {
         val amount = field(""""kind":"amount","currency":"₦","max":9""")
@@ -92,13 +98,14 @@ class FormTest {
     }
 
     private lateinit var page: ScrollState
-    private fun show(id: String, heard: MutableList<String>): TeqliController {
+    private fun show(id: String, heard: MutableList<String>): TeqliController = showDoc(screen(id), heard)
+    private fun showDoc(doc: String, heard: MutableList<String>): TeqliController {
         val controller = TeqliController()
         rule.mainClock.autoAdvance = false
         rule.setContent {
             page = rememberScrollState()
             root = LocalView.current
-            Column(Modifier.testTag("page").verticalScroll(page)) { TeqliDocument(screen(id), Modifier.testTag("design").width(300.dp), controller, dark = false) { heard += it }; Spacer(Modifier.height(900.dp)) }
+            Column(Modifier.testTag("page").verticalScroll(page)) { TeqliDocument(doc, Modifier.testTag("design").width(300.dp), controller, dark = false) { heard += it }; Spacer(Modifier.height(900.dp)) }
         }
         rule.waitUntil(5000) { rule.mainClock.advanceTimeByFrame(); controller.scene != null }
         rule.mainClock.advanceTimeBy(300)
@@ -156,6 +163,55 @@ class FormTest {
         design.performTouchInput { down(at(195f, 600f)); for (i in 1..10) moveTo(at(195f, 600f - i * 20)); up() }
         rule.mainClock.advanceTimeBy(600)
         assertTrue("the page didn't scroll", page.value > 0)
+    }
+    @Test fun aListScrollsInsideTheDesignAndGlassDraws() {
+        val rows = (0 until 6).joinToString(",") { """{"id":"row$it","type":"rect","look":{"x":195,"y":${140 + it * 80},"width":360,"height":70,"fill":"#C9BDFF"},"rig":{"parent":"list"}}""" }
+        val doc = """{"format":"teq","formatVersion":"0.0.7","board":{"id":"b","width":390,"height":400},"inputs":[],"nodes":[
+            {"id":"list","type":"frame","look":{"x":195,"y":200,"width":380,"height":200},"clip":true,"scroll":"y"},$rows,
+            {"id":"glass","type":"rect","look":{"x":195,"y":200,"width":300,"height":100,"fill":"#FFFFFF55","backBlur":12}}]}"""
+        val heard = mutableListOf<String>()
+        val c = showDoc(doc, heard)
+        val design = rule.onNodeWithTag("design")
+        fun TouchInjectionScope.at(x: Float, y: Float) = Offset(width * x / 390, height * y / 400)
+        design.performTouchInput { down(at(195f, 280f)); for (i in 1..10) moveTo(at(195f, 280f - i * 14)); up() }
+        rule.mainClock.advanceTimeBy(1000)
+        assertTrue("${c.input("list.scroll")}", c.input("list.scroll")!! > 100)
+        assertEquals("the page stays while the list moves", 0, page.value)
+        assertTrue("$heard", "list:scrolled" in heard)
+        design.performTouchInput { down(at(195f, 380f)); for (i in 1..10) moveTo(at(195f, 380f - i * 30)); up() }
+        rule.mainClock.advanceTimeBy(600)
+        assertTrue("outside the list, the page scrolls", page.value > 0)
+    }
+    @Test fun aTallScreenScrollsAndTabsStay() {
+        val doc = """{"format":"teq","formatVersion":"0.0.7","board":{"id":"b","width":390,"height":1400,"scroll":800},"inputs":[],"nodes":[
+            {"id":"card","type":"rect","look":{"x":195,"y":500,"width":300,"height":200,"fill":"#C9BDFF"}},
+            {"id":"tabs","type":"rect","look":{"x":195,"y":760,"width":390,"height":80,"fill":"#222222"},"fixed":true}]}"""
+        val c = showDoc(doc, mutableListOf())
+        val design = rule.onNodeWithTag("design")
+        val box = design.fetchSemanticsNode().size
+        assertEquals(800f / 390f, box.height.toFloat() / box.width, 0.02f)
+        fun TouchInjectionScope.at(x: Float, y: Float) = Offset(width * x / 390, height * y / 800)
+        design.performTouchInput { down(at(195f, 500f)); for (i in 1..10) moveTo(at(195f, 500f - i * 30)); up() }
+        rule.mainClock.advanceTimeBy(2000)
+        val top = c.input("screen.scroll")!!
+        assertTrue("$top", top > 250)
+        assertEquals(500 - top, c.scene!!.node(0).y.toDouble(), 1.0)
+        assertEquals(760.0, c.scene!!.node(1).y.toDouble(), 1.0)
+    }
+    @Test fun aPressBuzzesAndSoundsOnlyWhenTheDesignSaysSo() {
+        val doc = """{"format":"teq","formatVersion":"0.0.7","board":{"id":"b","width":390,"height":400},"feel":{"buzz":true,"sound":true},"inputs":[],"nodes":[
+            {"id":"go","type":"rect","look":{"x":195,"y":200,"width":300,"height":100,"fill":"#222222"},
+             "behavior":{"rules":[{"when":{"press":true},"then":[{"feel":"done"},{"emit":"go"}]}]}}]}"""
+        val heard = mutableListOf<String>()
+        val c = showDoc(doc, heard)
+        val felt = mutableListOf<String>()
+        val view = c.scene!!.onFeel!!
+        c.scene!!.onFeel = { what, kind -> felt += "$what:$kind"; view(what, kind) }
+        rule.onNodeWithTag("design").performTouchInput { click(Offset(width / 2f, height / 2f)) }
+        rule.mainClock.advanceTimeBy(300)
+        assertEquals("the app hears only its own", listOf("go:go"), heard)
+        assertEquals(listOf("teqli-buzz:done", "teqli-sound:done"), felt)
+        assertEquals("two notes, about a fifth of a second", 0.2, Feel.samples("done")!!.size / 44100.0, 0.01)
     }
     @Test fun talkBackFindsOnlyTheOpenDialog() {
         val c = show("home", mutableListOf())

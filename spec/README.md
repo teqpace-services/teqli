@@ -14,7 +14,7 @@ inputs, and embedded images and fonts. The zip container is still to come.
 ```json
 {
   "format": "teq",
-  "formatVersion": "0.0.6",
+  "formatVersion": "0.0.7",
   "board": { "id": "b_modal", "type": "app", "width": 800, "height": 560 },
   "inputs": [ { "id": "confirmed", "type": "boolean", "default": false } ],
   "nodes": [
@@ -64,6 +64,8 @@ editor, which writes the result into plain nodes. Players ignore those four fiel
 - `image` names an entry in the document's `assets`; `font` names one in `fonts` or an installed font.
 - `lines`, when present, is the text already broken into lines, so every player breaks it in the same place.
 - A `teqon` carries its own drawing in `icon`. Its two colours are `fill` and `stroke`.
+- `backBlur` (0.0.7) blurs what is drawn behind the node, inside its shape, like frosted glass. It is a Gaussian's standard
+  deviation in pixels. Give the node a see-through `fill` so the blur shows through.
 
 ## Timelines
 
@@ -88,7 +90,7 @@ real text field of the system over the node's box. It follows the node as it mov
 
 ```json
 { "id": "email", "type": "text", "look": { "x": 195, "y": 260, "width": 310, "height": 24, "text": "ada@mail.com", "align": "left" },
-  "field": { "kind": "email", "label": "Email", "required": true, "wrong": "It needs an ending, like .com" } }
+  "field": { "kind": "email", "label": "Email", "required": true, "wrong": "Use a whole email, like ada@me.com" } }
 ```
 
 - `kind`: `text`, `email`, `password`, `number`, `amount`, `phone`, `search`, `date`, `code` (a one-time code) or `long` (many lines).
@@ -103,7 +105,7 @@ Values are always text. An `amount` shows `₦25,000` and its value is `25000`; 
 
 If the document has inputs with these names, the player keeps them up to date, so rules can react: `<node id>.focused`, `.filled`
 and `.wrong`. A field turns wrong when it's left, or checked, with text that doesn't fit, and right as soon as it fits. While an
-input `<node id>.off` isn't 0, the field can't be edited.
+input `<node id>.off` isn't 0, the field can't be edited. While an input `<node id>.shown` isn't 0, a `password` field shows what is typed instead of dots.
 
 It sends `<node id>:changed` on every edit and `<node id>:done` on return. Apps read and set values through the player. What is
 typed is never in an event's name.
@@ -131,12 +133,33 @@ from 0 to 1, `x` goes from -320 to 0. `property` is `x`, `y` or `rotation` (adde
 the nearest end.
 
 `counts` shows an input as words in place of the node's text: `before`, then the input times `times` (100 if left out) with
-`places` decimals and commas between thousands, then `after` (`%` if left out).
+`places` decimals and commas between thousands, then `after` (`%` if left out). With `"as": "time"` the number is seconds, shown
+as `3:05`, or `1:02:05` from an hour on, rounded down to a whole second; `after` is then empty if left out.
 
 ## Stopping presses
 
 A press reaches every node under it. `stops: true` keeps it from what is behind the node while the node shows. Use it for a dialog
 and the dimmed page behind it.
+
+## Scrolling
+
+From 0.0.7. A frame with `scroll: "y"` (or `"x"`) lets its parts be moved inside it with a finger or a wheel, as far as its
+furthest part reaches past its far edge. Give it `clip: true` too, so what is outside it doesn't show. How far it has scrolled,
+in pixels, is the input `<id>.scroll`: rules and `bind` can follow it, and an app can set it.
+
+A screen taller than it shows (`board.scroll`) scrolls the same way, and its input is `screen.scroll`. A node with
+`fixed: true` stays where it is while the screen scrolls, like a header or tabs, and so do its parts.
+
+A press where something can scroll waits until the finger lifts, so a finger that scrolls presses nothing. A flick carries on and
+slows down, unless `reduceMotion` is on. The events `<id>:scrolled` and `screen:scrolled` come when a scroll ends.
+
+## Buzzes and small sounds
+
+From 0.0.7. `feel` at the top of a file turns them on: `{ "buzz": true, "sound": true }`. Both are off without it. Then a press that
+a rule answers gives a `tap`, and a reaction `{ "feel": "tick" }` chooses another for that moment: `tap`, `tick` (a switch or a
+step), `done` (it went well), `oops` (it went wrong) or `firm` (a thud). Only the first one asked for in a moment is felt.
+
+Players make them in their system's own way, following the person's settings, and don't tell the app about them.
 
 ## Screen readers
 
@@ -183,17 +206,22 @@ starts calm. With `reduceMotion` moods still rise and fall, but nothing moves by
 
 `when` + optional `if` (all must hold) → `then` actions.
 
-- `when` on an **input** (`{"input": "confirmed", "is": true}`) or a **state** (`{"state": "ready"}`):
+- `when` on an **input** (`{"input": "confirmed", "is": true}`, where `is` may also be `{"input": "<another>"}`: while the two
+  are equal) or a **state** (`{"state": "ready"}`):
   actions apply for as long as it holds. When it stops holding, behaviors and state go back to how they were.
   `emit` and `impulse` fire once, when it starts holding.
 - `when` on **hover** (`{"hover": true}`): applies while the pointer is over the node.
 - `when` on a **mood** (`{"mood": "bored"}`): applies while the node is in it.
 - `when` on **press** (`{"press": true}`): actions run once per press on the node. Which rules run is decided before any of them
   acts, so two rules can make a toggle.
+- `when` on a **swipe** (`{"swipe": "left"}`, or `right`, `up`, `down`): actions run once when a finger or the mouse is swept
+  across the node that way, at least 40 pixels and mostly one way, and lets go. Like a press, which rules run is decided first.
+  Dragging something or scrolling is not a swipe; a page that scrolls up and down still lets things swipe sideways.
 - Actions: `enable`, `disable` (a behavior id), `state`, `emit` (an event name sent to the app as
   `nodeId:name`), `impulse` (`[vx, vy]` px/s), `pop` (a quick squash that springs back; 1 is a firm press),
   `play` and `stop` (a timeline id).
-- `{ "set": "<input>", "to": true }` sets an input: `to` is `true`, `false`, a number, or `"flip"` for the other of on and off.
+- `{ "set": "<input>", "to": true }` sets an input: `to` is `true`, `false`, a number, `"flip"` for the other of on and off, or
+  `{ "input": "<another>" }` for what that one holds then. Sets made at the same moment happen in order.
   `{ "set": "<input>", "by": 1 }` adds to it. It counts from the next step, and sends `<node id>:changed`. With `after`, it waits
   that many seconds; running it again starts the wait again.
 

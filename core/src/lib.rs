@@ -23,10 +23,10 @@ pub mod noise;
 pub mod personality;
 pub mod scene;
 
-pub use doc::{Document, LoadError, FORMAT_VERSION};
+pub use doc::{Document, Feel, FeelKind, LoadError, FORMAT_VERSION};
 pub use mood::Mood;
 pub use personality::{Personality, Tuning, PRESETS};
-pub use scene::{out, Scene, Vec2, DT, OUT_STRIDE, REDUCE_MOTION};
+pub use scene::{out, Scene, Vec2, BUZZ, DT, OUT_STRIDE, REDUCE_MOTION, SCREEN_SCROLL, SOUND};
 
 #[cfg(test)]
 mod tests {

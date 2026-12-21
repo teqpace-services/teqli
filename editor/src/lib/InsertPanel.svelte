@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import { DEFAULT_COLOURS, type IconOptions } from "./teqons";
   // Kept outside the panel so switching tabs doesn't lose them.
-  const choice = $state<{ look: "" | "clean" | "soft" | "playful"; search: string; category: string; sets: number; o: IconOptions }>({
+  const choice = $state<{ look: "" | LookId; search: string; category: string; sets: number; o: IconOptions }>({
     look: "", search: "", category: "", sets: -1, o: { style: "line", weight: "regular", corners: "round", tile: false, ...DEFAULT_COLOURS },
   });
 </script>
@@ -18,7 +18,7 @@
   import ElementPic from "./ElementPic.svelte";
   import { inLight, tileOf } from "./element-samples";
   import { KINDS } from "./elements";
-  import type { Kind } from "./element-kit";
+  import { KINS, type Kind } from "./element-kit";
   import { panels } from "./panels.svelte";
   import { sheetOf, usual } from "./style";
   import { pins } from "./pins.svelte";
@@ -32,8 +32,9 @@
   import { editor } from "./editor.svelte";
   import { history } from "./history.svelte";
   import { pickFiles } from "./files";
+  import { asCommunityLibrary, COMMUNITY } from "./community";
   import { asLibrary, behind, bring, type Library, loadLibraries, saveLibraries, update } from "./library";
-  import { boxOf, clone, find, union } from "./model";
+  import { boxOf, clone, find, LOOK_NAMES, type LookId, union } from "./model";
   import { parse } from "./editor.svelte";
   import { seen } from "./look";
   import { contrast } from "./looks";
@@ -80,10 +81,10 @@
 
   // ---- elements ---------------------------------------------------------------------
   const TABS: [typeof editor.shelf, string][] = [["elements", "Elements"], ["loaders", "Loaders"], ["screens", "Screens"], ["icons", "Icons"], ["yours", "Yours"]];
-  const LOOKS = [["clean", "Clean"], ["soft", "Soft"], ["playful", "Playful"]] as const;
+  const LOOKS = LOOK_NAMES;
   // Only the style itself decides how they look, so editing the design doesn't draw them again.
   const wearing = $derived(JSON.stringify(editor.doc.style ? { style: editor.doc.style, tokens: editor.doc.tokens ?? [] } : ((s) => ({ style: s.style, tokens: s.tokens }))(sheetOf(editor.file(), usual.now?.style))));
-  const sheet = $derived(inLight(JSON.parse(wearing))), project = $derived(sheet.style.look as "clean" | "soft" | "playful"), look = $derived(choice.look || project);
+  const sheet = $derived(inLight(JSON.parse(wearing))), project = $derived(sheet.style.look as LookId), look = $derived(choice.look || project);
   const searching = $derived(choice.search.trim().length > 0), tab = $derived(editor.shelf);
   const fits = (k: Kind) => matching(`${k.name} ${k.about} ${k.group}`);
   const elements = $derived(KINDS.filter((k) => k.group === "Elements" && (!searching || fits(k))));
@@ -150,8 +151,11 @@
 
 {#if searching ? elements.length : tab === "elements"}
 <section class="section">
-  {#if !searching}<div class="looks"><span>Look</span><div class="seg" role="group" aria-label="Look of what you add">{#each LOOKS as [id, name]}<button aria-pressed={look === id} title={id === project ? "This project's look" : `Added ones are ${name.toLowerCase()}, the rest stays ${project}`} onclick={() => (choice.look = id === project ? "" : id)}>{name}</button>{/each}</div></div>{/if}
-  <div class="grid">{#each elements as k (k.id)}{@render tile(k)}{/each}</div>
+  {#if !searching}<div class="looks"><span>Look</span><label class="field"><select aria-label="Look of what you add" value={look} onchange={(e) => { const id = e.currentTarget.value as LookId; choice.look = id === project ? "" : id; }}>{#each LOOKS as [id, name]}<option value={id}>{name}{id === project ? " (this project's)" : ""}</option>{/each}</select></label></div>{/if}
+  {#if searching}<div class="grid">{#each elements as k (k.id)}{@render tile(k)}{/each}</div>
+  {:else}{#each KINS as kin}{@const list = elements.filter((k) => (k.kin ?? "Content") === kin)}
+    {#if list.length}<h4 class="kin">{kin}</h4><div class="grid">{#each list as k (k.id)}{@render tile(k)}{/each}</div>{/if}
+  {/each}{/if}
   {#if !searching}<p class="hint foot">{panels.phone ? "Press one to add it." : "Drag one onto a screen, or press it."} Colours and letters come from your style.</p>
   <div class="two"><button class="btn" onclick={() => see("words")}>Try real words</button></div>{/if}
 </section>
@@ -236,6 +240,13 @@
   {/each}
   <p class="hint">Components you keep to use in any design. To share one, send your team the .teq file it's made in.</p>
 </Section>
+<Section title="From the community" folded>
+  {#each COMMUNITY as p (p.id)}{@const added = shelf.some((l) => l.id === `community_${p.id}`)}
+    <div class="piece"><b>{p.about.name}</b><span class="hint">{p.about.about}</span><span class="hint">By {#if p.about.link}<a href={p.about.link} target="_blank" rel="noreferrer">{p.about.maker}</a>{:else}{p.about.maker}{/if}, {p.about.licence}</span>
+      <button class="btn" disabled={added} onclick={() => attempt(async () => { await keep(asCommunityLibrary(p)); opened = `community_${p.id}`; editor.say(`Added "${p.about.name}" to your libraries.`); })}>{added ? "In your libraries" : "Add to my libraries"}</button></div>
+  {/each}
+  <p class="hint">Made by anyone, checked like Teqli's own, and looked at by a person before they are listed. <a href="https://github.com/teqpace-services/teqli/tree/main/community" target="_blank" rel="noreferrer">Offer one</a>.</p>
+</Section>
 {/if}
 
 <section class="section two"><button class="btn" onclick={() => attempt(async () => editor.addFiles(await pickFiles("image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg", true)))}><Icon name="image" />Add a picture</button></section>
@@ -243,8 +254,8 @@
 
 <style>
   .tabs { display: flex; gap: 5px; margin: 10px 4px 2px 0; flex-wrap: wrap; } .tabs button { border: 0; background: var(--soft); color: var(--text); border-radius: 999px; padding: 0 11px; min-height: 30px; font-size: 13px; font-weight: 600; } .tabs button:hover { background: var(--softer); } .tabs [aria-selected="true"] { background: var(--on) !important; color: var(--on-ink); }
-  .looks { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--muted); } .looks .seg { flex: 1; }
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; } .tile { position: relative; min-width: 0; } .add { width: 100%; border: 0; background: none; padding: 0; display: grid; gap: 5px; text-align: center; font-size: 12.5px; } .add b { font-weight: 600; font-size: 12px; margin: 0 -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .looks { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--muted); } .looks .field { flex: 1; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; } .kin { margin: 14px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); } .kin:first-of-type { margin-top: 4px; } .tile { position: relative; min-width: 0; } .add { width: 100%; border: 0; background: none; padding: 0; display: grid; gap: 5px; text-align: center; font-size: 12.5px; } .add b { font-weight: 600; font-size: 12px; margin: 0 -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .show { display: grid; height: 66px; padding: 5px; border-radius: 13px; overflow: hidden; transition: transform 0.2s cubic-bezier(0.2, 2, 0.4, 1), box-shadow 0.15s; pointer-events: none; } .show.live { height: 84px; } .add:hover .show, .add:focus-visible .show { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--accent); }
   .eye { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border: 0; border-radius: 9px; background: var(--dialog); color: var(--bright); display: grid; place-items: center; padding: 0; opacity: 0; } .tile:hover .eye, .eye:focus-visible { opacity: 1; } .eye :global(svg) { width: 16px; height: 16px; }
   .foot { margin: 14px 0 10px; } .two { display: grid; gap: 8px; } .two .btn { min-height: 38px; } .two .btn { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 8px; } .two .btn :global(svg) { width: 17px; height: 17px; }
@@ -264,6 +275,7 @@
   .card:hover .art { box-shadow: 0 0 0 2px var(--accent); transform: translateY(-2px); }
   .keep { margin-top: 10px; }
   .lib { margin-bottom: 8px; }
+  .piece { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); } .piece .btn { margin-top: 6px; } .piece a { color: inherit; }
   .lib summary { cursor: pointer; padding: 6px 0; display: flex; justify-content: space-between; font-weight: 600; }
   .lib .btn { width: 100%; margin: 6px 0 4px; }
   .lib .new { background: var(--accent); color: var(--accent-ink); }

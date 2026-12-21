@@ -7,7 +7,7 @@
   "homepage": "https://teqli.teqpace.com",
   "repository": { "type": "git", "url": "git+https://github.com/teqpace-services/teqli.git", "directory": "cli" },
   "bin": { "teqli": "teqli.js" },
-  "files": ["teqli.js", "lib", "README.md"],
+  "files": ["teqli.js", "vcs.js", "lib", "README.md"],
   "engines": { "node": ">=20" },
   "scripts": { "prepack": "node pack.js", "test": "node --test" },
   "publishConfig": { "access": "public" }

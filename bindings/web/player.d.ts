@@ -32,6 +32,8 @@ export function shownValue(field: Field, value: string): string;
 export function fieldFits(field: Field, value: string): boolean;
 /** The document with its tokens' light or dark values put in. */
 export function themed<T>(doc: T, theme: "light" | "dark"): T;
+/** A buzz and a small sound, the way designs make them when `feel` is on. Phones that can't buzz from a page don't. */
+export function feel(kind: "tap" | "tick" | "done" | "oops" | "firm", on?: { buzz?: boolean; sound?: boolean }): void;
 export function clippers(nodes: any[], i: number): number[];
 export function assetUrl(doc: any, id: unknown): string;
 /** How a node looks with every input at its default. x and y are added to where it is; the rest are the values to draw with. */

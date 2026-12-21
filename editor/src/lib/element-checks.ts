@@ -42,7 +42,8 @@ export function troublesOf(doc: Doc): Found[] {
     if (["button", "checkbox", "switch", "tab", "link"].includes(role ?? "") || n.field) {
       if (Math.min(k.width, k.height) < 43.9) out.push({ what: "tap", part: name, says: `${name} is ${Math.round(Math.min(k.width, k.height))} high` });
       if (!n.field && !n.behavior?.rules?.some((r) => "press" in r.when)) out.push({ what: "hear", part: name, says: `${name} can't be reached from the keyboard` });
-      if (!(n.field ? n.field.label : n.access?.label)?.trim()) out.push({ what: "hear", part: name, says: `${name} has nothing to read aloud` });
+      // A number it shows is its name too.
+      if (!(n.field ? n.field.label : n.access?.label)?.trim() && !n.counts) out.push({ what: "hear", part: name, says: `${name} has nothing to read aloud` });
     }
     if (n.type !== "text" || seen < 0.9 || !k.text?.trim()) continue;
     let back = "";

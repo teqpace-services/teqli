@@ -66,7 +66,7 @@
     if (r.id === editor.id) editor.putDown();
     recent.throwAway(r.id);
     again();
-    editor.say(`${r.name} is in the bin.`);
+    editor.say(`${r.name} is in the bin.`, { name: "Put back", run: () => { recent.back(r.id); again(); } });
   }
   function menu(e: MouseEvent & { currentTarget: HTMLElement }, r: Recent, button = false) {
     e.preventDefault(); e.stopPropagation();

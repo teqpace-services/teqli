@@ -3,13 +3,13 @@
   import { themed } from "../../../bindings/web/player.js";
   import { editor } from "./editor.svelte";
   import { CASES, enlarged, inCase, troublesOf } from "./element-checks";
-  import type { Kind, Props } from "./element-kit";
+  import { KINS, type Kind, type Props } from "./element-kit";
   import ElementPic from "./ElementPic.svelte";
   import { inLight, sample } from "./element-samples";
   import { KINDS, kindOf } from "./elements";
   import { FLOW_NAMES, madeFrom, signUp } from "./flow";
   import Icon, { type IconName } from "./Icon.svelte";
-  import { clone, FORMAT_VERSION } from "./model";
+  import { clone, FORMAT_VERSION, LOOK_NAMES, type LookId } from "./model";
   import MovesPage from "./MovesPage.svelte";
   import { panels } from "./panels.svelte";
   import { join } from "./project";
@@ -23,8 +23,8 @@
   let ready = $state(false);
   onMount(() => { loadTeqons().then(() => (ready = true), () => (ready = true)); });
   const page = $derived(editor.library!.page), kind = $derived(kindOf(page));
-  const LOOKS = [["clean", "Clean"], ["soft", "Soft"], ["playful", "Playful"]] as const;
-  type Look = (typeof LOOKS)[number][0];
+  const LOOKS = LOOK_NAMES;
+  type Look = LookId;
   let dark = $state(false);
   const mine = $derived(sheetOf(editor.file(), usual.now?.style)), sheet = $derived(inLight(mine, dark)), both = $derived(mine.tokens.some((t) => t.dark !== undefined)), project = $derived(sheet.style.look);
   const colour = (id: string) => String(sheet.tokens.find((t) => t.id === id)?.value ?? "#888"), paper = $derived(colour("paper")), quiet = $derived(colour("quiet")), ink = $derived(colour("ink"));
@@ -83,14 +83,16 @@
 
 {#snippet mode()}{#if both}<div class="seg mode" role="group" aria-label="Light or dark">{#each [["Light", false], ["Dark", true]] as const as [name, is]}<button aria-pressed={dark === is} onclick={() => (dark = is)}>{name}</button>{/each}</div>{/if}{/snippet}
 {#snippet list()}
-  {#each KINDS.filter((k) => k.group === "Elements") as k (k.id)}<button class:on={page === k.id} aria-current={page === k.id || undefined} onclick={() => go(k.id)}><Icon name={k.icon} />{k.name}</button>{/each}
+  {#each KINS as kin}{@const list = KINDS.filter((k) => k.group === "Elements" && (k.kin ?? "Content") === kin)}
+    {#if list.length}<h4 class="kin">{kin}</h4>{#each list as k (k.id)}<button class:on={page === k.id} aria-current={page === k.id || undefined} onclick={() => go(k.id)}><Icon name={k.icon} />{k.name}</button>{/each}{/if}
+  {/each}
   <hr />{#each MORE as [id, name, icon]}<button class:on={page === id} aria-current={page === id || undefined} onclick={() => go(id)}><Icon name={icon} />{name}</button>{/each}
 {/snippet}
-{#snippet lookPick(value: string, set: (l: Look) => void)}<div class="seg" role="group" aria-label="Look">{#each LOOKS as [id, name]}<button aria-pressed={value === id} onclick={() => set(id)}>{name}</button>{/each}</div>{/snippet}
+{#snippet lookPick(value: string, set: (l: Look) => void)}<label class="field"><select aria-label="Look" {value} onchange={(e) => set(e.currentTarget.value as Look)}>{#each LOOKS as [id, name]}<option value={id}>{name}</option>{/each}</select></label>{/snippet}
 
 <section class="page" aria-label="Library" class:small={panels.phone}>
   {#if panels.phone}
-    <header class="bar"><button class="tiny" aria-label="Back to the design" onclick={close}><Icon name="back" /></button><label class="field"><select aria-label="Page of the library" value={page} onchange={(e) => go(e.currentTarget.value)}>{#each KINDS.filter((k) => k.group === "Elements") as k}<option value={k.id}>{k.name}</option>{/each}{#each MORE as [id, name]}<option value={id}>{name}</option>{/each}</select></label>
+    <header class="bar"><button class="tiny" aria-label="Back to the design" onclick={close}><Icon name="back" /></button><label class="field"><select aria-label="Page of the library" value={page} onchange={(e) => go(e.currentTarget.value)}>{#each KINS as kin}{@const list = KINDS.filter((k) => k.group === "Elements" && (k.kin ?? "Content") === kin)}{#if list.length}<optgroup label={kin}>{#each list as k}<option value={k.id}>{k.name}</option>{/each}</optgroup>{/if}{/each}{#each MORE as [id, name]}<option value={id}>{name}</option>{/each}</select></label>
       {#if kind}<button class="btn main" onclick={() => add(kind, told[kind.id])}><Icon name="plus" />Add</button>{/if}</header>{@render mode()}
   {:else}<nav class="left" aria-label="Library"><div class="head"><button class="tiny" aria-label="Back to the design" title="Back to the design (Esc)" onclick={close}><Icon name="back" /></button><h2>Library</h2></div>{@render list()}{@render mode()}</nav>{/if}
 
@@ -144,7 +146,7 @@
 
 <style>
   .page { position: absolute; inset: 0; z-index: 9; background: var(--stage); display: grid; grid-template-columns: 232px minmax(0, 1fr) 300px; gap: 14px; padding: 14px; animation: in 0.16s ease-out; overflow: hidden; } @keyframes in { from { opacity: 0; } }
-  h1 { font-size: 27px; margin: 0; letter-spacing: -0.02em; } h3 { font-size: 15px; margin: 0; } .load { grid-column: 2 / -1; } hr { border: 0; height: 1px; background: var(--line); margin: 8px 4px; }
+  h1 { font-size: 27px; margin: 0; letter-spacing: -0.02em; } h3 { font-size: 15px; margin: 0; } .kin { margin: 12px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); } .kin:first-child { margin-top: 2px; } .load { grid-column: 2 / -1; } hr { border: 0; height: 1px; background: var(--line); margin: 8px 4px; }
   .left, .right { align-self: start; max-height: 100%; overflow: auto; background: var(--dialog); box-shadow: inset 0 0 0 1px var(--line); border-radius: 22px; padding: 10px; } .head { display: flex; align-items: center; gap: 4px; padding: 2px 0 8px; } .head h2 { font-size: 18px; margin: 0; }
   .left > button, .case { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 36px; border: 0; background: none; border-radius: 11px; padding: 0 11px; text-align: left; color: var(--text); } .left > button :global(svg), .case > :global(svg) { width: 18px; height: 18px; color: var(--steel); flex: none; } .left > button:hover, .case:hover { background: var(--field); } .left .on, .case.on { background: var(--soft); color: var(--bright); font-weight: 600; } .left .on :global(svg) { color: var(--accent); }
   .right { padding: 0; display: flex; flex-direction: column; } .right > section { padding: 15px 16px 17px; display: grid; gap: 10px; } .right > section + section { border-top: 1px solid var(--line); } .right .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; }

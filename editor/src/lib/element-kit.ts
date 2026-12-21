@@ -4,18 +4,23 @@ import { breakLines, fitText, followTokens, instanceOf, lineGap, widthOf } from 
 import { contrast } from "./looks";
 import type { IconName } from "./Icon.svelte";
 import type { Access, Action, Doc, ElementInfo, Look, Property, Rule, Shadow, StateLook, Style, TeqNode, Timeline, Token, TokenValue, Key } from "./model";
-import { find, same } from "./model";
+import { FAMILY, find, same } from "./model";
 import { KINDS, kindOf } from "./elements";
 import { adopt, mix, resolved } from "./style";
 import { iconNow } from "./teqons";
 
 export type Props = ElementInfo["props"];
+/** The library's shelves of elements, in the order they are shown. */
+export const KINS = ["Actions", "Forms", "Navigation", "Feedback", "Content", "Charts", "Chat and media", "Money and shopping", "Living things", "Decoration"] as const;
+export type Kin = (typeof KINS)[number];
 export interface Prop {
   id: string; name: string; type: "words" | "long" | "pick" | "on" | "icon" | "range" | "picture" | "screen";
   options?: [string, string][]; hint?: string; under?: string; when?: (p: Props) => boolean;
 }
 export interface Kind {
   id: string; name: string; about: string; icon: IconName; group: "Elements" | "Simple" | "With a feeling" | "Answers";
+  /** Where an element sits in the library. */
+  kin?: Kin;
   width: number; props: Prop[]; start: Props;
   /** What the app, or another layer, can set: `.open`, with what it means in words. */
   sets?: [string, string][];
@@ -56,9 +61,11 @@ export class Kit {
     this.dark = new Map((doc.tokens ?? []).filter((t) => t.dark !== undefined).map((t) => [t.id, t.dark!]));
     for (const n of doc.nodes ?? []) if (n.part === top.id) this.#back.set(n.id, n);
   }
-  get clean() { return this.look === "clean"; }
-  get soft() { return this.look === "soft"; }
-  get fun() { return this.look === "playful"; }
+  /** The family the look is built on: elements draw their shapes for one of these three. */
+  get family() { return FAMILY[this.look] ?? "soft"; }
+  get clean() { return this.family === "clean"; }
+  get soft() { return this.family === "soft"; }
+  get fun() { return this.family === "playful"; }
   /** Nothing typed: what is shown for it in the library. */
   get shown() { return this.typed; }
   id(name: string) { return `${this.top.id}.${name}`; }
@@ -167,7 +174,8 @@ export class Kit {
 
   /** A shadow of this look: by name when the whole design has the look, else worked out. */
   shadow(size: "low" | "middle" | "high"): From<Shadow> | undefined {
-    if (this.clean) return size === "high" ? this.#own("high") : undefined;
+    if (this.look === "outline") return undefined;
+    if (this.look === "clean") return size === "high" ? this.#own("high") : undefined;
     return this.look === this.style.look ? `shadow-${size}` : this.#own(size);
   }
   #own(size: string): From<Shadow> {
@@ -177,8 +185,9 @@ export class Kit {
   }
   /** What a card, a row, a toast or a dialog is drawn on. */
   sheet(name: string, parent: string, x: number, y: number, w: number, h: number, size: "low" | "middle" | "high" = "middle", o: Paint = {}) {
-    const edge: Paint = this.fun ? { stroke: "ink", line: 2 } : this.clean ? { stroke: "card-edge", line: 1 } : {};
-    return this.box(name, parent, x, y, w, h, { fill: "card-fill", corners: "card-corners", shadow: this.shadow(size), ...edge, ...o });
+    const edge: Paint = this.look === "bold" ? { stroke: "ink", line: 2.5 } : this.fun ? { stroke: "ink", line: 2 } : this.look === "outline" ? { stroke: "edge-strong", line: 1.5 } : this.look === "glass" ? { stroke: "edge", line: 1 } : this.clean ? { stroke: "card-edge", line: 1 } : {};
+    const glass: Paint = this.look === "glass" ? { backBlur: 24 } as Paint : {};
+    return this.box(name, parent, x, y, w, h, { fill: "card-fill", corners: "card-corners", shadow: this.shadow(size), ...edge, ...glass, ...o });
   }
   /** Colours for a button of a kind. */
   button(kind: string): { body: Paint; text: string; over: string } {
@@ -189,9 +198,12 @@ export class Kit {
       plain: () => ({ body: { fill: "#FFFFFF00" }, text: "link", over: "soft" }),
     };
     const out = (r[kind] ?? r.main)(), solid = kind !== "second" && kind !== "plain", fill = out.body.fill!;
-    if (solid && this.soft) out.body.shadow = { x: 0, y: 4, blur: 12, color: `${this.color(fill).slice(0, 7)}47` };
-    if (solid && this.fun) out.body.shadow = { x: 0, y: 4, blur: 0, color: this.mix(fill, "#000000", 0.38) };
-    if (kind === "second" && this.fun) out.body.shadow = { x: 0, y: 3, blur: 0, color: this.color("ink").slice(0, 7) };
+    if (solid && this.soft) out.body.shadow = this.look === "glow" ? { x: 0, y: 0, blur: 18, color: `${this.color(fill).slice(0, 7)}8C` } : this.look === "raised" ? { x: 0, y: 7, blur: 16, color: `${this.color(fill).slice(0, 7)}5C` } : { x: 0, y: 4, blur: 12, color: `${this.color(fill).slice(0, 7)}47` };
+    if (solid && this.fun) out.body.shadow = this.look === "bold" ? { x: 4, y: 4, blur: 0, color: this.color("ink").slice(0, 7) } : { x: 0, y: 4, blur: 0, color: this.mix(fill, "#000000", 0.38) };
+    if (solid && this.look === "paper") out.body.shadow = { x: 0, y: 2, blur: 0, color: this.mix(fill, "#000000", 0.3) };
+    if (kind === "second" && this.fun) out.body.shadow = { x: this.look === "bold" ? 3 : 0, y: 3, blur: 0, color: this.color("ink").slice(0, 7) };
+    if (kind === "second" && this.look === "outline") out.body = { ...out.body, fill: "#FFFFFF00", stroke: "edge-strong", line: 1.5 };
+    if (solid && this.look === "bold") { out.body.stroke = "ink"; out.body.line = 2.5; }
     return out;
   }
 

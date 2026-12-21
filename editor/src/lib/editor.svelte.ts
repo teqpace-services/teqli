@@ -125,6 +125,8 @@ class Editor {
   zoom = $state(1);
   pan = $state({ x: 0, y: 0 });
   message = $state("");
+  /** One thing the message offers to do, such as Undo. */
+  offer = $state.raw<{ name: string; run: () => void } | null>(null);
   canUndo = $state(false);
   canRedo = $state(false);
 
@@ -479,7 +481,7 @@ class Editor {
     const i = page.screens.indexOf(id), left = page.screens.filter((s) => s !== id), next = left[Math.max(0, i - 1)] ?? this.pages.find((p) => p !== page)!.screens[0];
     history.keep(`Before taking out ${this.nameOf(id)}`);
     this.#drop([id], next);
-    this.say("Screen taken out. Undo brings it back.");
+    this.gone("Screen taken out.");
   }
   #drop(ids: string[], next: string) {
     const gone = new Set(ids);
@@ -513,7 +515,7 @@ class Editor {
     if (!page || !other) return this.say("A project needs at least one page.");
     history.keep(`Before taking out ${page.name}`);
     this.#drop(page.screens, other.screens[0]);
-    this.say(`${page.name} and its ${page.screens.length === 1 ? "screen" : `${page.screens.length} screens`} taken out. Undo brings them back.`);
+    this.gone(`${page.name} and its ${page.screens.length === 1 ? "screen" : `${page.screens.length} screens`} taken out.`);
   }
   /** Put a screen on another page, after what is already there. */
   screenToPage(id: string, to: string) {
@@ -574,11 +576,14 @@ class Editor {
     setTimeout(() => { const t = document.getElementById("node-text") as HTMLTextAreaElement | null; t?.focus(); if (all) t?.select(); }, 30);
   }
 
-  say(text: string) {
+  say(text: string, offer?: { name: string; run: () => void }) {
     this.message = text;
+    this.offer = offer ?? null;
     clearTimeout(this.#messageTimer);
-    this.#messageTimer = window.setTimeout(() => (this.message = ""), 5000);
+    this.#messageTimer = window.setTimeout(() => { this.message = ""; this.offer = null; }, offer ? 8000 : 5000);
   }
+  /** Say what went, with a button that brings it back. */
+  gone(text: string) { this.say(text, { name: "Undo", run: () => this.undo() }); }
 
   // ---- commands -------------------------------------------------------------
 
@@ -688,6 +693,7 @@ class Editor {
 
   remove = () => {
     if (!this.selection.length || this.selection.some((id) => this.locked(id))) return;
+    const count = this.selection.length, name = count === 1 ? shownName(find(this.doc, this.selection[0])?.name ?? "") : "";
     this.change((d) => {
       const up = [...new Set(this.selection.map((id) => holderOf(d, find(d, id))?.id))];
       removeNodes(d, this.selection);
@@ -701,6 +707,7 @@ class Editor {
     this.selection = [];
     this.points = "";
     if (!find(this.doc, this.inside)) this.inside = "";
+    this.gone(count > 1 ? `${count} layers deleted.` : name ? `${name} deleted.` : "Deleted.");
   };
 
   #insert(nodes: TeqNode[], offset: number) {
@@ -897,7 +904,8 @@ class Editor {
       if (!d.style) this.needStyle(d);
       const node = newElement(kind, id, o.x ?? spot.x, o.y ?? spot.y, w, o.props);
       if (kind.keeps === "bottom" && o.y === undefined) node.look.y = spot.y - 24; else if (kind.keeps !== "middle" && o.y === undefined) node.look.y = spot.y + 24;
-      // What comes over a screen stays in front of it.
+      // What comes over a screen stays in front of it, and stays put while the screen scrolls.
+      if (kind.over) node.fixed = true;
       const at = kind.over ? -1 : (d.nodes ?? []).findIndex((n) => !n.rig && kindOf(n.element?.kind ?? "")?.over);
       d.nodes = at < 0 ? [...(d.nodes ?? []), node] : [...d.nodes!.slice(0, at), node, ...d.nodes!.slice(at)];
       const holder = o.holder ?? (kind.over ? "" : this.inside);
@@ -938,7 +946,7 @@ class Editor {
     const id = this.one?.element && this.one.id;
     if (!id) return;
     this.change((d) => { const n = find(d, id)!; delete n.element; delete n.access; n.type = "group"; for (const p of d.nodes!) if (p.part === id) delete p.part; });
-    this.say("Its parts are ordinary layers now. Undo puts it back together.");
+    this.gone("Its parts are ordinary layers now.");
   }
 
   async addFiles(files: Iterable<File>, at = this.centre()) {
@@ -1142,7 +1150,7 @@ class Editor {
     if (part < 0.01) return this.say("There's no plain background to take away. It works on one even colour, like a product on white.");
     const key = uid("img");
     this.change((d) => { d.assets = { ...d.assets, [key]: cut }; setLook(d, [id], { image: key }); });
-    this.say(part > 0.97 ? "Almost all of it went. Undo, and try with less." : "Background taken away. Undo brings it back.");
+    part > 0.97 ? this.gone("Almost all of it went. Undo, and try with less.") : this.gone("Background taken away.");
   }
   async simplify() {
     const n = this.one;

@@ -12,7 +12,7 @@ export interface Look {
   path?: string; evenOdd?: boolean; cap?: "butt" | "round" | "square"; join?: "miter" | "round" | "bevel";
   image?: string; fit?: "cover" | "contain" | "fill"; focus?: [number, number]; imageZoom?: number; flipX?: boolean; flipY?: boolean;
   icon?: Icon; mesh?: Mesh;
-  shadow?: { x: number; y: number; blur: number; color: string }; blur?: number; blend?: string; dash?: number[];
+  shadow?: { x: number; y: number; blur: number; color: string }; blur?: number; /** Blurs what is behind it, inside its shape, like frosted glass. */ backBlur?: number; blend?: string; dash?: number[];
   textStroke?: string; textStrokeWidth?: number; letterSpacing?: number; curve?: number; textPath?: string;
   adjust?: Adjust;
 }
@@ -30,14 +30,24 @@ export type TokenValue = string | number | Letters | Shadow;
 export interface Letters { font?: string; fontSize: number; lineHeight: number; fontWeight: number; letterSpacing?: number }
 export type Shadow = NonNullable<Look["shadow"]>;
 /** The choices a whole style is made from: style.ts turns them into every name there is. */
+/** How elements are drawn. The first three are the families the others are built on. */
+export const LOOK_IDS = ["clean", "soft", "playful", "outline", "bold", "round", "raised", "glass", "paper", "glow"] as const;
+export type LookId = (typeof LOOK_IDS)[number];
+/** Each look's family: its shapes and how it moves. The look itself adds its own edges, corners and shadows. */
+export const FAMILY: Record<LookId, "clean" | "soft" | "playful"> = { clean: "clean", soft: "soft", playful: "playful", outline: "clean", bold: "playful", round: "soft", raised: "soft", glass: "soft", paper: "clean", glow: "soft" };
+/** Names and a few words for each look, in the order people see them. */
+export const LOOK_NAMES: [LookId, string, string][] = [["clean", "Clean", "Flat and quiet"], ["soft", "Soft", "Gentle shadow"], ["playful", "Playful", "A little wobbly"], ["outline", "Outline", "Lines, no shadow"], ["bold", "Bold", "Strong lines, deep shadow"], ["round", "Round", "Round all over"], ["raised", "Raised", "Lifted off the page"], ["glass", "Glass", "See-through, blurred"], ["paper", "Paper", "Printed and crisp"], ["glow", "Glow", "Lit in the main colour"]];
+
 export interface Style {
   name: string; primary: string; secondary: string; accent?: string; background: string; text: string;
-  fonts: { head: string; body: string }; heads: "small" | "normal" | "large"; look: "clean" | "soft" | "playful";
+  fonts: { head: string; body: string }; heads: "small" | "normal" | "large"; look: LookId;
   header: "left" | "center" | "big"; corners: "sharp" | "medium" | "round"; space: "tight" | "normal" | "roomy";
   icons: { style: string; weight: string; corners: string };
   moves: { way: "still" | "bouncy" | "gentle"; arrive?: string; leave?: string; rest?: string; personality?: Personality };
   /** False keeps it the same on a phone that is set to dark. */
   dark?: boolean; logos?: Asset[]; logoDark?: Asset;
+  /** A buzz and a small sound when something is pressed. Both off unless turned on. */
+  feel?: { buzz?: boolean; sound?: boolean };
   /** Names of the standard set that were taken out. */
   without?: string[];
   /** The saved style it came from, and which edition. */
@@ -64,12 +74,13 @@ export interface Sliders { energy: number; curiosity: number; shyness: number; p
 export type Personality = { preset?: string } & Partial<Sliders>;
 export interface Rect { x: number; y: number; width: number; height: number }
 export type Condition =
-  | { input: string; is: boolean | number } | { state: string } | { press: true } | { hover: boolean } | { mood: Mood };
+  | { input: string; is: boolean | number | { input: string } } | { state: string } | { press: true } | { hover: boolean } | { mood: Mood } | { swipe: "left" | "right" | "up" | "down" };
 export type Mood = "excited" | "bored" | "tired";
 export type Action =
-  | { set: string; to: boolean | number | "flip"; after?: number } | { set: string; by: number; after?: number }
+  | { set: string; to: boolean | number | "flip" | { input: string }; after?: number } | { set: string; by: number; after?: number }
   | { enable: string } | { disable: string } | { state: string } | { emit: string }
-  | { impulse: [number, number] } | { pop: number } | { play: string } | { stop: string };
+  | { impulse: [number, number] } | { pop: number } | { play: string } | { stop: string }
+  | { feel: "tap" | "tick" | "done" | "oops" | "firm" };
 export interface Rule { when: Condition; if?: Condition[]; then: Action[] }
 export interface BehaviorBlock {
   personality?: Personality; behaviors?: Behavior[]; bounds?: "board" | Rect; rules?: Rule[];
@@ -102,6 +113,10 @@ export interface TeqNode {
   counts?: Counts;
   /** A press on it doesn't reach what it sits in. */
   stops?: boolean;
+  /** Its parts scroll inside it, up and down or sideways. It hides what goes outside it. */
+  scroll?: "x" | "y";
+  /** Stays where it is when the screen scrolls, like a header or tabs. */
+  fixed?: boolean;
   /** What a screen reader is told. */
   access?: Access;
   /** An element of the library: its parts are drawn from this. See elements.ts. */
@@ -121,7 +136,7 @@ export interface Field {
 }
 export interface Drag { axis?: "x" | "y" | "both"; within?: Rect; input?: string; steps?: number; back?: boolean }
 export interface Bind { input: string; property: Exclude<Property, "fill" | "stroke" | "textColor">; from: [number, number]; to: [number, number]; time?: number }
-export interface Counts { input: string; times?: number; before?: string; after?: string; places?: number }
+export interface Counts { input: string; times?: number; before?: string; after?: string; places?: number; /** time: seconds shown as 3:05. */ as?: "number" | "time" }
 export interface Access { role?: string; label?: string; checked?: string; /** With `checked`: the number that input has when this one is picked. */ is?: number; off?: string; value?: string; says?: Record<string, string> }
 export interface ElementInfo { kind: string; look?: Style["look"]; props: Record<string, string | number | boolean> }
 export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "hold" | [number, number, number, number];
@@ -159,6 +174,8 @@ export interface Doc {
   screens?: Pick<Doc, "board" | "nodes" | "inputs" | "timelines" | "madeFrom">[];
   inks?: Ink[];
   tokens?: Token[]; style?: Style;
+  /** What the players do: the style's `feel`, put on by Use in this design. */
+  feel?: { buzz?: boolean; sound?: boolean };
   /** The library this design is the source of. */
   library?: string;
   /** The template it came from and the words it was last laid out with, so it can be laid out again for another size. */
@@ -166,7 +183,7 @@ export interface Doc {
   inputs?: Input[]; timelines?: Timeline[]; assets?: Record<string, Asset>; fonts?: Font[]; nodes?: TeqNode[];
 }
 
-export const FORMAT_VERSION = "0.0.6";
+export const FORMAT_VERSION = "0.0.7";
 
 /** The presets in core/src/personality.rs, so sliders can show them before anything runs. */
 export const PRESETS: Record<string, Sliders> = {

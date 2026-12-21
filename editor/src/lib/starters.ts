@@ -52,8 +52,11 @@ export function anApp(): Doc {
     y = put(d, "card", "pip", y + 20, { title: "Say hello to Pip", text: "It has been a whole day.", icon: "heart", button: "" });
     const hello = put(d, "button", "hello", y + 12, { text: "Say hello", hug: false, kind: "second" }, { name: "Say hello", link: { to: "first", how: "fade" } });
     y = hello + 16;
-    for (const [i, [title, text, icon]] of [["Water the plants", "Kitchen", "leaf"], ["Call Tunde", "This afternoon", "phone"], ["Pay for the boat", "Friday", "wallet"]].entries()) y = put(d, "row", `task${i + 1}`, y + (i ? 8 : 0), { title, text, icon, note: "" }, { name: title }, 390 - M * 2);
-    put(d, "tabs", "tabs", 760, {}, {}, 358);
+    const tasks = [["Water the plants", "Kitchen", "leaf"], ["Call Tunde", "This afternoon", "phone"], ["Pay for the boat", "Friday", "wallet"], ["Book the dentist", "Next week", "calendar"], ["Return the drill", "To Bisi", "home"], ["Plan the picnic", "Saturday", "sun"]];
+    for (const [i, [title, text, icon]] of tasks.entries()) y = put(d, "row", `task${i + 1}`, y + (i ? 8 : 0), { title, text, icon, note: "" }, { name: title }, 390 - M * 2);
+    // Taller than a phone: the list scrolls, and the tabs stay at the bottom.
+    if (y + 120 > d.board.height) Object.assign(d.board, { scroll: d.board.height, height: Math.ceil(y + 120) });
+    put(d, "tabs", "tabs", 760, {}, { fixed: true }, 358);
   });
   const parts = [welcome, ...signUp(sheet, { back: true, end: "home" }).slice(0, 2), home], ids = new Map(parts.map((p) => [p.board.id, uid("b")]));
   for (const [i, p] of parts.entries()) {

@@ -35,3 +35,31 @@ press **Bring it in**. Choose which changes to take. If you changed the same thi
 Versions stay in this browser, on this device. Clearing the browser's data for this site removes them, and a `.teq` file
 holds the design without its history. To keep the named versions elsewhere, open the **More** menu in History and choose
 **Save as a Git folder**. Any Git tool can open it.
+
+In the desktop app the choice is **Keep in a Git folder…**. Pick an empty folder: the design goes in it as files, with
+each named version as a commit. From then on, every version you name is added there too, so the folder is always up to
+date for Git, GitHub Desktop or any other tool. Teqli only writes into folders it made, and stops if someone added
+versions to the folder outside Teqli.
+
+## Two people, one design, in Git
+
+When a design is kept in Git, the `teqli` command lets Git show and join changes the way a person would say them,
+instead of lines of text. Run this once in the repository:
+
+```bash
+git config diff.teqli.command "teqli diff"
+```
+
+```bash
+git config merge.teqli.driver "teqli merge %O %A %B %P"
+```
+
+and add this line to its `.gitattributes`:
+
+```
+*.teq.json diff=teqli merge=teqli
+```
+
+`git diff` then says things like "~ New colour for Title: red → orange" and "+ Added Dot". When two people's work is
+joined, what only one of them changed is taken. Where both changed the same thing, yours stays, Git calls it a
+conflict, and the list says what the other person did, so you can bring it in from History.

@@ -60,7 +60,7 @@
   <div class="fit">
     <div class="body" class:phone style:aspect-ratio="{size.width} / {size.height}" style:--w="{size.width}px" style:--r={size.width / size.height} onwheel={moved} onpointermove={moved}>
       <teqli-player bind:this={player} theme={look}></teqli-player>
-      {#if show}<div class="hints" aria-hidden="true">{#each doc.nodes ?? [] as n (n.id)}{#if n.link || n.field || n.drag || n.behavior?.rules?.some((r) => "press" in r.when)}{@const b = boxOf(n)}<i style:left="{(b.x / size.width) * 100}%" style:top="{((b.y - top) / size.height) * 100}%" style:width="{(b.width / size.width) * 100}%" style:height="{(b.height / size.height) * 100}%"></i>{/if}{/each}</div>{/if}
+      {#if show}<div class="hints" aria-hidden="true">{#each doc.nodes ?? [] as n (n.id)}{#if n.link || n.field || n.drag || n.behavior?.rules?.some((r) => "press" in r.when || "swipe" in r.when)}{@const b = boxOf(n)}<i style:left="{(b.x / size.width) * 100}%" style:top="{((b.y - top) / size.height) * 100}%" style:width="{(b.width / size.width) * 100}%" style:height="{(b.height / size.height) * 100}%"></i>{/if}{/each}</div>{/if}
     </div>
   </div>
   {#if many && !panels.phone}

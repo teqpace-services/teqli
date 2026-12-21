@@ -73,6 +73,10 @@ A **group** keeps layers together. A **frame** is also a box with its own colour
 outside it. **Auto-layout** lines up a frame's contents in a row or a column and keeps them spaced as they change.
 In a frame without auto-layout, each layer can keep to a side, the centre, or stretch.
 
+A frame can **scroll**, up and down or sideways: its contents move under a finger, a flick carries on, and the wheel works too.
+What goes past its edge is still in the Layers panel to change. Pressing still works on what is in it, and a finger that scrolls
+presses nothing.
+
 ## Components
 
 **Make component** turns a layer into a main component, and copies follow every change to it. **Add variant** makes a
@@ -91,5 +95,6 @@ To share a library with a team, send the .teq file it's made in. They choose **A
 
 - **Soft colours** fills a shape with colours that melt into each other. Drag the dots to move them.
 - **Blend** appears with two shapes selected. It adds the steps in between: shape, size and colour.
+- **Behind** (in Effects) blurs what is behind a layer, inside its shape, like frosted glass. Give the layer a see-through fill.
 - **Cut out plain background** takes away the one even colour behind a subject, such as a product on white. It can't cut a person
   out of a busy photo.

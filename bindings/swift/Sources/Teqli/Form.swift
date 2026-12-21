@@ -15,6 +15,12 @@ private func matches(_ text: String, _ pattern: String) -> Bool { text.range(of:
 
 /// What a node with `counts` shows for the input's value: before + number + after.
 func countText(_ c: Object, _ value: Double) -> String {
+    if c["as"] as? String == "time" {
+        let n = (value.isFinite ? value : 0) * ((c["times"] as? NSNumber)?.doubleValue ?? 100)
+        let all = Int(min(1e12, (abs(n) + 1e-9).rounded(.down))), h = all / 3600, m = all / 60 % 60
+        let two = { (v: Int) in v < 10 ? "0\(v)" : "\(v)" }
+        return "\(c["before"] as? String ?? "")\(n < 0 && all > 0 ? "-" : "")\(h > 0 ? "\(h):\(two(m))" : "\(m)"):\(two(all % 60))\(c["after"] as? String ?? "")"
+    }
     let places = min(6, whole(c["places"])), n = (value.isFinite ? value : 0) * ((c["times"] as? NSNumber)?.doubleValue ?? 100)
     var digits = String(Int(min(1e15, (abs(n) * pow(10, Double(places)) + 0.5).rounded(.down))))
     let some = digits.contains { $0 != "0" }
@@ -191,6 +197,8 @@ final class Form {
     /// The same design again, in other colours: keep what was typed.
     func take(from old: Form) { for f in old.fields { if let mine = field(f.id), mine.kind == f.kind { mine.value = f.value; mine.wrong = f.wrong; tell(mine) } } }
     func isOff(_ f: Field) -> Bool { scene.input("\(f.id).off") ?? 0 != 0 }
+    /// A password shows what is typed while its `.shown` input is on.
+    func isShown(_ f: Field) -> Bool { f.kind == "password" && scene.input("\(f.id).shown") ?? 0 != 0 }
 
     /// Whether a field shows, and the part of its box that isn't cut off, around its centre.
     func place(_ f: Field) -> (shows: Bool, cut: CGRect?) {
@@ -227,7 +235,7 @@ final class Form {
             return Words(text: f.hint, color: color, field: f.hint != look["text"] as? String || f.kind == "long", long: f.kind == "long")
         }
         if f.controlled { return Words(text: "") }
-        return Words(text: f.kind == "password" ? String(repeating: "\u{2022}", count: f.value.count) : f.shown, field: true, long: f.kind == "long")
+        return Words(text: f.kind == "password" && !isShown(f) ? String(repeating: "\u{2022}", count: f.value.count) : f.shown, field: true, long: f.kind == "long")
     }
 
     // ---- VoiceOver

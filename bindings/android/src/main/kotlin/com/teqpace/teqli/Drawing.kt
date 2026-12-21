@@ -61,30 +61,53 @@ internal class Drawing(private val scene: TeqliScene) {
         val board = scene.document.obj("board")
         c.drawRect(0f, 0f, scene.width, scene.height, fill(hex(board.opt("background"), 0)))
         val live = scene.liveNodes()
-        for (i in nodes.indices) {
-            val v = live[i]
-            if (v.opacity <= 0 || types[i] == "group" || i in hidden) continue
-            val look = looks[i]
-            val blend = look.text("blend")?.takeIf { it in BLENDS }
-            val letters = clippers[i].filter { types[it] == "text" }
-            val all = c.save()
-            for (j in clippers[i]) if (j !in letters) c.clipPath(Path().also { shape(j).transform(live[j].matrix(), it) })
-            if (v.opacity < 1 || blend != null || letters.isNotEmpty()) {
-                c.saveLayer(null, Paint().apply { alpha = (v.opacity * 255).roundToInt().coerceIn(0, 255); blend(this, blend) })
-            }
-            c.save()
-            c.concat(v.matrix())
-            withEffects(c, i, v, scale)
-            c.restore()
-            // Letters have no outline to clip to, so what is outside them is taken away instead.
-            for (j in letters) {
-                val s = c.saveLayer(null, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
-                c.concat(live[j].matrix())
-                text(c, looks[j], box(looks[j]), Color.BLACK)
-                c.restoreToCount(s)
-            }
-            c.restoreToCount(all)
+        for (i in nodes.indices) one(c, i, live, scale, false)
+    }
+
+    private fun one(c: Canvas, i: Int, live: List<TeqliNode>, scale: Float, behind: Boolean) {
+        val v = live[i]
+        if (v.opacity <= 0 || types[i] == "group" || i in hidden) return
+        val look = looks[i]
+        val blend = look.text("blend")?.takeIf { it in BLENDS }
+        val letters = clippers[i].filter { types[it] == "text" }
+        val all = c.save()
+        for (j in clippers[i]) if (j !in letters) c.clipPath(Path().also { shape(j).transform(live[j].matrix(), it) })
+        // Frosted glass: what is behind, blurred, inside its shape. Glass behind glass is drawn plain.
+        val soft = if (behind) 0f else look.num("backBlur").coerceIn(0f, 100f)
+        if (soft > 0) frost(c, i, v, live, scale, soft)
+        if (v.opacity < 1 || blend != null || letters.isNotEmpty()) {
+            c.saveLayer(null, Paint().apply { alpha = (v.opacity * 255).roundToInt().coerceIn(0, 255); blend(this, blend) })
         }
+        c.save()
+        c.concat(v.matrix())
+        withEffects(c, i, v, scale)
+        c.restore()
+        // Letters have no outline to clip to, so what is outside them is taken away instead.
+        for (j in letters) {
+            val s = c.saveLayer(null, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+            c.concat(live[j].matrix())
+            text(c, looks[j], box(looks[j]), Color.BLACK)
+            c.restoreToCount(s)
+        }
+        c.restoreToCount(all)
+    }
+
+    /** Everything before node i, drawn small, blurred, and shown inside its shape. Small is soft anyway. */
+    private fun frost(c: Canvas, i: Int, v: TeqliNode, live: List<TeqliNode>, scale: Float, soft: Float) {
+        val k = min(scale, max(3 / soft, 0.08f))
+        val w = ceil(scene.width * k).toInt().coerceAtLeast(1)
+        val h = ceil(scene.height * k).toInt().coerceAtLeast(1)
+        val image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val under = Canvas(image)
+        under.scale(k, k)
+        under.drawRect(0f, 0f, scene.width, scene.height, fill(hex(scene.document.obj("board").opt("background"), 0)))
+        for (j in 0 until i) one(under, j, live, k, true)
+        blur(image, soft * k)
+        val s = c.save()
+        c.clipPath(Path().also { shape(i).transform(v.matrix(), it) })
+        c.drawBitmap(image, null, RectF(0f, 0f, w / k, h / k), Paint(smooth).apply { alpha = (v.opacity * 255).roundToInt().coerceIn(0, 255) })
+        c.restoreToCount(s)
+        image.recycle()
     }
     private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 

@@ -1,6 +1,6 @@
 // Plays a .teq design in React Native, with the web player inside a WebView. MIT OR Apache-2.0.
 import { createElement, forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, Vibration, View } from "react-native";
 import { WebView } from "react-native-webview";
 import page from "./page.js";
 
@@ -41,6 +41,8 @@ export const TeqliView = forwardRef(function TeqliView({ document, inputs, theme
     try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
     if (m.ready) setReady(true);
     else if (m.event) onEvent?.(m.event);
+    // A design's buzz. Android takes the short pattern; iPhones have only a long buzz here, so they stay still.
+    else if (m.buzz) { if (Platform.OS === "android") Vibration.vibrate([0, ...m.buzz]); }
     else if (m.answer) { asked.open.get(m.answer)?.answer(m.value); asked.open.delete(m.answer); }
     else if (m.loaded) { asked.loaded = true; for (const q of asked.open.values()) run(q.code); onLoad?.(); }
     else if (m.error) onError ? onError(new Error(m.error)) : console.error(`TeqliView: ${m.error}`);

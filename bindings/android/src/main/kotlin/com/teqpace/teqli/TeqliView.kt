@@ -100,6 +100,7 @@ private fun Player(key: String, read: () -> String, modifier: Modifier, controll
             scene.setInput("reduceMotion", Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f)
             controller.inputs.forEach { (id, v) -> scene.setInput(id, v) }
             (typed + secrets).forEach { (id, v) -> scene.setValue(id, v) }
+            scene.onFeel = { what, kind -> if (what == Feel.BUZZ) Feel.buzz(view, kind) else Feel.sound(view, kind) }
             controller.scene = scene
             while (true) {
                 var last = 0L
@@ -129,21 +130,24 @@ private fun Player(key: String, read: () -> String, modifier: Modifier, controll
     val typing = remember(scene) { Typing(scene.form) { scene.events().forEach { heard(it) }; controller.wake() } }
     DisposableEffect(typing) { controller.typing = typing; onDispose { if (controller.typing === typing) controller.typing = null } }
     BoxWithConstraints(
-        modifier.aspectRatio(scene.width / scene.height).clipToBounds().pointerInput(scene) {
+        modifier.aspectRatio(scene.width / scene.shown).clipToBounds().pointerInput(scene) {
             awaitPointerEventScope {
                 // Whether this finger is ours: not on a field, and not scrolling the page.
                 var ours = false
+                // Pressed on something to drag or scroll: the finger is the design's from the start.
+                var holds = false
                 fun say(events: List<String>) = events.forEach { heard(it) }
                 while (true) {
                     val e = awaitPointerEvent()
                     val p = e.changes.first()
                     val x = p.position.x / size.width * scene.width
-                    val y = p.position.y / size.height * scene.height
+                    val y = p.position.y / size.height * scene.shown
                     val mouse = p.type == PointerType.Mouse
                     when (e.type) {
                         PointerEventType.Press -> {
                             if (p.isConsumed || e.changes.size > 1) continue
                             ours = true
+                            holds = scene.draggableAt(x, y) >= 0
                             typing.drop()
                             say(scene.press(x, y))
                             typing.settleFocus()
@@ -163,7 +167,7 @@ private fun Player(key: String, read: () -> String, modifier: Modifier, controll
                     if (mouse) continue
                     // A list around it stays still while a finger plays with the design. With things to
                     // drag, that's only so from one of those: the page scrolls from everywhere else.
-                    if (!scene.form.drags || scene.dragged >= 0) p.consume()
+                    if (!scene.form.drags || holds || scene.dragged >= 0) p.consume()
                     else if (ours && awaitPointerEvent(PointerEventPass.Final).changes.any { it.id == p.id && it.isConsumed }) { ours = false; scene.setPointer(x, y, false) }
                 }
             }
@@ -174,7 +178,7 @@ private fun Player(key: String, read: () -> String, modifier: Modifier, controll
             frame // drawn again every step
             drawIntoCanvas {
                 it.nativeCanvas.save()
-                it.nativeCanvas.scale(size.width / scene.width, size.height / scene.height)
+                it.nativeCanvas.scale(size.width / scene.width, size.height / scene.shown)
                 scene.draw(it.nativeCanvas, ((k * 4).roundToInt() / 4f).coerceAtLeast(0.5f))
                 it.nativeCanvas.restore()
             }

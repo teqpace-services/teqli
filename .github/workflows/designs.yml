@@ -1,0 +1,43 @@
+name: Designs in a pull request
+
+# When a pull request changes .teq files: what changed in words, on the pull request, with pictures before and after.
+on:
+  pull_request:
+    paths: ["**/*.teq.json"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: scripts/build-web.sh && scripts/build-render.sh
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.11.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile && pnpm build:vcs
+        working-directory: editor
+      - run: node cli/teqli.js report "origin/${{ github.base_ref }}" -o design-pictures
+      - id: pictures
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-pictures
+          path: design-pictures
+      - name: Tell the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINK: ${{ steps.pictures.outputs.artifact-url }}
+        run: |
+          { cat design-pictures/report.md; echo; echo "[Pictures before and after]($LINK)"; } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          # A pull request from a fork can't be written to; the summary above still has it.
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md --edit-last --create-if-none || true

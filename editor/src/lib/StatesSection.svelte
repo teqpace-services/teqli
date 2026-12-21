@@ -17,7 +17,7 @@
     if (!to || !("state" in to) || !to.state) return [];
     const c = [r.when, ...(r.if ?? [])].find((c) => "state" in c);
     const w = r.when;
-    const why = "press" in w ? "press" : "hover" in w ? (w.hover ? "pointer over" : "pointer away") : "input" in w ? `${w.input}${typeof w.is === "boolean" ? (w.is ? " on" : " off") : ` = ${w.is}`}` : "";
+    const why = "press" in w ? "press" : "swipe" in w ? `swipe ${w.swipe}` : "hover" in w ? (w.hover ? "pointer over" : "pointer away") : "input" in w ? `${w.input}${typeof w.is === "boolean" ? (w.is ? " on" : " off") : ` = ${typeof w.is === "object" ? w.is.input : w.is}`}` : "";
     return [{ from: c && "state" in c ? c.state : "any", to: to.state, why }];
   }));
 

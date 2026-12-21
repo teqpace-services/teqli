@@ -279,13 +279,20 @@ class TeqliScene {
   /// Whether a node has faded out, so it can't be pressed.
   bool hidden(int i) => _t._hidden(_h, i) != 0;
 
+  /// Told of each buzz (`teqli-buzz`) and sound (`teqli-sound`) the design asks for. `TeqliView` makes them.
+  void Function(String what, String kind)? onFeel;
+
   /// Take the events waiting since the last call (rules can emit between presses).
   List<String> events() {
     final events = <String>[];
     for (int n; (n = _t._nextEvent(_h)) > 0;) {
       final e = _t._read(_t._textPtr(_h), n);
+      final cut = e.indexOf(':'), from = cut < 0 ? '' : e.substring(0, cut);
       if (e.endsWith(':${SceneForm.check}')) {
         form.checkAll();
+      } else if (from == 'teqli-buzz' || from == 'teqli-sound') {
+        // Buzzes and sounds go to the view, not the app.
+        onFeel?.call(from, e.substring(cut + 1));
       } else {
         events.add(e);
       }

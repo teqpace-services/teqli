@@ -48,6 +48,8 @@ class TeqliScene(json: String, dark: Boolean = false, internal val cache: File? 
     val nodeCount: Int
     val width: Float get() = document.obj("board").num("width")
     val height: Float get() = document.obj("board").num("height")
+    /** How tall what shows is: less than [height] when the screen scrolls. */
+    val shown: Float get() = document.obj("board").num("scroll").takeIf { it > 0 && it < height } ?: height
     internal val nodes: List<JSONObject>
     private val stride = Native.stride()
     private val live: FloatArray
@@ -102,11 +104,16 @@ class TeqliScene(json: String, dark: Boolean = false, internal val cache: File? 
     val dragged: Int get() = if (h == 0L) -1 else Native.dragged(h)
     /** Whether a node has faded out, so it can't be pressed. */
     fun isHidden(node: Int): Boolean = h != 0L && Native.hidden(h, node)
+    /** Told of each buzz ([Feel.BUZZ]) and sound ([Feel.SOUND]) the design asks for. [TeqliView] makes them. */
+    var onFeel: ((String, String) -> Unit)? = null
     /** The events waiting since the last call. Rules can send them between presses. */
     fun events(): List<String> {
         if (h == 0L) return emptyList()
-        val (checks, heard) = generateSequence { Native.event(h)?.let { String(it) } }.toList().partition { it.endsWith(":" + Form.CHECK) }
+        val (checks, all) = generateSequence { Native.event(h)?.let { String(it) } }.toList().partition { it.endsWith(":" + Form.CHECK) }
         if (checks.isNotEmpty()) form.check()
+        // Buzzes and sounds go to the view, not the app.
+        val (felt, heard) = all.partition { it.startsWith(Feel.BUZZ + ":") || it.startsWith(Feel.SOUND + ":") }
+        felt.forEach { onFeel?.invoke(it.substringBefore(':'), it.substringAfter(':')) }
         return (heard + form.said).also { form.said.clear() }
     }
     /** An input's value now, whether the app or the design set it. Booleans are 0 or 1; null if there is no such input. */

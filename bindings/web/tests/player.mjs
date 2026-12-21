@@ -14,6 +14,9 @@ const { chromium } = createRequire(join(root, "editor/package.json"))("playwrigh
 // ---- what needs no browser
 assert.deepEqual([[0.256, {}], [1234.5, { times: 1, after: "", places: 1 }], [-0.001, {}], [1.5, { times: 1, before: "₦", after: "" }], [25, { times: 1000, before: "₦", after: "", places: 2 }]].map(([v, c]) => countText(c, v)),
   ["26%", "1,234.5", "0%", "₦2", "₦25,000.00"]);
+// Time: the number is seconds.
+assert.deepEqual([[0.3, { as: "time", times: 220 }], [3725, { as: "time", times: 1 }], [59.99, { as: "time", times: 1, after: " left" }], [-65, { as: "time", times: 1 }], [NaN, { as: "time" }]].map(([v, c]) => countText(c, v)),
+  ["1:06", "1:02:05", "0:59 left", "-1:05", "0:00"]);
 const amount = { kind: "amount", currency: "₦", max: 9 };
 assert.deepEqual(["₦25,000", "0012", "1.2.3", "١٢٣", "", "1234567890123", "."].map((t) => plainValue(amount, t)), ["25000", "12", "1.23", "123", "", "123456789", "0."]);
 assert.equal(shownValue(amount, "1234567.5"), "₦1,234,567.5");
@@ -270,8 +273,64 @@ try {
   assert.ok((await top()) > 100);
   await touch.close();
 
+  // ---- a list that scrolls, inside a design on a page that scrolls too
+  const rows = Array.from({ length: 6 }, (_, i) => ({ id: `row${i}`, type: "rect", look: { x: 200, y: 140 + i * 80, width: 360, height: 70, fill: i % 2 ? "#E6E0FF" : "#C9BDFF" }, rig: { parent: "list" },
+    behavior: { rules: [{ when: { press: true }, then: [{ emit: "tap" }] }] } }));
+  const listed = { ...doc([{ id: "list", type: "frame", look: { x: 200, y: 200, width: 380, height: 200 }, clip: true, scroll: "y" }, ...rows]), formatVersion: "0.0.7" };
+  const list = await open(listed, { hasTouch: true, isMobile: true });
+  const lcdp = await list.context().newCDPSession(list);
+  const drag = async (x, y, to) => {
+    await lcdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 8; i++) { await lcdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + ((to - y) * i) / 8 }] }); await list.waitForTimeout(16); }
+    await lcdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await list.waitForTimeout(600);
+  };
+  const scrolled = (page, id = "list") => page.evaluate((id) => p.scene.scrolled(id), id);
+  await drag(200, 280, 140);
+  assert.ok((await scrolled(list)) > 100, `the list scrolled: ${await scrolled(list)}`);
+  assert.equal(await list.evaluate(() => scrollY), 0, "and the page didn't");
+  assert.deepEqual((await heard(list)).filter((e) => e.endsWith(":tap")), [], "a scroll is not a press");
+  await list.touchscreen.tap(200, 190); await list.waitForTimeout(200);
+  assert.equal((await heard(list)).filter((e) => e.endsWith(":tap")).length, 1, "a tap is");
+  await shot(list, "list");
+  await list.close();
+  const wheel = await open(listed);
+  await wheel.mouse.move(200, 200); await wheel.mouse.wheel(0, 120); await wheel.waitForTimeout(200);
+  assert.ok((await scrolled(wheel)) > 60, "a wheel scrolls it");
+  await wheel.close();
+
+  // ---- a screen taller than it shows, with tabs that stay
+  const tall = await open({ ...doc([
+    { id: "card", type: "rect", look: { x: 200, y: 500, width: 300, height: 200, fill: "#C9BDFF" } },
+    { id: "tabs", type: "rect", look: { x: 200, y: 360, width: 400, height: 80, fill: "#222222" }, fixed: true },
+  ]), formatVersion: "0.0.7", board: { id: "b", width: 400, height: 900, scroll: 400 } });
+  assert.deepEqual(await tall.evaluate(() => p.size), { width: 400, height: 400, top: 0 });
+  await tall.mouse.move(200, 150); await tall.mouse.wheel(0, 300); await tall.waitForTimeout(200);
+  const [cardY, tabsY, screenTop] = await tall.evaluate(() => [p.scene.node(0).y, p.scene.node(1).y, p.size.top]);
+  assert.ok(screenTop > 250 && Math.abs(cardY - (500 - screenTop)) < 1 && Math.abs(tabsY - 360) < 1, `${cardY} ${tabsY} ${screenTop}`);
+  await shot(tall, "tall");
+  await tall.close();
+
+  // ---- a buzz and a small sound, when the design has them on
+  const felt = await open({ ...doc([
+    { id: "go", type: "rect", look: { x: 200, y: 200, width: 200, height: 80, fill: "#222222" }, behavior: { rules: [{ when: { press: true }, then: [{ feel: "done" }, { emit: "go" }] }] } },
+  ]), formatVersion: "0.0.7", feel: { buzz: true, sound: true } });
+  await felt.evaluate(() => {
+    window.buzzed = []; window.notes = 0;
+    navigator.vibrate = (v) => (buzzed.push(v), true);
+    const make = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () { notes++; return make.call(this); };
+  });
+  await felt.mouse.click(200, 200); await felt.waitForTimeout(200);
+  assert.deepEqual(await heard(felt), ["go:go"], "the app hears only its own events");
+  assert.deepEqual(await felt.evaluate(() => [buzzed, notes]), [[[10, 60, 14]], 2], "it buzzed once and played two notes");
+  await felt.evaluate(() => p.setAttribute("quiet", ""));
+  await felt.mouse.click(200, 200); await felt.waitForTimeout(200);
+  assert.deepEqual(await felt.evaluate(() => [buzzed.length, notes]), [1, 2], "a quiet player stays still and silent");
+  await felt.close();
+
   assert.deepEqual(errors, []);
-  console.log("The player's fields, dragging, dialogs and bound values work.");
+  console.log("The player's fields, dragging, dialogs, bound values, scrolling and feel work.");
 } finally {
   await browser.close();
   server.close();

@@ -22,8 +22,14 @@ export class TeqliScene {
   pointerUp(x: number, y: number): string[];
   /** The node a press here would pick up, or -1. */
   draggableAt(x: number, y: number): number;
-  /** The node being dragged, or -1. */
+  /** The node being dragged, or -1. A frame while a finger scrolls it. */
   readonly dragged: number;
+  /** Scroll what is under (x, y) by a wheel's movement. Returns whether anything moved. */
+  scrollBy(x: number, y: number, dx: number, dy: number): boolean;
+  /** How far a frame has scrolled, or the screen with no id. Undefined when it doesn't scroll. */
+  scrolled(id?: string): number | undefined;
+  /** Whether a finger is scrolling something now. */
+  readonly scrolling: boolean;
   /** Whether a node has faded out, so it can't be pressed. */
   hidden(i: number): boolean;
   /** An input's value now (booleans as 0 or 1), or undefined if there is no such input. */

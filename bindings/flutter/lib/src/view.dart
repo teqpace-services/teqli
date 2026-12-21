@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'controls.dart';
 import 'core.dart';
+import 'feel.dart';
 import 'form.dart';
 import 'paint.dart';
 
@@ -150,7 +151,11 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
 
   bool get _owned => widget.scene == null;
   double get _w => (_scene!.board['width'] as num).toDouble();
-  double get _h => (_scene!.board['height'] as num).toDouble();
+  /// How tall what shows is: less than the board when the screen scrolls.
+  double get _h {
+    final b = _scene!.board, h = (b['height'] as num).toDouble(), shows = b['scroll'];
+    return shows is num && shows > 0 && shows < h ? shows.toDouble() : h;
+  }
 
   @override
   void initState() {
@@ -213,6 +218,7 @@ class _TeqliViewState extends State<TeqliView> with SingleTickerProviderStateMix
 
   void _use(TeqliScene scene) {
     _scene = scene;
+    scene.onFeel = feel;
     _typing = Typing(scene, () {
       scene.events().forEach(_send);
       _wake();

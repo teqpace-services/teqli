@@ -1,5 +1,6 @@
 <script lang="ts">
   import { editor } from "./editor.svelte";
+  import { desktop } from "./files";
   import { history } from "./history.svelte";
   import Icon from "./Icon.svelte";
   import { recent } from "./recent";
@@ -45,7 +46,7 @@
   {#if history.trail}<button class="tiny" aria-label="Back to all versions" onclick={() => (history.trail = null)}><Icon name="back" /></button>{/if}
   <h2>{history.trail ? `How ${history.trail.name} changed` : "History"}</h2>
   {#if !history.trail}<button class="tiny" class:on={asking === "find"} aria-label="Find a version" title="Find a version" onclick={() => ask("find")}><Icon name="search" /></button>
-    <button class="tiny" aria-label="More for History" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); editor.menuAt = { x: b.right - 250, y: b.bottom + 6, under: [], items: [[{ name: "Save as a Git folder", icon: "aside", run: () => history.git().catch(() => editor.say("That couldn't be saved.")) }]] }; }}><Icon name="more" /></button>{/if}
+    <button class="tiny" aria-label="More for History" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); editor.menuAt = { x: b.right - 250, y: b.bottom + 6, under: [], items: [[{ name: desktop ? (history.folder ? "Keep in another Git folder…" : "Keep in a Git folder…") : "Save as a Git folder", icon: "aside", run: () => history.git().catch((e) => editor.say(typeof e === "string" ? e : "That couldn't be saved.")) }]] }; }}><Icon name="more" /></button>{/if}
   {#if !panels.phone}<button class="tiny" aria-label="Close History" title="Close History" onclick={() => history.close()}><Icon name="minus" /></button>{/if}
 </header>
 

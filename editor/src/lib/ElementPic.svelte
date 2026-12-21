@@ -1,5 +1,11 @@
 <script lang="ts" module>
   let count = 0;
+  // Words are measured when a picture is made: made again once the fonts have come, so they wrap as they really will.
+  const fonts = $state({ came: 0 });
+  if (typeof document !== "undefined" && document.fonts) {
+    document.fonts.ready.then(() => fonts.came++);
+    document.fonts.addEventListener("loadingdone", () => fonts.came++);
+  }
 </script>
 
 <script lang="ts">
@@ -13,7 +19,7 @@
   interface Props { kind: Kind; sheet: Pick<Sheet, "style" | "tokens">; o?: Shown; live?: boolean; dark?: boolean; natural?: boolean; tell?: Record<string, number | boolean> }
   const { kind, sheet, o = {}, live = false, dark = false, natural = false, tell }: Props = $props();
   const me = `e${++count}-`;
-  const doc = $derived(sample(kind, sheet, o));
+  const doc = $derived.by(() => (fonts.came, sample(kind, sheet, o)));
   // Several are on the page at once, so inner names must not clash.
   const svg = $derived(live ? "" : documentSvg(themed(doc, dark ? "dark" : "light")).replace(/ id="/g, ` id="${me}`).replace(/url\(#/g, `url(#${me}`).replace(/href="#/g, `href="#${me}`));
 

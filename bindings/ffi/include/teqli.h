@@ -57,6 +57,12 @@ uint32_t teqli_scene_pointer_up(TeqliScene *scene, float x, float y);
 /* The node a press here would pick up, and the node being dragged now. -1 for none. */
 int32_t teqli_scene_draggable_at(TeqliScene *scene, float x, float y);
 int32_t teqli_scene_dragged(TeqliScene *scene);
+/* Scroll what is under (x, y) by a wheel's movement: the nearest frame, or the screen. 1 if it moved. */
+uint32_t teqli_scene_scroll_by(TeqliScene *scene, float x, float y, float dx, float dy);
+/* How far a frame has scrolled in pixels, or the screen for an empty id. NaN when it doesn't scroll. */
+float teqli_scene_scrolled(TeqliScene *scene, const uint8_t *id, size_t id_len);
+/* 1 while a finger is scrolling something, rather than pressing or dragging. */
+uint32_t teqli_scene_scrolling(TeqliScene *scene);
 /* 1 if the node has faded out: it can't be pressed and shouldn't be focused or read out. */
 uint32_t teqli_scene_node_hidden(TeqliScene *scene, uint32_t node);
 /* An input's value now (booleans as 0 or 1), or NaN if there is no such input. */

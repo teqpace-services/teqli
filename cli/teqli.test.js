@@ -86,3 +86,49 @@ test("merge makes one for each row", () => {
   writeFileSync(table, "Person\nAda\n");
   assert.match(run("merge", card, table, "-o", to).text, /no column called "Name" or "Photo"/);
 });
+
+test("diff says what changed, and merge joins two people's work", () => {
+  const save = (name, d) => { const f = join(out, name); writeFileSync(f, JSON.stringify(d, null, 2)); return f; };
+  const base = save("base.teq.json", doc), ours = structuredClone(doc), theirs = structuredClone(doc), clash = structuredClone(doc);
+  ours.nodes[0].look.x = 40;
+  theirs.nodes[0].look.fill = "#0000FF";
+  theirs.nodes.push({ id: "dot", type: "ellipse", name: "Dot", look: { x: 10, y: 10, width: 8, height: 8, fill: "#00AA55" } });
+  clash.nodes[0].look.x = 70;
+  const o = save("ours.teq.json", ours), t = save("theirs.teq.json", theirs), c = save("clash.teq.json", clash);
+  let r = run("diff", base, t);
+  assert.equal(r.code, 0);
+  assert.match(r.text, /~ .*red → blue/);
+  assert.match(r.text, /\+ Added Dot/);
+  assert.match(run("diff", base, base).text, /Nothing changed/);
+  // Git hands an outside diff seven things.
+  assert.match(run("diff", "d.teq.json", base, "0", "100644", t, "0", "100644").text, /^d\.teq\.json\n[\s\S]*Added Dot/);
+  const joined = join(out, "joined.teq.json");
+  r = run("merge", base, o, t, "-o", joined);
+  assert.equal(r.code, 0, r.text);
+  const j = JSON.parse(readFileSync(joined, "utf8"));
+  assert.equal(j.nodes[0].look.x, 40);
+  assert.equal(j.nodes[0].look.fill, "#0000FF");
+  assert.ok(j.nodes.some((n) => n.id === "dot"));
+  assert.equal(run("validate", joined).code, 0);
+  // Both moved the same thing: ours stays, the clash is told, and Git hears it.
+  r = run("merge", base, o, c, "-o", joined);
+  assert.equal(r.code, 1);
+  assert.match(r.text, /both changed/);
+  assert.equal(JSON.parse(readFileSync(joined, "utf8")).nodes[0].look.x, 40);
+  // Without -o it writes into ours, as Git needs.
+  assert.equal(run("merge", base, o, t, "d.teq.json").code, 0);
+  assert.ok(JSON.parse(readFileSync(o, "utf8")).nodes.some((n) => n.id === "dot"));
+});
+
+test("report tells a pull request what changed, with pictures", () => {
+  const repo = mkdtempSync(join(tmpdir(), "teqli-report-")), git = (...a) => spawnSync("git", ["-C", repo, ...a], { encoding: "utf8" });
+  git("init", "-q", "-b", "main"); git("config", "user.email", "t@t"); git("config", "user.name", "T");
+  writeFileSync(join(repo, "a.teq.json"), JSON.stringify(doc)); git("add", "-A"); git("commit", "-qm", "one");
+  writeFileSync(join(repo, "a.teq.json"), JSON.stringify({ ...doc, nodes: [{ ...doc.nodes[0], look: { ...doc.nodes[0].look, fill: "#0000FF" } }, doc.nodes[1]] }));
+  git("commit", "-qam", "two");
+  const r = spawnSync(process.execPath, [here("teqli.js"), "report", "HEAD~1", "-o", "pics"], { cwd: repo, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const text = readFileSync(join(repo, "pics/report.md"), "utf8");
+  assert.match(text, /### a\.teq\.json[\s\S]*red → blue[\s\S]*before: a\.teq\.json\.before\.png, after: a\.teq\.json\.after\.png/);
+  assert.ok(readFileSync(join(repo, "pics/a.teq.json.after.png"), "latin1").startsWith("\x89PNG"));
+});

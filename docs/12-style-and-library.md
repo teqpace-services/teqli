@@ -167,7 +167,8 @@ the saved style changes, a design says so and asks before updating. Each publish
 
 # Part 2: Asset library
 
-**First release: 12 elements in three looks** (Clean, Soft, Playful). The lists below are where it grows to.
+**First release: 12 elements in three looks** (Clean, Soft, Playful). The lists below are where it grows to. *Since 20 Dec
+2026 all ten looks are built, each on one of the first three, and every element is checked in each of them, light and dark.*
 
 ## 2.1 Ten looks
 
@@ -325,8 +326,11 @@ If it fails, the web editor keeps the same screens with simpler storage, and Git
 0.01. Fifty versions take 16.1 MB, because each photo is stored once. Teqli writes Git's own format itself (1.3 KB) instead of
 adding a 72 KB library, and real Git reads the result.
 
-**Not built yet:** the desktop app keeping a real Git folder, GitHub, `teqli diff` and `teqli merge`, and versions of a style.
-Copies to try are separate projects, not branches in the saved Git folder.
+**Done on 20 Dec 2026:** the desktop app keeps a real Git folder (**Keep in a Git folder…**, then every named version goes
+there), `teqli diff` and `teqli merge` work as Git's own diff and merge for `.teq` files, and a style has numbered editions
+with a note, a mark when names were taken out, and before and after pictures of each design.
+**Not built yet:** GitHub, and pull requests with pictures. Copies to try are separate projects, not branches in the saved
+Git folder.
 
 ## 3.7 What waits
 
@@ -349,12 +353,14 @@ added without starting again.
    contrast and a calm version. An element without them doesn't enter the library.
 4. **Real content tests.** One button shows an element with long words, Yoruba accents, ₦ amounts, right-to-left text,
    very large text, and nothing at all. The same checks run by themselves on every piece in the library.
-5. **Bring in a design system** from Figma variables or design token files, and send ours out the same way.
+5. **Bring in a design system** from Figma variables or design token files, and send ours out the same way. *Done:
+   Style → More, and the Figma plugin's "Save variables as tokens".*
 6. **A speed limit for living things.** Each piece has a budget. What is off screen sleeps. Tested with twenty living
    elements on a modest Android phone.
-7. **Vibration and small sounds.** Optional, off by default, and part of Style.
+7. **Vibration and small sounds.** Optional, off by default, and part of Style. *Done: Style, Movement, and the `feel` reaction.*
 8. **Community pieces.** Anyone can offer one. It must pass the same automatic checks, name its maker and have an open
-   licence. A person looks at it before it is listed.
+   licence. A person looks at it before it is listed. *Done: [community/](../community/README.md), checked on every pull request, and listed under
+   Insert → Yours → From the community.*
 
 ---
 
@@ -368,9 +374,9 @@ What designers get to test. Complete in what it does, small in how much there is
 | Style, Simple and Advanced, filled in, Light and Dark | More modes, community styles |
 | `/` to use a value in any field that can follow one | |
 | History: named versions, going back, copies to try | GitHub, pull request pictures |
-| 12 elements in three looks, with all their states | The other 76 elements and seven looks |
+| 12 elements in three looks, with all their states | *Built 20 Dec 2026:* the other 76 elements, seven looks, living things and decoration |
 | Real typing, dragging, and values that fill bars | Scrolling, charts, background blur (needed for Glass) |
-| 6 loaders: dots, ring, bar, excited, fear of the unknown, patient | The other 18 loaders |
+| 6 loaders: dots, ring, bar, excited, fear of the unknown, patient | *Built 20 Dec 2026:* the other 18 loaders |
 | 5 ways to arrive, 5 to leave, success and failure | Screen-to-screen movement, words and lists |
 | One flow made from it all: sign up, code check, welcome | More flows, website sections |
 | Accessibility, real content tests and the speed limit | Vibration, sounds, bringing in from Figma, community pieces |

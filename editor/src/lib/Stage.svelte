@@ -654,7 +654,18 @@
       {#each nodes as n, i (n.id)}
         {@const clip = clipFrames.length ? clippers(nodes, i).at(-1) : undefined}
         {#if n.type !== "group"}
-          <g style={blendStyle(n.look).slice(8, -1) || undefined} clip-path={clip === undefined ? undefined : `url(#clip${clip})`}>
+          {@const soft = hidden.has(n.id) ? 0 : Math.min(100, Math.max(0, n.look.backBlur ?? 0))}
+          {#if soft}
+            <defs>
+              <clipPath id="back{i}">{@html outlineSvg(n, `transform="${place(n, i)}"`)}</clipPath>
+              <filter id="soft{i}" filterUnits="userSpaceOnUse" x={-soft * 3} y={-soft * 3} width={board.width + soft * 6} height={board.height + soft * 6} color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation={soft} edgeMode="duplicate" /></filter>
+            </defs>
+            <g class="behind" clip-path={clip === undefined ? undefined : `url(#clip${clip})`} opacity={alpha(n, i)}><g clip-path="url(#back{i})"><g filter="url(#soft{i})">
+              <rect x={-soft * 3} y={-soft * 3} width={board.width + soft * 6} height={board.height + soft * 6} fill={shown.board.background ?? "#ffffff"} />
+              {#each nodes.slice(0, i) as m, j (m.id)}{#if m.type !== "group"}<use href="#layer{j}" />{/if}{/each}
+            </g></g></g>
+          {/if}
+          <g id="layer{i}" style={blendStyle(n.look).slice(8, -1) || undefined} clip-path={clip === undefined ? undefined : `url(#clip${clip})`}>
             <g data-id={n.part ?? n.id} class:through={isLocked(editor.doc, n) || !alpha(n, i)} transform={place(n, i)} opacity={alpha(n, i)}>
               {#if n.type !== "path"}<rect x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} fill="transparent" />
               {:else if n.look.stroke}<path d={n.look.path} fill="none" stroke="transparent" stroke-width={Math.max(n.look.strokeWidth ?? 1, 12 / editor.zoom)} />{/if}
@@ -778,7 +789,7 @@
   .marks { fill: none; stroke: var(--mark); }
   .marks.component { stroke: #7b3fc4; }
   .box { pointer-events: none; }
-  .through { pointer-events: none; }
+  .through, .behind { pointer-events: none; }
   .hovered { fill: none; stroke: var(--mark); pointer-events: none; }
   .label { font-size: 12px; font-weight: 600; fill: var(--muted); }
   .label.on { fill: var(--mark); }

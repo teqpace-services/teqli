@@ -7,8 +7,8 @@
 use std::collections::{HashMap, VecDeque};
 
 use crate::doc::{
-    Action, Axis, Behavior, BehaviorKind, Bind, Bounds, Condition, Document, Drag, Flip, InputKind,
-    LoadError, Moods, Rect, Rule, To,
+    Action, Axis, Behavior, BehaviorKind, Bind, Bounds, Condition, Document, Drag, Feel, FeelKind,
+    Flip, InputKind, LoadError, Moods, Rect, Rule, To, Way,
 };
 use crate::mood::Mood;
 use crate::motion::{Curve, Playhead, Pose, Sample, StateLook};
@@ -49,6 +49,13 @@ pub mod out {
 
 /// The built-in input every scene has.
 pub const REDUCE_MOTION: &str = "reduceMotion";
+/// How far the screen has scrolled, in pixels, when it is taller than it shows.
+pub const SCREEN_SCROLL: &str = "screen.scroll";
+/// Events a player turns into a buzz and a small sound. What follows the colon is a [`FeelKind`] name.
+pub const BUZZ: &str = "teqli-buzz";
+pub const SOUND: &str = "teqli-sound";
+/// How fast a flick slows down, each second.
+const FLICK_SLOWS: f32 = 2.6;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Vec2 {
@@ -146,6 +153,8 @@ struct Slot {
 #[derive(Debug, Default)]
 struct Outbox {
     events: VecDeque<String>,
+    /// The one buzz this moment gives: the first a reaction asked for.
+    feel: Option<FeelKind>,
     timelines: Vec<(String, bool)>,
     sets: Vec<Set>,
 }
@@ -162,11 +171,13 @@ struct Set {
     left: u32,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 enum Change {
     To(f64),
     By(f64),
     Flip,
+    /// To what this input holds then.
+    Copy(String),
 }
 
 impl Outbox {
@@ -446,13 +457,18 @@ impl NodeSim {
                     serde_json::Value::Number(n) => {
                         n.as_f64().is_some_and(|n| (v - n).abs() < 1e-9)
                     }
+                    // What another input holds.
+                    serde_json::Value::Object(o) => o
+                        .get("input")
+                        .and_then(|i| i.as_str())
+                        .is_some_and(|i| (v - inputs.get(i).copied().unwrap_or(0.0)).abs() < 1e-9),
                     _ => false,
                 }
             }
             Condition::State { state } => &self.state == state,
             Condition::Hover { hover } => hovered == *hover,
             Condition::Mood { mood } => self.mood.holds(*mood),
-            Condition::Press { .. } => false,
+            Condition::Press { .. } | Condition::Swipe { .. } => false,
         }
     }
 
@@ -478,6 +494,11 @@ impl NodeSim {
                     self.vel += Vec2::new(impulse[0], impulse[1]);
                 }
             }
+            Action::Feel { feel } => {
+                if edge && outbox.feel.is_none() {
+                    outbox.feel = Some(*feel);
+                }
+            }
             Action::Pop { pop } => {
                 if edge {
                     self.squash_vel += 4.0 * pop.clamp(-3.0, 3.0);
@@ -495,10 +516,11 @@ impl NodeSim {
             }
             Action::Set { set, to, after } => {
                 if edge {
-                    let change = match *to {
-                        To::Bool(b) => Change::To(b as u8 as f64),
-                        To::Number(n) => Change::To(n),
+                    let change = match to {
+                        To::Bool(b) => Change::To(*b as u8 as f64),
+                        To::Number(n) => Change::To(*n),
                         To::Flip(Flip::Flip) => Change::Flip,
+                        To::Input { input } => Change::Copy(input.clone()),
                     };
                     outbox.set(&self.id, rule, set, change, *after);
                 }
@@ -530,7 +552,7 @@ impl NodeSim {
         let mut level_state = None;
         let rules = std::mem::take(&mut self.rules);
         for (i, rule) in rules.iter().enumerate() {
-            if matches!(rule.when, Condition::Press { .. }) {
+            if matches!(rule.when, Condition::Press { .. } | Condition::Swipe { .. }) {
                 continue;
             }
             let now = self.holds(&rule.when, inputs, hovered)
@@ -547,19 +569,45 @@ impl NodeSim {
         self.state = level_state.unwrap_or_else(|| self.press_state.clone());
     }
 
-    /// Rules whose `when` is a press on this node.
-    fn press(&mut self, inputs: &HashMap<String, f64>, outbox: &mut Outbox) {
+    /// Runs what a press does. Says whether anything answered it.
+    fn press(&mut self, inputs: &HashMap<String, f64>, outbox: &mut Outbox) -> bool {
+        let answered = self.run_once(inputs, outbox, |w| {
+            matches!(w, Condition::Press { press: true })
+        });
+        self.awake = true;
+        if let Some(can) = &self.moods {
+            self.mood.press(can);
+        }
+        answered
+    }
+
+    /// Runs what a swipe across this node does. Says whether anything answered it.
+    fn swipe(&mut self, way: Way, inputs: &HashMap<String, f64>, outbox: &mut Outbox) -> bool {
+        let answered = self.run_once(
+            inputs,
+            outbox,
+            |w| matches!(w, Condition::Swipe { swipe } if *swipe == way),
+        );
+        self.awake |= answered;
+        answered
+    }
+
+    /// Runs the rules whose `when` is something that happens once, like a press.
+    fn run_once(
+        &mut self,
+        inputs: &HashMap<String, f64>,
+        outbox: &mut Outbox,
+        fits: impl Fn(&Condition) -> bool,
+    ) -> bool {
         let rules = std::mem::take(&mut self.rules);
         // Decide which rules run before any of them acts, so "on, then off" and
         // "off, then on" can't both answer the same press.
         let run: Vec<(usize, &Rule)> = rules
             .iter()
             .enumerate()
-            .filter(|(_, r)| {
-                matches!(r.when, Condition::Press { press: true })
-                    && r.only_if.iter().all(|c| self.holds(c, inputs, true))
-            })
+            .filter(|(_, r)| fits(&r.when) && r.only_if.iter().all(|c| self.holds(c, inputs, true)))
             .collect();
+        let answered = !run.is_empty();
         for (i, rule) in run {
             let mut st = None;
             for (j, a) in rule.then.iter().enumerate() {
@@ -571,10 +619,7 @@ impl NodeSim {
             }
         }
         self.rules = rules;
-        self.awake = true;
-        if let Some(can) = &self.moods {
-            self.mood.press(can);
-        }
+        answered
     }
 
     fn set_personality(&mut self, p: Personality, t: f32) {
@@ -1191,6 +1236,90 @@ impl Swing {
 }
 
 /// A press that hasn't been let go yet.
+/// Something whose parts move inside it: a frame, or the screen itself.
+struct Scroller {
+    axis: Axis,
+    /// The input that says how far it has scrolled, in pixels.
+    input: String,
+    /// How far it can go.
+    most: f32,
+    /// Pixels a second, after a flick. Measured while the finger moves.
+    speed: f32,
+    last: f32,
+}
+
+impl Scroller {
+    fn new(axis: Axis, input: String, most: f32) -> Scroller {
+        Scroller {
+            axis,
+            input,
+            most: most.max(0.0),
+            speed: 0.0,
+            last: 0.0,
+        }
+    }
+    fn at(&self, inputs: &HashMap<String, f64>) -> f32 {
+        (inputs.get(&self.input).copied().unwrap_or(0.0) as f32).clamp(0.0, self.most)
+    }
+    /// How far its parts are moved.
+    fn shift(&self, inputs: &HashMap<String, f64>) -> Vec2 {
+        let at = self.at(inputs);
+        match self.axis {
+            Axis::X => Vec2::new(at, 0.0),
+            _ => Vec2::new(0.0, at),
+        }
+    }
+    /// The part of a movement it follows.
+    fn along(&self, d: Vec2) -> f32 {
+        match self.axis {
+            Axis::X => d.x,
+            _ => d.y,
+        }
+    }
+    /// Move to `to`. Returns whether it moved.
+    fn go(&self, inputs: &mut HashMap<String, f64>, to: f32) -> bool {
+        let to = to.clamp(0.0, self.most);
+        match inputs.get_mut(&self.input) {
+            Some(v) if (*v as f32 - to).abs() > 1e-3 => {
+                *v = to as f64;
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+fn pick<'a>(
+    scrollers: &'a [Option<Scroller>],
+    screen: &'a Option<Scroller>,
+    w: Scrolls,
+) -> Option<&'a Scroller> {
+    match w {
+        Scrolls::Node(i) => scrollers.get(i)?.as_ref(),
+        Scrolls::Screen => screen.as_ref(),
+    }
+}
+
+/// Which scroller: a node's, or the screen's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Scrolls {
+    Node(usize),
+    Screen,
+}
+
+/// Far enough, and mostly one way, to be a swipe that way.
+fn swept(d: Vec2) -> Option<Way> {
+    const FAR: f32 = 40.0;
+    let (ax, ay) = (d.x.abs(), d.y.abs());
+    if ax >= FAR && ax > ay * 1.5 {
+        Some(if d.x < 0.0 { Way::Left } else { Way::Right })
+    } else if ay >= FAR && ay > ax * 1.5 {
+        Some(if d.y < 0.0 { Way::Up } else { Way::Down })
+    } else {
+        None
+    }
+}
+
 struct Touch {
     from: Vec2,
     /// It moved at all, and it moved too far to be a tap.
@@ -1200,6 +1329,14 @@ struct Touch {
     waiting: Vec<usize>,
     /// The node in the hand, and how far its place is from the finger.
     held: Option<(usize, Vec2)>,
+    /// What scrolls if the finger moves, and where it was. Presses wait for the lift.
+    scroll: Option<(Scrolls, f32)>,
+    /// The finger has moved far enough that it is scrolling, not pressing.
+    scrolling: bool,
+    /// Nodes pressed, whose press rules run when the finger lifts without scrolling.
+    later: Vec<usize>,
+    /// Every node under it, for a swipe.
+    under: Vec<usize>,
 }
 
 /// A loaded document, ready to step.
@@ -1228,6 +1365,13 @@ pub struct Scene {
     out: Vec<f32>,
     awake: bool,
     dirty: bool,
+    /// Frames whose parts scroll, by node.
+    scrollers: Vec<Option<Scroller>>,
+    /// The screen, when it is taller than it shows.
+    screen: Option<Scroller>,
+    /// Stays put when the screen scrolls.
+    pinned: Vec<bool>,
+    feel: Feel,
 }
 
 impl Scene {
@@ -1236,6 +1380,7 @@ impl Scene {
     }
 
     pub fn new(doc: Document) -> Result<Scene, LoadError> {
+        let feel = doc.feel;
         let mut inputs = HashMap::new();
         let mut triggers = Vec::new();
         for i in &doc.inputs {
@@ -1451,6 +1596,48 @@ impl Scene {
                 playing: t.autoplay,
             })
             .collect();
+        let scrollers: Vec<Option<Scroller>> = doc
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(i, n)| {
+                let axis = n.scroll?;
+                let frame = &nodes[i];
+                let end = frame.home + frame.half;
+                // How far its parts reach past its far edge.
+                let mut most: f32 = 0.0;
+                for (j, part) in nodes.iter().enumerate() {
+                    let mut k = j;
+                    let mut inside = false;
+                    for _ in 0..rigs.len() {
+                        match &rigs[k] {
+                            Some(r) if r.parent == i => {
+                                inside = true;
+                                break;
+                            }
+                            Some(r) => k = r.parent,
+                            None => break,
+                        }
+                    }
+                    if inside {
+                        let far = part.home + part.half - end;
+                        most = most.max(if axis == Axis::X { far.x } else { far.y });
+                    }
+                }
+                let id = format!("{}.scroll", n.id);
+                inputs.entry(id.clone()).or_insert(0.0);
+                Some(Scroller::new(axis, id, most))
+            })
+            .collect();
+        let screen = doc
+            .board
+            .scroll
+            .filter(|&h| h > 0.0 && h < doc.board.height)
+            .map(|h| {
+                inputs.entry(SCREEN_SCROLL.into()).or_insert(0.0);
+                Scroller::new(Axis::Y, SCREEN_SCROLL.into(), doc.board.height - h)
+            });
+        let pinned = doc.nodes.iter().map(|n| n.fixed).collect();
         let out = vec![0.0; nodes.len() * OUT_STRIDE];
         let mut s = Scene {
             doc,
@@ -1473,6 +1660,10 @@ impl Scene {
             out,
             awake: true,
             dirty: true,
+            scrollers,
+            screen,
+            pinned,
+            feel,
         };
         s.settle();
         Ok(s)
@@ -1538,6 +1729,19 @@ impl Scene {
         } else if let Some(t) = &mut self.touch {
             t.stirred |= p != t.from;
             t.far |= p.dist(t.from) > TAP_SLOP;
+            if let Some((which, start)) = t.scroll {
+                if t.far && t.held.is_none() {
+                    t.scrolling = true;
+                    t.later.clear();
+                    let from = t.from;
+                    if let Some(sc) = pick(&self.scrollers, &self.screen, which) {
+                        let to = start - sc.along(p - from);
+                        if sc.go(&mut self.inputs, to) {
+                            self.dirty = true;
+                        }
+                    }
+                }
+            }
         }
         if p != self.pointer || present != self.present {
             self.dirty = true;
@@ -1555,13 +1759,110 @@ impl Scene {
             if walls.iter().any(|&w| !self.attached(i, w)) {
                 continue;
             }
-            let hit = n.contains(p) && !self.hidden(i);
+            let hit = n.contains(p) && !self.hidden(i) && self.shown_through(i, p);
             if hit && n.stops && self.drawn_opacity(i) >= UNSEEN {
                 walls.push(i);
             }
             out.push((i, hit));
         }
         out
+    }
+
+    /// A part of something that scrolls is only there to press inside it.
+    fn shown_through(&self, mut i: usize, p: Vec2) -> bool {
+        while let Some(r) = &self.rigs[i] {
+            i = r.parent;
+            if self.scrollers[i].is_some() && !self.nodes[i].contains(p) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// The event a scroll sends: `frame:scrolled`, or `screen:scrolled`.
+    fn said(&self, which: Scrolls) -> String {
+        match which {
+            Scrolls::Node(i) => format!("{}:scrolled", self.nodes[i].id),
+            Scrolls::Screen => "screen:scrolled".into(),
+        }
+    }
+
+    fn scroller(&self, which: Scrolls) -> Option<&Scroller> {
+        pick(&self.scrollers, &self.screen, which)
+    }
+
+    /// What a finger at `p` would scroll: the nearest frame around the topmost node there that
+    /// has room to scroll, or else the screen. `axis` picks one that moves that way.
+    fn scroller_at(&self, p: Vec2, axis: Option<Axis>) -> Option<Scrolls> {
+        let fits = |sc: &Scroller| {
+            sc.most > 0.0
+                && axis.is_none_or(|a| a == sc.axis || (a == Axis::Y && sc.axis == Axis::Both))
+        };
+        let top = self
+            .reach(p)
+            .into_iter()
+            .find(|&(_, hit)| hit)
+            .map(|(i, _)| i);
+        let mut at = top;
+        while let Some(i) = at {
+            if self.scrollers[i].as_ref().is_some_and(&fits) {
+                return Some(Scrolls::Node(i));
+            }
+            at = self.rigs[i].as_ref().map(|r| r.parent);
+        }
+        self.screen
+            .as_ref()
+            .filter(|s| fits(s))
+            .map(|_| Scrolls::Screen)
+    }
+
+    /// Scroll what is under a point by a wheel's movement. Returns whether anything moved.
+    /// When the nearest frame is already at its end, the one around it moves instead.
+    pub fn scroll_by(&mut self, x: f32, y: f32, dx: f32, dy: f32) -> bool {
+        let p = Vec2::new(x, y);
+        let top = self
+            .reach(p)
+            .into_iter()
+            .find(|&(_, hit)| hit)
+            .map(|(i, _)| i);
+        let mut chain = Vec::new();
+        let mut at = top;
+        while let Some(i) = at {
+            if self.scrollers[i].is_some() {
+                chain.push(Scrolls::Node(i));
+            }
+            at = self.rigs[i].as_ref().map(|r| r.parent);
+        }
+        chain.push(Scrolls::Screen);
+        for which in chain {
+            let Some(sc) = self.scroller(which) else {
+                continue;
+            };
+            let by = sc.along(Vec2::new(dx, dy));
+            if by == 0.0 {
+                continue;
+            }
+            let to = sc.at(&self.inputs) + by;
+            let said = self.said(which);
+            let sc = pick(&self.scrollers, &self.screen, which).unwrap();
+            if sc.go(&mut self.inputs, to) {
+                self.outbox.events.push_back(said);
+                self.dirty = true;
+                self.write_output();
+                return true;
+            }
+        }
+        false
+    }
+
+    /// How far something has scrolled: `id` is a node's, or empty for the screen.
+    pub fn scrolled(&self, id: &str) -> Option<f32> {
+        let sc = if id.is_empty() {
+            self.screen.as_ref()
+        } else {
+            self.scrollers[self.node_index(id)?].as_ref()
+        };
+        sc.map(|s| s.at(&self.inputs))
     }
 
     /// Is node `i` a part of `of`, or a part of one of its parts?
@@ -1586,20 +1887,38 @@ impl Scene {
     }
 
     /// The node a press at this point would pick up.
+    /// Something that scrolls there counts too: the frame, or for the screen its first node.
     pub fn draggable_at(&self, x: f32, y: f32) -> Option<usize> {
-        if self.nodes.iter().all(|n| n.grip.is_none()) {
+        let scrolls = self.screen.is_some() || self.scrollers.iter().any(Option::is_some);
+        if !scrolls && self.nodes.iter().all(|n| n.grip.is_none()) {
             return None;
         }
         let hits = self.reach(Vec2::new(x, y));
         let mut held = hits
             .iter()
             .filter(|&&(i, hit)| hit && self.nodes[i].grip.is_some());
-        held.next().map(|&(i, _)| i)
+        held.next()
+            .map(|&(i, _)| i)
+            .or_else(|| match self.scroller_at(Vec2::new(x, y), None)? {
+                Scrolls::Node(i) => Some(i),
+                Scrolls::Screen => (!self.nodes.is_empty()).then_some(0),
+            })
     }
 
     /// The node being dragged.
+    /// While a finger scrolls, the frame it scrolls (for the screen, its first node).
     pub fn dragged(&self) -> Option<usize> {
-        self.touch.as_ref()?.held.map(|(i, _)| i)
+        let t = self.touch.as_ref()?;
+        t.held.map(|(i, _)| i).or(match t.scroll {
+            Some((Scrolls::Node(i), _)) if t.scrolling => Some(i),
+            Some((Scrolls::Screen, _)) if t.scrolling => (!self.nodes.is_empty()).then_some(0),
+            _ => None,
+        })
+    }
+
+    /// Whether a finger is scrolling something now.
+    pub fn scrolling(&self) -> bool {
+        self.touch.as_ref().is_some_and(|t| t.scrolling)
     }
 
     /// A press (click or touch-down). Runs the `press` rules of every node
@@ -1610,15 +1929,39 @@ impl Scene {
         self.set_pointer(x, y, true);
         let p = Vec2::new(x, y);
         let mut waiting = Vec::new();
-        for (i, hit) in self.reach(p) {
+        let hits = self.reach(p);
+        let under: Vec<usize> = hits.iter().filter(|h| h.1).map(|h| h.0).collect();
+        let grabs = hits
+            .iter()
+            .any(|&(i, hit)| hit && self.nodes[i].grip.is_some());
+        // Something that may scroll: presses wait to see whether the finger moves.
+        let scroll = if grabs {
+            None
+        } else {
+            self.scroller_at(p, None)
+                .and_then(|w| self.scroller(w).map(|sc| (w, sc.at(&self.inputs))))
+        };
+        for sc in self
+            .scrollers
+            .iter_mut()
+            .flatten()
+            .chain(self.screen.iter_mut())
+        {
+            sc.speed = 0.0; // a finger stops a flick
+        }
+        let mut later = Vec::new();
+        let mut answered = false;
+        for (i, hit) in hits {
             let n = &mut self.nodes[i];
             if hit && n.grip.is_some() {
                 waiting.push(i);
                 if waiting.len() == 1 {
                     continue; // in the hand: nothing to run from
                 }
+            } else if hit && scroll.is_some() {
+                later.push(i);
             } else if hit {
-                n.press(&self.inputs, &mut self.outbox);
+                answered |= n.press(&self.inputs, &mut self.outbox);
             }
             n.startle(p);
         }
@@ -1627,13 +1970,26 @@ impl Scene {
             self.outbox.events.push_back(format!("{id}:picked"));
             (i, self.nodes[i].pos - self.to_parent(i, p))
         });
+        if let Some((w, at)) = scroll {
+            if let Some(sc) = match w {
+                Scrolls::Node(i) => self.scrollers[i].as_mut(),
+                Scrolls::Screen => self.screen.as_mut(),
+            } {
+                sc.last = at;
+            }
+        }
         self.touch = Some(Touch {
             from: p,
             stirred: false,
             far: false,
             waiting,
             held,
+            scroll,
+            scrolling: false,
+            later,
+            under,
         });
+        self.felt(answered);
         self.dirty = true;
         self.run_timeline_orders();
         self.outbox.events.len()
@@ -1644,14 +2000,52 @@ impl Scene {
     pub fn pointer_up(&mut self, x: f32, y: f32) -> usize {
         self.set_pointer(x, y, self.present);
         let tapped = match &mut self.touch {
-            Some(t) if !t.far => std::mem::take(&mut t.waiting),
+            Some(t) if !t.far => {
+                let mut all = std::mem::take(&mut t.waiting);
+                all.append(&mut t.later);
+                all
+            }
             _ => Vec::new(),
         };
+        // A flick keeps going, unless movement is to be kept down.
+        if let Some(Touch {
+            scroll: Some((w, _)),
+            scrolling: true,
+            ..
+        }) = &self.touch
+        {
+            let still = self.inputs.get(REDUCE_MOTION).copied().unwrap_or(0.0) != 0.0;
+            let said = self.said(*w);
+            if let Some(sc) = match *w {
+                Scrolls::Node(i) => self.scrollers[i].as_mut(),
+                Scrolls::Screen => self.screen.as_mut(),
+            } {
+                if still || sc.speed.abs() < 40.0 {
+                    sc.speed = 0.0;
+                }
+            }
+            self.outbox.events.push_back(said);
+            self.awake = true;
+        }
+        let swept = self.touch.as_ref().and_then(|t| {
+            (t.held.is_none() && !t.scrolling)
+                .then(|| swept(Vec2::new(x, y) - t.from))
+                .flatten()
+                .map(|w| (w, t.under.clone()))
+        });
         self.let_go();
-        for i in tapped {
-            self.nodes[i].press(&self.inputs, &mut self.outbox);
+        let mut answered = false;
+        if let Some((way, under)) = swept {
+            for i in under {
+                answered |= self.nodes[i].swipe(way, &self.inputs, &mut self.outbox);
+            }
             self.dirty = true;
         }
+        for i in tapped {
+            answered |= self.nodes[i].press(&self.inputs, &mut self.outbox);
+            self.dirty = true;
+        }
+        self.felt(answered);
         self.run_timeline_orders();
         self.outbox.events.len()
     }
@@ -1691,7 +2085,16 @@ impl Scene {
     /// A board point in the space node `i` is placed in: its parent's, as it was designed.
     /// The other way round is in `write_output`.
     fn to_parent(&self, i: usize, p: Vec2) -> Vec2 {
-        let Some(rig) = &self.rigs[i] else { return p };
+        let Some(rig) = &self.rigs[i] else {
+            let top = match &self.screen {
+                Some(sc) if !self.pinned[i] => sc.at(&self.inputs),
+                _ => 0.0,
+            };
+            return p + Vec2::new(0.0, top);
+        };
+        let inside = self.scrollers[rig.parent]
+            .as_ref()
+            .map_or(Vec2::ZERO, |sc| sc.shift(&self.inputs));
         let o = &self.out[rig.parent * OUT_STRIDE..];
         let parent = &self.nodes[rig.parent];
         let turn = o[out::ROTATION] - parent.tilt;
@@ -1703,6 +2106,7 @@ impl Scene {
             (d.y * cos - d.x * sin) / full(o[out::SCALE_Y]),
         ) + parent.origin
             - Vec2::new(o[out::LOOK_X], o[out::LOOK_Y]) * rig.look
+            + inside
     }
 
     /// Keep what is dragged under the finger, and its input up to date.
@@ -1735,6 +2139,10 @@ impl Scene {
                 self.outbox.sets.push(s);
                 continue;
             }
+            let from = match &s.change {
+                Change::Copy(id) => self.inputs.get(id).copied().unwrap_or(0.0),
+                _ => 0.0,
+            };
             let Some(v) = self.inputs.get_mut(&s.input) else {
                 continue;
             };
@@ -1742,6 +2150,7 @@ impl Scene {
                 Change::To(to) => to,
                 Change::By(by) => *v + by,
                 Change::Flip => (*v == 0.0) as u8 as f64,
+                Change::Copy(_) => from,
             };
             if *v != to {
                 *v = to;
@@ -1769,6 +2178,29 @@ impl Scene {
 
     pub fn input(&self, id: &str) -> Option<f64> {
         self.inputs.get(id).copied()
+    }
+
+    /// Turns the moment's feel into events for the player: `teqli-buzz:<kind>` and `teqli-sound:<kind>`,
+    /// as the design has them on. A press that something answered taps, unless a reaction chose another.
+    fn felt(&mut self, answered: bool) {
+        let Some(kind) = self
+            .outbox
+            .feel
+            .take()
+            .or(answered.then_some(FeelKind::Tap))
+        else {
+            return;
+        };
+        if self.feel.buzz {
+            self.outbox
+                .events
+                .push_back(format!("{BUZZ}:{}", kind.name()));
+        }
+        if self.feel.sound {
+            self.outbox
+                .events
+                .push_back(format!("{SOUND}:{}", kind.name()));
+        }
     }
 
     pub fn next_event(&mut self) -> Option<String> {
@@ -1851,9 +2283,49 @@ impl Scene {
         (self.steps % (120 * 60 * 60 * 24)) as f32 * DT
     }
 
+    /// Measure a scrolling finger's speed, and carry on a flick after it lifts.
+    fn glide(&mut self) -> bool {
+        let held = self
+            .touch
+            .as_ref()
+            .and_then(|t| t.scroll.filter(|_| t.scrolling))
+            .map(|(w, _)| w);
+        let mut moving = false;
+        let inputs = &mut self.inputs;
+        let mut each = |w: Scrolls, sc: &mut Scroller| {
+            let at = sc.at(inputs);
+            if held == Some(w) {
+                sc.speed = sc.speed * 0.8 + 0.2 * (at - sc.last) / DT;
+                sc.last = at;
+                return false;
+            }
+            if sc.speed == 0.0 {
+                return false;
+            }
+            sc.speed *= 1.0 - FLICK_SLOWS * DT;
+            let to = at + sc.speed * DT;
+            if !sc.go(inputs, to) || sc.speed.abs() < 8.0 {
+                sc.speed = 0.0;
+            }
+            sc.last = sc.at(inputs);
+            true
+        };
+        for (i, sc) in self.scrollers.iter_mut().enumerate() {
+            if let Some(sc) = sc {
+                moving |= each(Scrolls::Node(i), sc);
+            }
+        }
+        if let Some(sc) = &mut self.screen {
+            moving |= each(Scrolls::Screen, sc);
+        }
+        moving
+    }
+
     fn substep(&mut self) {
+        self.felt(false);
         self.run_sets();
         self.carry();
+        let gliding = self.glide();
         let moved = self.pointer.dist(self.last_pointer) > 0.5;
         self.last_pointer = self.pointer;
         self.pointer_still = if moved || !self.present {
@@ -1899,7 +2371,7 @@ impl Scene {
             }
         }
         // Something still to be set keeps the clock running.
-        self.awake = awake || !self.outbox.sets.is_empty();
+        self.awake = awake || gliding || !self.outbox.sets.is_empty();
         self.dirty = false;
         self.run_timeline_orders();
         self.steps += 1;
@@ -1910,6 +2382,15 @@ impl Scene {
             let i = self.order[k];
             let at = i * OUT_STRIDE;
             self.nodes[i].write(&self.playheads, &mut self.out[at..at + OUT_STRIDE]);
+            if self.rigs[i].is_none() && !self.pinned[i] {
+                if let Some(sc) = &self.screen {
+                    self.out[at + out::Y] -= sc.at(&self.inputs);
+                }
+            }
+            let inside = self.rigs[i]
+                .as_ref()
+                .and_then(|r| self.scrollers[r.parent].as_ref())
+                .map_or(Vec2::ZERO, |sc| sc.shift(&self.inputs));
             if let Some(rig) = &mut self.rigs[i] {
                 // Parents come first in `order`, so this one is already placed.
                 let p: [f32; OUT_STRIDE] =
@@ -1918,7 +2399,8 @@ impl Scene {
                 let turn = p[out::ROTATION] - parent.tilt;
                 let (sin, cos) = (libm::sinf(turn), libm::cosf(turn));
                 let local = Vec2::new(self.out[at + out::X], self.out[at + out::Y]) - parent.origin
-                    + Vec2::new(p[out::LOOK_X], p[out::LOOK_Y]) * rig.look;
+                    + Vec2::new(p[out::LOOK_X], p[out::LOOK_Y]) * rig.look
+                    - inside;
                 let (x, y) = (local.x * p[out::SCALE_X], local.y * p[out::SCALE_Y]);
                 let o = &mut self.out[at..at + OUT_STRIDE];
                 o[out::X] = p[out::X] + x * cos - y * sin;

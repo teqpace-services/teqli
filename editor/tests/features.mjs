@@ -287,6 +287,18 @@ try {
   await button("Give it a dark one").click(); await button("What it is in dark").click();
   await page.locator(".picker").getByLabel(/code/i).fill("#112233"); await page.keyboard.press("Tab"); await page.keyboard.press("Escape");
   await shot("7-style");
+  // A design system's tokens come in, and the style goes out as a tokens file.
+  const sky = JSON.stringify({ Brand: { $type: "color", Sky: { $value: "#3AA0FF", $extensions: { "com.teqli": { dark: "#9BD0FF" } } } }, Space: { Huge: { $type: "dimension", $value: "6rem" } } });
+  await button("More about this style").click();
+  const [tokensIn] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Bring in tokens…" }).click()]);
+  await tokensIn.setFiles({ name: "figma.tokens.json", mimeType: "application/json", buffer: Buffer.from(sky) });
+  await page.getByRole("status").getByText("2 names added.").waitFor();
+  await page.getByLabel("Find a name").fill("sky"); await button("Brand / Sky").waitFor();
+  await button("More about this style").click();
+  const [tokensOut] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save as a tokens file" }).click()]);
+  const sent = JSON.parse(readFileSync(await tokensOut.path(), "utf8"));
+  assert.deepEqual(sent.Brand.Sky, { $type: "color", $value: "#3AA0FF", $extensions: { "com.teqli": { dark: "#9BD0FF" } } }, "what came in goes out again");
+  assert.deepEqual([sent.Brand.Leaf.$value, sent.Space.Huge.$value], ["#00AA55", "96px"]);
   await button("Use in this design").click();
   d = await saved();
   assert.equal(named(d, "Ellipse 1").look.fill, "#00AA55", "what follows a shared colour changes with it");
@@ -295,6 +307,22 @@ try {
   assert.equal(named(await saved(), "Ellipse 1").look.fill, before7, "one undo takes the whole style back");
   await page.keyboard.press("Control+Shift+z");
   await shot("7-shared");
+  // A style saved again is its next edition. A design on the older one is told, with a note and pictures.
+  await tab("Style");
+  await button("Save for other designs").click();
+  await page.getByText(/^Saved “/).waitFor();
+  await page.getByLabel("Name of this style").fill("Leafy"); await page.keyboard.press("Tab");
+  await button("Save for other designs").click();
+  await page.getByLabel("What changed").fill("A greener main colour");
+  await page.getByRole("button", { name: /^Save Leafy 2$/ }).click();
+  const ready = page.locator(".newer.ready");
+  await ready.getByText("“Leafy” 2 is ready").waitFor();
+  await ready.getByText("2: A greener main colour").waitFor();
+  assert.equal(await ready.getByRole("img").count(), 2, "this design now and updated");
+  await shot("7-edition");
+  await button("Stay on this one").click();
+  assert.equal(await ready.count(), 0);
+  await button("Use in this design").click();
 
   // ---- simple mode: template, words, brand, life, another size
   await page.getByRole("radio", { name: "Simple" }).click();
@@ -319,9 +347,11 @@ try {
   await page.keyboard.press("Escape");
   await tab("Style"); await tab("Simple"); await button("Choose the main colour").click();
   await page.locator(".picker").getByLabel(/code/i).fill("#5B2A86"); await page.keyboard.press("Tab"); await page.keyboard.press("Escape");
+  await page.getByRole("switch", { name: /Buzz when pressed/ }).check();
   await button("Use in this design").click();
   d = await saved();
   assert.equal(d.nodes.find((n) => n.id === title.id).look.textColor, "#5B2A86");
+  assert.deepEqual(d.feel, { buzz: true }, "a buzz is part of the style, and reaches the players");
   await tab("Look"); await page.getByLabel("Fit the design to").selectOption("story");
   d = await saved();
   assert.deepEqual([d.board.width, d.board.height], [1080, 1920]);
@@ -476,6 +506,12 @@ try {
   await page.locator(".lib .card").first().click();
   assert.ok((await saved()).nodes.some((n) => n.instance), "the second one is a copy of the first");
   await shot("20-library");
+  // Pieces from the community are added like any library.
+  await page.getByRole("button", { name: "From the community" }).click();
+  await button("Add to my libraries").first().click();
+  await page.getByText(/^Added "Button set"/).waitFor();
+  await button("In your libraries").first().waitFor();
+  assert.ok(await page.locator(".lib summary", { hasText: "Button set" }).count(), "it is with the other libraries");
 
   // ---- finding, hiding, locking and moving layers
   await fresh();
@@ -536,6 +572,11 @@ try {
   await click(310, 110, { button: "right" });
   await page.getByRole("menuitem", { name: "Send to back" }).click();
   assert.equal((await saved()).nodes[0].name, "Ellipse 1");
+  await click(310, 110, { button: "right" });
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  assert.equal(named(await saved(), "Ellipse 1"), undefined);
+  await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+  assert.ok(named(await saved(), "Ellipse 1"), "the message's Undo brings it back");
   await click(310, 110, { button: "right" });
   await page.getByRole("menuitem", { name: "Delete" }).click();
   assert.equal(named(await saved(), "Ellipse 1"), undefined);
@@ -663,7 +704,7 @@ try {
     p.style.cssText = "position:fixed;inset:0 auto auto 0;width:390px;height:844px;z-index:99"; document.body.append(p);
     p.addEventListener("screen", (e) => heard.push([e.detail.name, e.detail.height]));
     const until = async (n) => { for (let i = 0; i < 60 && heard.length < n; i++) await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => setTimeout(r, 600)); };
-    const svg = p.shadowRoot.querySelector("svg"), tap = (x, y) => svg.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerType: "mouse", bubbles: true }));
+    const svg = p.shadowRoot.querySelector("svg"), tap = (x, y) => { for (const kind of ["pointerdown", "pointerup"]) svg.dispatchEvent(new PointerEvent(kind, { clientX: x, clientY: y, pointerType: "mouse", bubbles: true })); };
     await p.load(doc); tap(195, 780); await until(2);
     svg.dispatchEvent(new WheelEvent("wheel", { deltaY: 5000, cancelable: true, bubbles: true })); const top = p.size.top;
     tap(195, 1500 - top); await until(3); await p.back();
@@ -675,7 +716,9 @@ try {
   await walk.getByLabel("Find a project or screen").fill("sign"); await walk.getByText("Has the screen Sign up").waitFor();
   await walk.getByLabel("Find a project or screen").fill("");
   await walk.getByRole("button", { name: "More for My app" }).click(); await walk.getByRole("menuitem", { name: "Put in the bin" }).click();
-  await walk.getByRole("button", { name: /^Bin/ }).click(); await walk.getByRole("button", { name: "Put back" }).click();
+  await walk.getByRole("status").getByRole("button", { name: "Put back" }).click(); await walk.getByRole("button", { name: "Open My app" }).waitFor();
+  await walk.getByRole("button", { name: "More for My app" }).click(); await walk.getByRole("menuitem", { name: "Put in the bin" }).click();
+  await walk.getByRole("button", { name: /^Bin/ }).click(); await walk.getByRole("dialog", { name: "Start" }).getByRole("button", { name: "Put back" }).click();
   await walk.getByRole("button", { name: /^Projects/ }).click(); await walk.getByRole("button", { name: "Open My app" }).click();
   await tag("Welcome").waitFor();
   assert.equal(every(await file()).length, 5, "back from the bin, whole");

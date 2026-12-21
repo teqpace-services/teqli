@@ -140,6 +140,14 @@ internal class FieldControl(context: Context, val field: Field, private val look
         if (place == null) return
         val off = scene.form.isOff(field)
         if (isEnabled == off) { if (off && hasFocus()) typing.drop(); isEnabled = !off }
+        if (field.kind == "password") {
+            val shown = scene.form.isShown(field)
+            if (shown != (transformationMethod == null)) {
+                val at = selectionEnd
+                transformationMethod = if (shown) null else android.text.method.PasswordTransformationMethod.getInstance()
+                setSelection(at.coerceIn(0, text.length))
+            }
+        }
         val w = look.num("width")
         val h = look.num("height")
         clipBounds = if (place.width() > w - 0.01f && place.height() > h - 0.01f) null

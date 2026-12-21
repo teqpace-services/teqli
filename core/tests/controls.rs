@@ -322,6 +322,7 @@ fn old_files_move_as_they_did() {
         ("0.0.3.teq.json", 0x9e28a206fcbbb694),
         ("0.0.4.teq.json", 0x14e2deb2d2d7c39d),
         ("0.0.5-project.teq.json", 0xf3631dabb137dcfd),
+        ("0.0.6-fields.teq.json", 0xb76d70660fecc465),
     ] {
         let path = format!("{}/../spec/compat/{file}", env!("CARGO_MANIFEST_DIR"));
         let mut s = Scene::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();

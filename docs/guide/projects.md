@@ -18,7 +18,7 @@ rename it, copy it or put it in the bin. It stays in the bin until you delete it
 - **Layers** lists the pages and screens. On a phone, press the button at the top left to see them all.
 
 A phone screen can be taller than the phone. Turn on **Taller than the phone: let it scroll**. The dashed line shows what is
-seen first.
+seen first. A header or tabs can stay where they are while the rest scrolls: select it, and in **Design** turn on **Stays put**.
 
 ## Link them
 

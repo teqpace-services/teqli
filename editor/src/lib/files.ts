@@ -93,6 +93,8 @@ export async function savePdf(doc: Doc) {
 export const fileName = (doc: Doc) => `${slug(doc)}.teq.json`;
 export const playerUrl = () => String(new URL("../bindings/web/player.js", location.href.startsWith("https:") ? location.href : "https://teqli.teqpace.com/editor/"));
 export const keepFile = (doc: Doc, kind: string, blob: Blob) => download(`${slug(doc)}.${kind}`, blob);
+/** Saves anything under a name of its own, such as a style's tokens file. */
+export const saveAs = (name: string, blob: Blob) => download(name, blob);
 
 export function pickFiles(accept: string, many = false): Promise<File[]> {
   return new Promise((done) => {

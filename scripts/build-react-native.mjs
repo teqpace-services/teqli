@@ -10,7 +10,7 @@ const player = swap(plain(read("player.js")), 'import { loadTeqli } from "./teql
 if (/^\s*(import|export)\b/m.test(core + player)) throw new Error("The player has an import or export this script doesn't know about.");
 
 const page = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden;-webkit-tap-highlight-color:transparent}teqli-player{height:100%}</style><teqli-player></teqli-player>
+<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden;-webkit-tap-highlight-color:transparent}teqli-player{height:100%}</style><teqli-player buzz-out></teqli-player>
 <script type="module">
 const loadTeqli = (() => { const WASM = Uint8Array.from(atob("${readFileSync("bindings/web/teqli.wasm").toString("base64")}"), (c) => c.charCodeAt(0));
 ${core}
@@ -19,6 +19,7 @@ return loadTeqli; })();
 }
 const el = document.querySelector("teqli-player"), tell = (m) => window.ReactNativeWebView?.postMessage(JSON.stringify(m));
 el.addEventListener("teqli", (e) => tell({ event: e.detail }));
+el.addEventListener("teqli-buzz", (e) => tell({ buzz: e.detail.pattern }));
 window.teqli = {
   load: (doc) => el.load(doc).then(() => tell({ loaded: true }), (e) => tell({ error: String(e?.message ?? e) })),
   inputs: (all) => { for (const [k, v] of Object.entries(all)) el.setInput(k, v); },

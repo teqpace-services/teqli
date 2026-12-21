@@ -209,7 +209,14 @@
         <label class="row gap"><input type="checkbox" checked={l.hug ?? false} onchange={(e) => layout({ hug: e.currentTarget.checked })} /> Grows and shrinks with its contents</label>
         {#if !l.hug}<label class="row"><input type="checkbox" checked={l.wrap ?? false} onchange={(e) => layout({ wrap: e.currentTarget.checked })} /> New line when full</label>{/if}
       {/if}
-      <label class="row gap"><input type="checkbox" checked={n.clip ?? false} onchange={(e) => { const clip = e.currentTarget.checked; own((x) => { if (clip) x.clip = true; else delete x.clip; }); }} /> Hide what goes outside it</label>
+      <label class="row gap"><input type="checkbox" checked={n.clip ?? false} disabled={!!n.scroll} onchange={(e) => { const clip = e.currentTarget.checked; own((x) => { if (clip) x.clip = true; else delete x.clip; }); }} /> Hide what goes outside it</label>
+      <label class="field"><span>Scrolls</span><select aria-label="Scrolls" value={n.scroll ?? ""} onchange={(e) => { const to = e.currentTarget.value as "" | "x" | "y"; own((x) => { if (to) { x.scroll = to; x.clip = true; } else delete x.scroll; }); }}><option value="">No</option><option value="y">Up and down</option><option value="x">Sideways</option></select></label>
+      {#if n.scroll}<p class="hint">What goes past its {n.scroll === "y" ? "bottom" : "right"} edge scrolls into view. Its layers are in the Layers panel.</p>{/if}
+    </Section>
+  {/if}
+  {#if n && !holder && editor.doc.board.scroll && !inst}
+    <Section title="When the screen scrolls">
+      <label class="row gap"><input type="checkbox" checked={n.fixed ?? false} onchange={(e) => { const on = e.currentTarget.checked; own((x) => { if (on) x.fixed = true; else delete x.fixed; }); }} /> Stays put, like a header or tabs</label>
     </Section>
   {/if}
 

@@ -222,6 +222,19 @@
       "type": "object",
       "description": "Used by the editor; players ignore it."
     },
+    "feel": {
+      "type": "object",
+      "description": "Whether presses and feel reactions buzz and make small sounds. Both are off without it.",
+      "properties": {
+        "buzz": {
+          "type": "boolean"
+        },
+        "sound": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "library": {
       "type": "string",
       "description": "Only in the editor: the library this design is the source of."
@@ -569,6 +582,17 @@
           "type": "boolean",
           "description": "While it shows, presses on it don't reach what is behind it, such as the dimmed page under a dialog."
         },
+        "scroll": {
+          "enum": [
+            "x",
+            "y"
+          ],
+          "description": "Its parts can be moved inside it with a finger or a wheel, along this axis. The input <id>.scroll says how far, in pixels."
+        },
+        "fixed": {
+          "type": "boolean",
+          "description": "Stays where it is when the screen scrolls, like a header or tabs."
+        },
         "access": {
           "$ref": "#/$defs/access"
         },
@@ -858,6 +882,12 @@
           "minimum": 0,
           "maximum": 200,
           "description": "Softens the node itself. A Gaussian's standard deviation in pixels."
+        },
+        "backBlur": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Blurs what is drawn behind the node, inside its shape, like frosted glass. A Gaussian's standard deviation in pixels."
         },
         "blend": {
           "enum": [
@@ -1164,9 +1194,16 @@
               "$ref": "#/$defs/id"
             },
             "is": {
-              "type": [
-                "boolean",
-                "number"
+              "oneOf": [
+                {
+                  "type": [
+                    "boolean",
+                    "number"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/inputRef"
+                }
               ]
             }
           },
@@ -1192,6 +1229,24 @@
           "properties": {
             "press": {
               "const": true
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "swipe"
+          ],
+          "properties": {
+            "swipe": {
+              "enum": [
+                "left",
+                "right",
+                "up",
+                "down"
+              ],
+              "description": "A finger or the mouse was swept across the node this way, at least 40 pixels and mostly one way."
             }
           },
           "additionalProperties": false
@@ -1328,6 +1383,24 @@
                 "additionalProperties": false
               },
               {
+                "required": [
+                  "feel"
+                ],
+                "properties": {
+                  "feel": {
+                    "enum": [
+                      "tap",
+                      "tick",
+                      "done",
+                      "oops",
+                      "firm"
+                    ],
+                    "description": "A buzz and a small sound, when the file's feel has them on."
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
                 "type": "object",
                 "required": [
                   "play"
@@ -1371,6 +1444,9 @@
                       },
                       {
                         "const": "flip"
+                      },
+                      {
+                        "$ref": "#/$defs/inputRef"
                       }
                     ]
                   },
@@ -1822,6 +1898,19 @@
         }
       }
     },
+    "inputRef": {
+      "description": "What another input holds at that moment.",
+      "type": "object",
+      "required": [
+        "input"
+      ],
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
     "counts": {
       "description": "Shows an input as a number in place of the node's text.",
       "type": "object",
@@ -1849,6 +1938,14 @@
           "minimum": 0,
           "maximum": 6,
           "default": 0
+        },
+        "as": {
+          "enum": [
+            "number",
+            "time"
+          ],
+          "default": "number",
+          "description": "time: the number is seconds, shown as 3:05, or 1:02:05 from an hour on. after is then empty unless given."
         }
       }
     },

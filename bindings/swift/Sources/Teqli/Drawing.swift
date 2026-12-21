@@ -54,28 +54,53 @@ final class Drawing {
         c.setFillColor(hex(object(scene.document["board"])["background"], clear))
         c.fill(CGRect(origin: .zero, size: scene.size))
         let live = (0..<scene.nodeCount).map(scene.node)
-        for i in nodes.indices where live[i].opacity > 0 && types[i] != "group" && !hidden.contains(i) {
-            let v = live[i], look = looks[i], blend = Self.blends[look["blend"] as? String ?? ""], letters = clippers[i].filter { types[$0] == "text" }
-            c.saveGState()
-            for j in clippers[i] where !letters.contains(j) {
-                var t = live[j].transform
-                if let p = shape(j).copy(using: &t) { c.addPath(p); c.clip(using: looks[j]["evenOdd"] as? Bool == true && types[j] == "path" ? .evenOdd : .winding) }
-            }
-            let layer = v.opacity < 1 || blend != nil || !letters.isEmpty
-            if layer { c.setAlpha(v.opacity); c.setBlendMode(blend ?? .normal); c.beginTransparencyLayer(auxiliaryInfo: nil); c.setAlpha(1); c.setBlendMode(.normal) }
-            c.saveGState()
-            c.concatenate(v.transform)
-            paintWithEffects(c, i, v, scale)
-            c.restoreGState()
-            // Letters have no outline to clip to, so what is outside them is taken away instead.
-            for j in letters {
-                c.saveGState(); c.setBlendMode(.destinationIn); c.beginTransparencyLayer(auxiliaryInfo: nil); c.setBlendMode(.normal); c.concatenate(live[j].transform)
-                text(c, looks[j], box(looks[j]), hex(nil))
-                c.endTransparencyLayer(); c.restoreGState()
-            }
-            if layer { c.endTransparencyLayer() }
-            c.restoreGState()
+        for i in nodes.indices { one(c, i, live, scale, behind: false) }
+    }
+
+    private func one(_ c: CGContext, _ i: Int, _ live: [TeqliNode], _ scale: CGFloat, behind: Bool) {
+        guard live[i].opacity > 0, types[i] != "group", !hidden.contains(i) else { return }
+        let v = live[i], look = looks[i], blend = Self.blends[look["blend"] as? String ?? ""], letters = clippers[i].filter { types[$0] == "text" }
+        c.saveGState()
+        for j in clippers[i] where !letters.contains(j) {
+            var t = live[j].transform
+            if let p = shape(j).copy(using: &t) { c.addPath(p); c.clip(using: looks[j]["evenOdd"] as? Bool == true && types[j] == "path" ? .evenOdd : .winding) }
         }
+        // Frosted glass: what is behind, blurred, inside its shape. Glass behind glass is drawn plain.
+        let soft = behind ? 0 : clamp(number(look["backBlur"]), 0, 100)
+        if soft > 0 { frost(c, i, live, scale, soft) }
+        let layer = v.opacity < 1 || blend != nil || !letters.isEmpty
+        if layer { c.setAlpha(v.opacity); c.setBlendMode(blend ?? .normal); c.beginTransparencyLayer(auxiliaryInfo: nil); c.setAlpha(1); c.setBlendMode(.normal) }
+        c.saveGState()
+        c.concatenate(v.transform)
+        paintWithEffects(c, i, v, scale)
+        c.restoreGState()
+        // Letters have no outline to clip to, so what is outside them is taken away instead.
+        for j in letters {
+            c.saveGState(); c.setBlendMode(.destinationIn); c.beginTransparencyLayer(auxiliaryInfo: nil); c.setBlendMode(.normal); c.concatenate(live[j].transform)
+            text(c, looks[j], box(looks[j]), hex(nil))
+            c.endTransparencyLayer(); c.restoreGState()
+        }
+        if layer { c.endTransparencyLayer() }
+        c.restoreGState()
+    }
+
+    /// Everything before node i, drawn small, blurred, and shown inside its shape. Small is soft anyway.
+    private func frost(_ c: CGContext, _ i: Int, _ live: [TeqliNode], _ scale: CGFloat, _ soft: CGFloat) {
+        let size = scene.size, k = min(scale, max(3 / soft, 0.08)), w = Int((size.width * k).rounded(.up)), h = Int((size.height * k).rounded(.up))
+        guard w > 0, h > 0, let under = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        under.translateBy(x: 0, y: CGFloat(h)); under.scaleBy(x: k, y: -k)
+        under.setFillColor(hex(object(scene.document["board"])["background"], clear))
+        under.fill(CGRect(origin: .zero, size: size))
+        for j in 0..<i { one(under, j, live, k, behind: true) }
+        guard let drawn = under.makeImage() else { return }
+        let all = CGRect(x: 0, y: 0, width: w, height: h)
+        let out = CIImage(cgImage: drawn, options: [.colorSpace: NSNull()]).clampedToExtent().applyingGaussianBlur(sigma: Double(soft * k)).cropped(to: all)
+        guard let image = Self.filters.createCGImage(out, from: all, format: .RGBA8, colorSpace: sRGB) else { return }
+        var t = live[i].transform
+        guard let p = shape(i).copy(using: &t) else { return }
+        c.saveGState(); c.addPath(p); c.clip(); c.setAlpha(live[i].opacity)
+        draw(c, image, CGRect(x: 0, y: 0, width: CGFloat(w) / k, height: CGFloat(h) / k))
+        c.restoreGState()
     }
 
     private static let blends: [String: CGBlendMode] = [

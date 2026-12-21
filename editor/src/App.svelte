@@ -364,7 +364,7 @@
         {/each}
       {/if}
     {/if}
-    {#if editor.message}<div class="message" role="status">{editor.message}</div>{/if}
+    {#if !editor.choosing}{@render message()}{/if}
   </main>
 
   {#if panels.phone && !editor.playing}
@@ -378,6 +378,10 @@
   {#if editor.follower && !editor.playing}{#key editor.follower}<NamePicker />{/key}{/if}
   {#if editor.menuAt && !editor.playing}{#key editor.menuAt}<ContextMenu {all} {life} />{/key}{/if}
   {#if editor.finding}<Finder {all} load={(doc) => load(JSON.stringify(doc))} />{/if}
+  {#snippet message()}
+    {#if editor.message}<div class="message" class:above={!!editor.choosing} role="status"><span>{editor.message}</span>{#if editor.offer}<button onclick={() => { const run = editor.offer?.run; editor.message = ""; editor.offer = null; run?.(); }}>{editor.offer.name}</button>{/if}</div>{/if}
+  {/snippet}
+  {#if editor.choosing}{@render message()}{/if}
   {#if editor.choosing}<Start open={() => run(async () => { const f = await openFile(); if (f) { editor.choosing = false; await load(f.text, f.path); } })} use={async (doc, id) => { editor.choosing = false; await load(JSON.stringify(doc), "", id); }} />{/if}
   {#if history.bringing}{#key history.bringing}<BringIn copy={history.bringing.copy} close={() => (history.bringing = null)} />{/key}{/if}
   <Tips />
@@ -541,7 +545,11 @@
   .zoom :global(svg) { width: 19px; height: 19px; }
   .zoom button:hover { background: var(--soft); color: var(--bright); }
   .zoom hr { border: 0; width: 1px; height: 22px; background: var(--line); margin: 0 3px; }
-  .message { position: absolute; left: 50%; bottom: calc(var(--dock-foot) + 64px); transform: translateX(-50%); background: var(--on); color: var(--on-ink); font-weight: 600; padding: 11px 20px; border-radius: 18px; max-width: 86%; width: max-content; box-shadow: var(--shadow); animation: pop 0.35s cubic-bezier(0.2, 1.7, 0.4, 1); z-index: 25; }
+  .message { position: absolute; left: 50%; bottom: calc(var(--dock-foot) + 64px); transform: translateX(-50%); background: var(--on); color: var(--on-ink); font-weight: 600; padding: 11px 20px; border-radius: 18px; max-width: 86%; width: max-content; box-shadow: var(--shadow); animation: pop 0.35s cubic-bezier(0.2, 1.7, 0.4, 1); z-index: 25; display: flex; align-items: center; gap: 14px; }
+  .message.above { position: fixed; bottom: 28px; z-index: 60; }
+  .message button { font: inherit; color: inherit; background: color-mix(in srgb, currentColor 16%, transparent); border: 0; border-radius: 999px; padding: 5px 13px; margin: -4px -10px -4px 0; cursor: pointer; }
+  .message button:hover { background: color-mix(in srgb, currentColor 26%, transparent); }
+  .message button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   @keyframes pop { from { opacity: 0; transform: translateX(-50%) translateY(16px) scale(0.92); } }
 
   details { position: relative; }

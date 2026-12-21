@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teqli/src/form.dart';
 import 'package:teqli/teqli.dart';
@@ -38,6 +39,12 @@ void main() {
     expect(countText({'times': 1, 'places': 2, 'after': ''}, -1234.5), '-1,234.50');
     expect(countText({'times': 1, 'places': 1, 'after': ''}, -0.01), '0.0');
     expect(countText({}, double.nan), '0%');
+    // Time: the number is seconds.
+    expect(countText({'as': 'time', 'times': 220}, 0.3), '1:06');
+    expect(countText({'as': 'time', 'times': 1}, 3725), '1:02:05');
+    expect(countText({'as': 'time', 'times': 1, 'after': ' left'}, 59.99), '0:59 left');
+    expect(countText({'as': 'time', 'times': 1}, -65), '-1:05');
+    expect(countText({'as': 'time'}, double.nan), '0:00');
   });
 
   test('what is typed becomes a value', () {
@@ -188,6 +195,82 @@ void main() {
     await tester.timedDragFrom(const Offset(195, 600), const Offset(0, -200), const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 300));
     expect(scroll.offset, greaterThan(50));
+    await tester.pumpWidget(const SizedBox());
+    scene.dispose();
+  }, skip: skip != null);
+
+  testWidgets('a list scrolls inside the design, and frosted glass draws', (tester) async {
+    final rows = [
+      for (var i = 0; i < 6; i++)
+        {'id': 'row$i', 'type': 'rect', 'look': {'x': 195, 'y': 140 + i * 80, 'width': 360, 'height': 70, 'fill': i.isOdd ? '#E6E0FF' : '#C9BDFF'}, 'rig': {'parent': 'list'}},
+    ];
+    final doc = {
+      ...file([
+        {'id': 'list', 'type': 'frame', 'look': {'x': 195, 'y': 200, 'width': 380, 'height': 200}, 'clip': true, 'scroll': 'y'},
+        ...rows,
+        {'id': 'glass', 'type': 'rect', 'look': {'x': 195, 'y': 200, 'width': 300, 'height': 100, 'fill': '#FFFFFF55', 'backBlur': 12}},
+      ]),
+      'formatVersion': '0.0.7',
+      'board': {'id': 'b', 'width': 390, 'height': 400},
+    };
+    final heard = <String>[], scene = Teqli.instance.load(jsonEncode(doc)), scroll = ScrollController();
+    final c = await show(tester, scene, heard, around: (view) => ListView(controller: scroll, children: [view, const SizedBox(height: 900)]));
+    await tester.timedDragFrom(const Offset(195, 280), const Offset(0, -140), const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.input('list.scroll'), greaterThan(100));
+    expect(scroll.offset, 0, reason: 'the page stays while the list moves');
+    expect(heard, contains('list:scrolled'));
+    await tester.timedDragFrom(const Offset(195, 380), const Offset(0, -200), const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(scroll.offset, greaterThan(50), reason: 'outside the list, the page scrolls');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    scene.dispose();
+  }, skip: skip != null);
+
+  testWidgets('a screen taller than it shows scrolls, and tabs stay', (tester) async {
+    final doc = {
+      ...file([
+        {'id': 'card', 'type': 'rect', 'look': {'x': 195, 'y': 500, 'width': 300, 'height': 200, 'fill': '#C9BDFF'}},
+        {'id': 'tabs', 'type': 'rect', 'look': {'x': 195, 'y': 760, 'width': 390, 'height': 80, 'fill': '#222222'}, 'fixed': true},
+      ]),
+      'formatVersion': '0.0.7',
+      'board': {'id': 'b', 'width': 390, 'height': 1400, 'scroll': 800},
+    };
+    final scene = Teqli.instance.load(jsonEncode(doc)), c = await show(tester, scene, []);
+    expect(tester.getSize(find.byType(TeqliView)).height, closeTo(800, 1));
+    await tester.timedDragFrom(const Offset(195, 500), const Offset(0, -300), const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 2));
+    final top = c.input('screen.scroll')!;
+    expect(top, greaterThan(250));
+    expect(scene.node(0).y, closeTo(500 - top, 1));
+    expect(scene.node(1).y, closeTo(760, 1));
+    await tester.pumpWidget(const SizedBox());
+    scene.dispose();
+  }, skip: skip != null);
+
+  testWidgets('a press buzzes and clicks only when the design says so', (tester) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (m) async {
+      if (!m.method.startsWith('SystemChrome')) calls.add('${m.method} ${m.arguments}');
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final doc = {
+      ...file([
+        {'id': 'go', 'type': 'rect', 'look': {'x': 195, 'y': 300, 'width': 300, 'height': 100},
+         'behavior': {'rules': [{'when': {'press': true}, 'then': [{'feel': 'done'}, {'emit': 'go'}]}]}},
+      ]),
+      'formatVersion': '0.0.7',
+      'board': {'id': 'b', 'width': 390, 'height': 600},
+      'feel': {'buzz': true, 'sound': true},
+    };
+    final heard = <String>[], scene = Teqli.instance.load(jsonEncode(doc));
+    await show(tester, scene, heard);
+    await tester.tapAt(const Offset(195, 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(heard, ['go:go'], reason: 'the app hears only its own');
+    expect(calls, ['HapticFeedback.vibrate HapticFeedbackType.mediumImpact', 'SystemSound.play SystemSoundType.click']);
     await tester.pumpWidget(const SizedBox());
     scene.dispose();
   }, skip: skip != null);

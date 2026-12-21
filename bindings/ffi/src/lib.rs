@@ -140,6 +140,26 @@ pub unsafe extern "C" fn teqli_scene_draggable_at(h: *mut Handle, x: f32, y: f32
     found.map_or(-1, |i| i as i32)
 }
 
+/// Scroll what is under (x, y) by a wheel's movement: the nearest frame, or the screen. 1 if it moved.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_scroll_by(h: *mut Handle, x: f32, y: f32, dx: f32, dy: f32) -> u32 {
+    handle(h).is_some_and(|h| h.scene.scroll_by(x, y, dx, dy)) as u32
+}
+
+/// How far a frame has scrolled, in pixels, or the screen for an empty id. NaN when it doesn't scroll.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_scrolled(h: *mut Handle, id: *const u8, len: usize) -> f32 {
+    let Some(h) = handle(h) else { return f32::NAN };
+    let id = if len == 0 { Some("") } else { str_arg(id, len) };
+    id.and_then(|id| h.scene.scrolled(id)).unwrap_or(f32::NAN)
+}
+
+/// 1 while a finger is scrolling something, rather than pressing or dragging.
+#[no_mangle]
+pub unsafe extern "C" fn teqli_scene_scrolling(h: *mut Handle) -> u32 {
+    handle(h).is_some_and(|h| h.scene.scrolling()) as u32
+}
+
 /// The node being dragged, or -1.
 #[no_mangle]
 pub unsafe extern "C" fn teqli_scene_dragged(h: *mut Handle) -> i32 {

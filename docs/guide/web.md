@@ -27,6 +27,9 @@ design.addEventListener("teqli", (e) => {
 
 `node` is the layer's id in the file and `event` is the name you gave it in the reaction.
 
+A design whose style turns on **buzzes** or **small sounds** makes them when it is pressed. Phones that can't buzz from a web
+page, such as iPhones, stay still. Add `quiet` to the player (`<teqli-player quiet>`) to keep it still and silent anyway.
+
 ## Other pictures
 
 **Share** also saves PNG, JPG, SVG and PDF files of the design at rest. In a PDF, text stays text.

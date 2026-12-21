@@ -75,6 +75,22 @@ export class TeqliScene {
     return this.t.x.teqli_scene_draggable_at(this.h, x, y);
   }
 
+  /** Scroll what is under (x, y) by a wheel's movement. Returns whether anything moved. */
+  scrollBy(x, y, dx, dy) {
+    return this.t.x.teqli_scene_scroll_by(this.h, x, y, dx, dy) !== 0;
+  }
+
+  /** How far a frame has scrolled, or the screen with no id. Undefined when it doesn't scroll. */
+  scrolled(id = "") {
+    const v = id ? this.t.withString(id, (p, n) => this.t.x.teqli_scene_scrolled(this.h, p, n)) : this.t.x.teqli_scene_scrolled(this.h, 0, 0);
+    return Number.isNaN(v) ? undefined : v;
+  }
+
+  /** Whether a finger is scrolling something now. */
+  get scrolling() {
+    return this.t.x.teqli_scene_scrolling(this.h) !== 0;
+  }
+
   /** The index of the node being dragged, or -1. */
   get dragged() {
     return this.t.x.teqli_scene_dragged(this.h);

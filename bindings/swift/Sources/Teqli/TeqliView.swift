@@ -101,17 +101,20 @@ public typealias PlatformView = NSView
 
 /// The UIKit or AppKit view underneath. Give it a `scene` to use it on its own.
 public final class TeqliCanvas: PlatformView {
-    public var scene: TeqliScene? { didSet { controls?.remove(); controls = scene.map { Controls(self, $0) }; elements = [:]; invalidateIntrinsicContentSize(); wake() } }
+    public var scene: TeqliScene? { didSet {
+        controls?.remove(); controls = scene.map { Controls(self, $0) }; elements = [:]; invalidateIntrinsicContentSize(); wake()
+        scene?.onFeel = { what, kind in MainActor.assumeIsolated { what == Feel.buzz ? Feel.buzz(kind) : Feel.play(kind) } }
+    } }
     private var controls: Controls?, elements = [Int: PartElement](), reached = [Int]()
     public var onEvent: (String) -> Void = { _ in }
     private var last: CFTimeInterval = 0
 
     fileprivate func fitting(_ w: CGFloat?, _ h: CGFloat?) -> CGSize? {
-        guard let s = scene?.size, s.width > 0, s.height > 0 else { return nil }
+        guard let s = scene?.shown, s.width > 0, s.height > 0 else { return nil }
         let k = min(w.map { $0 / s.width } ?? .infinity, h.map { $0 / s.height } ?? .infinity)
         return k.isFinite ? CGSize(width: s.width * k, height: s.height * k) : s
     }
-    private func toBoard(_ p: CGPoint) -> CGPoint { let s = scene?.size ?? .zero; return CGPoint(x: p.x / max(1, bounds.width) * s.width, y: p.y / max(1, bounds.height) * s.height) }
+    private func toBoard(_ p: CGPoint) -> CGPoint { let s = scene?.shown ?? .zero; return CGPoint(x: p.x / max(1, bounds.width) * s.width, y: p.y / max(1, bounds.height) * s.height) }
     private func move(_ p: CGPoint, present: Bool) { scene?.setPointer(toBoard(p), present: present); wake() }
     private func press(_ p: CGPoint) {
         if scene?.form.fields.contains(where: \.focused) == true { controls?.drop() }
@@ -126,8 +129,8 @@ public final class TeqliCanvas: PlatformView {
     }
     /// What VoiceOver finds, in the order it was drawn. Nodes that are faded out, or behind a dialog, aren't there.
     private func found() -> [Any] {
-        guard let scene, scene.size.width > 0 else { return [] }
-        let (parts, fields) = scene.form.reachable(), k = bounds.width / scene.size.width
+        guard let scene, scene.shown.width > 0 else { return [] }
+        let (parts, fields) = scene.form.reachable(), k = bounds.width / scene.shown.width
         var out = [(Int, Any)]()
         for p in parts {
             let e = elements[p.i] ?? makeElement(p), v = scene.node(p.i), look = object(scene.nodes[p.i]["look"]), w = number(look["width"]), h = number(look["height"])
@@ -150,8 +153,8 @@ public final class TeqliCanvas: PlatformView {
         return e
     }
     private func paint(_ c: CGContext, _ pixels: CGFloat) {
-        guard let scene, scene.size.width > 0, scene.size.height > 0 else { return }
-        let k = CGSize(width: bounds.width / scene.size.width, height: bounds.height / scene.size.height)
+        guard let scene, scene.shown.width > 0, scene.shown.height > 0 else { return }
+        let k = CGSize(width: bounds.width / scene.shown.width, height: bounds.height / scene.shown.height)
         c.clip(to: bounds); c.scaleBy(x: k.width, y: k.height)
         scene.draw(in: c, scale: max(0.5, (k.width * pixels * 4).rounded() / 4))
     }
@@ -193,7 +196,7 @@ public final class TeqliCanvas: PlatformView {
         if now != reached { UIAccessibility.post(notification: .layoutChanged, argument: nil); reached = now }
     }
     required init?(coder: NSCoder) { super.init(coder: coder); isOpaque = false; contentMode = .redraw }
-    public override var intrinsicContentSize: CGSize { scene?.size ?? CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric) }
+    public override var intrinsicContentSize: CGSize { scene?.shown ?? CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric) }
     public func wake() {
         guard link == nil, window != nil, scene != nil else { return }
         last = 0
@@ -210,7 +213,7 @@ public final class TeqliCanvas: PlatformView {
     #else
     private var timer: Timer?
     public override var isFlipped: Bool { true }
-    public override var intrinsicContentSize: NSSize { scene?.size ?? NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }
+    public override var intrinsicContentSize: NSSize { scene?.shown ?? NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }
     public func wake() {
         guard timer == nil, window != nil, scene != nil else { return }
         last = 0

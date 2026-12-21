@@ -18,6 +18,13 @@ String _grouped(String digits) => digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+
 
 /// What a node with `counts` shows for the input's value: before + number + after.
 String countText(Map counts, double value) {
+  if (counts['as'] == 'time') {
+    final n = (value.isFinite ? value : 0) * _n(counts['times'], 100);
+    final all = math.min(1e12, (n.abs() + 1e-9).floorToDouble()).toInt(), h = all ~/ 3600, m = all ~/ 60 % 60;
+    String two(int v) => '$v'.padLeft(2, '0');
+    return '${_text(counts['before']) ?? ''}${n < 0 && all > 0 ? '-' : ''}${h > 0 ? '$h:${two(m)}' : '$m'}:${two(all % 60)}'
+        '${_text(counts['after']) ?? ''}';
+  }
   final places = math.min(6, _whole(counts['places']));
   final n = (value.isFinite ? value : 0) * _n(counts['times'], 100);
   final digits = math.min(1e15, (n.abs() * math.pow(10, places) + 0.5).floorToDouble()).toInt().toString();
@@ -160,7 +167,7 @@ class SceneForm {
     for (final (i, n) in nodes.indexed) {
       if (n['counts'] case final Map c) _counts[i] = c;
       if (Part.of(i, n) case final p?) parts.add(p);
-      if (n['drag'] is Map) drags = true;
+      if (n['drag'] is Map || n['scroll'] is String) drags = true;
       final def = n['field'];
       if (def is! Map || masks.contains(i)) continue;
       final f = Field(i, n, def);
@@ -184,7 +191,7 @@ class SceneForm {
   final _counts = <int, Map>{}, _typing = <int, Field>{};
   late final List<int?> _parents;
 
-  /// Documents with something to drag let the page around them scroll from everywhere else.
+  /// Documents with something to drag or scroll let the page around them scroll from everywhere else.
   bool drags = false;
 
   /// Events waiting to be heard, and the field that wants the focus after a check.
@@ -252,6 +259,9 @@ class SceneForm {
   }
 
   bool isOff(Field f) => (_scene.input('${f.id}.off') ?? 0) != 0;
+
+  /// A password shows what is typed while its `.shown` input is on.
+  bool isShown(Field f) => f.kind == 'password' && (_scene.input('${f.id}.shown') ?? 0) != 0;
   bool _shows(int i) => _scene.node(i).opacity >= _unseen;
 
   /// The part of a field's box that can be seen, around its centre, or null when it's faded, covered or cut away.
@@ -292,7 +302,7 @@ class SceneForm {
       return (text: f.hint, color: _text(f.def['hintColor']) ?? faint, typed: f.hint != _look(i)['text'] || long, long: long);
     }
     if (f.controlled) return (text: '', color: null, typed: true, long: false);
-    return (text: f.kind == 'password' ? '\u2022' * f.value.length : f.shown(), color: null, typed: true, long: long);
+    return (text: f.kind == 'password' && !isShown(f) ? '\u2022' * f.value.length : f.shown(), color: null, typed: true, long: long);
   }
 
   // ---- screen readers

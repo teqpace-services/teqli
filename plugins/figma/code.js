@@ -186,13 +186,42 @@ async function convert(root) {
   return { doc, lost: [...lost], fonts: [...fonts] };
 }
 
+/** The file's variables as a design tokens file, which Teqli's Style page brings in. A mode called Dark becomes the dark look. */
+async function variablesFile(api) {
+  const collections = await api.variables.getLocalVariableCollectionsAsync(), out = {}, skipped = new Set();
+  const many = collections.length > 1, all = new Map();
+  for (const c of collections) for (const id of c.variableIds) { const v = await api.variables.getVariableByIdAsync(id); if (v) all.set(id, { v, c }); }
+  const pathOf = (v, c) => [...(many ? [c.name] : []), ...v.name.split("/")].map((p) => p.replace(/[{}.$]/g, "").trim()).filter(Boolean);
+  const write = (v, value) => {
+    if (value && value.type === "VARIABLE_ALIAS") { const to = all.get(value.id); return to ? `{${pathOf(to.v, to.c).join(".")}}` : undefined; }
+    if (v.resolvedType === "COLOR") return hex(value, value.a === undefined ? 1 : value.a);
+    if (v.resolvedType === "FLOAT") return `${r(value)}px`;
+    return undefined;
+  };
+  for (const { v, c } of all.values()) {
+    if (v.resolvedType !== "COLOR" && v.resolvedType !== "FLOAT") { skipped.add(v.resolvedType.toLowerCase()); continue; }
+    const light = c.modes.find((m) => !/dark/i.test(m.name)) || c.modes[0], dark = c.modes.find((m) => m !== light && /dark/i.test(m.name));
+    const value = write(v, v.valuesByMode[light.modeId]), darkValue = dark && write(v, v.valuesByMode[dark.modeId]);
+    if (value === undefined) continue;
+    const parts = pathOf(v, c);
+    let at = out;
+    for (const p of parts.slice(0, -1)) at = at[p] = at[p] || {};
+    at[parts[parts.length - 1]] = { $type: v.resolvedType === "COLOR" ? "color" : "dimension", $value: value, ...(darkValue !== undefined && darkValue !== value && { $extensions: { "com.teqli": { dark: darkValue } } }) };
+  }
+  return { tokens: out, count: all.size - [...all.values()].filter(({ v }) => v.resolvedType !== "COLOR" && v.resolvedType !== "FLOAT").length, skipped: [...skipped] };
+}
+
 if (typeof figma !== "undefined") {
-  figma.showUI(__html__, { width: 320, height: 300, themeColors: true });
+  figma.showUI(__html__, { width: 320, height: 380, themeColors: true });
   const look = async () => {
     const [root, ...others] = figma.currentPage.selection;
     if (!root || others.length) return figma.ui.postMessage({ pick: true });
     try { figma.ui.postMessage(await convert(root)); } catch (e) { figma.ui.postMessage({ error: String((e && e.message) || e) }); }
   };
   figma.on("selectionchange", look);
-  figma.ui.onmessage = (m) => { if (m === "ready") look(); else if (m.open) figma.openExternal(m.open); };
+  figma.ui.onmessage = async (m) => {
+    if (m === "ready") look();
+    else if (m === "variables") { try { figma.ui.postMessage({ variables: await variablesFile(figma) }); } catch (e) { figma.ui.postMessage({ variables: { error: String((e && e.message) || e) } }); } }
+    else if (m.open) figma.openExternal(m.open);
+  };
 }

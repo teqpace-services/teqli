@@ -128,23 +128,32 @@ export function standard(s: Style): Token[] {
   }
   const number = (id: string, name: string, v: number) => out.push({ id, name, type: "number", value: v });
   SPACES[s.space].forEach((v, i) => number(`space-${i + 1}`, `Space/${v}`, v));
-  ["None", "Small", "Medium", "Large"].forEach((n, i) => number(`corner-${i}`, `Corners/${n}`, CORNERS[s.corners][i]));
+  const corners = s.look === "round" ? "round" : s.look === "paper" && s.corners === "round" ? "medium" : s.corners;
+  ["None", "Small", "Medium", "Large"].forEach((n, i) => number(`corner-${i}`, `Corners/${n}`, CORNERS[corners][i]));
   number("corner-round", "Corners/Round", 999);
   [["thin", 1], ["normal", 2], ["thick", 4]].forEach(([n, v]) => number(`line-${n}`, `Lines/${String(n)[0].toUpperCase()}${String(n).slice(1)}`, v as number));
   const tint = (a: number) => `${night ? "#000000" : ink.slice(0, 7)}${hex2(a * 255)}`, deep = (a: number) => `#000000${hex2(a * 255)}`;
   const shadow = (id: string, name: string, x: number, y: number, blur: number, light: string, dark = light) => out.push({ id, name, type: "shadow", value: { x, y, blur, color: light }, ...(both && dark !== light && { dark: { x, y, blur, color: dark } }) });
-  const [low, middle, high] = s.look === "playful" ? [[3, 3, 0], [4, 5, 0], [6, 8, 0]] : s.look === "soft" ? [[0, 2, 8], [0, 8, 22], [0, 20, 48]] : [[0, 1, 2], [0, 3, 8], [0, 10, 28]];
-  const hard = s.look === "playful";
-  for (const [id, name, [x, y, b], a] of [["low", "Low", low, 0.1], ["middle", "Middle", middle, 0.15], ["high", "High", high, 0.22]] as const) shadow(`shadow-${id}`, `Shadows/${name}`, x, y, b, hard ? value.get("accent")! : tint(a), hard ? value.get("accent")! : deep(a * 3));
+  // Each look lifts things off the page its own way.
+  const SHADOWS: Partial<Record<Style["look"], number[][]>> = { playful: [[3, 3, 0], [4, 5, 0], [6, 8, 0]], bold: [[4, 4, 0], [6, 6, 0], [8, 9, 0]], paper: [[0, 1, 0], [0, 2, 0], [0, 4, 0]], soft: [[0, 2, 8], [0, 8, 22], [0, 20, 48]], round: [[0, 2, 8], [0, 8, 22], [0, 20, 48]], glass: [[0, 4, 16], [0, 10, 30], [0, 24, 56]], raised: [[0, 4, 12], [0, 14, 32], [0, 28, 64]], glow: [[0, 0, 12], [0, 0, 24], [0, 0, 44]] };
+  const [low, middle, high] = SHADOWS[s.look] ?? [[0, 1, 2], [0, 3, 8], [0, 10, 28]];
+  const hard = s.look === "playful", inked = s.look === "bold", glows = s.look === "glow", more = s.look === "raised" ? 1.5 : s.look === "paper" ? 1.3 : 1;
+  const glowOf = (a: number, mode: "" | "/dark") => `${(value.get(`main${mode}`) ?? value.get("main")!).slice(0, 7)}${hex2(a * 2.4 * 255)}`;
+  for (const [id, name, [x, y, b], a] of [["low", "Low", low, 0.1], ["middle", "Middle", middle, 0.15], ["high", "High", high, 0.22]] as const) {
+    const light = hard ? value.get("accent")! : inked ? value.get("ink")!.slice(0, 7) : glows ? glowOf(a, "") : tint(a * more), dark = hard ? value.get("accent")! : inked ? (value.get("ink/dark") ?? value.get("ink")!).slice(0, 7) : glows ? glowOf(a, both ? "/dark" : "") : deep(a * 3 * more);
+    shadow(`shadow-${id}`, `Shadows/${name}`, x, y, b, light, dark);
+  }
   shadow("shadow-focus", "Shadows/Focus ring", 0, 0, 10, value.get("focus")!, value.get("focus/dark") ?? value.get("focus")!);
   ["Quick", "Normal", "Slow"].forEach((n, i) => number(`time-${i + 1}`, `Movement/${n}, in milliseconds`, TIMES[s.moves.way][i]));
 
   const follow = (id: string, name: string, of: string) => out.push({ id, name: `Elements/${name}`, type: out.find((t) => t.id === of)!.type, value: "", of });
-  const big = s.corners === "round" ? "corner-round" : "corner-2";
+  const big = s.corners === "round" || s.look === "round" ? "corner-round" : "corner-2";
   follow("button-fill", "Button/Fill", "main"); follow("button-text", "Button/Text", "onMain"); follow("button-corners", "Button/Corners", big);
   follow("button2-text", "Button/Second, text", "ink"); follow("button2-edge", "Button/Second, edge", "edge-strong");
   follow("field-fill", "Field/Fill", "raised"); follow("field-edge", "Field/Edge", "edge-strong"); follow("field-corners", "Field/Corners", "corner-2");
-  follow("card-fill", "Card/Fill", "card"); follow("card-edge", "Card/Edge", "edge"); follow("card-corners", "Card/Corners", "corner-3");
+  // Glass lets what is behind show through, blurred.
+  if (s.look === "glass") out.push({ id: "card-fill", name: "Elements/Card/Fill", type: "color", value: `${value.get("card")!.slice(0, 7)}C7`, ...(both && { dark: `${value.get("card/dark")!.slice(0, 7)}C7` }) });
+  else follow("card-fill", "Card/Fill", "card"); follow("card-edge", "Card/Edge", "edge"); follow("card-corners", "Card/Corners", "corner-3");
   follow("on-fill", "Switch/On", "main"); follow("bar-fill", "Bar/Fill", "main"); follow("bar-track", "Bar/Track", "edge");
   return s.without?.length ? out.filter((t) => !s.without!.includes(t.id)) : out;
 }
@@ -256,6 +265,8 @@ export function wear(doc: Doc, sheet: Sheet) {
   const own = (doc.tokens ?? []).filter((t) => !have.has(t.id) && !isStandard(sheet.style, t.id) && !isStandard(doc.style, t.id)).map(before);
   doc.style = clone(sheet.style);
   doc.tokens = [...clone(kept(sheet)), ...own];
+  const { buzz, sound } = sheet.style.feel ?? {};
+  if (buzz || sound) doc.feel = { ...(buzz && { buzz }), ...(sound && { sound }) }; else delete doc.feel;
   fillIn(doc);
   for (const n of doc.nodes ?? []) {
     const k = n.look;
@@ -268,8 +279,18 @@ export function wear(doc: Doc, sheet: Sheet) {
 
 // ---- kept for other designs ---------------------------------------------------------------------
 
-/** `made` goes up each time it is saved, so designs can tell that theirs is an older one. */
-export interface Saved extends Sheet { id: string; made: number; fonts?: Font[] }
+/** `made` goes up each time it is saved, so designs can tell that theirs is an older one. Each save is an edition, 1, 2, 3. */
+export interface Saved extends Sheet { id: string; made: number; fonts?: Font[]; edition?: number; notes?: Edition[] }
+/** What one edition changed: a note from the person, and whether names were taken out, which designs need to know. */
+export interface Edition { edition: number; at: number; note?: string; big?: boolean; gone?: string[] }
+/** Names an edition took out of the style that it had before. Designs keep their own copies of them. */
+export const goneFrom = (was: Sheet | undefined, now: Sheet) => {
+  if (!was) return [];
+  const have = new Set(resolved(now.style, now.tokens).map((t) => t.id));
+  return resolved(was.style, was.tokens).filter((t) => !have.has(t.id)).map((t) => shownName(t.name));
+};
+/** The editions after the one a design has, newest last. */
+export const since = (s: Saved, made: number) => (s.notes ?? []).filter((n) => n.at > made);
 const KEY = "teqli.styles", OLD = "teqli.brand";
 export async function loadStyles(): Promise<Saved[]> {
   try {
@@ -280,9 +301,11 @@ export async function loadStyles(): Promise<Saved[]> {
   } catch { return []; }
 }
 export const saveStyles = (list: Saved[]) => store.save(KEY, JSON.stringify(list));
-export async function saveStyle(sheet: Sheet, fonts: Font[] = []): Promise<Saved> {
+export async function saveStyle(sheet: Sheet, fonts: Font[] = [], note = ""): Promise<Saved> {
   const list = await loadStyles(), id = sheet.style.from?.id ?? uid("s"), { from: _, ...style } = sheet.style, now = Date.now();
-  const s: Saved = { ...bare({ ...sheet, style }), id, made: now, ...(fonts.length && { fonts }) };
+  const was = list.find((x) => x.id === id), edition = (was?.edition ?? (was ? 1 : 0)) + 1, s0 = bare({ ...sheet, style }), gone = goneFrom(was, s0);
+  const told: Edition = { edition, at: now, ...(note.trim() && { note: note.trim() }), ...(gone.length && { big: true, gone }) };
+  const s: Saved = { ...s0, id, made: now, edition, notes: [...(was?.notes ?? []), told].slice(-40), ...(fonts.length && { fonts }) };
   await saveStyles([s, ...list.filter((x) => x.id !== id)]);
   return s;
 }

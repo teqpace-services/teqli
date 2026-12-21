@@ -51,3 +51,31 @@ node cli/teqli.js merge badge.teq.json guests.csv -o badges --kind pdf
 
 Makes one file for each row of a table. Columns fill `{{Name}}` in the design's texts. `--kind` is `png`, `jpg`, `pdf`, `svg` or
 `teq`, and `--print` makes print-shop PDFs.
+
+## diff, and merge for Git
+
+```bash
+node cli/teqli.js diff old.teq.json new.teq.json
+```
+
+Says what changed between two versions of a design, one line each: `+` added, `-` taken out, `~` changed.
+
+```bash
+node cli/teqli.js merge base.teq.json ours.teq.json theirs.teq.json -o joined.teq.json
+```
+
+Joins two people's work, given the version both started from. What only one side changed is taken. Where both changed the
+same thing, ours stays, the clash is listed, and it ends with 1. Without `-o` it writes into `ours`. In the repository,
+`cli/vcs.js` is made by `pnpm build:vcs` in `editor/`. See [History](history.md#two-people-one-design-in-git) for letting Git
+use both.
+
+## report
+
+```bash
+node cli/teqli.js report origin/main -o pictures
+```
+
+For a pull request: every `.teq.json` changed since that commit, with what changed in words, and pictures before and after,
+in `pictures/report.md`. Teqli's own repository runs it on each pull request that changes a design
+([designs.yml](https://github.com/teqpace-services/teqli/blob/main/.github/workflows/designs.yml)) and writes the list on
+the pull request, with the pictures to download. Copy that file to do the same in yours.

@@ -46,6 +46,40 @@ final class TeqliTests: XCTestCase {
         s.setPointer(CGPoint(x: s.size.width / 2, y: s.size.height / 2))
         XCTAssertTrue((0..<10).contains { _ in s.step(1 / 60) })
     }
+    func testGlassBlursWhatIsBehindAndATallScreenShowsPartOfItself() throws {
+        let doc = """
+        {"format":"teq","formatVersion":"0.0.7","board":{"id":"b","width":100,"height":300,"scroll":100},"nodes":[
+          {"id":"red","type":"rect","look":{"x":25,"y":50,"width":50,"height":100,"fill":"#FF0000"}},
+          {"id":"blue","type":"rect","look":{"x":75,"y":50,"width":50,"height":100,"fill":"#0000FF"}},
+          {"id":"glass","type":"rect","look":{"x":50,"y":50,"width":60,"height":40,"fill":"#FFFFFF00","backBlur":8}}]}
+        """
+        let s = try TeqliScene(json: Data(doc.utf8))
+        XCTAssertEqual(s.shown, CGSize(width: 100, height: 100))
+        XCTAssertEqual(s.size, CGSize(width: 100, height: 300))
+        let c = picture(s), px = c.data!.assumingMemoryBound(to: UInt8.self), row = c.bytesPerRow
+        func at(_ x: Int, _ y: Int) -> (r: UInt8, b: UInt8) { let o = y * 2 * row + x * 2 * 4; return (px[o], px[o + 2]) }
+        let mixed = at(53, 50), plain = at(53, 10)
+        XCTAssertGreaterThan(mixed.r, 40, "behind the glass, red runs into blue")
+        XCTAssertGreaterThan(mixed.b, 40)
+        XCTAssertLessThan(plain.r, 10, "outside it, blue stays blue")
+    }
+
+    @MainActor func testAPressBuzzesAndSoundsOnlyWhenTheDesignSaysSo() throws {
+        let doc = """
+        {"format":"teq","formatVersion":"0.0.7","board":{"id":"b","width":100,"height":100},"feel":{"buzz":true,"sound":true},"nodes":[
+          {"id":"go","type":"rect","look":{"x":50,"y":50,"width":60,"height":40},"behavior":{"rules":[{"when":{"press":true},"then":[{"feel":"oops"},{"emit":"go"}]}]}}]}
+        """
+        let s = try TeqliScene(json: Data(doc.utf8))
+        var felt = [String]()
+        s.onFeel = { felt.append("\($0):\($1)") }
+        let heard = s.press(CGPoint(x: 50, y: 50)) + s.release(CGPoint(x: 50, y: 50))
+        XCTAssertEqual(heard, ["go:go"], "the app hears only its own")
+        XCTAssertEqual(felt, ["teqli-buzz:oops", "teqli-sound:oops"])
+        let wav = try XCTUnwrap(Feel.wav("oops"))
+        XCTAssertEqual(String(decoding: wav.prefix(4), as: UTF8.self), "RIFF")
+        Feel.play("oops"); Feel.buzz("oops") // safe anywhere, even without a speaker
+    }
+
     func testABadFileSaysWhy() {
         XCTAssertThrowsError(try TeqliScene(json: Data("{\"format\":\"nope\"}".utf8))) { XCTAssertFalse($0.localizedDescription.isEmpty) }
     }

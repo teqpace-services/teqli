@@ -26,6 +26,12 @@ final class FormTests: XCTestCase {
         XCTAssertEqual(countText(["times": 1, "places": 2, "after": ""], -1234.5), "-1,234.50")
         XCTAssertEqual(countText(["times": 1, "places": 1, "after": ""], -0.01), "0.0")
         XCTAssertEqual(countText([:], .nan), "0%")
+        // Time: the number is seconds.
+        XCTAssertEqual(countText(["as": "time", "times": 220], 0.3), "1:06")
+        XCTAssertEqual(countText(["as": "time", "times": 1], 3725), "1:02:05")
+        XCTAssertEqual(countText(["as": "time", "times": 1, "after": " left"], 59.99), "0:59 left")
+        XCTAssertEqual(countText(["as": "time", "times": 1], -65), "-1:05")
+        XCTAssertEqual(countText(["as": "time"], .nan), "0:00")
     }
     func testWhatIsTypedBecomesAValue() {
         let amount = field(["kind": "amount", "currency": "₦", "max": 9])
