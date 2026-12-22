@@ -66,10 +66,10 @@
   const NAMES: Record<PanelId, () => string> = { drawer: () => DRAWERS.find(([id]) => id === editor.drawer)?.[1] ?? "Layers", look: () => "Look and Life", past: () => "History", time: () => "Timeline" };
   const LOOK_ICONS = { device: "device", dark: "moon", light: "sun" } as const;
   const turnLook = () => { worn = LOOKS[worn][0]; wear(worn); };
-  /** Four sizes for the editor itself: Standard is about Figma's. */
+  /** Four sizes for the editor itself. */
   function pickSize(e: MouseEvent & { currentTarget: HTMLElement }) {
     const b = e.currentTarget.getBoundingClientRect();
-    editor.menuAt = { x: b.right + 8, y: b.top, under: [], items: [SIZES.map(([id, name]) => ({ name: id === "standard" ? `${name}, like Figma` : name, icon: size.now === id ? ("check" as const) : undefined, run: () => size.set(id) }))] };
+    editor.menuAt = { x: b.right + 8, y: b.top, under: [], items: [SIZES.map(([id, name]) => ({ name, icon: size.now === id ? ("check" as const) : undefined, run: () => size.set(id) }))] };
   }
   const nextSize = () => size.set(SIZES[(SIZES.findIndex(([id]) => id === size.now) + 1) % SIZES.length][0]);
   const LOOKS: Record<Look, [Look, string]> = { device: ["dark", "Auto"], dark: ["light", "Dark"], light: ["device", "Light"] };

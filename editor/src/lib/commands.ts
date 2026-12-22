@@ -80,7 +80,7 @@ export function commands(app: App): Command[] {
     view("bare", "Hide or show the panels", () => (editor.bare = !editor.bare), { icon: "focus", keys: "mod \\", words: "focus distraction minimise ui full" }),
     view("animate", "Timeline: move things over time", () => { editor.bare = false; editor.animate(!editor.animating); panels.fold("time", false); }, { icon: "timeline", pro: true, words: "keyframes motion" }),
     view("mode", "Switch between Simple and Pro", () => editor.setSimple(!editor.simple), { icon: "sliders", words: "mode easy advanced" }),
-    ...SIZES.map(([id, name]) => view(`size-${id}`, `Editor size: ${name}${id === "standard" ? ", like Figma" : ""}`, () => size.set(id), { icon: "size", when: () => size.now !== id, words: "size bigger smaller larger compact density interface ui zoom text buttons" })),
+    ...SIZES.map(([id, name]) => view(`size-${id}`, `Editor size: ${name}`, () => size.set(id), { icon: "size", when: () => size.now !== id, words: "size bigger smaller larger compact density interface ui zoom text buttons" })),
     view("reset", "Put panels back", () => panels.reset(), { icon: "undo", when: () => panels.changed, words: "reset layout default" }),
     view("templates", "Open Templates", () => show("templates"), { icon: "layout", keys: "alt 1" }),
     view("layers", "Open Layers", () => show("layers"), { icon: "group", pro: true, keys: "alt 2" }),

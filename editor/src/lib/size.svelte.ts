@@ -3,7 +3,7 @@
 // Remembered on this device.
 
 export type Size = "small" | "standard" | "large" | "largest";
-/** Each with its name and how big it is next to the largest. Standard is about the size of Figma. */
+/** Each with its name and how big it is next to the largest. */
 export const SIZES: [Size, string, number][] = [
   ["small", "Small", 0.7],
   ["standard", "Standard", 0.78],
