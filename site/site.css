@@ -222,7 +222,11 @@ figure { margin: 0; }
 .news section { display: grid; grid-template-columns: 220px minmax(0, 620px); gap: 0 30px; padding: 34px 0; border-top: 1px solid var(--line); }
 .news h2 { grid-row: 1 / span 30; font: 600 16px "Public Sans", sans-serif; letter-spacing: 0; color: var(--muted); margin: 4px 0 0; }
 .news h3 { grid-column: 2; font-size: 22px; margin: 0 0 2px; }
+.news > .small { margin: 0 0 30px; }
 .news section p { grid-column: 2; margin: 0 0 22px; }
+.legal section { scroll-margin-top: 80px; }
+.legal h2 { color: var(--bright); }
+.legal section b { color: var(--bright); }
 
 .foot { display: grid; grid-template-columns: 1.6fr repeat(3, 1fr); gap: 34px 26px; max-width: 1160px; margin: 110px auto 0; padding: 44px 20px 56px; border-top: 1px solid var(--line); color: var(--muted); font-size: 16px; }
 .foot nav { display: flex; flex-direction: column; align-items: flex-start; }

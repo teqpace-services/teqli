@@ -154,7 +154,7 @@
     return document.elementFromPoint(e.clientX, e.clientY) ?? el;
   }
   function startScreen(id: string, e: PointerEvent) {
-    if (e.button || editor.naming) return;
+    if (e.button || editor.naming || editor.guest) return;
     e.stopPropagation();
     flushSync(() => { if (!editor.go(id)) editor.select([]); });
     host.setPointerCapture(e.pointerId);
@@ -209,7 +209,7 @@
     (document.activeElement as HTMLElement | null)?.blur?.(); // commit any field being typed in
     host.setPointerCapture(e.pointerId);
     editor.hover = "";
-    if (e.button === 1 || spaceHeld || editor.tool === "hand") return startPan(e);
+    if (e.button === 1 || spaceHeld || editor.tool === "hand" || editor.guest) return startPan(e);
     const el = cross(e), [x0, y0] = point(e);
     if (editor.tool === "pen") return startPen(x0, y0, e);
     if (editor.tool === "line" || editor.tool === "arrow") return startLine(x0, y0);
@@ -562,7 +562,7 @@
     if (editor.tool === "pen" && pen.length && !drag) penAt = [x, y];
     if (drag) { drag(x, y, e); if (!panning) editor.busy = true; }
     if (drag || e.pointerType === "touch") return;
-    const hit = editor.tool === "select" && !editor.points ? (e.target as Element).closest<SVGElement>("[data-id]")?.dataset.id : "";
+    const hit = editor.tool === "select" && !editor.points && !editor.guest ? (e.target as Element).closest<SVGElement>("[data-id]")?.dataset.id : "";
     const over = !hit ? "" : e.metaKey || e.ctrlKey ? hit : editor.pick(hit);
     if (over !== editor.hover) editor.hover = over;
   }
@@ -570,7 +570,7 @@
   /** A right click: pick what's there, unless it's already picked, and show what can be done with it. */
   function menu(e: MouseEvent) {
     e.preventDefault();
-    if (pen.length || drag) return;
+    if (pen.length || drag || editor.guest) return;
     const name = (e.target as Element).closest<HTMLElement>("[data-screen]")?.dataset.screen;
     if (name) return openMenu(e, screenMenu(name));
     const el = cross(e), [x, y] = point(e), hit = el.closest<SVGElement>("[data-id]")?.dataset.id;
@@ -597,6 +597,7 @@
   }
 
   function doubleClick(e: MouseEvent) {
+    if (editor.guest) return;
     const el = document.elementFromPoint(e.clientX, e.clientY), name = el?.closest<HTMLElement>("[data-screen]")?.dataset.screen;
     if (name) return void (editor.naming = name);
     const anchor = el?.closest<SVGElement>("[data-anchor]")?.dataset.anchor?.split(" ");
@@ -755,7 +756,7 @@
     {/each}
     {#each wires as w (w.key)}{#if w.far && w.mine}{@const [x, y] = onScreen(w.box.x + w.box.width, w.box.y + w.box.height / 2)}<span class="far" style:left="{x + 12}px" style:top="{y}px"><Icon name="right" />{w.far}</span>{/if}{/each}
   {/if}
-  {#if last && editor.tool === "select" && !editor.animating}{@const [x, y] = onScreen(last.x + last.width, last.y)}
+  {#if last && editor.tool === "select" && !editor.animating && !editor.guest}{@const [x, y] = onScreen(last.x + last.width, last.y)}
     <button class="after" aria-label="Add a screen" title="Add a screen" style:left="{x + 18}px" style:top="{y}px" onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={() => editor.addScreen(undefined, "", editor.page?.screens.at(-1))}><Icon name="plus" /></button>
   {/if}
   {#if around && sizing}

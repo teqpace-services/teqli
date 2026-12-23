@@ -20,6 +20,7 @@ import { panels } from "./panels.svelte";
 import { history } from "./history.svelte";
 import { freeName, join, type Page, type Part, partOf, placeBeside, rectOf, sharedOf, split, troubles, unlink } from "./project";
 import { recent } from "./recent";
+import { apply, type Cells, diff, joinOrder, type Patch, patched, toCells } from "./cells";
 import { refit } from "./refit";
 import type { Entry } from "./menus";
 import { store } from "./store";
@@ -60,9 +61,14 @@ export interface Picking {
 export interface Follow { label: string; prop: string; x: number; y: number; typed?: string; value?: TokenValue; now?: string; pick: (id: string) => void; back?: HTMLElement; tokens?: Token[]; style?: Style; not?: string }
 
 /** A moment to go back to: the screen being worked on, packed, and the rest as it was. The others never change in place, so they cost nothing to keep. */
-interface Step { doc: string; id: string; others: Record<string, Part>; pages: Page[]; home: string }
+interface Step { doc: string; id: string; others: Record<string, Part>; pages: Page[]; home: string; seen: number }
+
+/** What happens around the editor that it doesn't need to know about. */
+export const around: { saved?: (id: string, file: Doc) => void; opened?: (id: string) => void } = {};
 
 class Editor {
+  /** Somebody else's, only to look at: nothing here changes it. */
+  guest = $state(false);
   /** The screen being worked on, as a document with everything the project shares. */
   doc = $state<Doc>(blankDoc());
   /** Every other screen, by the id of its board. Each is replaced, never changed. */
@@ -165,6 +171,7 @@ class Editor {
    * after each other (a slider, typing) undo as one.
    */
   change(edit: (doc: Doc) => void, tag = "") {
+    if (this.#no()) return;
     const now = Date.now();
     if (!tag || tag !== this.#tag || now - this.#tagAt > 900) this.#remember(this.#step());
     this.#tag = tag;
@@ -180,14 +187,60 @@ class Editor {
   gesture() {
     const before = this.#step();
     this.#tag = "";
+    this.#held++;
     return () => {
+      this.#held--;
       settle(this.doc);
       if (pack(this.doc) !== before.doc) this.#remember(before);
       this.#save();
     };
   }
 
-  #step(): Step { return { doc: pack(this.doc), id: this.#id, others: this.others, pages: this.pages, home: this.home }; }
+  #no() { if (this.guest) this.say("You can look at this one, but not change it. Make a copy to work on."); return this.guest; }
+  #held = 0;
+  /** In the middle of a drag, or playing: what others did waits a moment. */
+  get still() { return !this.#held && !this.busy && !this.playing; }
+
+  // ---- what other people did -------------------------------------------------
+
+  /** Everything others changed while this project was open, so that going back never takes their work away. */
+  #others: { patch: Patch; was: Cells }[] = [];
+  /** Put somebody else's changes in. Not a step of ours: undo leaves them be. */
+  receive(patch: Patch, was: Cells) {
+    if (!patch.size) return;
+    this.#others.push({ patch, was });
+    const at = this.at, before = rectOf(this.doc), doc = this.doc, p = { shared: doc, pages: this.pages, parts: { ...this.others, [at]: doc }, home: this.home } as unknown as Parameters<typeof apply>[0];
+    // The others are replaced, never changed in place.
+    for (const id of new Set([...patch.keys()].filter((k) => /^[bmniol]#?\//.test(k)).map((k) => decodeURIComponent(k.split("/")[1])))) if (id !== at && p.parts[id]) p.parts[id] = { ...p.parts[id], board: { ...p.parts[id].board } };
+    const told = apply(p, patch);
+    if (told.tokens) fillIn(doc);
+    if ([...patch.keys()].some((k) => k.startsWith("f/")) && doc.fonts?.length) loadFonts(clone($state.snapshot(doc) as Doc));
+    this.pages = p.pages; this.home = p.home;
+    const { [at]: here, ...others } = p.parts;
+    this.others = others;
+    if (!here && others[p.home]) { this.doc = { ...sharedOf($state.snapshot(doc) as Doc), ...clone(others[p.home]) } as Doc; const { [p.home]: _, ...rest } = others; this.others = rest; this.#fresh(); this.#stay(before, true); }
+    else this.#stay(before);
+    this.selection = this.selection.filter((id) => find(this.doc, id));
+    if (!find(this.doc, this.points)) this.points = "";
+    if (!find(this.doc, this.inside)) this.inside = "";
+    this.#tag = "";
+    this.#save();
+  }
+  /** A moment to go back to, with everything others did since. */
+  #since(step: Step): Step {
+    const later = step.id === this.#id ? this.#others.slice(step.seen) : [];
+    if (!later.length) return step;
+    const doc = unpack(step.doc), at = doc.board.id, p = { shared: sharedOf(doc), pages: [...step.pages], parts: { ...step.others, [at]: partOf(doc) } as Record<string, Part>, home: step.home }, first = toCells(p);
+    let now = first;
+    for (const { patch, was } of later) now = patched(now, new Map([...patch].map(([k, v]) => [k, k.includes("#") && v !== null && now.has(k) ? JSON.stringify(joinOrder(JSON.parse(was.get(k) ?? "[]"), JSON.parse(now.get(k)!), JSON.parse(v))) : v])));
+    p.parts = Object.fromEntries(Object.entries(p.parts).map(([id, x]) => [id, { ...x, board: { ...x.board } }]));
+    apply(p, diff(first, now));
+    const on = p.parts[at] ? at : p.home, { [on]: part, ...others } = p.parts, next = { ...p.shared, ...part } as Doc;
+    fillIn(next);
+    return { ...step, doc: pack(next), others, pages: p.pages, home: p.home };
+  }
+
+  #step(): Step { return { doc: pack(this.doc), id: this.#id, others: this.others, pages: this.pages, home: this.home, seen: this.#others.length }; }
   #remember(step: Step) {
     this.#undo.push(step);
     if (this.#undo.length > 200) this.#undo.shift();
@@ -204,8 +257,9 @@ class Editor {
   }
 
   #travel(from: Step[], to: Step[]) {
-    const last = from.pop();
-    if (!last) return;
+    const popped = this.guest ? undefined : from.pop();
+    if (!popped) return;
+    const last = this.#since(popped);
     const was = rectOf(this.doc), page = this.page?.id, id = this.#id;
     to.push(this.#step());
     if (last.id !== this.#id) history.keep();
@@ -220,7 +274,7 @@ class Editor {
     if (!this.line) this.timeline = this.lines[0]?.id ?? "";
     this.#tag = "";
     this.#stay(was, id !== this.#id || page !== this.page?.id);
-    if (id !== this.#id) history.begin(this.#id, this.file());
+    if (id !== this.#id) { this.#others = []; history.begin(this.#id, this.file()); around.opened?.(this.#id); }
     this.#flags();
     this.#save();
   }
@@ -235,13 +289,14 @@ class Editor {
   }
   /** Keep a copy in this browser, so closing the tab loses nothing. */
   flush = () => {
+    if (this.guest) return;
     this.#feed();
     const file = this.file();
     store.save(SAVED, JSON.stringify(file)).catch(() =>
       this.say("This browser couldn't keep a copy of your work. Save the file to keep it."));
     try { localStorage.setItem(SCREEN, this.at); } catch { /* it opens on the first screen */ }
     // What is shown before anyone has made a thing isn't theirs yet.
-    if ((this.doc.nodes?.length || this.many) && (this.canUndo || recent.has(this.#id))) { recent.keep(this.#id, file); history.note(file); }
+    if ((this.doc.nodes?.length || this.many) && (this.canUndo || recent.has(this.#id))) { recent.keep(this.#id, file); history.note(file); around.saved?.(this.#id, file); }
   };
   /** Letters that come with Teqli go in the design as soon as something uses them. Not a change of its own, so there is nothing to undo. */
   async #feed() {
@@ -283,6 +338,7 @@ class Editor {
       try { at = localStorage.getItem(SCREEN) ?? ""; } catch { /* the first one */ }
       this.#show(await parse(json), at);
       history.begin(this.#id, this.file());
+      around.opened?.(this.#id);
       return true;
     } catch {
       return false;
@@ -290,28 +346,35 @@ class Editor {
   }
 
   /** Open a document, after the engine has agreed it's valid. Undo brings the old one back. */
-  async open(json: string, id = "") {
-    const doc = await parse(json);
+  async open(json: string, id = "", guest = false) {
+    const doc = await parse(json), was = this.guest;
     this.flush();
     history.keep();
-    this.#remember(this.#step());
+    if (!was) this.#remember(this.#step());
     this.#id = id || recent.fresh();
+    this.#others = [];
+    this.guest = guest;
     this.#show(doc);
-    history.begin(this.#id, this.file());
+    if (guest) this.begin(); else history.begin(this.#id, this.file());
+    around.opened?.(this.#id);
     this.#save();
   }
 
   /** Put the open project down, so it can go in the bin: an empty one takes its place. */
   putDown() {
     this.#id = recent.fresh();
+    this.#others = [];
+    this.guest = false;
     this.#show(blankDoc());
     history.begin(this.#id, this.file());
+    around.opened?.(this.#id);
     this.begin();
     this.flush();
   }
 
   /** The whole project becomes another version of itself, on the same screen. One step to undo. */
   async become(file: Doc) {
+    if (this.#no()) return;
     const doc = await parse(JSON.stringify(file)), { shared, pages, parts, home } = split(doc), was = rectOf(this.doc);
     for (const [id, part] of Object.entries(parts)) { const d = { ...clone(shared), ...part } as Doc; settle(d); parts[id] = partOf(d); if (id === home) Object.assign(shared, sharedOf(d)); }
     const at = parts[this.at] ? this.at : home, { [at]: part, ...others } = parts, far = at !== this.at;
@@ -400,7 +463,7 @@ class Editor {
 
   /** Change every other screen the same way. Each gets what the project shares as it is now. */
   #everyOther(f: (d: Doc) => unknown) {
-    if (!this.many) return;
+    if (!this.many || this.guest) return;
     const shared = sharedOf($state.snapshot(this.doc) as Doc);
     this.others = Object.fromEntries(Object.entries(this.others).map(([id, part]) => {
       const d = clone({ ...shared, ...part }) as Doc;
@@ -424,6 +487,7 @@ class Editor {
   }
   /** A change to which screens there are, or where they go: one step to undo. */
   #arrange(job: () => void, tag = "") {
+    if (this.#no()) return;
     const now = Date.now();
     if (!tag || tag !== this.#tag || now - this.#tagAt > 900) this.#remember(this.#step());
     this.#tag = tag;

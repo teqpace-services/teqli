@@ -51,7 +51,7 @@ const page = (title, about, body, here, at, top = "../") => {
 ${body}
   <footer class="foot">
     <div class="by"><a class="logo" href="${top}" aria-label="Teqli, home">${LOGO}</a><p>Design that comes alive.<br>Made by <a href="https://teqpace.com">Teqpace</a>.</p></div>
-    <nav aria-label="Teqli"><b>Teqli</b><a href="${top}editor/">Editor</a><a href="${top}features/">Features</a><a href="${top}examples/">Examples</a><a href="${top}new/">What's new</a></nav>
+    <nav aria-label="Teqli"><b>Teqli</b><a href="${top}editor/">Editor</a><a href="${top}features/">Features</a><a href="${top}examples/">Examples</a><a href="${top}new/">What's new</a><a href="${top}privacy/">Privacy</a><a href="${top}terms/">Terms</a></nav>
     <nav aria-label="Learn"><b>Learn</b><a href="${top}docs/">Guide</a><a href="${top}developers/">Developers</a><a href="${top}docs/format.html">File format</a><a href="${top}docs/plugins.html">Plugins</a></nav>
     <nav aria-label="Open source"><b>Open source</b><a href="${GITHUB}">GitHub</a><a href="${GITHUB}#readme">Licences</a><a href="${GITHUB}/issues">Ask, or report a problem</a><a href="https://teqpace.com">Contact Teqpace</a></nav>
   </footer>
@@ -125,6 +125,14 @@ const code = (top) => `<div class="code" data-tabs>
       <div role="tablist" aria-label="Pick a platform">${CODE.map(([name, id], i) => `<button type="button" role="tab" id="t-${id}" aria-controls="c-${id}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ""}>${name}</button>`).join("")}</div>
       ${CODE.map(([name, id, text], i) => `<div role="tabpanel" id="c-${id}" aria-labelledby="t-${id}"${i ? " hidden" : ""}><pre tabindex="0"><code>${esc(text)}</code></pre><p><a href="${top}docs/${id}.html">Set it up: ${name}</a></p></div>`).join("\n      ")}
     </div>`;
+// [[...]] is something only people can fill in, such as a date in the terms. The site isn't put online with one left.
+for (const f of readdirSync("site/pages")) {
+  const left = readFileSync(`site/pages/${f}`, "utf8").match(/\[\[[^\]]+\]\]/g);
+  if (!left) continue;
+  console.warn(`${f} still needs: ${[...new Set(left)].join(", ")}`);
+  if (process.env.CI || process.env.TEQLI_LIVE) process.exit(1);
+}
+
 for (const file of readdirSync("site/pages")) {
   const name = file.replace(".html", ""), home = name === "index", text = readFileSync(`site/pages/${file}`, "utf8"), top = home ? "" : "../";
   const told = (k) => text.match(new RegExp(`<!-- ${k}: (.+) -->`))[1];
@@ -156,6 +164,9 @@ function render(md, from) {
   return { html: marked.parse(md), heads };
 }
 
+// GitHub Pages shows this for any address it has no file for. A project's short link is one of those: it goes to the editor.
+writeFileSync("_site/404.html", page("Page not found", "There is no page at this address.", `  <script>{ const p = /^\\/p\\/([\\w-]{20,80})\\/?$/.exec(location.pathname); if (p) { document.documentElement.style.visibility = "hidden"; location.replace("/editor/#p=" + p[1]); } }</script>
+  <main id="main" class="prose"><h1>There is no page here</h1><p>The address may be old, or have a letter missing. Go to <a href="/">the home page</a> or <a href="/editor/">open the editor</a>.</p></main>`, "", "404.html", "/"));
 mkdirSync("_site/docs", { recursive: true });
 mkdirSync("_site/examples", { recursive: true });
 GUIDE.forEach(([id, name], i) => {

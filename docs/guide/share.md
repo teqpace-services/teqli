@@ -2,11 +2,30 @@
 
 ## A link
 
-**Share → Share a link…** makes a link to the live design. Whoever opens it can watch it move, press it, and open a copy to
-change, without an account.
+Sign in with Google and each project is saved to your own Google Drive, in a folder called Teqli, with a short link of its
+own. **Share → Share a link…** shows the link and who can open it:
 
-The whole design is inside the link. Nothing is uploaded, and the part that holds it is never sent to a server. A design with
-pictures makes a long link, which some chat apps cut short: send the .teq file instead. If you change the design, share a new link.
+| Who can open it | |
+| --- | --- |
+| Only you | How every project starts. The link opens nothing for anyone else |
+| Anyone with the link can look | They can look around, press Play and make their own copy, without signing in. They can't change yours |
+
+The link always shows your latest saved change, so there is nothing to send again. You can make it private again at any time,
+but copies people made stay with them.
+
+Without Google Drive, **Copy long link** gives you a link with the whole design inside it. Nothing is uploaded. A design with
+pictures makes a very long link, which some chat apps cut short: send the .teq file instead. If you change the design, share a
+new link.
+
+## Saving to Google Drive
+
+Teqli saves a moment after you stop changing things, and only sees the files it made. Google asks you to connect again after
+about an hour. If you see **Reconnect Drive** under the design's name, press it. Until then your work is safe on this device.
+
+Without internet, carry on. When you're back, Teqli joins your work with what you did on other devices. If the same thing was
+changed in both places, it shows both and asks which to keep.
+
+The desktop app keeps designs on your computer and doesn't use Google Drive.
 
 ## One for each person on a list
 
@@ -33,6 +52,6 @@ don't exist in Lottie, and the window tells you what was left out.
 | SVG | Drop the file on the canvas, or paste it |
 | Figma, one drawing | In Figma, **Copy as SVG**, then paste in Teqli |
 | Figma, a whole frame | The [plugin](https://github.com/teqpace-services/teqli/tree/main/plugins/figma) keeps text, auto-layout and pictures. Import it in Figma's desktop app under **Plugins → Development** |
-| A design system | A design tokens file, or Figma's variables through the plugin: **Style → More → Bring in tokens…** ([more](style.md#a-design-system-you-already-have)) |
+| A design system | A design tokens file, or Figma's variables through the plugin: **Style → More → Bring in tokens…** ([more](style.html#a-design-system-you-already-have)) |
 
 From Lottie, these don't come across: outlines that change shape, trimmed lines, repeaters and formulas. Teqli lists what it skipped.

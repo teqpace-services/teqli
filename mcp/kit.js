@@ -22,1315 +22,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 }, u = (n, r, o) => (o = n == null ? {} : e(i(n)), l(r || !n || !n.__esModule || !a.call(n, "default") ? t(o, "default", {
 	value: n,
 	enumerable: !0
-}) : o, n)), d = () => {
-	throw Error("no engine here");
-}, f = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", p = "Inter, Roboto, 'Segoe UI', Arial, 'Noto Sans', sans-serif", m = (e, t) => `${t ? `'${t}', ` : ""}${/\p{M}/u.test(String(e ?? "").normalize("NFC")) ? p : f}`, h = "#1d1b29", g = (e, t = 0) => Number.isFinite(+e) ? +(+e).toFixed(4) : t, _ = (e, t) => typeof e == "string" && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(e) ? e : t, v = (e) => typeof e == "string" && /^[MLCZ0-9eE ,.+-]*$/.test(e) ? e : "", y = (e, t) => t.includes(e) ? e : t[0], b = (e) => typeof e == "string" && /^[\p{L}\p{N} _-]{1,80}$/u.test(e) ? e : "", x = (e) => String(e).replace(/[&<>"']/g, (e) => ({
-	"&": "&amp;",
-	"<": "&lt;",
-	">": "&gt;",
-	"\"": "&quot;",
-	"'": "&#39;"
-})[e]), S = (e) => typeof e == "string" && /^[A-Za-z0-9+/=]*$/.test(e) ? e : "", C = 0, w = () => `tq${++C}`;
-function T(e, t, n = 0, r = 0) {
-	let i = e.look, a = Math.max(0, g(i.width)), o = Math.max(0, g(i.height));
-	if (e.type === "ellipse") return `<ellipse cx="${n}" cy="${r}" rx="${a / 2}" ry="${o / 2}" ${t}/>`;
-	if (e.type === "path") return `<path d="${n || r ? E(v(i.path), n, r) : v(i.path)}"${i.evenOdd ? " fill-rule=\"evenodd\" clip-rule=\"evenodd\"" : ""} ${t}/>`;
-	if (e.type === "text") return pe(i, "#000", t);
-	let s = Math.min(Math.max(0, g(i.cornerRadius)), a / 2, o / 2);
-	return `<rect x="${n - a / 2}" y="${r - o / 2}" width="${a}" height="${o}" rx="${s}" ${t}/>`;
-}
-var E = (e, t, n) => e.replace(/([MLC])([^MLCZ]*)/g, (e, r, i) => {
-	let a = 0;
-	return r + (i.match(/-?[\d.]+(?:[eE][-+]?\d+)?/g) ?? []).map((e) => g(+e + (a++ % 2 ? n : t))).join(" ");
-});
-function D(e, t) {
-	let n = g(e.width), r = g(e.height), i = y(e.fit, [
-		"cover",
-		"contain",
-		"fill"
-	]), a = g(t?.width), o = g(t?.height);
-	if (!(a > 0 && o > 0) || i === "fill") return {
-		x: -n / 2,
-		y: -r / 2,
-		width: n,
-		height: r,
-		how: {
-			cover: "xMidYMid slice",
-			contain: "xMidYMid meet",
-			fill: "none"
-		}[i]
-	};
-	let s = i === "cover" ? Math.max(n / a, r / o) * Math.max(1, g(e.imageZoom, 1)) : Math.min(n / a, r / o), [c, l] = i === "cover" && Array.isArray(e.focus) ? e.focus.map((e) => Math.min(1, Math.max(0, g(e, .5)))) : [.5, .5], u = a * s, d = o * s;
-	return {
-		x: -n / 2 + (n - u) * c,
-		y: -r / 2 + (r - d) * l,
-		width: u,
-		height: d,
-		how: "none"
-	};
-}
-function O(e) {
-	let { gradient: t, width: n, height: r } = e.look, i = (Array.isArray(t.stops) ? t.stops : []).map((e) => ({
-		at: Math.min(1, Math.max(0, g(e?.at))),
-		color: _(e?.color, "#00000000")
-	})).sort((e, t) => e.at - t.at);
-	if (i.length < 2) return null;
-	let a = g(n), o = g(r), s = w(), c = g(t.angle) * Math.PI / 180;
-	if (t.type !== "angular") {
-		let n = i.map((e) => `<stop offset="${e.at}" stop-color="${e.color.slice(0, 7)}" stop-opacity="${A(e.color)}"/>`).join(""), r = (Math.abs(a * Math.cos(c)) + Math.abs(o * Math.sin(c))) / 2, l = g(Math.cos(c) * r), u = g(Math.sin(c) * r), [d, f] = i.some((e) => A(e.color) < 1) ? [a, o] : [0, 0], p = t.type === "radial" ? `<radialGradient id="${s}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${d} ${f}) scale(${a / 2 || 1} ${o / 2 || 1})">${n}</radialGradient>` : `<linearGradient id="${s}" gradientUnits="userSpaceOnUse" x1="${d - l}" y1="${f - u}" x2="${d + l}" y2="${f + u}">${n}</linearGradient>`;
-		return d || f ? {
-			defs: p,
-			paint: "none",
-			body: `<g transform="translate(${-d} ${-f})">${T(e, `fill="url(#${s})"`, d, f)}</g>`
-		} : {
-			defs: p,
-			paint: `url(#${s})`,
-			body: ""
-		};
-	}
-	let l = Math.hypot(a, o) / 2 + 1, u = 2 * Math.PI / 120, d = i.every((e) => A(e.color) === 1) ? `<circle r="${g(Math.min(a, o) / 30)}" fill="${ee(i, .5)}"/>` : "";
-	for (let e = 0; e < 120; e++) {
-		let t = c + e * u, n = t + u * (e < 119 ? 1.6 : 1);
-		d += `<path d="M0 0L${g(Math.cos(t) * l)} ${g(Math.sin(t) * l)}L${g(Math.cos(n) * l)} ${g(Math.sin(n) * l)}Z" fill="${ee(i, (e + .5) / 120)}"/>`;
-	}
-	return {
-		defs: `<clipPath id="${s}">${T(e, "")}</clipPath>`,
-		paint: "none",
-		body: `<g clip-path="url(#${s})">${d}</g>`
-	};
-}
-var k = (e) => Array.isArray(e.dash) && e.dash.some((e) => g(e) > 0) ? ` stroke-dasharray="${e.dash.slice(0, 8).map((e) => Math.max(0, g(e))).join(" ")}"` : "", A = (e) => e.length === 9 ? g(parseInt(e.slice(7), 16) / 255) : 1, j = (e) => Math.round(Math.min(255, Math.max(0, e))).toString(16).padStart(2, "0");
-function ee(e, t) {
-	let n = e.findIndex((e) => e.at >= t);
-	if (n === 0) return e[0].color;
-	if (n < 0) return e.at(-1).color;
-	let r = e[n - 1], i = e[n], a = (t - r.at) / (i.at - r.at || 1), o = (e, t) => t === 3 ? A(e) * 255 : parseInt(e.slice(1 + t * 2, 3 + t * 2), 16);
-	return "#" + [
-		0,
-		1,
-		2,
-		3
-	].map((e) => j(o(r.color, e) + (o(i.color, e) - o(r.color, e)) * a)).join("");
-}
-var te = [
-	"normal",
-	"multiply",
-	"screen",
-	"overlay",
-	"darken",
-	"lighten",
-	"color-dodge",
-	"color-burn",
-	"hard-light",
-	"soft-light",
-	"difference",
-	"exclusion",
-	"hue",
-	"saturation",
-	"color",
-	"luminosity"
-], ne = (e) => te.includes(e.blend) && e.blend !== "normal" ? ` style="mix-blend-mode:${e.blend}"` : "";
-function re(e) {
-	if (!e || typeof e != "object") return null;
-	let t = (t, n = -1, r = 1) => Math.min(r, Math.max(n, g(e[t]))), n = [
-		1,
-		0,
-		0,
-		0,
-		0,
-		0,
-		1,
-		0,
-		0,
-		0,
-		0,
-		0,
-		1,
-		0,
-		0,
-		0,
-		0,
-		0,
-		1,
-		0
-	], r = (e) => {
-		let t = [];
-		for (let r = 0; r < 4; r++) for (let i = 0; i < 5; i++) {
-			let a = i === 4 ? e[r * 5 + 4] : 0;
-			for (let t = 0; t < 4; t++) a += e[r * 5 + t] * n[t * 5 + i];
-			t.push(a);
-		}
-		n = t;
-	}, i = (e, t, n, i = 0) => r([
-		e,
-		0,
-		0,
-		0,
-		i,
-		0,
-		t,
-		0,
-		0,
-		i,
-		0,
-		0,
-		n,
-		0,
-		i,
-		0,
-		0,
-		0,
-		1,
-		0
-	]);
-	if (t("exposure")) {
-		let e = 2 ** t("exposure");
-		i(e, e, e);
-	}
-	if (t("brightness") && i(1, 1, 1, t("brightness") * .5), t("contrast")) {
-		let e = t("contrast") < 0 ? 1 + t("contrast") : 1 + t("contrast") * 2;
-		i(e, e, e, (1 - e) / 2);
-	}
-	t("warmth") && i(1 + t("warmth") * .2, 1, 1 - t("warmth") * .2);
-	let a = (e, t, n) => r([
-		.213 + e * .787 * n - t * .213,
-		.715 - e * .715 * n - t * .715,
-		.072 - e * .072 * n + t * .928,
-		0,
-		0,
-		.213 - e * .213 * n + t * .143,
-		.715 + e * .285 * n + t * .14,
-		.072 - e * .072 * n - t * .283,
-		0,
-		0,
-		.213 - e * .213 * n - t * .787,
-		.715 - e * .715 * n + t * .715,
-		.072 + e * .928 * n + t * .072,
-		0,
-		0,
-		0,
-		0,
-		0,
-		1,
-		0
-	]);
-	if (t("saturation") && a(1, 0, 1 + t("saturation")), t("hue", -180, 180)) {
-		let e = t("hue", -180, 180) * Math.PI / 180;
-		a(Math.cos(e), Math.sin(e), 1);
-	}
-	if (Array.isArray(e.duotone)) {
-		let [t, n] = e.duotone.map((e, t) => ie(_(e, t ? "#FFFFFF" : "#000000")));
-		t && n && r([
-			0,
-			1,
-			2
-		].flatMap((e) => [
-			...[
-				.213,
-				.715,
-				.072
-			].map((r) => r * (n[e] - t[e])),
-			0,
-			t[e]
-		]).concat([
-			0,
-			0,
-			0,
-			1,
-			0
-		]));
-	}
-	return n.every((e, t) => Math.abs(e - +(t % 6 == 0)) < 1e-6) ? null : n.map((e) => g(e));
-}
-var ie = (e) => [
-	1,
-	3,
-	5
-].map((t) => parseInt(e.slice(t, t + 2), 16) / 255);
-function ae(e, t) {
-	let n = Math.min(200, Math.max(0, g(e.blur))), r = e.shadow && typeof e.shadow == "object" ? e.shadow : null, i = re(e.adjust);
-	if (!t || !n && !r && !i) return t;
-	let a = Math.min(200, Math.max(0, g(r?.blur))), o = g(r?.x), s = g(r?.y), c = _(r?.color, "#00000066"), l = n * 3 + a * 3 + Math.abs(o) + Math.abs(s) + g(e.strokeWidth) * 2 + g(e.textStrokeWidth) * 2 + (e.text ? g(e.fontSize, 16) * 2 : 0) + 8, u = g(e.width) + l * 2, d = g(e.height) + l * 2, f = w(), p = "", m = "SourceGraphic";
-	return i && (p += `<feColorMatrix in="${m}" type="matrix" values="${i.join(" ")}" result="a"/>`, m = "a"), n && (p += `<feGaussianBlur in="${m}" stdDeviation="${n}" result="b"/>`, m = "b"), r && (p += `<feGaussianBlur in="${m}" stdDeviation="${a}"/><feOffset dx="${o}" dy="${s}" result="o"/><feFlood flood-color="${c.slice(0, 7)}" flood-opacity="${A(c)}"/><feComposite in2="o" operator="in" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="${m}"/></feMerge>`), `<filter id="${f}" filterUnits="userSpaceOnUse" x="${g(-u / 2)}" y="${g(-d / 2)}" width="${g(u)}" height="${g(d)}" color-interpolation-filters="sRGB">${p}</filter><g filter="url(#${f})">${t}</g>`;
-}
-var oe = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E900}-\u{1E95F}]/u, se = (e) => {
-	let t = String(e).match(/\p{L}/u)?.[0];
-	return !!t && oe.test(t);
-}, ce = (e) => se(e) ? `⁧${x(e)}⁩` : x(e), le = (e, t) => {
-	if (t >= e.length) return ce(e);
-	let n = x(e.slice(0, t)), r = `<tspan fill-opacity="0" stroke-opacity="0">${x(e.slice(t))}</tspan>`;
-	return se(e) ? `⁧${n}${r}⁩` : `${n}${r}`;
-}, ue = (e, t) => t === "words" ? String(e ?? "").match(/\S+/g)?.length ?? 0 : Array.from(String(e ?? "").replace(/\s+/g, "")).length;
-function de(e, t, n) {
-	let r = n === "words" ? Math.floor(t * ue(e.join(" "), "words") + 1e-6) : Math.round(t * ue(e.join(""), "letters"));
-	return e.map((e) => {
-		let t = 0;
-		if (n === "words") for (let n of e.matchAll(/\S+/g)) {
-			if (r <= 0) break;
-			r--, t = n.index + n[0].length;
-		}
-		else for (let n of e) {
-			if (!/\s/.test(n)) {
-				if (r <= 0) break;
-				r--;
-			}
-			t += n.length;
-		}
-		return t;
-	});
-}
-function fe(e) {
-	let t = Math.min(360, Math.max(-360, g(e.curve)));
-	if (!t) return null;
-	let n = Math.max(1, g(e.width)), r = Math.max(1, g(e.fontSize, 16)), i = Math.abs(t) * Math.PI / 180, a = n / i, o = t > 0 ? 1 : -1, s = a * (1 - Math.cos(Math.min(i, Math.PI * 2) / 2)), c = r * .35 - o * s / 2 + o * a, l = Math.min(Math.PI, i / 2 + r * 2 / a), u = Math.max(2, Math.ceil(l * 2 / (Math.PI / 4))), d = (e) => [Math.sin(e) * a, c - o * Math.cos(e) * a], f = (e) => [Math.cos(e) * a, o * Math.sin(e) * a], p = l * 2 / u, m = 4 / 3 * Math.tan(p / 4), h = `M${d(-l).map((e) => g(e)).join(" ")}`;
-	for (let e = 0; e < u; e++) {
-		let t = -l + e * p, n = t + p, [r, i] = d(t), [a, o] = d(n), [s, c] = f(t), [u, _] = f(n);
-		h += `C${[
-			r + s * m,
-			i + c * m,
-			a - u * m,
-			o - _ * m,
-			a,
-			o
-		].map((e) => g(e)).join(" ")}`;
-	}
-	return {
-		d: h,
-		bend: s
-	};
-}
-function pe(e, t, n = "") {
-	let r = g(e.width), i = Math.max(1, g(e.fontSize, 16)), a = i * g(e.lineHeight, 1.25), o = Array.isArray(e.lines) && e.lines.length ? e.lines : String(e.text ?? "").split("\n"), s = y(e.align, [
-		"center",
-		"left",
-		"right"
-	]), c = s === "left" ? -r / 2 : s === "right" ? r / 2 : 0, l = {
-		left: "start",
-		center: "middle",
-		right: "end"
-	}[s], u = _(e.textStroke, ""), d = g(e.textStrokeWidth, 1), f = Math.min(1, Math.max(0, g(e.written, 1))), p = `font-family="${m(e.text, b(e.font))}" font-size="${i}" font-weight="${g(e.fontWeight, 400)}" fill="${t}"${g(e.letterSpacing) ? ` letter-spacing="${g(e.letterSpacing)}"` : ""}${u && d > 0 ? ` stroke="${u}" stroke-width="${g(d * 2)}" stroke-linejoin="round" paint-order="stroke"` : ""} ${n}`, h = v(e.textPath) || fe(e)?.d;
-	if (h) {
-		let t = w(), n = {
-			left: "0%",
-			center: "50%",
-			right: "100%"
-		}[v(e.textPath) ? s : "center"], r = o.join(" ");
-		return `<defs><path id="${t}" d="${h}"/></defs><text text-anchor="${v(e.textPath) ? l : "middle"}" ${p}><textPath href="#${t}" startOffset="${n}">${f < 1 ? le(r, de([r], f, e.writeBy)[0]) : ce(r)}</textPath></text>`;
-	}
-	let x = f < 1 ? de(o, f, e.writeBy) : null;
-	return `<text text-anchor="${l}" ${p}>${o.map((e, t) => `<tspan x="${c}" y="${g((t - (o.length - 1) / 2) * a + i * .35)}">${x ? le(e, x[t]) : ce(e)}</tspan>`).join("")}</text>`;
-}
-function me(e, t, n) {
-	let r = e.look, i = Math.max(0, g(r.width)), a = Math.max(0, g(r.height)), o = n?.fill ?? _(r.fill, "none"), s = n?.stroke ?? _(r.stroke, "none"), c = ` stroke-linecap="${y(r.cap, [
-		"butt",
-		"round",
-		"square"
-	])}" stroke-linejoin="${y(r.join, [
-		"miter",
-		"round",
-		"bevel"
-	])}"`, l = s !== "none" && g(r.strokeWidth) > 0 ? ` stroke="${s}" stroke-width="${g(r.strokeWidth)}"${c}${k(r)}` : "", u = "";
-	if ([
-		"rect",
-		"ellipse",
-		"path",
-		"frame"
-	].includes(e.type)) {
-		let t = r.gradient && typeof r.gradient == "object" ? O(e) : null;
-		t && (u += `<defs>${t.defs}</defs>${t.body}`), u += T(e, `fill="${t ? t.paint : o}"${l}`);
-	} else if (e.type === "image") {
-		let n = function(e, t) {
-			let n = typeof t == "string" && Object.hasOwn(e?.assets ?? {}, t) ? e.assets[t] : null;
-			return n && /^image\/(png|jpeg|webp|gif)$/.test(n.type) && S(n.data) ? `data:${n.type};base64,${n.data}` : "";
-		}(t, r.image), i = w(), a = D(r, t?.assets?.[r.image]);
-		u += `<defs><clipPath id="${i}">${T(e, "")}</clipPath></defs>`, u += n ? `<g clip-path="url(#${i})"><image href="${n}" x="${g(a.x)}" y="${g(a.y)}" width="${g(a.width)}" height="${g(a.height)}" preserveAspectRatio="${a.how}"${r.flipX || r.flipY ? ` transform="scale(${r.flipX ? -1 : 1} ${r.flipY ? -1 : 1})"` : ""}/></g>` : T(e, "fill=\"#dfe4ea\""), l && (u += T(e, `fill="none"${l}`));
-	} else if (e.type === "teqon" && r.icon && Array.isArray(r.icon.box)) {
-		let [e, t, n, c] = r.icon.box.map((e) => g(e)), l = (e) => e === "primary" ? o : e === "secondary" ? s : _(e, "none");
-		u += `<g transform="scale(${g(i / (n || 1))} ${g(a / (c || 1))}) translate(${-(e + n / 2)} ${-(t + c / 2)})" stroke-linecap="round" stroke-linejoin="round">`;
-		for (let i of Array.isArray(r.icon.layers) ? r.icon.layers : []) {
-			let r = "";
-			if (Array.isArray(i.cut) && i.cut.length) {
-				let a = w(), o = `x="${e - 2}" y="${t - 2}" width="${n + 4}" height="${c + 4}"`;
-				u += `<mask id="${a}" maskUnits="userSpaceOnUse" ${o}><rect ${o} fill="#fff"/>${i.cut.map((e) => `<path d="${v(e.path)}" fill="${e.fill === !1 ? "none" : "#000"}" stroke="${g(e.width) ? "#000" : "none"}" stroke-width="${g(e.width)}"/>`).join("")}</mask>`, r = ` mask="url(#${a})"`;
-			}
-			u += `<path${r}${i.sharp ? " stroke-linecap=\"square\" stroke-linejoin=\"miter\"" : ""} d="${v(i.path)}" fill="${l(i.fill)}" stroke="${l(i.stroke)}" stroke-width="${g(i.strokeWidth)}" opacity="${g(i.opacity, 1)}"${i.evenOdd ? " fill-rule=\"evenodd\"" : ""}/>`;
-		}
-		u += "</g>";
-	}
-	return r.text && (u += pe(r, n?.text ?? _(r.textColor, h))), ae(r, u);
-}
-var he = (e, t = 0) => Number.isFinite(+e) ? +e : t, ge = (e) => e.replace(/\B(?=(\d{3})+$)/g, ",");
-function _e(e, t) {
-	if (e.as === "time") {
-		let n = he(t) * he(e.times ?? 100, 100), r = Math.min(1e12, Math.floor(Math.abs(n) + 1e-9)), i = Math.floor(r / 3600), a = Math.floor(r / 60) % 60, o = String(r % 60).padStart(2, "0");
-		return `${e.before ?? ""}${n < 0 && r ? "-" : ""}${i ? `${i}:${String(a).padStart(2, "0")}` : a}:${o}${e.after ?? ""}`;
-	}
-	let n = Math.min(6, Math.max(0, Math.round(he(e.places)))), r = he(t) * he(e.times ?? 100, 100), i = String(Math.min(1e15, Math.floor(Math.abs(r) * 10 ** n + .5))).padStart(n + 1, "0"), a = i.slice(0, i.length - n), o = n ? `.${i.slice(-n)}` : "";
-	return `${e.before ?? ""}${r < 0 && +i ? "-" : ""}${ge(a)}${o}${e.after ?? "%"}`;
-}
-var et = (e) => /^\d{4}-\d\d-\d\d$/.test(e) && (/* @__PURE__ */ new Date(`${e}T00:00:00Z`)).toJSON()?.slice(0, 10) === e;
-function tt(e, t) {
-	let n = String(t ?? ""), r = g(e.max) > 0 ? Math.floor(g(e.max)) : 1e400;
-	if (e.kind === "date") return et(n) ? n : "";
-	if ([
-		"amount",
-		"number",
-		"code",
-		"phone"
-	].includes(e.kind) && (n = n.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (e) => e.charCodeAt(0) & 15)), e.kind === "code" && (n = n.replace(/\s/g, "")), e.kind !== "amount" && e.kind !== "number") return n.slice(0, r);
-	let i = e.kind === "number" && /^\s*-/.test(n) ? "-" : "", [a, ...o] = [...n.replace(/[^\d.]/g, "")].filter((e) => e === "." || r-- > 0).join("").split("."), s = a.replace(/^0+(?=\d)/, "");
-	return i + (o.length ? `${s || "0"}.${o.join("")}` : s);
-}
-function nt(e, t) {
-	if (e.kind !== "amount" || !t) return t;
-	let [n, r] = t.split(".");
-	return `${e.currency ?? ""}${ge(n)}${r === void 0 ? "" : `.${r}`}`;
-}
-function rt(e, t) {
-	if (!t.trim()) return !e.required;
-	if (e.kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(t) || (e.kind === "number" || e.kind === "amount") && !/^-?\d+(\.\d+)?$/.test(t) || e.kind === "phone" && !(/^\+?[\d\s().-]+$/.test(t) && /^\d{5,15}$/.test(t.replace(/\D/g, ""))) || e.kind === "code" && g(e.max) > 0 && t.length !== Math.floor(g(e.max))) return !1;
-	if (typeof e.pattern != "string" || !e.pattern) return !0;
-	try {
-		return RegExp(`^(?:${e.pattern})$`, "u").test(t);
-	} catch {
-		return !0;
-	}
-}
-function it(e) {
-	return `translate(${g(e.x)} ${g(e.y)}) rotate(${g(e.rotation * 180 / Math.PI)}) scale(${g(e.scaleX)} ${g(e.scaleY)})`;
-}
-function at(e, t) {
-	let n = new Map(e.map((e, t) => [e.id, t])), r = [];
-	for (let i = t, a = 0; i !== void 0 && a <= e.length; i = n.get(e[i].rig?.parent), a++) {
-		i !== t && e[i].clip && r.unshift(i);
-		let a = n.get(e[i].mask);
-		a !== void 0 && a !== t && r.unshift(a);
-	}
-	return [...new Set(r)];
-}
-var ot = (e) => new Set(e.map((e) => e.mask).filter((e) => typeof e == "string"));
-function st(e, t, n = () => "") {
-	let r = e.nodes ?? [], i = ot(r), a = r.some((e) => ct(e.look) > 0), o = r.map(() => a ? w() : "");
-	return r.map((s, c) => {
-		let l = t(c), u = ne(s.look), d = l.text === void 0 ? s : ut(s, l.text), f = l.written < 1 ? {
-			...d,
-			look: {
-				...d.look,
-				written: l.written
-			}
-		} : d, p = `<g data-n="${c}" transform="${l.transform}" opacity="${l.opacity}"${n(s)}>${i.has(s.id) ? "" : me(f, e, l.paint)}</g>`, m = i.has(s.id) ? 0 : ct(s.look);
-		m && (p = lt(e, c, m, o, l) + p);
-		for (let e of at(r, c).reverse()) {
-			let n = w();
-			p = `<clipPath id="${n}">${T(r[e], `data-c="${e}" transform="${t(e).transform}"`)}</clipPath><g clip-path="url(#${n})">${p}</g>`;
-		}
-		return u && (p = `<g${u}>${p}</g>`), a ? `<g id="${o[c]}">${p}</g>` : p;
-	}).join("");
-}
-var ct = (e) => Math.min(100, Math.max(0, g(e?.backBlur)));
-function lt(e, t, n, r, i) {
-	let { width: a, height: o, background: s } = e.board, c = w(), l = w(), u = n * 3, d = r.slice(0, t).map((e) => `<use href="#${e}"/>`).join("");
-	return `<clipPath id="${c}">${T(e.nodes[t], `data-c="${t}" transform="${i.transform}"`)}</clipPath><filter id="${l}" filterUnits="userSpaceOnUse" x="${g(-u)}" y="${g(-u)}" width="${g(a + u * 2)}" height="${g(o + u * 2)}" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${g(n)}" edgeMode="duplicate"/></filter><g data-o="${t}" opacity="${i.opacity}" clip-path="url(#${c})"><g filter="url(#${l})">${s ? `<rect x="${g(-u)}" y="${g(-u)}" width="${g(a + u * 2)}" height="${g(o + u * 2)}" fill="${_(s, "#FFFFFF")}"/>` : ""}${d}</g></g>`;
-}
-var ut = (e, t, n) => ({
-	...e,
-	look: {
-		...e.look,
-		...n,
-		text: t,
-		lines: void 0
-	}
-}), dt = (e, t) => _(e.hintColor, _(t.textColor, h).slice(0, 7) + hn), ft = ([e, t, n, r]) => "#" + [
-	e,
-	t,
-	n,
-	r
-].map((e) => j(e * 255)).join(""), pt = (e) => ({
-	fill: ft(e.fill),
-	stroke: ft(e.stroke),
-	text: ft(e.textColor)
-}), mt = [
-	"words",
-	"sides",
-	"ends",
-	"gap"
-];
-function ht(e, t) {
-	if (!Array.isArray(e?.tokens) || t !== "dark") return e;
-	let n = new Map(e.tokens.map((e) => [e.id, e.dark ?? e.value])), r = (e, t) => {
-		for (let [r, i] of Object.entries(e ?? {})) {
-			let e = n.get(i);
-			e === void 0 || mt.includes(r) || typeof e == "object" && r !== "shadow" || t(r, e);
-		}
-	}, i = e.board && { ...e.board };
-	r(e.board?.tokens, (e, t) => {
-		i[e] = t;
-	});
-	let a = (e.nodes ?? []).map((e) => {
-		if (!e.tokens) return e;
-		let t = { ...e.look }, n = { ...e.states }, i = e.field && { ...e.field };
-		return r(e.tokens, (e, r) => {
-			let a = e.lastIndexOf("."), o = e.slice(7, a);
-			e === "hintColor" ? i && (i.hintColor = r) : e.startsWith("states.") ? a > 7 && Object.hasOwn(n, o) && (n[o] = {
-				...n[o],
-				[e.slice(a + 1)]: r
-			}) : t[e] = r;
-		}), {
-			...e,
-			look: t,
-			...e.states && { states: n },
-			...i && { field: i }
-		};
-	});
-	return {
-		...e,
-		board: i,
-		nodes: a
-	};
-}
-var gt = /* @__PURE__ */ new Map();
-async function _t(e) {
-	typeof FontFace < "u" && await Promise.all((e.fonts ?? []).map((e) => {
-		let t = b(e.family), n = S(e.data);
-		if (!t || !n) return;
-		let r = `${t} ${g(e.weight, 400)} ${n.length} ${n.slice(-40)}`;
-		if (!gt.has(r)) {
-			let i = new FontFace(t, `url(data:font/ttf;base64,${n})`, { weight: String(g(e.weight, 400)) });
-			gt.set(r, i.load().then((e) => {
-				document.fonts.add(e);
-			}, () => {}));
-		}
-		return gt.get(r);
-	}));
-}
-var en = [
-	"fill",
-	"stroke",
-	"textColor"
-], tn = (e) => Object.values(e.states ?? {}).some((e) => en.some((t) => e?.[t])) || (e.tracks ?? []).some((e) => en.includes(e.property)), nn = "teqli-link", rn = {
-	tap: [8],
-	tick: [5],
-	done: [
-		10,
-		60,
-		14
-	],
-	oops: [
-		30,
-		50,
-		30
-	],
-	firm: [24]
-}, an = {
-	tap: [[
-		1100,
-		0,
-		.03
-	]],
-	tick: [[
-		1900,
-		0,
-		.018
-	]],
-	done: [[
-		660,
-		0,
-		.07
-	], [
-		990,
-		.07,
-		.11
-	]],
-	oops: [[
-		330,
-		0,
-		.09
-	], [
-		247,
-		.1,
-		.13
-	]],
-	firm: [[
-		140,
-		0,
-		.07
-	]]
-}, on = null;
-function sn(e) {
-	let t = an[e];
-	if (!t || typeof AudioContext > "u") return;
-	on ??= new AudioContext();
-	let n = on.currentTime;
-	for (let [r, i, a] of t) {
-		let t = on.createOscillator(), o = on.createGain();
-		t.type = e === "firm" ? "triangle" : "sine", t.frequency.value = r, o.gain.setValueAtTime(1e-4, n + i), o.gain.exponentialRampToValueAtTime(.06, n + i + .005), o.gain.exponentialRampToValueAtTime(1e-4, n + i + a), t.connect(o).connect(on.destination), t.start(n + i), t.stop(n + i + a + .02);
-	}
-}
-var cn = (e, t) => e.link?.back || e.link?.check || t?.has(e.link?.to), ln = (e, t) => e?.nodes?.some((e) => cn(e, t)) ? {
-	...e,
-	nodes: e.nodes.map((e) => cn(e, t) ? {
-		...e,
-		behavior: {
-			...e.behavior,
-			rules: [...e.behavior?.rules ?? [], {
-				when: { press: !0 },
-				then: [{ emit: nn }]
-			}]
-		}
-	} : e)
-} : e, un = {
-	button: "button",
-	checkbox: "checkbox",
-	switch: "switch",
-	tab: "tab",
-	progress: "progressbar",
-	status: "status",
-	alert: "alert",
-	dialog: "dialog",
-	image: "img",
-	heading: "heading",
-	slider: "slider"
-};
-function dn(e) {
-	let t = e.access && typeof e.access == "object" ? e.access : {}, n = !!e.behavior?.rules?.some((e) => e.when?.press), r = !!e.drag?.input;
-	if (t.role === "none") return {
-		role: "",
-		press: n,
-		slides: r,
-		focus: !1,
-		label: "",
-		a: t
-	};
-	let i = Object.hasOwn(un, t.role) && un[t.role] || (n ? "button" : r ? "slider" : t.value ? "progressbar" : t.label ? "group" : "");
-	return i ? {
-		role: i,
-		press: n,
-		slides: r,
-		focus: n || r,
-		label: String(t.label || e.look.text || e.name || e.id),
-		a: t
-	} : null;
-}
-var fn = (e) => e ? e.role ? `${e.focus ? " tabindex=\"0\"" : ""} role="${e.role}" aria-label="${x(e.label)}"${e.role === "dialog" ? " aria-modal=\"true\"" : ""}${/^(progressbar|slider)$/.test(e.role) ? " aria-valuemin=\"0\" aria-valuemax=\"100\"" : ""}` : " aria-hidden=\"true\"" : "", pn = {
-	checkbox: "aria-checked",
-	switch: "aria-checked",
-	tab: "aria-selected",
-	button: "aria-pressed"
-}, mn = .02, hn = "8c", gn, _n = typeof HTMLElement > "u" ? class {} : HTMLElement, er = class extends _n {
-	static observedAttributes = ["src", "theme"];
-	#e = null;
-	#t = [];
-	#n = [];
-	#r = [];
-	#i = [];
-	#a = 0;
-	#o = 0;
-	#s = !0;
-	#c = /* @__PURE__ */ new Map();
-	#l = 0;
-	#u;
-	#d;
-	#f;
-	#p = null;
-	#m;
-	speed = 1;
-	#h = null;
-	#g = null;
-	#_ = null;
-	#v;
-	#y;
-	#b = /* @__PURE__ */ new Map();
-	#x = /* @__PURE__ */ new Map();
-	#S = [];
-	#C = [];
-	#w = [];
-	#T = null;
-	#E = null;
-	#D = -1e9;
-	#O = -1e9;
-	#k;
-	constructor() {
-		super();
-		let e = this.attachShadow({ mode: "open" });
-		e.innerHTML = "<style>:host{display:block;position:relative;overflow:hidden;overflow:clip}.stage{position:relative;width:100%;height:100%}svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}.grabs svg{touch-action:auto}.tall *{touch-action:none}[tabindex]{cursor:pointer;outline:none}[tabindex]:focus-visible{outline:3px solid #7c5cff;outline-offset:3px}[data-grab]{cursor:grab}\nform{position:absolute;left:0;top:0;width:0;height:0;margin:0;transform-origin:0 0}\ninput,textarea{position:absolute;left:0;top:0;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-appearance:none;appearance:none;resize:none;cursor:text;color:var(--t);caret-color:var(--t);transform-origin:0 0}\ninput:focus,textarea:focus{outline:none!important}input:disabled,textarea:disabled{opacity:1;-webkit-text-fill-color:currentColor;cursor:default}\n::placeholder{color:var(--h);opacity:1}::-webkit-search-decoration,::-webkit-search-cancel-button{display:none}\ninput:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-color 1e6s}\n[type=date]::-webkit-date-and-time-value{text-align:inherit}[type=date].empty:not(:focus)::-webkit-datetime-edit{opacity:0}\n.say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style><div class=\"stage\"><svg></svg><form novalidate></form></div><div class=\"say\" aria-live=\"polite\"></div><div class=\"say\" aria-live=\"assertive\"></div>", this.#m = e.querySelector("svg"), this.#v = e.querySelector(".stage"), this.#y = e.querySelector("form");
-		let t = this.#v;
-		t.addEventListener("pointermove", (e) => {
-			this.#fe(e) || this.#he(e, !0);
-		}), t.addEventListener("pointerleave", (e) => {
-			this.#fe(e) || this.#he(e, !1);
-		}), t.addEventListener("pointercancel", (e) => {
-			this.#fe(e) || this.#he(e, !1);
-		}), t.addEventListener("pointerup", (e) => {
-			this.#fe(e) || (this.#_e(...this.#me(e)), this.#de = null, e.pointerType !== "mouse" && this.#he(e, !1));
-		}), t.addEventListener("pointerdown", (e) => {
-			if (!this.#e || this.#fe(e)) return;
-			let t = this.#me(e), n = this.#y.contains(e.target), r = this.#e.draggableAt(...t) >= 0;
-			if (r && (n || e.button > 0)) return;
-			let i = () => {
-				try {
-					n || this.#m.setPointerCapture(e.pointerId);
-				} catch {}
-			};
-			this.#ge(...t), (this.#e.dragged >= 0 || r) && (this.#de = e.pointerId, i());
-		}), t.addEventListener("mousedown", (e) => {
-			performance.now() - this.#O < 1e3 && !this.#y.contains(e.target) && e.preventDefault();
-		}), t.addEventListener("wheel", (e) => {
-			let t = (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.#m.clientHeight : 1) * this.#le();
-			this.#e?.scrollBy(...this.#me(e), e.deltaX * t, e.deltaY * t) && (e.preventDefault(), this.#ve(), this.#he(e, !0));
-		}, { passive: !1 }), t.addEventListener("keydown", (e) => this.#J(e)), t.addEventListener("click", (e) => {
-			let t = this.#t.indexOf(e.target.closest?.("[data-n]"));
-			e.detail === 0 && this.#C[t]?.press && this.#Y(t);
-		}), t.addEventListener("focusin", (e) => this.#ue(this.#q(e.target))), this.#y.addEventListener("submit", (e) => e.preventDefault());
-		for (let e of [
-			"keydown",
-			"keyup",
-			"keypress",
-			"cut",
-			"copy",
-			"paste"
-		]) this.#y.addEventListener(e, (e) => {
-			e.key !== "Escape" && e.key !== "Tab" && e.stopPropagation();
-		});
-	}
-	connectedCallback() {
-		this.#d = matchMedia("(prefers-reduced-motion: reduce)"), this.#d.addEventListener("change", this.#P), this.#f = matchMedia("(prefers-color-scheme: dark)"), this.#f.addEventListener("change", this.#N), this.#u = new IntersectionObserver(([e]) => {
-			this.#s = e.isIntersecting, this.wake();
-		}), this.#u.observe(this), this.#k = new ResizeObserver(() => this.#se()), this.#k.observe(this.#v), this.#P();
-	}
-	disconnectedCallback() {
-		this.#d.removeEventListener("change", this.#P), this.#f.removeEventListener("change", this.#N), this.#u.disconnect(), this.#k.disconnect(), cancelAnimationFrame(this.#a), this.#a = 0;
-	}
-	async attributeChangedCallback(e, t, n) {
-		if (e === "theme" && t !== n) return this.#N();
-		if (e === "src" && n) try {
-			let e = await fetch(n);
-			if (!e.ok) throw Error(`${n}: ${e.status}`);
-			let t = await e.text();
-			this.getAttribute("src") === n && await this.load(t);
-		} catch (e) {
-			this.dispatchEvent(new CustomEvent("error", { detail: e })), console.error("teqli-player:", e);
-		}
-	}
-	get scene() {
-		return this.#e;
-	}
-	async load(e, t) {
-		if (typeof e == "string" && /"(tokens|screens|check)"/.test(e)) try {
-			e = JSON.parse(e);
-		} catch {}
-		if (this.#g?.remove(), this.#h = null, this.#x.clear(), !Array.isArray(e?.screens) || !e.screens.length) return this.#M(typeof e == "string" ? e : ln(e));
-		let { screens: n, pages: r, ...i } = e, { board: a, nodes: o, inputs: s, timelines: c, madeFrom: l, ...u } = i, d = new Map([i, ...n.map((e) => ({
-			...u,
-			...e
-		}))].map((e) => [e.board?.id, e])), f = d.has(t) ? t : i.board.id, p = {
-			all: d,
-			at: f,
-			trail: []
-		};
-		this.#h = p, await this.#M(ln(d.get(f), d)), this.#h === p && this.#j();
-	}
-	get screen() {
-		return this.#h?.at ?? null;
-	}
-	get trail() {
-		return this.#h?.trail.map((e) => e.id) ?? [];
-	}
-	get size() {
-		let e = this.#e?.doc.board;
-		return e ? {
-			width: e.width,
-			height: this.#_?.height ?? e.height,
-			top: this.#ce
-		} : null;
-	}
-	async open(e, t = {}) {
-		let n = this.#h;
-		return !n?.all.has(e) || e === n.at ? !1 : (n.trail.push({
-			id: n.at,
-			link: t
-		}), this.#A(e, t, !1));
-	}
-	async back() {
-		let e = this.#h?.trail.pop();
-		return e ? this.#A(e.id, e.link.reverse === !1 ? { how: "none" } : e.link, !0) : !1;
-	}
-	async #A(e, t, n) {
-		let r = this.#h, i = this.#v, a = t.origin ?? [50, 50], o = this.#c.has("reduceMotion") ? !!this.#c.get("reduceMotion") : !!this.#d?.matches;
-		this.#g?.remove();
-		let s = this.#g = i.cloneNode(!0), c = [
-			"slide",
-			"rise",
-			"fade",
-			"grow"
-		].includes(t.how ?? "slide") ? t.how ?? "slide" : "none";
-		r.at = e, Object.assign(s.style, {
-			position: "absolute",
-			inset: 0,
-			pointerEvents: "none"
-		}), s.setAttribute("aria-hidden", "true"), s.inert = !0;
-		let l = this.#y.querySelectorAll("input,textarea");
-		s.querySelectorAll("input,textarea").forEach((e, t) => {
-			e.value = l[t].value, e.removeAttribute("name");
-		}), i.after(s);
-		try {
-			await this.#M(ln(r.all.get(e), r.all));
-		} catch (e) {
-			throw s.remove(), e;
-		}
-		if (this.#h !== r) return s.remove(), !1;
-		if (c === "none" || o && c !== "fade" || !i.animate) s.remove();
-		else {
-			let e = n ? s : i, r = n ? i : s;
-			e.style.zIndex = 1, r.style.zIndex = 0;
-			let o = {
-				slide: { transform: "translateX(100%)" },
-				rise: { transform: "translateY(100%)" },
-				fade: { opacity: 0 },
-				grow: {
-					transform: "scale(0.25)",
-					opacity: 0
-				}
-			}[c], l = c === "fade" ? { opacity: 1 } : c === "grow" ? {
-				transform: "none",
-				opacity: 1
-			} : { transform: "translate(0)" }, u = {
-				duration: Math.min(3, Math.max(.05, g(t.time, .3))) * (1e3 / this.speed),
-				easing: "cubic-bezier(0.22, 0.8, 0.2, 1)",
-				fill: "both"
-			};
-			c === "grow" && (e.style.transformOrigin = `${g(a[0], 50)}% ${g(a[1], 50)}%`);
-			let d = [e.animate(n ? [l, o] : [o, l], u)];
-			c === "slide" && d.push(r.animate(n ? [{ transform: "translateX(-30%)" }, { transform: "translate(0)" }] : [{ transform: "translate(0)" }, { transform: "translateX(-30%)" }], u)), d[0].finished.catch(() => {}).then(() => {
-				if (s.remove(), this.#g === s) {
-					d.forEach((e) => e.cancel());
-					for (let e of ["zIndex", "transformOrigin"]) i.style[e] = "";
-				}
-			});
-		}
-		return this.#j(), !0;
-	}
-	#j() {
-		let e = this.#h, t = e.all.get(e.at).board;
-		this.dispatchEvent(new CustomEvent("screen", {
-			detail: {
-				id: e.at,
-				name: t.name ?? "",
-				...this.size,
-				first: !e.trail.length
-			},
-			bubbles: !0,
-			composed: !0
-		}));
-	}
-	async #M(e) {
-		let t = ++this.#l;
-		this.#p = e?.tokens ? e : null, this.#p && (e = ht(e, this.theme));
-		let n = typeof e == "string" ? e : JSON.stringify(e), r = await (gn ??= d());
-		if (t !== this.#l) return;
-		let i = r.load(n);
-		this.#e?.free(), this.#e = i;
-		let { board: a, nodes: o = [], name: s } = i.doc;
-		_t(i.doc);
-		let c = this.#m, l = g(a.scroll);
-		this.#_ = l > 0 && l < a.height ? { height: l } : null, this.#de = null, c.setAttribute("viewBox", `0 0 ${g(a.width)} ${g(this.#_?.height ?? a.height)}`), c.setAttribute("aria-label", s || "Teqli design"), c.style.background = _(a.background, ""), this.#i = o.map(tn), this.#C = o.map(dn);
-		let u = [...this.#b.values()].find((e) => e.el === this.shadowRoot.activeElement)?.node.id;
-		c.innerHTML = st(i.doc, (e) => ({
-			transform: it(i.node(e)),
-			opacity: g(i.node(e).opacity),
-			paint: this.#B(e)
-		}), (e) => `${fn(this.#C[o.indexOf(e)])}${e.drag ? " data-grab=\"\"" : ""}`), this.#t = [...c.querySelectorAll("[data-n]")], this.#n = [...c.querySelectorAll("[data-c]")], this.#r = [...c.querySelectorAll("[data-o]")];
-		for (let [e, t] of this.#c) i.setInput(e, t);
-		this.#P();
-		let f = o.some((e) => e.drag || e.scroll) && !this.#_;
-		this.#v.className = `stage${this.#_ ? " tall" : f ? " grabs" : ""}`, this.#v[f ? "addEventListener" : "removeEventListener"]("touchstart", this.#pe, { passive: !1 }), this.#S = o.flatMap((e, t) => e.counts && typeof e.counts == "object" ? [{
-			i: t,
-			text: null
-		}] : []);
-		let p = (e) => [...e.tracks ?? [], ...e.bind ?? []].some((e) => e.property === "write");
-		this.#R = o.flatMap((e, t) => e.look.text && p(e) ? [{
-			i: t,
-			units: ue(e.look.text, e.look.writeBy),
-			shown: -1
-		}] : []), this.#w = this.#C.flatMap((e, t) => e?.role === "dialog" ? [{
-			i: t,
-			parts: this.#H(t)
-		}] : []), this.#T = this.#E = null, this.#Z(), this.#se(), this.#I(!0);
-		for (let e of this.#b.values()) e.node.id === u && e.el.focus({ preventScroll: !0 });
-		this.wake(), this.dispatchEvent(new CustomEvent("load"));
-	}
-	get theme() {
-		let e = this.getAttribute("theme");
-		return e === "light" || e === "dark" ? e : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-	}
-	#N = () => {
-		this.#p && this.#M(this.#p).catch((e) => console.error("teqli-player:", e));
-	};
-	setInput(e, t) {
-		this.#c.set(e, t);
-		let n = this.#e?.setInput(e, t) ?? !0;
-		return this.wake(), n;
-	}
-	input(e) {
-		return this.#e?.input(e);
-	}
-	play(e) {
-		let t = this.#e?.play(e) ?? !1;
-		return this.wake(), t;
-	}
-	stop(e) {
-		let t = this.#e?.stop(e) ?? !1;
-		return this.wake(), t;
-	}
-	wake() {
-		this.#a || !this.#e || !this.#s || !this.isConnected || (this.#o = 0, this.#a = requestAnimationFrame(this.#F));
-	}
-	#P = () => {
-		this.#c.has("reduceMotion") || this.#e?.setInput("reduceMotion", !!this.#d?.matches), this.wake();
-	};
-	#F = (e) => {
-		let t = this.#o ? Math.min((e - this.#o) / 1e3, .1) : 1 / 60;
-		this.#o = e;
-		let n = this.#e.step(t * this.speed);
-		this.#I(), this.#ve(), this.#a = n && this.#s ? requestAnimationFrame(this.#F) : 0;
-	};
-	#I(e = !1) {
-		let t = [], n = this.#L = this.#t.map((e, t) => this.#e.node(t));
-		this.#t.forEach((e, r) => {
-			let i = n[r];
-			if (e.setAttribute("transform", t[r] = it(i)), e.setAttribute("opacity", g(i.opacity)), this.#i[r]) {
-				let t = pt(i);
-				e.style.setProperty("--f", t.fill), e.style.setProperty("--s", t.stroke), e.style.setProperty("--t", t.text);
-			}
-		});
-		for (let e of this.#n) e.setAttribute("transform", t[+e.dataset.c]);
-		for (let e of this.#r) e.setAttribute("opacity", g(n[+e.dataset.o].opacity));
-		for (let e of this.#S) {
-			let { counts: t } = this.#z(e.i), n = _e(t, this.#e.input(t.input));
-			n !== e.text && (this.#V(e.i, e.text = n), this.#C[e.i]?.role && !this.#C[e.i].a.label && this.#t[e.i].setAttribute("aria-label", n));
-		}
-		for (let e of this.#R) {
-			let t = this.#z(e.i), r = Math.min(1, Math.max(0, g(n[e.i].write, 1))), i = t.look.writeBy === "words" ? Math.floor(r * e.units + 1e-6) : Math.round(r * e.units);
-			i !== e.shown && (e.shown = i, this.#t[e.i].innerHTML = me(r < 1 ? {
-				...t,
-				look: {
-					...t.look,
-					written: r
-				}
-			} : t, this.#e.doc, this.#B(e.i)));
-		}
-		this.#U(e);
-		for (let e of this.#b.values()) this.#ie(e);
-	}
-	#L = [];
-	#R = [];
-	#z(e) {
-		return this.#e.doc.nodes[e];
-	}
-	#B(e) {
-		return this.#i[e] ? {
-			fill: "var(--f)",
-			stroke: "var(--s)",
-			text: "var(--t)"
-		} : void 0;
-	}
-	#V(e, t, n, r) {
-		let i = this.#B(e);
-		this.#t[e].innerHTML = me(ut(this.#z(e), t, {
-			...n,
-			...r && { textColor: r }
-		}), this.#e.doc, i && r ? {
-			...i,
-			text: r
-		} : i);
-	}
-	#H(e) {
-		let { nodes: t } = this.#e.doc, n = new Map(t.map((e, t) => [e.id, t]));
-		return new Set(t.flatMap((r, i) => {
-			for (let r = i, a = 0; r !== void 0 && a <= t.length; r = n.get(t[r].rig?.parent), a++) if (r === e) return [i];
-			return [];
-		}));
-	}
-	#U(e) {
-		let t = this.#L, n = (e) => t[e].opacity >= mn, r = this.#w.findLast((e) => n(e.i)) ?? null, i = this.#w.filter((e) => !n(e.i)), a = (e, t, n) => {
-			let r = this.#t[e];
-			n === null ? r.hasAttribute(t) && r.removeAttribute(t) : r.getAttribute(t) !== String(n) && r.setAttribute(t, n);
-		}, o = (e) => this.#b.size ? e + 1 : 0, s = (e) => this.#e.hidden(e) || i.some((t) => t.parts.has(e));
-		this.#C.forEach((t, i) => {
-			if (!t) return a(i, "aria-hidden", n(i) ? null : "true");
-			if (!t.role) return;
-			let c = s(i) || t.role === "dialog" && !n(i);
-			a(i, "aria-hidden", c ? "true" : null), t.off = !!t.a.off && !!this.#e.input(t.a.off), t.a.off && a(i, "aria-disabled", t.off ? "true" : null), t.focus && a(i, "tabindex", (t.can = !c && !t.off && (!r || r.parts.has(i))) ? o(i) : -1), t.a.checked && pn[t.role] && a(i, pn[t.role], t.a.is === void 0 ? !!this.#e.input(t.a.checked) : this.#e.input(t.a.checked) === +t.a.is);
-			let l = t.a.value ?? (t.slides ? this.#z(i).drag.input : null);
-			if (l) {
-				let n = this.#e.input(l) ?? 0, r = Object.hasOwn(t.a.says ?? {}, n) ? String(t.a.says[n]) : null;
-				/^(progressbar|slider)$/.test(t.role) && (a(i, "aria-valuenow", Math.round(Math.min(1, Math.max(0, n)) * 100)), a(i, "aria-valuetext", r)), !e && n !== t.was && r && !c && this.#W(r), t.was = n;
-			}
-			e || c || !n(i) || t.shown || t.role !== "alert" && t.role !== "status" || this.#W(this.#t[i].getAttribute("aria-label"), t.role === "alert"), t.shown = !c && n(i);
-		});
-		for (let e of this.#b.values()) {
-			e.can = !s(e.i) && n(e.i) && (!r || r.parts.has(e.i));
-			let t = e.can ? o(e.i) : -1;
-			e.el.tabIndex !== t && (e.el.tabIndex = t);
-		}
-		r?.i !== this.#T?.i && this.#G(r);
-	}
-	#W(e, t = !1) {
-		let n = this.shadowRoot.querySelectorAll(".say")[+!!t];
-		n.textContent = n.textContent === e ? `${e} ` : e;
-	}
-	#G(e) {
-		let t = this.shadowRoot.activeElement, n = t || performance.now() - this.#D < 1e3;
-		if (e && !this.#T && (this.#E = t), this.#T = e, !n) return;
-		let r = e ? this.#K()[0] ?? this.#t[e.i] : this.#E;
-		e || (this.#E = null), r?.isConnected && (e && !r.hasAttribute("tabindex") && r.setAttribute("tabindex", "-1"), this.#O = performance.now(), r.focus({ preventScroll: !0 }));
-	}
-	#K() {
-		return [...this.#C.flatMap((e, t) => e?.focus && e.can ? [[t, this.#t[t]]] : []), ...[...this.#b.values()].flatMap((e) => e.can && !e.el.disabled ? [[e.i, e.el]] : [])].sort((e, t) => e[0] - t[0]).map((e) => e[1]);
-	}
-	#q(e) {
-		for (let t of this.#b.values()) if (t.el === e) return t.i;
-		return this.#t.indexOf(e);
-	}
-	#J(e) {
-		if (e.key === "Tab" && this.#T) {
-			let t = this.#K(), n = t.indexOf(this.shadowRoot.activeElement), r = n < 0 ? e.shiftKey ? t.length - 1 : 0 : n + (e.shiftKey ? -1 : 1);
-			return e.preventDefault(), t.at(r % (t.length || 1))?.focus();
-		}
-		let t = this.#t.indexOf(e.target), n = this.#C[t];
-		n && !n.off && (n.press && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), this.#Y(t)), n.slides && this.#X(t, e));
-	}
-	#Y(e) {
-		let t = this.#e.node(e);
-		this.#ge(t.x, t.y), this.#_e(t.x, t.y), this.#e?.setPointer(t.x, t.y, !1);
-	}
-	#X(e, t) {
-		let { drag: n, id: r } = this.#z(e), i = this.#e.input(n.input), a = n.axis === "y" ? 1 : -1, o = {
-			ArrowRight: 1,
-			ArrowLeft: -1,
-			ArrowUp: -a,
-			ArrowDown: a,
-			Home: -1e400,
-			End: 1e400
-		}[t.key];
-		if (!o || i === void 0) return;
-		t.preventDefault();
-		let s = g(n.steps) >= 2 ? Math.floor(g(n.steps)) - 1 : 20, c = (e) => Math.min(1, Math.max(0, e)), l = g(n.steps) >= 2 ? c((Math.round(i * s) + o) / s) : c(Math.round((i + o / s) * 1e6) / 1e6);
-		l !== i && (this.#e.setInput(n.input, l), this.#ye(r, "dropped"), this.wake());
-	}
-	#Z() {
-		let { nodes: e = [], inputs: t = [] } = this.#e.doc, n = new Set(t.map((e) => e.id)), r = this.#h?.at ?? "", i = ot(e);
-		this.#b = /* @__PURE__ */ new Map(), this.#y.replaceChildren(), e.forEach((t, a) => {
-			if (!t.field || typeof t.field != "object" || i.has(t.id)) return;
-			let o = `${r}
-${t.id}`, s = this.#H(a), c = {
-				i: a,
-				node: t,
-				def: t.field,
-				key: o,
-				value: this.#x.get(o) ?? tt(t.field, t.field.value),
-				wrong: !1,
-				focused: !1,
-				drawn: null,
-				off: n.has(`${t.id}.off`),
-				shows: t.field.kind === "password" && n.has(`${t.id}.shown`),
-				shown: !1
-			};
-			c.over = e.flatMap((e, t) => t > a && !s.has(t) && !i.has(e.id) && (e.stops || e.type !== "group" && e.type !== "text" && (e.look.gradient || e.look.image || _(e.look.fill))) ? [t] : []), c.cut = at(e, a), this.#b.set(t.id, c);
-		});
-		let a = [...this.#b.values()];
-		a.forEach((e, t) => this.#Q(e, a[t + 1]));
-	}
-	#Q(e, t) {
-		let { def: n, node: r } = e, i = r.look, a = n.kind, o = a === "long", s = e.el = document.createElement(o ? "textarea" : "input"), c = Math.max(1, g(i.fontSize, 16)), l = e.zoom = Math.max(1, 16 / c);
-		e.hint = String(n.hint ?? i.text ?? ""), e.hintColor = dt(n, i), o || (s.type = {
-			email: "email",
-			password: "password",
-			phone: "tel",
-			search: "search",
-			date: "date"
-		}[a] ?? "text");
-		let u = n.autofill === !1, d = {
-			email: "email",
-			password: u ? "new-password" : "current-password",
-			phone: "tel",
-			code: "one-time-code",
-			text: "on"
-		}[a ?? "text"], f = {
-			name: r.id,
-			placeholder: e.hint,
-			autocomplete: u && a !== "password" || !d ? "off" : d,
-			inputmode: {
-				number: "decimal",
-				amount: "decimal",
-				code: "numeric"
-			}[a],
-			enterkeyhint: o ? null : a === "search" ? "search" : t ? "next" : "done",
-			autocapitalize: [
-				"email",
-				"password",
-				"code"
-			].includes(a) ? "none" : null,
-			spellcheck: [
-				"text",
-				"long",
-				void 0
-			].includes(a) ? null : "false",
-			maxlength: g(n.max) > 0 && ![
-				"number",
-				"amount",
-				"date"
-			].includes(a) ? Math.floor(g(n.max)) : null,
-			"aria-label": String(n.label || e.hint || r.name || r.id),
-			"aria-required": n.required ? "true" : null
-		};
-		for (let [e, t] of Object.entries(f)) t != null && s.setAttribute(e, t);
-		if (Object.assign(s.style, {
-			width: `${g(i.width) * l}px`,
-			height: `${g(i.height) * l}px`,
-			fontFamily: m(e.hint, b(i.font)),
-			fontSize: `${c * l}px`,
-			fontWeight: g(i.fontWeight, 400),
-			letterSpacing: g(i.letterSpacing) ? `${g(i.letterSpacing) * l}px` : "normal",
-			textAlign: y(i.align, [
-				"center",
-				"left",
-				"right"
-			]),
-			lineHeight: o ? g(i.lineHeight, 1.25) : "normal"
-		}), s.style.setProperty("--h", e.hintColor), s.style.colorScheme = ie(_(i.textColor, h)).reduce((e, t) => e + t) > 1.5 ? "dark" : "light", s.style.setProperty("--t", _(i.textColor, h)), this.#y.append(s), n.wrong) {
-			let t = Object.assign(document.createElement("span"), {
-				id: `why${e.i}`,
-				hidden: !0,
-				textContent: String(n.wrong)
-			});
-			this.#y.append(t);
-		}
-		this.#te(e, e.value), this.#re(e);
-		let p = (t) => (n) => {
-			this.#b.get(r.id) === e && t(n);
-		};
-		s.addEventListener("input", p((t) => this.#$(e, t))), s.addEventListener("focus", p(() => this.#ne(e, { focused: !0 }))), s.addEventListener("blur", p(() => {
-			this.shadowRoot.activeElement !== s && this.#ne(e, {
-				focused: !1,
-				wrong: !rt(n, e.value)
-			});
-		})), s.addEventListener("keydown", p((n) => {
-			n.key !== "Enter" || o || n.isComposing || (n.preventDefault(), this.#ye(r.id, "done", e.value), this.shadowRoot.activeElement === s && (t?.can ? t.el.focus() : a !== "search" && s.blur()));
-		}));
-	}
-	#$(e, t) {
-		let { el: n, def: r } = e, i = r.kind === "amount" || r.kind === "number", a = n.value, o = i ? n.selectionStart ?? a.length : 0;
-		i && t.data === "," && !e.value.includes(".") && (a = `${a.slice(0, o - 1)}.${a.slice(o)}`);
-		let s = tt(r, a), c = nt(r, s);
-		if (c !== n.value && r.kind !== "date") {
-			let e = a.slice(0, o).replace(/[^\d.-]/g, "").length;
-			for (n.value = c, o = r.kind === "amount" && c ? String(r.currency ?? "").length : 0; e > 0 && o < c.length;) /[\d.-]/.test(c[o++]) && e--;
-			i && n.setSelectionRange(o, o);
-		}
-		if (s === e.value) return this.#te(e, s, !1);
-		this.#ee(e, s), this.#ye(e.node.id, "changed", s);
-	}
-	#ee(e, t) {
-		e.value = t, this.#x.set(e.key, t), this.#te(e, t, !1), this.#ne(e, { wrong: e.wrong && !rt(e.def, t) });
-	}
-	#te(e, t, n = !0) {
-		n && (e.el.value = nt(e.def, t)), e.el.dir = [
-			"email",
-			"number",
-			"amount",
-			"phone",
-			"code",
-			"date"
-		].includes(e.def.kind) ? "ltr" : se(t || e.hint) ? "rtl" : "ltr", e.el.classList.toggle("empty", !t);
-	}
-	#ne(e, { focused: t = e.focused, wrong: n = e.wrong }) {
-		e.focused = t, e.wrong = n, e.el.toggleAttribute("aria-invalid", !1), n && e.el.setAttribute("aria-invalid", "true"), n && e.def.wrong ? e.el.setAttribute("aria-describedby", `why${e.i}`) : e.el.removeAttribute("aria-describedby"), this.#re(e), this.wake();
-	}
-	#re(e) {
-		for (let [t, n] of [
-			["focused", e.focused],
-			["filled", e.value !== ""],
-			["wrong", e.wrong]
-		]) this.#e.setInput(`${e.node.id}.${t}`, n);
-	}
-	#ie(e) {
-		let { el: t, node: n, zoom: r } = e, i = this.#L[e.i], a = n.look, o = g(a.width), s = g(a.height), c = e.off && this.#e.input(`${n.id}.off`) === 1;
-		t.disabled !== c && (c && t.blur(), t.disabled = c);
-		let l = e.shows && this.#e.input(`${n.id}.shown`) === 1;
-		l !== e.shown && (e.shown = l, t.type = l ? "text" : "password", e.drawn = null);
-		let u = (e) => {
-			let t = this.#L[e], n = this.#z(e).look, r = Math.abs(Math.cos(t.rotation)), i = Math.abs(Math.sin(t.rotation)), a = Math.abs(t.scaleX) * g(n.width) / 2, o = Math.abs(t.scaleY) * g(n.height) / 2;
-			return [
-				t.x - a * r - o * i,
-				t.y - a * i - o * r,
-				t.x + a * r + o * i,
-				t.y + a * i + o * r
-			];
-		}, d = i.opacity < mn || !e.can && this.#e.hidden(e.i), f = e.over.length && !d ? u(e.i) : null, p = !!f && e.over.some((e) => {
-			let t = this.#L[e], n = this.#z(e);
-			if (t.opacity < mn) return !1;
-			let r = u(e);
-			return n.stops ? r[0] < f[2] && r[2] > f[0] && r[1] < f[3] && r[3] > f[1] : t.opacity * (n.look.gradient || n.look.image ? 1 : t.fill[3]) > .9 && r[0] <= f[0] && r[1] <= f[1] && r[2] >= f[2] && r[3] >= f[3];
-		}), m = !e.value && e.def.kind === "date" && !e.focused, h = p || m ? `${p}
-${e.value}` : "";
-		h !== e.drawn && (e.drawn = h, h ? this.#ae(e) : this.#V(e.i, ""));
-		let _ = (n, r) => {
-			e[`_${n}`] !== r && (t.style[n] = e[`_${n}`] = r);
-		};
-		if (_("visibility", d || p ? "hidden" : "visible"), d || p) return;
-		if (_("opacity", String(g(i.opacity))), _("transform", `translate(${g(i.x)}px,${g(i.y)}px) rotate(${g(i.rotation)}rad) scale(${g(i.scaleX / r)},${g(i.scaleY / r)}) translate(-50%,-50%)`), this.#i[e.i]) {
-			let n = ft(i.textColor);
-			n !== e.color && t.style.setProperty("--t", e.color = n);
-		}
-		let v = [
-			-o / 2,
-			-s / 2,
-			o / 2,
-			s / 2
-		];
-		for (let t of e.cut) {
-			let e = u(t), n = Math.cos(-i.rotation), r = Math.sin(-i.rotation), a = [], o = [];
-			for (let [t, s] of [
-				[e[0], e[1]],
-				[e[2], e[1]],
-				[e[0], e[3]],
-				[e[2], e[3]]
-			]) a.push(((t - i.x) * n - (s - i.y) * r) / (i.scaleX || 1)), o.push(((t - i.x) * r + (s - i.y) * n) / (i.scaleY || 1));
-			v = [
-				Math.max(v[0], Math.min(...a)),
-				Math.max(v[1], Math.min(...o)),
-				Math.min(v[2], Math.max(...a)),
-				Math.min(v[3], Math.max(...o))
-			];
-		}
-		let y = [
-			v[1] + s / 2,
-			o / 2 - v[2],
-			s / 2 - v[3],
-			v[0] + o / 2
-		].map((e) => g(e * r));
-		_("clipPath", y.some((e) => e > .01) ? `inset(${y.map((e) => `${e}px`).join(" ")})` : "none");
-	}
-	#ae(e) {
-		let { node: t, def: n, value: r } = e, i = t.look, a = g(i.fontSize, 16), o = r ? void 0 : e.hintColor;
-		if (!r) return this.#V(e.i, e.hint, e.hint === i.text ? { lines: i.lines } : {}, o);
-		let s = this.#oe ??= document.createElement("canvas").getContext("2d");
-		s.font = `${g(i.fontWeight, 400)} ${a}px ${m(r, b(i.font))}`;
-		let c = (e) => s.measureText(e).width <= g(i.width), l = n.kind === "password" && !e.shown ? "•".repeat(r.length) : nt(n, r), u = (e) => {
-			let t = [...e];
-			for (; t.length > 1 && !c(t.join(""));) t.pop();
-			return t.join("");
-		};
-		if (n.kind !== "long") return this.#V(e.i, u(l));
-		let d = [];
-		for (let e of l.split("\n")) {
-			let t = "";
-			for (let n of e.split(/(?<=\s)/)) t && !c((t + n).trimEnd()) && (d.push(t), t = ""), t += n;
-			d.push(t);
-		}
-		let f = a * g(i.lineHeight, 1.25), p = d.slice(0, Math.max(1, Math.floor(g(i.height) / f))).map(u);
-		this.#V(e.i, p.join("\n")), this.#t[e.i].innerHTML = `<g transform="translate(0 ${g((p.length * f - g(i.height)) / 2)})">${this.#t[e.i].innerHTML}</g>`;
-	}
-	#oe;
-	value(e) {
-		return this.values()[e];
-	}
-	setValue(e, t) {
-		let n = this.#b.get(e);
-		if (!n) return !1;
-		let r = tt(n.def, t);
-		return this.#te(n, r), this.#ee(n, r), !0;
-	}
-	values() {
-		let e = {};
-		for (let [t, n] of this.#x) e[t.slice(t.indexOf("\n") + 1)] = n;
-		for (let [t, n] of this.#b) e[t] = n.value;
-		return e;
-	}
-	check() {
-		let e = null;
-		for (let t of this.#b.values()) {
-			let n = !(t.el.disabled || this.#e.node(t.i).opacity < mn) && !rt(t.def, t.value);
-			this.#ne(t, { wrong: n }), n && (e ??= t);
-		}
-		return e && (this.#O = performance.now(), e.el.focus()), !e;
-	}
-	#se() {
-		let e = this.#e?.doc.board, t = this.#v.clientWidth, n = this.#v.clientHeight;
-		if (!e || !this.#b.size) return;
-		let r = this.#_?.height ?? e.height, i = Math.min(t / e.width, n / r);
-		this.#y.style.transform = `translate(${g((t - e.width * i) / 2)}px,${g((n - r * i) / 2)}px) scale(${+i.toFixed(6)})`;
-	}
-	get #ce() {
-		return this.#e?.scrolled() ?? 0;
-	}
-	#le() {
-		return (this.#_?.height ?? this.#e?.doc.board.height ?? 1) / (this.#m.clientHeight || 1);
-	}
-	#ue(e) {
-		if (!this.#_ || e < 0 || !this.#e) return;
-		let { y: t } = this.#e.node(e), n = g(this.#z(e).look.height) / 2 + 16, r = this.#_.height, i = this.#ce, a = t - n < 0 ? t - n : t + n > r ? t + n - r : 0;
-		a && (this.#e.setInput("screen.scroll", i + a), this.wake());
-	}
-	#de = null;
-	#fe(e) {
-		return this.#de !== null && (this.#e?.dragged ?? -1) >= 0 && e.pointerId !== this.#de;
-	}
-	#pe = (e) => {
-		((this.#e?.dragged ?? -1) >= 0 || this.#de !== null) && e.preventDefault();
-	};
-	#me(e) {
-		let t = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.#m.getScreenCTM().inverse());
-		return [t.x, t.y];
-	}
-	#he(e, t) {
-		this.#e?.setPointer(...this.#me(e), t), this.wake();
-	}
-	#ge(e, t) {
-		this.#g?.isConnected || this.#e && (this.#D = performance.now(), this.#ve(this.#e.pointerDown(e, t)), this.wake());
-	}
-	#_e(e, t) {
-		this.#e && (this.#ve(this.#e.pointerUp(e, t)), this.wake());
-	}
-	#ve(e = this.#e.events()) {
-		let t = !1;
-		for (let n of e) {
-			let e = n.lastIndexOf(":"), r = n.slice(0, e);
-			if (r === "teqli-buzz" || r === "teqli-sound") {
-				let t = n.slice(e + 1);
-				r === "teqli-buzz" && this.hasAttribute("buzz-out") ? this.dispatchEvent(new CustomEvent("teqli-buzz", {
-					detail: {
-						kind: t,
-						pattern: rn[t] ?? []
-					},
-					bubbles: !0,
-					composed: !0
-				})) : this.hasAttribute("quiet") || (r === "teqli-buzz" ? navigator.vibrate?.(rn[t] ?? 0) : sn(t));
-			} else n.slice(e + 1) === nn ? (t || this.#be(n.slice(0, e)), t = !0) : this.#ye(n.slice(0, e), n.slice(e + 1));
-		}
-	}
-	#ye(e, t, n) {
-		this.dispatchEvent(new CustomEvent("teqli", {
-			detail: {
-				node: e,
-				event: t,
-				...n !== void 0 && { value: n }
-			},
-			bubbles: !0,
-			composed: !0
-		}));
-	}
-	#be(e) {
-		let { board: t, nodes: n } = this.#e.doc, r = n.find((t) => t.id === e), i = r?.link, a = (e) => console.error("teqli-player:", e);
-		(!i?.check || this.check()) && (i?.back ? this.back().catch(a) : i?.to && this.open(i.to, {
-			...i,
-			origin: [r.look.x / t.width * 100, (r.look.y - this.#ce) / (this.#_?.height ?? t.height) * 100]
-		}).catch(a));
-	}
-};
-typeof customElements < "u" && !customElements.get("teqli-player") && customElements.define("teqli-player", er);
-// src/lib/uses.ts
-var tr = [
+}) : o, n)), d = [
 	[
 		"text",
 		"Words",
@@ -1381,20 +73,20 @@ var tr = [
 		"A long answer",
 		"Tell us more"
 	]
-], nr = /\.(focused|filled|wrong|shown|off|on|value|open|stage)$/, rr = (e) => (e.behavior?.rules ?? []).flatMap((e) => [e.when, ...e.if ?? []]), ir = (e) => (e.behavior?.rules ?? []).flatMap((e) => e.then);
-function ar(e) {
-	let t = new Set((e.nodes ?? []).map((e) => e.id)), n = (e) => e.replace(nr, ""), r = /* @__PURE__ */ new Map();
+], f = /\.(focused|filled|wrong|shown|off|on|value|open|stage)$/, p = (e) => (e.behavior?.rules ?? []).flatMap((e) => [e.when, ...e.if ?? []]), m = (e) => (e.behavior?.rules ?? []).flatMap((e) => e.then);
+function h(e) {
+	let t = new Set((e.nodes ?? []).map((e) => e.id)), n = (e) => e.replace(f, ""), r = /* @__PURE__ */ new Map();
 	for (let i of e.nodes ?? []) {
-		for (let e of rr(i)) "input" in e && nr.test(e.input) && t.has(n(e.input)) && r.set(e.input, typeof e.is == "number" ? "number" : r.get(e.input) ?? "boolean");
-		for (let e of ir(i)) "set" in e && nr.test(e.set) && t.has(n(e.set)) && !r.has(e.set) && r.set(e.set, "by" in e || typeof e.to == "number" ? "number" : "boolean");
+		for (let e of p(i)) "input" in e && f.test(e.input) && t.has(n(e.input)) && r.set(e.input, typeof e.is == "number" ? "number" : r.get(e.input) ?? "boolean");
+		for (let e of m(i)) "set" in e && f.test(e.set) && t.has(n(e.set)) && !r.has(e.set) && r.set(e.set, "by" in e || typeof e.to == "number" ? "number" : "boolean");
 		for (let e of [
 			i.drag?.input,
 			i.counts?.input,
 			i.access?.value,
 			...(i.bind ?? []).map((e) => e.input)
-		]) e && nr.test(e) && t.has(n(e)) && r.set(e, "number");
+		]) e && f.test(e) && t.has(n(e)) && r.set(e, "number");
 	}
-	let i = (e.inputs ?? []).filter((e) => !nr.test(e.id) || t.has(n(e.id)) && r.has(e.id));
+	let i = (e.inputs ?? []).filter((e) => !f.test(e.id) || t.has(n(e.id)) && r.has(e.id));
 	for (let [e, t] of r) i.some((t) => t.id === e) || i.push({
 		id: e,
 		type: t,
@@ -1402,14 +94,14 @@ function ar(e) {
 	});
 	(i.length !== (e.inputs ?? []).length || i.some((t, n) => t !== e.inputs[n])) && (e.inputs = i);
 }
-function or(e, t) {
-	for (let n of rr(e)) "input" in n && (n.input = t(n.input));
-	for (let n of ir(e)) "set" in n && (n.set = t(n.set));
+function g(e, t) {
+	for (let n of p(e)) "input" in n && (n.input = t(n.input));
+	for (let n of m(e)) "set" in n && (n.set = t(n.set));
 	for (let n of e.bind ?? []) n.input = t(n.input);
 	e.drag?.input && (e.drag.input = t(e.drag.input)), e.counts && (e.counts.input = t(e.counts.input)), e.access?.value && (e.access.value = t(e.access.value)), e.access?.checked && (e.access.checked = t(e.access.checked)), e.access?.off && (e.access.off = t(e.access.off));
 }
 // src/lib/model.ts
-var sr = {
+var _ = {
 	clean: "clean",
 	soft: "soft",
 	playful: "playful",
@@ -1420,7 +112,7 @@ var sr = {
 	glass: "soft",
 	paper: "clean",
 	glow: "soft"
-}, cr = "0.0.7", lr = {
+}, v = "0.0.7", y = {
 	shy: {
 		energy: .45,
 		curiosity: .6,
@@ -1470,21 +162,21 @@ var sr = {
 		playfulness: .6,
 		calm: .1
 	}
-}, ur = (e = "n") => `${e}_${Array.from(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(5)), (e) => (e % 36).toString(36)).join("")}`;
-function dr(e, t) {
+}, b = (e = "n") => `${e}_${Array.from(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(5)), (e) => (e % 36).toString(36)).join("")}`;
+function x(e, t) {
 	if (e === t) return !0;
 	if (!e || !t || typeof e != "object" || typeof t != "object" || Array.isArray(e) !== Array.isArray(t)) return !1;
 	let n = Object.keys(e).filter((t) => e[t] !== void 0), r = Object.keys(t).filter((e) => t[e] !== void 0);
-	return n.length === r.length && n.every((n) => dr(e[n], t[n]));
+	return n.length === r.length && n.every((n) => x(e[n], t[n]));
 }
-var M = (e) => JSON.parse(JSON.stringify(e));
-function fr(e = 800, t = 560, n = "animated") {
+var S = (e) => JSON.parse(JSON.stringify(e));
+function C(e = 800, t = 560, n = "animated") {
 	return {
 		format: "teq",
-		formatVersion: cr,
+		formatVersion: v,
 		name: "Untitled",
 		board: {
-			id: ur("b"),
+			id: b("b"),
 			type: n,
 			width: e,
 			height: t,
@@ -1494,8 +186,8 @@ function fr(e = 800, t = 560, n = "animated") {
 		nodes: []
 	};
 }
-var N = (e, t) => e.nodes?.find((e) => e.id === t);
-function pr(e, t) {
+var w = (e, t) => e.nodes?.find((e) => e.id === t);
+function T(e, t) {
 	let n = new Set(t);
 	for (let t = !0; t;) {
 		t = !1;
@@ -1503,24 +195,24 @@ function pr(e, t) {
 	}
 	return (e.nodes ?? []).filter((e) => n.has(e.id));
 }
-function mr(e, t) {
-	let n = new Set(pr(e, t).map((e) => e.id));
+function E(e, t) {
+	let n = new Set(T(e, t).map((e) => e.id));
 	e.nodes = (e.nodes ?? []).filter((e) => !n.has(e.id));
 	for (let t of e.nodes) t.mask && n.has(t.mask) && delete t.mask;
 }
-function hr(e, t, n) {
+function D(e, t, n) {
 	let r = /* @__PURE__ */ new Map();
 	for (let t of e.nodes ?? []) {
-		let n = ei(e, t)?.id ?? "";
+		let n = A(e, t)?.id ?? "";
 		r.set(n, [...r.get(n) ?? [], t]);
 	}
-	for (let [e, i] of r) i.some((e) => t.includes(e.id)) && r.set(e, gr(i, t, n));
+	for (let [e, i] of r) i.some((e) => t.includes(e.id)) && r.set(e, O(i, t, n));
 	let i = [], a = (e) => {
 		for (let t of r.get(e) ?? []) i.push(t), a(t.id);
 	};
 	a(""), e.nodes = i;
 }
-function gr(e, t, n) {
+function O(e, t, n) {
 	let r = [...e], i = (e) => !!e && t.includes(e.id);
 	if (n === "top" || n === "bottom") {
 		let e = r.filter(i), t = r.filter((e) => !i(e));
@@ -1530,11 +222,11 @@ function gr(e, t, n) {
 	for (let e = n === "up" ? r.length - 2 : 1; e >= 0 && e < r.length; e -= a) i(r[e]) && !i(r[e + a]) && ([r[e], r[e + a]] = [r[e + a], r[e]]);
 	return r;
 }
-var _r = (e) => (e?.type === "group" || e?.type === "frame") && !e.element, ei = (e, t) => {
-	let n = N(e, t?.rig?.parent);
-	return _r(n) ? n : void 0;
-}, ti = (e, t) => (e.nodes ?? []).filter((e) => e.rig?.parent === t);
-function ni(e) {
+var k = (e) => (e?.type === "group" || e?.type === "frame") && !e.element, A = (e, t) => {
+	let n = w(e, t?.rig?.parent);
+	return k(n) ? n : void 0;
+}, j = (e, t) => (e.nodes ?? []).filter((e) => e.rig?.parent === t);
+function ee(e) {
 	if (!e) return "#011B33";
 	let [t, n, r] = [
 		1,
@@ -1546,9 +238,9 @@ function ni(e) {
 	});
 	return .2126 * t + .7152 * n + .0722 * r > .2 ? "#011B33" : "#FFFFFF";
 }
-var ri = (e = 0) => e * Math.PI / 180;
-function ii(e) {
-	let { x: t, y: n, width: r, height: i, rotation: a } = e.look, o = Math.abs(Math.cos(ri(a))), s = Math.abs(Math.sin(ri(a))), c = r * o + i * s, l = r * s + i * o;
+var te = (e = 0) => e * Math.PI / 180;
+function ne(e) {
+	let { x: t, y: n, width: r, height: i, rotation: a } = e.look, o = Math.abs(Math.cos(te(a))), s = Math.abs(Math.sin(te(a))), c = r * o + i * s, l = r * s + i * o;
 	return {
 		x: t - c / 2,
 		y: n - l / 2,
@@ -1556,7 +248,7 @@ function ii(e) {
 		height: l
 	};
 }
-function ai(e) {
+function re(e) {
 	if (!e.length) return null;
 	let t = Math.min(...e.map((e) => e.x)), n = Math.min(...e.map((e) => e.y));
 	return {
@@ -1566,1196 +258,130 @@ function ai(e) {
 		height: Math.max(...e.map((e) => e.y + e.height)) - n
 	};
 }
-// src/lib/alive.ts
-var oi = (e, t = .7) => ({
-	name: "arrive",
-	seconds: t,
-	auto: !0,
-	beats: e
-}), si = (e, t, n) => ({
-	name: e,
-	seconds: t,
-	beats: n
-}), ci = (e, t, n) => ({
-	name: e,
-	seconds: t,
-	loop: !0,
-	auto: !0,
-	beats: n
-}), li = (e) => ({
-	personality: { preset: "playful" },
-	behaviors: [{
-		type: "breathe",
-		...e ? { amount: e } : {}
-	}, { type: "squash" }]
-}), ui = [
-	{
-		id: "bounce-in",
-		name: "Bounce in",
-		about: "Pops up at the start",
-		group: "Comes in",
-		move: oi({
-			scale: [[
-				0,
-				0,
-				"back"
-			], [.6, 1]],
-			opacity: [[
-				0,
-				0,
-				"out"
-			], [.2, 1]]
-		})
-	},
-	{
-		id: "slide-up",
-		name: "Slide up",
-		about: "Rises into its place",
-		group: "Comes in",
-		move: oi({
-			y: [[
-				0,
-				90,
-				"out"
-			], [.7, 0]],
-			opacity: [[
-				0,
-				0,
-				"out"
-			], [.5, 1]]
-		})
-	},
-	{
-		id: "slide-in",
-		name: "Slide in",
-		about: "Arrives from the left",
-		group: "Comes in",
-		move: oi({
-			x: [[
-				0,
-				-160,
-				"out"
-			], [.7, 0]],
-			opacity: [[
-				0,
-				0,
-				"out"
-			], [.4, 1]]
-		})
-	},
-	{
-		id: "fade-in",
-		name: "Fade in",
-		about: "Appears quietly",
-		group: "Comes in",
-		move: oi({ opacity: [[
-			0,
-			0,
-			"inOut"
-		], [.9, 1]] }, .9)
-	},
-	{
-		id: "write-in",
-		name: "Writes itself",
-		about: "A letter at a time, as if typed",
-		group: "Comes in",
-		writes: "letters",
-		move: {
-			name: "write",
-			seconds: 1,
-			auto: !0,
-			beats: { write: [[
-				0,
-				0,
-				"linear"
-			], [1, 1]] }
-		}
-	},
-	{
-		id: "word-by-word",
-		name: "Word by word",
-		about: "One word after another",
-		group: "Comes in",
-		writes: "words",
-		move: {
-			name: "words",
-			seconds: 1,
-			auto: !0,
-			beats: { write: [[
-				0,
-				0,
-				"linear"
-			], [1, 1]] }
-		}
-	},
-	{
-		id: "one-by-one",
-		name: "One by one",
-		about: "Its rows come in one after another",
-		group: "Comes in",
-		parts: !0
-	},
-	{
-		id: "drop",
-		name: "Drop",
-		about: "Falls and settles",
-		group: "Comes in",
-		move: oi({
-			y: [
-				[
-					0,
-					-260,
-					"in"
-				],
-				[
-					.35,
-					0,
-					"out"
-				],
-				[
-					.5,
-					-34,
-					"in"
-				],
-				[.65, 0]
-			],
-			scaleY: [
-				[0, 1],
-				[.34, 1],
-				[.4, .82],
-				[.5, 1.05],
-				[.68, 1]
-			],
-			opacity: [[0, 0], [.12, 1]]
-		}, .8)
-	},
-	{
-		id: "breathing",
-		name: "Breathing",
-		about: "Quietly alive, stays put",
-		group: "At rest",
-		behavior: () => ({
-			personality: { preset: "sleepy" },
-			behaviors: [{ type: "breathe" }]
-		})
-	},
-	{
-		id: "floating",
-		name: "Floating",
-		about: "Drifts up and down",
-		group: "At rest",
-		move: ci("float", 4, {
-			y: [
-				[0, 0],
-				[2, -14],
-				[4, 0]
-			],
-			rotation: [
-				[0, -1.5],
-				[2, 1.5],
-				[4, -1.5]
-			]
-		})
-	},
-	{
-		id: "swaying",
-		name: "Swaying",
-		about: "Leans side to side",
-		group: "At rest",
-		move: ci("sway", 3.2, { rotation: [
-			[0, -5],
-			[1.6, 5],
-			[3.2, -5]
-		] })
-	},
-	{
-		id: "pulsing",
-		name: "Pulsing",
-		about: "Asks to be pressed",
-		group: "At rest",
-		move: ci("pulse", 1.6, { scale: [
-			[0, 1],
-			[.25, 1.08],
-			[.6, 1],
-			[1.6, 1]
-		] })
-	},
-	{
-		id: "turning",
-		name: "Turning",
-		about: "Goes round and round",
-		group: "At rest",
-		move: ci("turn", 9, { rotation: [[
-			0,
-			0,
-			"linear"
-		], [9, 360]] })
-	},
-	{
-		id: "playful",
-		name: "Playful",
-		about: "Follows the pointer",
-		group: "Around people",
-		behavior: () => ({
-			personality: { preset: "playful" },
-			bounds: "board",
-			behaviors: [
-				{ type: "idle" },
-				{ type: "breathe" },
-				{ type: "attention" },
-				{ type: "follow" },
-				{ type: "squash" }
-			],
-			rules: [{
-				when: { press: !0 },
-				then: [{ pop: 1 }]
-			}]
-		})
-	},
-	{
-		id: "shy",
-		name: "Shy",
-		about: "Runs from the pointer",
-		group: "Around people",
-		behavior: () => ({
-			personality: { preset: "shy" },
-			bounds: "board",
-			behaviors: [
-				{ type: "breathe" },
-				{ type: "avoid" },
-				{ type: "squash" }
-			]
-		})
-	},
-	{
-		id: "bouncy",
-		name: "Bouncy",
-		about: "Squashes when pressed",
-		group: "Around people",
-		behavior: () => ({
-			...li(),
-			rules: [{
-				when: { press: !0 },
-				then: [{ pop: 1 }, { emit: "pressed" }]
-			}]
-		})
-	},
-	{
-		id: "not-that",
-		name: "Not that one",
-		about: "Shakes its head when told it's wrong",
-		group: "Around people",
-		when: "wrong",
-		behavior: () => li(.4),
-		move: si("no", .5, {
-			x: [
-				[0, 0],
-				[.08, -11],
-				[.19, 10],
-				[.3, -7],
-				[.4, 4],
-				[.5, 0]
-			],
-			rotation: [
-				[0, 0],
-				[.08, -2],
-				[.19, 2],
-				[.5, 0]
-			]
-		})
-	},
-	{
-		id: "curious",
-		name: "Curious",
-		about: "Leans towards you",
-		group: "Around people",
-		behavior: () => ({
-			personality: { preset: "curious" },
-			behaviors: [
-				{ type: "idle" },
-				{ type: "breathe" },
-				{ type: "attention" }
-			]
-		})
-	},
-	{
-		id: "icon-ring",
-		name: "Bell rings",
-		about: "Rings when something new comes",
-		group: "For icons",
-		icons: /bell|alarm|phone|call|megaphone/,
-		when: "news",
-		behavior: () => li(.5),
-		move: si("ringing", 1.1, { rotation: [
-			[0, 0],
-			[.12, 18],
-			[.3, -15],
-			[.48, 11],
-			[.66, -8],
-			[.86, 4],
-			[1.1, 0]
-		] })
-	},
-	{
-		id: "icon-like",
-		name: "Heart pops",
-		about: "Fills with colour when liked",
-		group: "For icons",
-		icons: /heart|^like|thumb/,
-		behavior: () => li(.5),
-		move: si("pop", .5, { scale: [
-			[
-				0,
-				1,
-				"out"
-			],
-			[
-				.12,
-				.8,
-				"back"
-			],
-			[.5, 1]
-		] }),
-		turns: {
-			fill: "#E0314B",
-			says: ["liked", "unliked"]
-		}
-	},
-	{
-		id: "icon-star",
-		name: "Star spins",
-		about: "Turns gold when saved",
-		group: "For icons",
-		icons: /star|medal|trophy|crown|badge/,
-		behavior: () => li(.5),
-		move: si("spin", .7, {
-			rotation: [[
-				0,
-				0,
-				"out"
-			], [.6, 360]],
-			scale: [
-				[0, 1],
-				[.2, 1.25],
-				[.6, 1]
-			]
-		}),
-		turns: {
-			fill: "#E9A400",
-			says: ["saved", "unsaved"]
-		}
-	},
-	{
-		id: "icon-bin",
-		name: "Bin shakes",
-		about: "Shakes its head before deleting",
-		group: "For icons",
-		icons: /trash|delete|eraser|bang|warn|error/,
-		behavior: () => li(.4),
-		move: si("shake", .5, { x: [
-			[0, 0],
-			[.08, -8],
-			[.18, 8],
-			[.28, -6],
-			[.38, 4],
-			[.5, 0]
-		] })
-	},
-	{
-		id: "icon-send",
-		name: "Plane flies",
-		about: "Leaves, then comes back",
-		group: "For icons",
-		icons: /send|airplane|rocket|arrow-ne|share/,
-		behavior: () => li(.4),
-		move: si("fly", 1.1, {
-			x: [
-				[
-					0,
-					0,
-					"in"
-				],
-				[
-					.45,
-					130,
-					"hold"
-				],
-				[
-					.5,
-					-70,
-					"out"
-				],
-				[1.1, 0]
-			],
-			y: [
-				[
-					0,
-					0,
-					"in"
-				],
-				[
-					.45,
-					-130,
-					"hold"
-				],
-				[
-					.5,
-					70,
-					"out"
-				],
-				[1.1, 0]
-			],
-			opacity: [
-				[0, 1],
-				[.3, 1],
-				[
-					.45,
-					0,
-					"hold"
-				],
-				[.5, 0],
-				[.9, 1]
-			]
-		})
-	},
-	{
-		id: "icon-sync",
-		name: "Arrows turn",
-		about: "Turns while the app is working",
-		group: "For icons",
-		icons: /refresh|repeat|sync|settings|rotate|loop|recycle|steering/,
-		when: "working",
-		behavior: () => li(.4),
-		move: si("turn", .9, { rotation: [[
-			0,
-			0,
-			"inOut"
-		], [.9, 360]] })
-	},
-	{
-		id: "icon-cart",
-		name: "Cart nudges",
-		about: "Hops when something is added",
-		group: "For icons",
-		icons: /cart|bag|basket|box|gift|store/,
-		when: "added",
-		behavior: () => li(.5),
-		move: si("hop", .7, {
-			y: [
-				[
-					0,
-					0,
-					"out"
-				],
-				[
-					.2,
-					-22,
-					"in"
-				],
-				[
-					.42,
-					0,
-					"out"
-				],
-				[
-					.54,
-					-6,
-					"in"
-				],
-				[.66, 0]
-			],
-			rotation: [
-				[0, 0],
-				[.2, -8],
-				[.42, 0]
-			]
-		})
-	},
-	{
-		id: "icon-tick",
-		name: "Tick lands",
-		about: "Stamps down when done",
-		group: "For icons",
-		icons: /check|tick|verified|shield|task/,
-		when: "done",
-		behavior: () => li(.4),
-		move: si("stamp", .55, {
-			scale: [
-				[
-					0,
-					1.7,
-					"in"
-				],
-				[
-					.22,
-					.86,
-					"out"
-				],
-				[.36, 1.06],
-				[.55, 1]
-			],
-			opacity: [[0, .2], [.2, 1]]
-		})
-	},
-	{
-		id: "icon-mail",
-		name: "Letter arrives",
-		about: "Drops in with a wobble",
-		group: "For icons",
-		icons: /mail|message|inbox|chat|reply/,
-		when: "news",
-		behavior: () => li(.5),
-		move: si("arrive", .9, {
-			y: [
-				[
-					0,
-					-60,
-					"in"
-				],
-				[
-					.25,
-					0,
-					"out"
-				],
-				[
-					.4,
-					-10,
-					"in"
-				],
-				[.52, 0]
-			],
-			rotation: [
-				[0, -10],
-				[.25, 6],
-				[.45, -4],
-				[.65, 2],
-				[.85, 0]
-			]
-		})
-	},
-	{
-		id: "icon-eye",
-		name: "Eye blinks",
-		about: "Closes for a moment",
-		group: "For icons",
-		icons: /eye|glasses|face/,
-		behavior: () => ({
-			personality: { preset: "curious" },
-			behaviors: [
-				{ type: "idle" },
-				{ type: "attention" },
-				{ type: "squash" }
-			]
-		}),
-		move: si("blink", .4, { scaleY: [
-			[0, 1],
-			[.12, .08],
-			[.18, .08],
-			[.36, 1]
-		] })
-	},
-	{
-		id: "icon-lock",
-		name: "Lock jumps",
-		about: "Shows that it is open now",
-		group: "For icons",
-		icons: /lock|key|password|fingerprint/,
-		behavior: () => li(.4),
-		move: si("click", .5, {
-			y: [
-				[0, 0],
-				[.12, -14],
-				[.3, 4],
-				[.5, 0]
-			],
-			scaleY: [
-				[0, 1],
-				[.12, 1.12],
-				[.3, .9],
-				[.5, 1]
-			]
-		}),
-		turns: {
-			fill: "#1F8A5B",
-			says: ["unlocked", "locked"]
-		}
-	},
-	{
-		id: "icon-search",
-		name: "Glass looks around",
-		about: "Circles when pressed",
-		group: "For icons",
-		icons: /search|magnif|compass|location|map|pin/,
-		behavior: () => li(.4),
-		move: si("look", 1, {
-			x: [
-				[0, 0],
-				[.2, 10],
-				[.45, 0],
-				[.7, -10],
-				[1, 0]
-			],
-			y: [
-				[0, 0],
-				[.2, -6],
-				[.45, -12],
-				[.7, -6],
-				[1, 0]
-			],
-			rotation: [
-				[0, 0],
-				[.45, 10],
-				[1, 0]
-			]
-		})
-	},
-	{
-		id: "icon-play",
-		name: "Play pushes",
-		about: "Nudges forward, ready to go",
-		group: "For icons",
-		icons: /play|forward|next|right|video/,
-		behavior: () => li(.7),
-		move: si("go", .45, {
-			x: [
-				[
-					0,
-					0,
-					"out"
-				],
-				[
-					.14,
-					14,
-					"back"
-				],
-				[.45, 0]
-			],
-			scaleX: [
-				[0, 1],
-				[.14, 1.12],
-				[.45, 1]
-			]
-		})
-	},
-	{
-		id: "icon-music",
-		name: "Note dances",
-		about: "Keeps time while music plays",
-		group: "For icons",
-		icons: /music|vinyl|headphone|radio|speaker|podcast|mic/,
-		move: ci("dance", 1, {
-			rotation: [
-				[0, -8],
-				[.5, 8],
-				[1, -8]
-			],
-			y: [
-				[
-					0,
-					0,
-					"out"
-				],
-				[
-					.25,
-					-8,
-					"in"
-				],
-				[
-					.5,
-					0,
-					"out"
-				],
-				[
-					.75,
-					-8,
-					"in"
-				],
-				[1, 0]
-			]
-		})
-	},
-	{
-		id: "icon-sun",
-		name: "Sun shines",
-		about: "Turns slowly, all day",
-		group: "For icons",
-		icons: /sun|snowflake|sparkle|flower|wheel|planet/,
-		move: ci("shine", 14, {
-			rotation: [[
-				0,
-				0,
-				"linear"
-			], [14, 360]],
-			scale: [
-				[0, 1],
-				[3.5, 1.06],
-				[7, 1],
-				[10.5, 1.06],
-				[14, 1]
-			]
-		})
-	},
-	{
-		id: "icon-fire",
-		name: "Flame flickers",
-		about: "Never quite still",
-		group: "For icons",
-		icons: /fire|flash|bolt|lightning|torch|bulb/,
-		move: ci("flicker", 1.1, {
-			scaleY: [
-				[0, 1],
-				[.18, 1.1],
-				[.36, .97],
-				[.6, 1.07],
-				[.82, .95],
-				[1.1, 1]
-			],
-			scaleX: [
-				[0, 1],
-				[.18, .95],
-				[.36, 1.03],
-				[.6, .97],
-				[.82, 1.04],
-				[1.1, 1]
-			]
-		})
-	},
-	{
-		id: "icon-cloud",
-		name: "Cloud drifts",
-		about: "Wanders a little each way",
-		group: "For icons",
-		icons: /cloud|wind|boat|ship|wave|balloon/,
-		move: ci("drift", 6, {
-			x: [
-				[0, 0],
-				[1.5, 12],
-				[3, 0],
-				[4.5, -12],
-				[6, 0]
-			],
-			y: [
-				[0, 0],
-				[3, -5],
-				[6, 0]
-			]
-		})
-	},
-	{
-		id: "icon-clock",
-		name: "Clock ticks",
-		about: "Jumps once a second",
-		group: "For icons",
-		icons: /clock|timer|watch|hourglass|history/,
-		move: ci("tick", 2, { rotation: [
-			[
-				0,
-				-4,
-				"back"
-			],
-			[
-				.12,
-				4,
-				"hold"
-			],
-			[
-				1,
-				4,
-				"back"
-			],
-			[
-				1.12,
-				-4,
-				"hold"
-			],
-			[2, -4]
-		] })
-	},
-	{
-		id: "icon-user",
-		name: "Person waves",
-		about: "Says hello when the pointer comes",
-		group: "For icons",
-		icons: /user|person|people|account|hand|emoji|handshake/,
-		behavior: () => ({
-			personality: { preset: "curious" },
-			behaviors: [
-				{ type: "idle" },
-				{ type: "breathe" },
-				{ type: "attention" },
-				{ type: "squash" }
-			]
-		}),
-		move: si("wave", .8, { rotation: [
-			[0, 0],
-			[.15, 12],
-			[.35, -10],
-			[.55, 8],
-			[.8, 0]
-		] })
-	},
-	{
-		id: "icon-down",
-		name: "Arrow drops in",
-		about: "Falls as the file arrives",
-		group: "For icons",
-		icons: /download|arrow-down|save|import/,
-		when: "done",
-		behavior: () => li(.4),
-		move: si("fall", .8, {
-			y: [
-				[
-					0,
-					0,
-					"in"
-				],
-				[
-					.25,
-					40,
-					"hold"
-				],
-				[
-					.28,
-					-40,
-					"out"
-				],
-				[.8, 0]
-			],
-			opacity: [
-				[0, 1],
-				[
-					.25,
-					0,
-					"hold"
-				],
-				[.28, 0],
-				[.55, 1]
-			]
-		})
+var ie = [
+	"board",
+	"nodes",
+	"inputs",
+	"timelines",
+	"madeFrom"
+];
+function ae(e) {
+	let t = {};
+	for (let n of ie) e[n] !== void 0 && (t[n] = e[n]);
+	return t;
+}
+function oe(e) {
+	let { board: t, nodes: n, inputs: r, timelines: i, madeFrom: a, pages: o, screens: s, ...c } = e;
+	return c;
+}
+var se = (e) => ({
+	x: e.board.x ?? 0,
+	y: e.board.y ?? 0,
+	width: e.board.width,
+	height: e.board.height
+});
+function ce(e, t) {
+	let n = e.length + 1;
+	for (; e.includes(`${t} ${n}`);) n++;
+	return `${t} ${n}`;
+}
+function le(e) {
+	let t = S(e), n = {}, r = [];
+	for (let e of [t, ...Array.isArray(t.screens) ? t.screens : []]) {
+		if (!e?.board) continue;
+		let t = ae(e), i = t.board.id;
+		(!i || n[i]) && (t.board.id = b("b")), t.nodes ??= [], t.inputs ??= [], n[t.board.id] = t, r.push(t.board.id);
 	}
-], di = (e, t) => ({
-	name: "leave",
-	seconds: e,
-	beats: t
-}), fi = [
-	{
-		id: "pop-out",
-		name: "Pop out",
-		about: "Swells, then is gone",
-		group: "Goes away",
-		move: di(.4, {
-			scale: [
-				[
-					0,
-					1,
-					"out"
-				],
-				[
-					.14,
-					1.14,
-					"in"
-				],
-				[.4, 0]
-			],
-			opacity: [
-				[0, 1],
-				[.28, 1],
-				[.4, 0]
-			]
-		})
-	},
-	{
-		id: "sink",
-		name: "Sink",
-		about: "Goes down and away",
-		group: "Goes away",
-		move: di(.5, {
-			y: [[
-				0,
-				0,
-				"in"
-			], [.5, 90]],
-			opacity: [[
-				0,
-				1,
-				"in"
-			], [.5, 0]]
-		})
-	},
-	{
-		id: "slide-out",
-		name: "Slide out",
-		about: "Leaves to the right",
-		group: "Goes away",
-		move: di(.5, {
-			x: [[
-				0,
-				0,
-				"in"
-			], [.5, 220]],
-			opacity: [
-				[0, 1],
-				[.2, 1],
-				[.5, 0]
-			]
-		})
-	},
-	{
-		id: "fade-out",
-		name: "Fade out",
-		about: "Slips off quietly",
-		group: "Goes away",
-		move: di(.6, { opacity: [[
-			0,
-			1,
-			"inOut"
-		], [.6, 0]] })
-	},
-	{
-		id: "fly-off",
-		name: "Fly off",
-		about: "Ducks, then shoots up",
-		group: "Goes away",
-		move: di(.65, {
-			y: [
-				[
-					0,
-					0,
-					"out"
-				],
-				[
-					.18,
-					18,
-					"in"
-				],
-				[.65, -320]
-			],
-			scaleY: [
-				[
-					0,
-					1,
-					"out"
-				],
-				[
-					.18,
-					.8,
-					"in"
-				],
-				[.4, 1.15],
-				[.65, 1.15]
-			],
-			opacity: [
-				[0, 1],
-				[.45, 1],
-				[.65, 0]
-			]
-		})
+	let i = r[0], a = /* @__PURE__ */ new Set(), o = [], s = /* @__PURE__ */ new Set();
+	for (let e of Array.isArray(t.pages) ? t.pages : []) {
+		let t = (Array.isArray(e?.screens) ? e.screens : []).filter((e) => n[e] && !a.has(e) && a.add(e));
+		if (!t.length) continue;
+		let r = e.id && !s.has(e.id) ? e.id : b("p");
+		s.add(r), o.push({
+			id: r,
+			name: e.name || ce(o.map((e) => e.name), "Page"),
+			screens: t
+		});
 	}
-], pi = (e) => /^leave( \d+)?$/.test(e), mi = (e) => "input" in e.when && /\.shown$/.test(String(e.when.input)) || !!e.then?.some((e) => "set" in e && /\.shown$/.test(String(e.set))), hi = (e) => {
-	let t = (e.tracks ?? []).filter((e) => pi(e.timeline));
-	return t.length ? fi.find((e) => Object.keys(e.move.beats).sort().join() === t.map((e) => e.property).sort().join()) : void 0;
-};
-function gi(e, t, n) {
-	let r = N(e, t);
-	if (!r) return;
-	let i = `${t}.shown`, a = new Set((r.tracks ?? []).map((e) => e.timeline).filter(pi));
-	if (r.tracks = (r.tracks ?? []).filter((e) => !a.has(e.timeline)), r.tracks.length || delete r.tracks, r.behavior?.rules && (r.behavior.rules = r.behavior.rules.filter((e) => !mi(e)), r.behavior.rules.length || delete r.behavior.rules, Object.keys(r.behavior).length || delete r.behavior), ra(e, a), !n) return void (e.inputs = (e.inputs ?? []).filter((e) => e.id !== i));
-	let { name: o, keys: s } = ia(e, r, n.move, 0);
-	r.tracks = [...r.tracks ?? [], ...s];
-	let c = r.behavior ??= {};
-	c.rules = [
-		...c.rules ?? [],
-		{
-			when: { press: !0 },
-			then: [{
-				set: i,
-				to: !1
-			}]
-		},
-		{
-			when: {
-				input: i,
-				is: !1
-			},
-			then: [{ play: o }]
-		},
-		{
-			when: {
-				input: i,
-				is: !0
-			},
-			then: [{ stop: o }]
+	let c = r.filter((e) => !a.has(e));
+	if (c.length && (o[0] ? o[0] = {
+		...o[0],
+		screens: [...o[0].screens, ...c]
+	} : o.push({
+		id: "p_1",
+		name: "Page 1",
+		screens: c
+	})), r.length > 1) for (let e of o) {
+		let t = Math.max(-80, ...e.screens.map((e) => n[e]).filter((e) => Number.isFinite(e.board.x)).map((e) => e.board.x + e.board.width)) + 80, r = e.screens.map((e) => n[e].board.name ?? "");
+		for (let i of e.screens) {
+			let e = n[i].board;
+			e.name || r.push(e.name = ce(r.filter(Boolean), "Screen")), Number.isFinite(e.x) || (e.x = t, t += e.width + 80), Number.isFinite(e.y) || (e.y = 0);
 		}
-	], e.inputs?.some((e) => e.id === i) || (e.inputs = [...e.inputs ?? [], {
-		id: i,
-		type: "boolean",
-		default: !0
-	}]);
-}
-var _i = (e, t, n) => n.group === "Goes away" ? gi(e, t, n) : oa(e, t, n);
-function ea(e) {
-	let t = e.behavior && Object.keys(e.behavior).join() === "rules" && e.behavior.rules.every(mi) ? void 0 : e.behavior, n = (e.tracks ?? []).filter((e) => ta(e.timeline));
-	if (!t && !n.length) return e.tracks?.some((e) => !pi(e.timeline)) ? "Moves" : hi(e)?.name ?? "";
-	let r = (e) => (e?.behaviors ?? []).map((e) => e.type).sort().join();
-	return ui.filter((i) => {
-		let a = i.behavior?.(), o = !!i.move && n.length > 0 && n.every((e) => e.timeline.replace(/ \d+$/, "") === i.move.name) && Object.keys(i.move.beats).sort().join() === n.map((e) => e.property).sort().join();
-		return !!a == !!t && (i.move ? o : !n.length) && (!i.writes || i.writes === (e.look.writeBy ?? "letters")) && a?.personality?.preset === t?.personality?.preset && r(a) === r(t);
-	})[0]?.name ?? (t?.personality?.preset ? t.personality.preset[0].toUpperCase() + t.personality.preset.slice(1) : t ? "Alive" : "Moves");
-}
-var ta = (e) => ui.some((t) => t.move?.name === e.replace(/ \d+$/, ""));
-function na(e, t) {
-	let n = N(e, t);
-	if (!n) return;
-	let r = new Set((n.tracks ?? []).map((e) => e.timeline));
-	delete n.behavior, delete n.tracks, delete n.states, delete n.look.writeBy, ra(e, r);
-}
-function ra(e, t) {
-	let n = new Set((e.nodes ?? []).flatMap((e) => (e.tracks ?? []).map((e) => e.timeline)));
-	e.timelines = (e.timelines ?? []).filter((e) => !t.has(e.id) || n.has(e.id));
-}
-function ia(e, t, n, r) {
-	let i = new Set((e.timelines ?? []).map((e) => e.id)), a = n.auto && !n.loop ? r * .12 : 0, o = n.name;
-	for (let e = 2; i.has(o); e++) o = `${n.name} ${e}`;
-	e.timelines = [...e.timelines ?? [], {
-		id: o,
-		duration: +(n.seconds + a).toFixed(2),
-		...n.loop ? { loop: !0 } : {},
-		...n.auto ? { autoplay: !0 } : {}
-	}];
-	let s = Math.min(2.5, Math.max(.4, Math.min(t.look.width, t.look.height) / 110));
+	}
 	return {
-		name: o,
-		keys: Object.entries(n.beats).map(([e, t]) => ({
-			timeline: o,
-			property: e,
-			keys: [...a ? [{
-				t: 0,
-				v: t[0][1],
-				ease: "hold"
-			}] : [], ...t.map(([t, n, r]) => ({
-				t: +(t + a).toFixed(2),
-				v: e === "x" || e === "y" ? Math.round(n * s) : n,
-				...r ? { ease: r } : {}
-			}))]
-		}))
+		shared: oe(t),
+		pages: o,
+		parts: n,
+		home: i
 	};
 }
-var aa = (e, t) => (e.nodes ?? []).filter((e) => e.rig?.parent === t && !e.part).sort((e, t) => e.look.y - t.look.y || e.look.x - t.look.x);
-function oa(e, t, n, r = 0) {
-	let i = N(e, t);
-	if (!i) return;
-	if (n.parts) {
-		let n = ui.find((e) => e.id === "slide-up"), i = aa(e, t);
-		i.length ? i.forEach((t, i) => oa(e, t.id, n, r + i)) : oa(e, t, n, r);
-		return;
-	}
-	let a = hi(i);
-	if (a) return gi(e, t), oa(e, t, n, r), gi(e, t, a);
-	let o = new Set((i.tracks ?? []).map((e) => e.timeline).filter(ta)), s = (i.tracks ?? []).filter((e) => !o.has(e.timeline));
-	delete i.behavior, s.length ? i.tracks = s : (delete i.tracks, delete i.states), ra(e, o), n.behavior && (i.behavior = n.behavior()), n.writes === "words" ? i.look.writeBy = "words" : delete i.look.writeBy;
-	let c = n.move && n.writes ? function(e, t, n) {
-		let r = +Math.min(3.5, Math.max(.5, ue(e.look.text, n) * (n === "words" ? .16 : .045))).toFixed(2);
-		return {
-			...t,
-			seconds: r,
-			beats: { write: [[
-				0,
-				0,
-				"linear"
-			], [r, 1]] }
-		};
-	}(i, n.move, n.writes) : n.move;
-	if (!c) return;
-	let { name: l, keys: u } = ia(e, i, c, r);
-	if (i.tracks = [...s, ...u], c.auto) return;
-	let d = i.behavior ??= {}, f = d.rules = [...d.rules ?? []];
-	if (n.turns) {
-		let { says: e, ...t } = n.turns;
-		i.states = {
-			...i.states,
-			on: {
-				...t,
-				duration: .15
-			}
-		}, f.push({
-			when: { press: !0 },
-			if: [{ state: "idle" }],
-			then: [
-				{ state: "on" },
-				{ play: l },
-				{ emit: e[0] }
-			]
-		}), f.push({
-			when: { press: !0 },
-			if: [{ state: "on" }],
-			then: [
-				{ state: "idle" },
-				{ pop: .6 },
-				{ emit: e[1] }
-			]
-		});
-	} else f.push({
-		when: { press: !0 },
-		then: [
-			{ play: l },
-			{ pop: .6 },
-			{ emit: "pressed" }
-		]
-	});
-	if (n.when) {
-		let t = e.inputs ?? [];
-		t.find((e) => e.id === n.when) || (e.inputs = [...t, {
-			id: n.when,
-			type: "trigger"
-		}]), f.push({
-			when: {
-				input: n.when,
-				is: !0
-			},
-			then: [{ play: l }]
-		});
-	}
+function ue({ shared: e, pages: t, parts: n, home: r }) {
+	let i = t.flatMap((e) => e.screens), a = i.length === 1 && t.length === 1 && t[0].name === "Page 1", o = {
+		...e,
+		...n[r]
+	};
+	return a || (o.pages = t, i.length > 1 && (o.screens = i.filter((e) => e !== r).map((e) => n[e]))), o;
+}
+function de(e, t) {
+	return e.nodes?.some((e) => e.link?.to && t.has(e.link.to)) ? {
+		...e,
+		nodes: e.nodes.map((e) => {
+			if (!e.link?.to || !t.has(e.link.to)) return e;
+			let { link: n, ...r } = e;
+			return r;
+		})
+	} : e;
 }
 // src/lib/looks.ts
-var sa = (e) => e <= .04045 ? e / 12.92 : ((e + .055) / 1.055) ** 2.4, ca = (e) => {
+var fe = (e) => e <= .04045 ? e / 12.92 : ((e + .055) / 1.055) ** 2.4, pe = (e) => {
 	let [t, n, r] = [
 		1,
 		3,
 		5
-	].map((t) => sa(parseInt(e.slice(t, t + 2), 16) / 255));
+	].map((t) => fe(parseInt(e.slice(t, t + 2), 16) / 255));
 	return .2126 * t + .7152 * n + .0722 * r;
 };
-function la(e, t) {
-	let [n, r] = [ca(e), ca(t)].sort((e, t) => t - e);
+function me(e, t) {
+	let [n, r] = [pe(e), pe(t)].sort((e, t) => t - e);
 	return (n + .05) / (r + .05);
 }
 // src/lib/element-parts.ts
-var P = (e, t) => String(e[t] ?? "").trim(), F = (e, t) => e[t] === !0, I = (e, t, n = {}) => ({
+var M = (e, t) => String(e[t] ?? "").trim(), N = (e, t) => e[t] === !0, P = (e, t, n = {}) => ({
 	id: e,
 	name: t,
 	type: "words",
 	...n
-}), L = (e = {}) => ({
+}), F = (e = {}) => ({
 	id: "icon",
 	name: "Icon",
 	type: "icon",
 	...e
-}), R = (e, t, n = {}) => ({
+}), I = (e, t, n = {}) => ({
 	id: e,
 	name: t,
 	type: "on",
 	...n
-}), z = (e, t, n, r = {}) => ({
+}), L = (e, t, n, r = {}) => ({
 	id: e,
 	name: t,
 	type: "pick",
 	options: n,
 	...r
-}), B = I("aloud", "Read as", {
+}), R = P("aloud", "Read as", {
 	hint: "What a screen reader says",
 	under: "For everyone"
-}), ua = ["off", "It is off"];
-function da(e, t, n, r, i, a, o) {
+}), z = ["off", "It is off"];
+function he(e, t, n, r, i, a, o) {
 	let s = o.small ? "words-label" : "words-button", c = o.small ? 18 : 20, l = e.num(o.small ? "space-5" : "space-6"), u = e.button(o.kind), d = o.icon && o.text ? 8 : 0, f = o.icon ? c + d : 0, p = Math.max(8, a - l * 2 - f), m = Math.min(p, e.wide(o.text, s)), h = e.tall(o.text, s, p), g = Math.max(o.small ? 44 : 52, h + 24), _ = r + (a - m - f) / 2, { shadow: v, ...y } = u.body, b = v ? e.say(e.box(`${t}-under`, n, r, i, a, g, {
 		corners: "button-corners",
 		fill: y.fill,
@@ -2779,12 +405,12 @@ function da(e, t, n, r, i, a, o) {
 		color: u.text
 	};
 }
-var fa = (e, t, n, r) => Math.max(n && !t ? 44 : 72, e.wide(t, r ? "words-label" : "words-button") + (n ? (r ? 18 : 20) + (t ? 8 : 0) : 0) + 2 * e.num(r ? "space-5" : "space-6")), pa = (e) => e.doc.board.type === "component" ? 1e400 : Math.max(120, e.doc.board.width - 32);
-function ma(e, t, n) {
-	e.w = t.hug === !1 ? Math.max(44, e.w) : Math.min(n, pa(e));
+var ge = (e, t, n, r) => Math.max(n && !t ? 44 : 72, e.wide(t, r ? "words-label" : "words-button") + (n ? (r ? 18 : 20) + (t ? 8 : 0) : 0) + 2 * e.num(r ? "space-5" : "space-6")), _e = (e) => e.doc.board.type === "component" ? 1e400 : Math.max(120, e.doc.board.width - 32);
+function et(e, t, n) {
+	e.w = t.hug === !1 ? Math.max(44, e.w) : Math.min(n, _e(e));
 }
-function ha(e, t, n, r, i = !1) {
-	let a = P(t, "kind") || "text", o = a === "long", s = a === "code" ? "words-h4" : "words-body", c = e.letters(s), l = Math.ceil(c.fontSize * c.lineHeight), u = e.num("space-4") + (i ? 4 : 2), d = o ? l * 4 + 24 : Math.max(50, l + 26), f = u + (r ? 30 : 0), p = e.fun ? "ink" : "field-edge", m = i && !e.clean ? "corner-round" : "field-corners", h = e.box("ring", "", -3, n - 3, e.w + 6, d + 6, {
+function tt(e, t, n, r, i = !1) {
+	let a = M(t, "kind") || "text", o = a === "long", s = a === "code" ? "words-h4" : "words-body", c = e.letters(s), l = Math.ceil(c.fontSize * c.lineHeight), u = e.num("space-4") + (i ? 4 : 2), d = o ? l * 4 + 24 : Math.max(50, l + 26), f = u + (r ? 30 : 0), p = e.fun ? "ink" : "field-edge", m = i && !e.clean ? "corner-round" : "field-corners", h = e.box("ring", "", -3, n - 3, e.w + 6, d + 6, {
 		stroke: "focus",
 		line: 3,
 		corners: i && !e.clean ? "corner-round" : e.num("field-corners") + 3
@@ -2798,17 +424,17 @@ function ha(e, t, n, r, i = !1) {
 		stroke: p,
 		line: e.fun ? 2 : e.soft && i ? 1 : 1.25,
 		corners: m
-	}), _ = r ? e.icon("sign", "body", r, u + 10, n + (o ? 25 : d / 2), 20, "quiet") : null, v = P(t, "hint"), y = P(t, "label") || P(t, "aloud") || v || "Field", b = P(t, "wrong"), x = e.box("text", "body", f, n + (o ? 12 : 0), Math.max(20, e.w - f - u - 34), o ? l * 4 : d, { text: "ink" }, {
+	}), _ = r ? e.icon("sign", "body", r, u + 10, n + (o ? 25 : d / 2), 20, "quiet") : null, v = M(t, "hint"), y = M(t, "label") || M(t, "aloud") || v || "Field", b = M(t, "wrong"), x = e.box("text", "body", f, n + (o ? 12 : 0), Math.max(20, e.w - f - u - 34), o ? l * 4 : d, { text: "ink" }, {
 		field: {
 			kind: a,
 			label: y,
 			hint: v,
-			...F(t, "required") && { required: !0 },
+			...N(t, "required") && { required: !0 },
 			...b && { wrong: b },
 			...t.autofill === !1 && { autofill: !1 },
-			...a === "amount" && { currency: P(t, "currency") || "₦" },
+			...a === "amount" && { currency: M(t, "currency") || "₦" },
 			...Number(t.max) > 0 && { max: Number(t.max) },
-			...P(t, "pattern") && { pattern: P(t, "pattern") }
+			...M(t, "pattern") && { pattern: M(t, "pattern") }
 		},
 		look: {
 			text: v,
@@ -2856,17 +482,17 @@ function ha(e, t, n, r, i = !1) {
 		text: x
 	};
 }
-function ga(e, t, n, r, i) {
-	let a = P(t, "text"), [o, s] = n;
-	a ? t.hug !== !1 && i === "left" && ma(e, t, o + 12 + e.wide(a, "words-body")) : e.w = Math.max(44, o), e.reads(a);
-	let c = e.w - o - 12, l = a ? e.tall(a, "words-body", c) : 0, u = P(t, "help"), d = u && a ? e.tall(u, "words-body-small", c) + 2 : 0, f = Math.max(44, l + d + 16), p = (f - l - d) / 2, m = i === "left" ? o + 12 : 0, h = e.box("row", "", 0, 0, e.w, f, {
+function nt(e, t, n, r, i) {
+	let a = M(t, "text"), [o, s] = n;
+	a ? t.hug !== !1 && i === "left" && et(e, t, o + 12 + e.wide(a, "words-body")) : e.w = Math.max(44, o), e.reads(a);
+	let c = e.w - o - 12, l = a ? e.tall(a, "words-body", c) : 0, u = M(t, "help"), d = u && a ? e.tall(u, "words-body-small", c) + 2 : 0, f = Math.max(44, l + d + 16), p = (f - l - d) / 2, m = i === "left" ? o + 12 : 0, h = e.box("row", "", 0, 0, e.w, f, {
 		fill: "#FFFFFF00",
 		corners: "corner-1"
 	});
 	e.say(h, {
 		role: i === "left" ? "checkbox" : "switch",
-		label: P(t, "aloud") || [a, u].filter(Boolean).join(". ") || "On or off",
-		checked: e.input("on", F(t, "on")),
+		label: M(t, "aloud") || [a, u].filter(Boolean).join(". ") || "On or off",
+		checked: e.input("on", N(t, "on")),
 		off: e.id("off")
 	}), e.press(h, e.set("on", "flip"), { emit: "changed" }, { feel: "tick" });
 	let g = [];
@@ -2875,12 +501,12 @@ function ga(e, t, n, r, i) {
 	e.when(h, "off", !0, "off", { opacity: .45 }), e.shut("", e.w, f), e.finish(f);
 }
 // src/lib/loaders.ts
-var _a = (e, t) => String(e[t] ?? "").trim(), eo = (e, t, n = {}) => ({
+var rt = (e, t) => String(e[t] ?? "").trim(), it = (e, t, n = {}) => ({
 	id: e,
 	name: t,
 	type: "words",
 	...n
-}), to = [
+}), at = [
 	[
 		1,
 		"wait",
@@ -2906,7 +532,7 @@ var _a = (e, t) => String(e[t] ?? "").trim(), eo = (e, t, n = {}) => ({
 		"sorry",
 		"Failed"
 	]
-], no = "#1C1524", ro = {
+], ot = "#1C1524", st = {
 	id: "colour",
 	name: "Colour",
 	type: "pick",
@@ -2915,22 +541,22 @@ var _a = (e, t) => String(e[t] ?? "").trim(), eo = (e, t, n = {}) => ({
 		["accent", "Second"],
 		["accent-500", "Third"]
 	]
-}, io = [
-	eo("say1", "Waits", {
+}, ct = [
+	it("say1", "Waits", {
 		under: "What it says",
 		hint: "Nothing"
 	}),
-	eo("say2", "Takes long", { hint: "Nothing" }),
-	eo("say3", "Nearly there", { hint: "Nothing" }),
-	eo("say4", "Done", { hint: "Nothing" }),
-	eo("say5", "Failed", { hint: "Nothing" }),
-	eo("again", "Try again button", { hint: "None" })
-], ao = {
+	it("say2", "Takes long", { hint: "Nothing" }),
+	it("say3", "Nearly there", { hint: "Nothing" }),
+	it("say4", "Done", { hint: "Nothing" }),
+	it("say5", "Failed", { hint: "Nothing" }),
+	it("again", "Try again button", { hint: "None" })
+], lt = {
 	id: "at",
 	name: "Starts",
 	type: "pick",
 	options: [["1", "Waiting"], ["0", "When the app says"]]
-}, oo = [["stage", "0 nothing, 1 waits, 2 takes long, 3 nearly there, 4 done, 5 failed"]], so = to.map(([e, , t]) => ({
+}, ut = [["stage", "0 nothing, 1 waits, 2 takes long, 3 nearly there, 4 done, 5 failed"]], dt = at.map(([e, , t]) => ({
 	name: t,
 	set: {
 		stage: e,
@@ -2938,15 +564,15 @@ var _a = (e, t) => String(e[t] ?? "").trim(), eo = (e, t, n = {}) => ({
 		on: !0
 	}
 }));
-function co(e, t, n) {
-	let r = Number(t.at ?? 1), i = to.map(([e]) => _a(t, `say${e}`)), a = _a(t, "again"), o = i.some(Boolean);
+function ft(e, t, n) {
+	let r = Number(t.at ?? 1), i = at.map(([e]) => rt(t, `say${e}`)), a = rt(t, "again"), o = i.some(Boolean);
 	e.reads(...i), (o || a) && (e.w = Math.max(e.w, 200));
 	let s = e.box("root", "", 0, 0, e.w, n, { fill: "#FFFFFF00" }), c = e.input("stage", r), l = e.input("open", r > 0), u = e.input("on", r > 0);
 	e.rest(s, {
 		opacity: 0,
 		duration: .15
 	}), (s.states ??= {}).on = { duration: .25 };
-	for (let [t, n] of to.slice(0, 3)) e.rule(s, {
+	for (let [t, n] of at.slice(0, 3)) e.rule(s, {
 		when: {
 			input: c,
 			is: t
@@ -2984,7 +610,7 @@ function co(e, t, n) {
 		role: "status",
 		label: i[0] || "Loading",
 		value: c,
-		says: Object.fromEntries(to.map(([e], t) => [e, i[t] || [
+		says: Object.fromEntries(at.map(([e], t) => [e, i[t] || [
 			"Loading",
 			"Still loading",
 			"Nearly there",
@@ -3018,7 +644,7 @@ function co(e, t, n) {
 		s.look.height = t, s.look.y = t / 2, e.finish(t);
 	} };
 }
-function lo(e, t, n, r = {}) {
+function pt(e, t, n, r = {}) {
 	e.rest(t, {
 		opacity: 0,
 		...r,
@@ -3026,7 +652,7 @@ function lo(e, t, n, r = {}) {
 	});
 	for (let r of n) e.when(t, "stage", r, "now", { duration: .2 });
 }
-function V(e, t, n, r, i, a, o = !0, s = []) {
+function B(e, t, n, r, i, a, o = !0, s = []) {
 	let c = e.moves(t, r, i, a, o);
 	for (let r of [n, ...s]) e.rule(t, {
 		when: {
@@ -3050,7 +676,7 @@ function V(e, t, n, r, i, a, o = !0, s = []) {
 		then: [{ stop: e.id(r) }]
 	});
 }
-function uo(e, t, n, r) {
+function mt(e, t, n, r) {
 	for (let [i, a, o] of [[
 		4,
 		"check-circle",
@@ -3059,9 +685,9 @@ function uo(e, t, n, r) {
 		5,
 		"error",
 		"bad-text"
-	]]) lo(e, e.icon(`end${i}`, "root", a, t, n, r, e.on("paper", 3, o), void 0, "line"), [i], { scale: .4 });
+	]]) pt(e, e.icon(`end${i}`, "root", a, t, n, r, e.on("paper", 3, o), void 0, "line"), [i], { scale: .4 });
 }
-var fo = "M0 -44C26 -46 45 -28 44 0C43 28 24 45 -2 44C-28 43 -45 26 -44 -1C-43 -27 -25 -42 0 -44Z", po = {
+var ht = "M0 -44C26 -46 45 -28 44 0C43 28 24 45 -2 44C-28 43 -45 26 -44 -1C-43 -27 -25 -42 0 -44Z", gt = {
 	excited: {
 		eye: [
 			2,
@@ -3205,7 +831,7 @@ var fo = "M0 -44C26 -46 45 -28 44 0C43 28 24 45 -2 44C-28 43 -45 26 -44 -1C-43 -
 		mouth: "smug",
 		brow: "up"
 	}
-}, mo = {
+}, _t = {
 	wide: [
 		28,
 		17,
@@ -3272,7 +898,7 @@ var fo = "M0 -44C26 -46 45 -28 44 0C43 28 24 45 -2 44C-28 43 -45 26 -44 -1C-43 -
 		"M-11 -3C-5 4 5 4 11 -3",
 		!1
 	]
-}, ho = {
+}, en = {
 	sad: {
 		left: "brow",
 		right: "brow"
@@ -3289,7 +915,7 @@ var fo = "M0 -44C26 -46 45 -28 44 0C43 28 24 45 -2 44C-28 43 -45 26 -44 -1C-43 -
 		left: "flat",
 		right: "arch"
 	}
-}, go = {
+}, tn = {
 	brow: [
 		1.3,
 		-26,
@@ -3322,9 +948,9 @@ var fo = "M0 -44C26 -46 45 -28 44 0C43 28 24 45 -2 44C-28 43 -45 26 -44 -1C-43 -
 		"M-7 0L7 0",
 		"M-7 0L7 0"
 	]
-}, _o = (e, t) => e.replace(/-?\d+(\.\d+)?/g, (e) => String(+(Number(e) * t).toFixed(2)));
-function es(e, t, n, r, i, a, o, s = "stage") {
-	let c = i / 100, l = e.path("body", t, n, r, 88 * c, 88 * c, _o(fo, c), { fill: a }), u = Object.entries(o).map(([e, t]) => [Number(e), po[t]]), d = u[0][1], f = (t, n) => {
+}, nn = (e, t) => e.replace(/-?\d+(\.\d+)?/g, (e) => String(+(Number(e) * t).toFixed(2)));
+function rn(e, t, n, r, i, a, o, s = "stage") {
+	let c = i / 100, l = e.path("body", t, n, r, 88 * c, 88 * c, nn(ht, c), { fill: a }), u = Object.entries(o).map(([e, t]) => [Number(e), gt[t]]), d = u[0][1], f = (t, n) => {
 		if (!u.every(([, e]) => n(e))) {
 			e.rest(t, {
 				opacity: +!!n(d),
@@ -3339,7 +965,7 @@ function es(e, t, n, r, i, a, o, s = "stage") {
 	for (let [t, i] of [["left", -16], ["right", 16]]) {
 		let o = e.oval(`${t}-eye`, "body", n + i * c, r - 8 * c, 25 * c, 30 * c, { fill: "#FFFFFF" });
 		o.rig.blink = !0, f(o, (e) => !e.happy && !e.shut);
-		let l = e.oval(`${t}-pupil`, `${t}-eye`, n + (i + d.eye[0]) * c, r + (d.eye[1] - 8) * c, 13 * c, 13 * c, { fill: no });
+		let l = e.oval(`${t}-pupil`, `${t}-eye`, n + (i + d.eye[0]) * c, r + (d.eye[1] - 8) * c, 13 * c, 13 * c, { fill: ot });
 		for (let [t, n] of u) e.when(l, s, t, `look${t}`, {
 			x: (n.eye[0] - d.eye[0]) * c,
 			y: (n.eye[1] - d.eye[1]) * c,
@@ -3347,40 +973,40 @@ function es(e, t, n, r, i, a, o, s = "stage") {
 			duration: .25
 		});
 		for (let o of new Set(u.map(([, e]) => e.lid ?? 0).filter(Boolean))) f(e.box(`${t}-lid${o}`, "body", n + (i - 14) * c, r - 26 * c, 28 * c, (o + 2) * c, { fill: a }), (e) => e.lid === o);
-		u.some(([, e]) => e.happy) && f(e.path(`${t}-smile`, "body", n + i * c, r - 8 * c, 20 * c, 7 * c, _o("M-10 3.5C-6 -5.5 6 -5.5 10 3.5", c), {
-			stroke: no,
+		u.some(([, e]) => e.happy) && f(e.path(`${t}-smile`, "body", n + i * c, r - 8 * c, 20 * c, 7 * c, nn("M-10 3.5C-6 -5.5 6 -5.5 10 3.5", c), {
+			stroke: ot,
 			line: 5 * c
-		}, { cap: "round" }), (e) => !!e.happy), u.some(([, e]) => e.shut) && f(e.path(`${t}-shut`, "body", n + i * c, r - 5 * c, 18 * c, 5 * c, _o("M-9 -2.5C-5 2.5 5 2.5 9 -2.5", c), {
-			stroke: no,
+		}, { cap: "round" }), (e) => !!e.happy), u.some(([, e]) => e.shut) && f(e.path(`${t}-shut`, "body", n + i * c, r - 5 * c, 18 * c, 5 * c, nn("M-9 -2.5C-5 2.5 5 2.5 9 -2.5", c), {
+			stroke: ot,
 			line: 4.5 * c
 		}, { cap: "round" }), (e) => !!e.shut);
-		let p = (e) => e.brow ? ho[e.brow][t] : "";
+		let p = (e) => e.brow ? en[e.brow][t] : "";
 		for (let a of new Set(u.map(([, e]) => p(e)).filter(Boolean))) {
-			let [o, s, l, u, d, m] = go[a];
-			f(e.path(a === "brow" ? `${t}-brow` : `${t}-${a}`, "body", n + i * o * c, r + s * c, l * c, Math.max(1, u * c), _o(i < 0 ? d : m, c), {
-				stroke: no,
+			let [o, s, l, u, d, m] = tn[a];
+			f(e.path(a === "brow" ? `${t}-brow` : `${t}-${a}`, "body", n + i * o * c, r + s * c, l * c, Math.max(1, u * c), nn(i < 0 ? d : m, c), {
+				stroke: ot,
 				line: 4 * c
 			}, { cap: "round" }), (e) => p(e) === a);
 		}
 	}
 	for (let t of new Set(u.map(([, e]) => e.mouth))) {
-		let [i, a, o, s] = mo[t], l = s === "teeth" ? {
+		let [i, a, o, s] = _t[t], l = s === "teeth" ? {
 			fill: "#FFFFFF",
-			stroke: no,
+			stroke: ot,
 			line: 3 * c
-		} : s ? { fill: no } : {
-			stroke: no,
+		} : s ? { fill: ot } : {
+			stroke: ot,
 			line: 4.5 * c
 		};
-		f(e.path(t, "body", n, r + 22 * c, i * c, Math.max(1, a * c), _o(o, c), l, s === !0 ? {} : {
+		f(e.path(t, "body", n, r + 22 * c, i * c, Math.max(1, a * c), nn(o, c), l, s === !0 ? {} : {
 			cap: "round",
 			join: "round"
 		}), (e) => e.mouth === t);
 	}
 	return l;
 }
-var H = (e, t) => (1 - e) * t;
-function ts(e, t, n, r, i, a, o, s, c = {}) {
+var V = (e, t) => (1 - e) * t;
+function an(e, t, n, r, i, a, o, s, c = {}) {
 	return {
 		id: e,
 		name: t,
@@ -3400,9 +1026,9 @@ function ts(e, t, n, r, i, a, o, s, c = {}) {
 					["dots", "Dots"]
 				]
 			},
-			ro,
-			ao,
-			...io
+			st,
+			lt,
+			...ct
 		],
 		start: {
 			worn: "face",
@@ -3415,11 +1041,11 @@ function ts(e, t, n, r, i, a, o, s, c = {}) {
 			say5: o[4],
 			again: "Try again"
 		},
-		sets: oo,
-		states: so,
+		sets: ut,
+		states: dt,
 		build(t, n) {
 			t.w = Math.max(180, t.w);
-			let r = e === "fear", o = co(t, n, 170), l = _a(n, "worn"), u = _a(n, "colour") || a, d = r && l !== "dots" ? "hole" : "root";
+			let r = e === "fear", o = ft(t, n, 170), l = rt(n, "worn"), u = rt(n, "colour") || a, d = r && l !== "dots" ? "hole" : "root";
 			if (d === "hole" && (t.part("frame", "hole", "root", t.w / 2 - 90, 0, 180, 167, { fill: "#FFFFFF00" }, { clip: !0 }), t.box("floor", "root", t.w / 2 - 80, 167, 160, 3, {
 				fill: "edge",
 				corners: 1.5
@@ -3437,7 +1063,7 @@ function ts(e, t, n, r, i, a, o, s, c = {}) {
 				});
 			} else {
 				let e = r ? 140.6 : 110, n = t.w / 2 + (c.dx ?? 0);
-				s(t, l === "blob" ? t.path("body", d, n, e, 105.6, 105.6, _o(fo, 1.2), { fill: u }) : es(t, d, n, e, 120, u, {
+				s(t, l === "blob" ? t.path("body", d, n, e, 105.6, 105.6, nn(ht, 1.2), { fill: u }) : rn(t, d, n, e, 120, u, {
 					1: i,
 					2: i === "excited" ? "bored" : i,
 					3: "near",
@@ -3455,10 +1081,10 @@ function ts(e, t, n, r, i, a, o, s, c = {}) {
 		}
 	};
 }
-function ns(e, t, n, r) {
+function on(e, t, n, r) {
 	t.forEach((t, i) => {
 		let a = i * r * .13;
-		V(e, t, 1, "wait", r, { y: [
+		B(e, t, 1, "wait", r, { y: [
 			[0, 0],
 			[
 				a + .01,
@@ -3472,7 +1098,7 @@ function ns(e, t, n, r) {
 			],
 			[a + r * .44, 0],
 			[r, 0]
-		] }, !0, [2, 3]), V(e, t, 4, "done", .7, {
+		] }, !0, [2, 3]), B(e, t, 4, "done", .7, {
 			y: [
 				[
 					0,
@@ -3492,7 +1118,7 @@ function ns(e, t, n, r) {
 				[.2 + i * .06, 1.2],
 				[.7, 1]
 			]
-		}, !1), V(e, t, 5, "sorry", .5, { x: [
+		}, !1), B(e, t, 5, "sorry", .5, { x: [
 			[0, 0],
 			[.08, -9],
 			[.2, 9],
@@ -3501,12 +1127,12 @@ function ns(e, t, n, r) {
 		] }, !1);
 	});
 }
-function rs(e, t, n, r = !0) {
-	r && V(e, t, 3, "near", .8, { y: [
+function sn(e, t, n, r = !0) {
+	r && B(e, t, 3, "near", .8, { y: [
 		[0, 4],
 		[.4, -10],
 		[.8, 4]
-	] }), V(e, t, 4, "done", .6, {
+	] }), B(e, t, 4, "done", .6, {
 		scale: [
 			[
 				0,
@@ -3528,10 +1154,10 @@ function rs(e, t, n, r = !0) {
 				-18,
 				"in"
 			],
-			[.42, H(.97, n)],
+			[.42, V(.97, n)],
 			[.6, 0]
 		]
-	}, !1), V(e, t, 5, "sorry", .5, {
+	}, !1), B(e, t, 5, "sorry", .5, {
 		x: [
 			[0, 0],
 			[.1, -11],
@@ -3550,7 +1176,7 @@ function rs(e, t, n, r = !0) {
 		]
 	}, !1);
 }
-function is(e, t, n, r, i, a, o) {
+function cn(e, t, n, r, i, a, o) {
 	let s = [
 		"main",
 		"accent",
@@ -3604,13 +1230,13 @@ function is(e, t, n, r, i, a, o) {
 		}), e.when(p, a, o, "now", { duration: 0 }, c ? [] : [m]);
 	}
 }
-var as = {
+var ln = {
 	id: "shows",
 	name: "Shows",
 	type: "pick",
 	options: [["now", "At once"], ["told", "When told"]]
 };
-function os(e, t, n, r, i, a, o) {
+function un(e, t, n, r, i, a, o) {
 	return {
 		id: e,
 		name: t,
@@ -3620,9 +1246,9 @@ function os(e, t, n, r, i, a, o) {
 		width: 300,
 		keeps: "middle",
 		props: [
-			eo("title", "Says"),
-			eo("text", "More words"),
-			as
+			it("title", "Says"),
+			it("text", "More words"),
+			ln
 		],
 		start: {
 			title: i,
@@ -3635,7 +1261,7 @@ function os(e, t, n, r, i, a, o) {
 			set: { open: !0 }
 		}],
 		build(n, r) {
-			let i = [_a(r, "title"), _a(r, "text")];
+			let i = [rt(r, "title"), rt(r, "text")];
 			n.reads(...i), n.w = Math.max(160, n.w);
 			let a = n.box("root", "", 0, 0, n.w, 100, { fill: "#FFFFFF00" }), s = n.input("open", r.shows !== "told");
 			n.rest(a, {
@@ -3658,19 +1284,19 @@ function os(e, t, n, r, i, a, o) {
 		}
 	};
 }
-var ss = {
+var dn = {
 	say1: "",
 	say2: "",
 	say3: "",
 	say4: "",
 	say5: "",
 	again: ""
-}, cs = (e, t, n) => Array.from({ length: t + 1 }, (r, i) => [
+}, fn = (e, t, n) => Array.from({ length: t + 1 }, (r, i) => [
 	+(e * i / t).toFixed(3),
 	+n(i / t).toFixed(2),
 	"linear"
-]), ls = (e, t) => e.parts.find((n) => n.id === e.id(t));
-function us(e, t, n, r, i, a, o, s = {}) {
+]), pn = (e, t) => e.parts.find((n) => n.id === e.id(t));
+function mn(e, t, n, r, i, a, o, s = {}) {
 	return {
 		id: e,
 		name: t,
@@ -3680,32 +1306,32 @@ function us(e, t, n, r, i, a, o, s = {}) {
 		width: i,
 		keeps: "middle",
 		props: [
-			ro,
-			ao,
-			...io
+			st,
+			lt,
+			...ct
 		],
 		start: {
 			colour: "main",
 			at: "1",
-			...ss
+			...dn
 		},
-		sets: oo,
-		states: so,
+		sets: ut,
+		states: dt,
 		...s,
 		build(e, t) {
-			let n = co(e, t, a);
-			o(e, e.w / 2, _a(t, "colour") || "main", a), n.done();
+			let n = ft(e, t, a);
+			o(e, e.w / 2, rt(t, "colour") || "main", a), n.done();
 		}
 	};
 }
-var ds = (e, ...t) => {
-	for (let n of t) e.say(n, { role: "none" }), lo(e, n, [
+var hn = (e, ...t) => {
+	for (let n of t) e.say(n, { role: "none" }), pt(e, n, [
 		1,
 		2,
 		3
 	]);
 };
-function fs(e, t, n, r, i, [a, o, s, c], l, u, d, f, p, m, h) {
+function gn(e, t, n, r, i, [a, o, s, c], l, u, d, f, p, m, h) {
 	let g = Math.hypot(s - a, c - o), _ = Math.atan2(c - o, s - a), v = e.box(t, n, r + (a + s) / 2 - g / 2 - l / 2, i + (o + c) / 2 - l / 2, g + l, l, {
 		fill: u,
 		corners: l / 2
@@ -3725,7 +1351,7 @@ function fs(e, t, n, r, i, [a, o, s, c], l, u, d, f, p, m, h) {
 		[p, 0],
 		[d, 0]
 	];
-	return V(e, v, 1, "wait", d, {
+	return B(e, v, 1, "wait", d, {
 		scaleX: [
 			[
 				0,
@@ -3750,13 +1376,13 @@ function fs(e, t, n, r, i, [a, o, s, c], l, u, d, f, p, m, h) {
 		]
 	}, !0, [2, 3]), v;
 }
-var ps = [
-	us("pulse", "Pulse", "A quiet beat. Small places", "ellipse", 64, 64, (e, t, n, r) => {
+var _n = [
+	mn("pulse", "Pulse", "A quiet beat. Small places", "ellipse", 64, 64, (e, t, n, r) => {
 		let i = [0, 1].map((i) => e.oval(`ring${i + 1}`, "root", t, r / 2, 58, 58, {
 			fill: n,
 			opacity: .36
 		})), a = e.oval("core", "root", t, r / 2, 22, 22, { fill: n });
-		ds(e, ...i, a), V(e, i[0], 1, "wait", 1.6, {
+		hn(e, ...i, a), B(e, i[0], 1, "wait", 1.6, {
 			scale: [[
 				0,
 				.38,
@@ -3767,7 +1393,7 @@ var ps = [
 				1,
 				"linear"
 			], [1.6, 0]]
-		}, !0, [2, 3]), V(e, i[1], 1, "wait", 1.6, {
+		}, !0, [2, 3]), B(e, i[1], 1, "wait", 1.6, {
 			scale: [
 				[
 					0,
@@ -3804,15 +1430,15 @@ var ps = [
 				],
 				[1.6, .5]
 			]
-		}, !0, [2, 3]), V(e, a, 1, "wait", 1.6, { scale: [
+		}, !0, [2, 3]), B(e, a, 1, "wait", 1.6, { scale: [
 			[0, 1],
 			[.3, 1.14],
 			[.8, 1],
 			[1.1, 1.14],
 			[1.6, 1]
-		] }, !0, [2, 3]), uo(e, t, r / 2, 52);
+		] }, !0, [2, 3]), mt(e, t, r / 2, 52);
 	}),
-	us("wave", "Wave", "Bars that rise and fall. Voice, sound", "sliders", 88, 44, (e, t, n, r) => {
+	mn("wave", "Wave", "Bars that rise and fall. Voice, sound", "sliders", 88, 44, (e, t, n, r) => {
 		[
 			18,
 			26,
@@ -3824,12 +1450,12 @@ var ps = [
 				fill: n,
 				corners: 3
 			});
-			ds(e, o), V(e, o, 1, "wait", 1.2, { scaleY: cs(1.2, 12, (e) => (8 + 24 * (.5 + .5 * Math.sin(2 * Math.PI * (e - a * .13)))) / i) }, !0, [2, 3]);
-		}), uo(e, t, r / 2, 36);
+			hn(e, o), B(e, o, 1, "wait", 1.2, { scaleY: fn(1.2, 12, (e) => (8 + 24 * (.5 + .5 * Math.sin(2 * Math.PI * (e - a * .13)))) / i) }, !0, [2, 3]);
+		}), mt(e, t, r / 2, 36);
 	}),
-	us("bounce", "Bouncing ball", "Falls, squashes, springs up. Playful apps", "drop", 64, 64, (e, t, n, r) => {
+	mn("bounce", "Bouncing ball", "Falls, squashes, springs up. Playful apps", "drop", 64, 64, (e, t, n, r) => {
 		let i = r - 6, a = e.oval("shadow", "root", t, i + 1, 24, 5, { fill: "edge" }), o = e.oval("ball", "root", t, i - 9, 18, 18, { fill: n });
-		ds(e, a, o), V(e, o, 1, "wait", .9, {
+		hn(e, a, o), B(e, o, 1, "wait", .9, {
 			y: [
 				[
 					0,
@@ -3864,7 +1490,7 @@ var ps = [
 				[.62, 1],
 				[.9, 1]
 			]
-		}, !0, [2, 3]), V(e, a, 1, "wait", .9, {
+		}, !0, [2, 3]), B(e, a, 1, "wait", .9, {
 			scale: [
 				[
 					0,
@@ -3891,9 +1517,9 @@ var ps = [
 				],
 				[.9, .45]
 			]
-		}, !0, [2, 3]), uo(e, t, r / 2, 52);
+		}, !0, [2, 3]), mt(e, t, r / 2, 52);
 	}),
-	us("orbit", "Orbit", "Two dots go round. Syncing", "restore", 64, 64, (e, t, n, r) => {
+	mn("orbit", "Orbit", "Two dots go round. Syncing", "restore", 64, 64, (e, t, n, r) => {
 		let i = e.oval("track", "root", t, r / 2, 50, 50, {
 			stroke: "edge",
 			line: 2
@@ -3901,17 +1527,17 @@ var ps = [
 			fill: n,
 			opacity: .55
 		});
-		ds(e, i, a, o, s), e.say(c, { role: "none" }), e.say(l, { role: "none" }), V(e, o, 1, "wait", 2.4, { rotation: [[
+		hn(e, i, a, o, s), e.say(c, { role: "none" }), e.say(l, { role: "none" }), B(e, o, 1, "wait", 2.4, { rotation: [[
 			0,
 			0,
 			"linear"
-		], [2.4, 720]] }, !0, [2, 3]), V(e, s, 1, "wait", 2.4, { rotation: [[
+		], [2.4, 720]] }, !0, [2, 3]), B(e, s, 1, "wait", 2.4, { rotation: [[
 			0,
 			0,
 			"linear"
-		], [2.4, -360]] }, !0, [2, 3]), uo(e, t, r / 2, 52);
+		], [2.4, -360]] }, !0, [2, 3]), mt(e, t, r / 2, 52);
 	}),
-	us("blocks", "Blocks", "Squares that fold in turn. Building", "layout", 64, 64, (e, t, n, r) => {
+	mn("blocks", "Blocks", "Squares that fold in turn. Building", "layout", 64, 64, (e, t, n, r) => {
 		let i = e.clean ? 4 : e.fun ? 8 : 6;
 		[
 			[0, 0],
@@ -3923,7 +1549,7 @@ var ps = [
 				fill: n,
 				corners: i
 			}), l = s * .2;
-			ds(e, c), V(e, c, 1, "wait", 1.6, {
+			hn(e, c), B(e, c, 1, "wait", 1.6, {
 				scale: [
 					[0, 1],
 					[l, 1],
@@ -3945,14 +1571,14 @@ var ps = [
 					[1.6, 1]
 				]
 			}, !0, [2, 3]);
-		}), uo(e, t, r / 2, 52);
+		}), mt(e, t, r / 2, 52);
 	}),
-	us("blob", "Blob", "Changes shape as it thinks. AI answers", "soft", 72, 64, (e, t, n, r) => {
-		let i = e.path("shade", "root", t, r / 2, 60, 60, _o("M0 -40C24 -42 42 -24 40 2C38 26 18 42 -6 40C-30 38 -42 18 -40 -6C-38 -28 -22 -38 0 -40Z", .75), {
+	mn("blob", "Blob", "Changes shape as it thinks. AI answers", "soft", 72, 64, (e, t, n, r) => {
+		let i = e.path("shade", "root", t, r / 2, 60, 60, nn("M0 -40C24 -42 42 -24 40 2C38 26 18 42 -6 40C-30 38 -42 18 -40 -6C-38 -28 -22 -38 0 -40Z", .75), {
 			fill: n,
 			opacity: .3
-		}), a = e.path("shape", "root", t, r / 2, 48, 48, _o(fo, 48 / 88), { fill: n });
-		ds(e, i, a), V(e, a, 1, "wait", 3, {
+		}), a = e.path("shape", "root", t, r / 2, 48, 48, nn(ht, 48 / 88), { fill: n });
+		hn(e, i, a), B(e, a, 1, "wait", 3, {
 			rotation: [[
 				0,
 				0,
@@ -3972,7 +1598,7 @@ var ps = [
 				[2.25, .92],
 				[3, 1]
 			]
-		}, !0, [2, 3]), V(e, i, 1, "wait", 3, {
+		}, !0, [2, 3]), B(e, i, 1, "wait", 3, {
 			rotation: [[
 				0,
 				0,
@@ -3990,9 +1616,9 @@ var ps = [
 				[2, .92],
 				[3, .95]
 			]
-		}, !0, [2, 3]), uo(e, t, r / 2, 52);
+		}, !0, [2, 3]), mt(e, t, r / 2, 52);
 	}),
-	us("line", "Line that draws", "Draws itself again and again. Charts", "pen", 120, 44, (e, t, n, r) => {
+	mn("line", "Line that draws", "Draws itself again and again. Charts", "pen", 120, 44, (e, t, n, r) => {
 		let i = [
 			[-48, 8],
 			[-26, -6],
@@ -4000,10 +1626,10 @@ var ps = [
 			[18, -12],
 			[48, 0]
 		];
-		for (let a = 0; a < 4; a++) ds(e, fs(e, `stroke${a + 1}`, "root", t, r / 2, [...i[a], ...i[a + 1]], 6, n, 2.2, .1 + a * .24, .34 + a * .24, 1.6, 2));
-		uo(e, t, r / 2, 36);
+		for (let a = 0; a < 4; a++) hn(e, gn(e, `stroke${a + 1}`, "root", t, r / 2, [...i[a], ...i[a + 1]], 6, n, 2.2, .1 + a * .24, .34 + a * .24, 1.6, 2));
+		mt(e, t, r / 2, 36);
 	}),
-	us("placeholder", "Skeleton", "Grey shapes where things will be", "list", 240, 52, (e, t, n, r) => {
+	mn("placeholder", "Skeleton", "Grey shapes where things will be", "list", 240, 52, (e, t, n, r) => {
 		let i = e.w - 60;
 		[
 			e.oval("picture", "root", 22, r / 2, 44, 44, { fill: "edge" }),
@@ -4016,16 +1642,16 @@ var ps = [
 				corners: 6
 			})
 		].forEach((t, n) => {
-			ds(e, t);
+			hn(e, t);
 			let r = n * .18;
-			V(e, t, 1, "wait", 1.6, { opacity: [
+			B(e, t, 1, "wait", 1.6, { opacity: [
 				[0, 1],
 				[r, 1],
 				[r + .45, .4],
 				[r + .9, 1],
 				[1.6, 1]
 			] }, !0, [2, 3]);
-		}), uo(e, e.w / 2, r / 2, 40);
+		}), mt(e, e.w / 2, r / 2, 40);
 	}),
 	{
 		id: "count",
@@ -4036,25 +1662,25 @@ var ps = [
 		width: 160,
 		keeps: "middle",
 		props: [
-			ro,
-			ao,
-			...io
+			st,
+			lt,
+			...ct
 		],
 		start: {
 			colour: "main",
 			at: "1",
-			...ss
+			...dn
 		},
-		sets: [...oo, ["far", "How far, 0 to 1. It counts by itself until the app says"]],
-		states: so,
+		sets: [...ut, ["far", "How far, 0 to 1. It counts by itself until the app says"]],
+		states: dt,
 		build(e, t) {
-			let n = co(e, t, 64), r = e.w / 2, i = Math.min(120, e.w), a = e.input("far", 0), o = e.id("stage"), s = _a(t, "colour") || "main", c = e.say(e.words("number", "root", "0%", 0, 0, e.w, "words-h3", "ink", "center"), { role: "none" });
+			let n = ft(e, t, 64), r = e.w / 2, i = Math.min(120, e.w), a = e.input("far", 0), o = e.id("stage"), s = rt(t, "colour") || "main", c = e.say(e.words("number", "root", "0%", 0, 0, e.w, "words-h3", "ink", "center"), { role: "none" });
 			c.counts = {
 				input: a,
 				times: 100,
 				places: 0,
 				after: "%"
-			}, lo(e, c, [
+			}, pt(e, c, [
 				1,
 				2,
 				3,
@@ -4082,12 +1708,12 @@ var ps = [
 				fill: "success-500",
 				corners: 3
 			});
-			lo(e, ls(e, "track"), [
+			pt(e, pn(e, "track"), [
 				1,
 				2,
 				3,
 				4
-			]), lo(e, u, [4]), lo(e, e.icon("end5", "root", "error", r, 32, 52, e.on("paper", 3, "bad-text"), void 0, "line"), [5], { scale: .4 });
+			]), pt(e, u, [4]), pt(e, e.icon("end5", "root", "error", r, 32, 52, e.on("paper", 3, "bad-text"), void 0, "line"), [5], { scale: .4 });
 			let d = [
 				0,
 				.04,
@@ -4187,10 +1813,10 @@ var ps = [
 			}), n.done();
 		}
 	}
-], ms = (e) => ["left", "right"].map((t) => ls(e, `${t}-pupil`)).filter((e) => !!e);
-function hs(e, t, n = 22) {
+], er = (e) => ["left", "right"].map((t) => pn(e, `${t}-pupil`)).filter((e) => !!e);
+function tr(e, t, n = 22) {
 	t.forEach((t, r) => {
-		V(e, t, 4, "done", .6, { y: [
+		B(e, t, 4, "done", .6, { y: [
 			[
 				0,
 				0,
@@ -4202,7 +1828,7 @@ function hs(e, t, n = 22) {
 				"in"
 			],
 			[.6, 0]
-		] }, !1), V(e, t, 5, "sorry", .5, { x: [
+		] }, !1), B(e, t, 5, "sorry", .5, { x: [
 			[0, 0],
 			[.08, -9],
 			[.2, 9],
@@ -4211,30 +1837,30 @@ function hs(e, t, n = 22) {
 		] }, !1);
 	});
 }
-function gs(e, t, n) {
-	return e.say(t, { role: "none" }), lo(e, t, n, { scale: .6 }), t;
+function nr(e, t, n) {
+	return e.say(t, { role: "none" }), pt(e, t, n, { scale: .6 }), t;
 }
-var _s = (e, t, n, r, i, a) => gs(e, e.path(t, "root", n, r, i, i, _o("M-5 -5L5 -5L-5 5L5 5", i / 10), {
+var rr = (e, t, n, r, i, a) => nr(e, e.path(t, "root", n, r, i, i, nn("M-5 -5L5 -5L-5 5L5 5", i / 10), {
 	stroke: a,
 	line: 2.5
 }, {
 	cap: "round",
 	join: "round"
-}), [2]), ec = (e, t, n, r, i, a) => gs(e, e.path(t, "root", n, r, i, i, _o("M0 -10C1.2 -3 3 -1.2 10 0C3 1.2 1.2 3 0 10C-1.2 3 -3 1.2 -10 0C-3 -1.2 -1.2 -3 0 -10Z", i / 20), { fill: a }), [
+}), [2]), ir = (e, t, n, r, i, a) => nr(e, e.path(t, "root", n, r, i, i, nn("M0 -10C1.2 -3 3 -1.2 10 0C3 1.2 1.2 3 0 10C-1.2 3 -3 1.2 -10 0C-3 -1.2 -1.2 -3 0 -10Z", i / 20), { fill: a }), [
 	1,
 	2,
 	3,
 	4
 ]);
-function tc(e, t, n, r) {
-	let i = gs(e, e.path("wonder", "root", t, n, 14, 20, _o("M-6 -3C-6 -12 6 -12 6 -3C6 1 0 1.5 0 6", 1.2), {
+function ar(e, t, n, r) {
+	let i = nr(e, e.path("wonder", "root", t, n, 14, 20, nn("M-6 -3C-6 -12 6 -12 6 -3C6 1 0 1.5 0 6", 1.2), {
 		stroke: r,
 		line: 4
 	}, {
 		cap: "round",
 		join: "round"
 	}), [1, 2]);
-	e.say(e.oval("wonder-dot", "wonder", t, n + 14, 5, 5, { fill: r }), { role: "none" }), V(e, i, 1, "wait", 3.6, {
+	e.say(e.oval("wonder-dot", "wonder", t, n + 14, 5, 5, { fill: r }), { role: "none" }), B(e, i, 1, "wait", 3.6, {
 		y: [
 			[0, 0],
 			[1.8, -5],
@@ -4247,15 +1873,15 @@ function tc(e, t, n, r) {
 		]
 	}, !0, [2]);
 }
-var nc = (e) => e === "accent" ? "main" : "accent", rc = [
-	ts("curious", "Curious", "Leans in and looks around. Search", "search", "curious", "main", [
+var or = (e) => e === "accent" ? "main" : "accent", sr = [
+	an("curious", "Curious", "Leans in and looks around. Search", "search", "curious", "main", [
 		"Looking around",
 		"Still looking. There's a lot here",
 		"Found a few things",
 		"Here's what we found",
 		"We couldn't search just now"
 	], (e, t, n, r) => {
-		if (r.length) return r.forEach((t, n) => V(e, t, 1, "wait", 3.4, {
+		if (r.length) return r.forEach((t, n) => B(e, t, 1, "wait", 3.4, {
 			x: [
 				[0, 0],
 				[.6 + n * .06, 8],
@@ -4278,8 +1904,8 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[2.9, 0],
 				[3.4, 0]
 			]
-		}, !0, [2, 3])), hs(e, r);
-		V(e, t, 1, "wait", 3.4, {
+		}, !0, [2, 3])), tr(e, r);
+		B(e, t, 1, "wait", 3.4, {
 			x: [
 				[0, 0],
 				[.6, 10],
@@ -4304,7 +1930,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[3.4, 0]
 			]
 		}, !0, [2]);
-		for (let t of ms(e)) V(e, t, 1, "wait", 3.4, { x: [
+		for (let t of er(e)) B(e, t, 1, "wait", 3.4, { x: [
 			[0, 0],
 			[.6, 2],
 			[1.5, 2],
@@ -4312,9 +1938,9 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			[2.8, -9],
 			[3.4, 0]
 		] }, !0, [2]);
-		rs(e, t, n * .44);
+		sn(e, t, n * .44);
 	}),
-	ts("nervous", "Nervous", "Trembles a little, glances about. Results", "warn", "nervous", "accent-500", [
+	an("nervous", "Nervous", "Trembles a little, glances about. Results", "warn", "nervous", "accent-500", [
 		"Getting your results",
 		"Still getting them. Hang in there",
 		"Almost here",
@@ -4325,9 +1951,9 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			let t = e * 2.6;
 			return t < .5 ? -t / .5 : t < 1 ? -1 : t < 1.2 ? -1 + (t - 1) * 10 : t < 1.8 ? 1 : t < 2.1 ? 1 - (t - 1.8) / .3 : 0;
 		};
-		if (r.length) return r.forEach((t, n) => V(e, t, 1, "wait", 2.6, { x: cs(2.6, 52, (e) => a(e) * 4 + i(e + n * .01, 1.3)) }, !0, [2, 3])), hs(e, r, 16);
-		V(e, t, 1, "wait", 2.6, {
-			x: cs(2.6, 52, (e) => i(e, 1.2)),
+		if (r.length) return r.forEach((t, n) => B(e, t, 1, "wait", 2.6, { x: fn(2.6, 52, (e) => a(e) * 4 + i(e + n * .01, 1.3)) }, !0, [2, 3])), tr(e, r, 16);
+		B(e, t, 1, "wait", 2.6, {
+			x: fn(2.6, 52, (e) => i(e, 1.2)),
 			rotation: [
 				[0, 0],
 				[.6, -2],
@@ -4336,10 +1962,10 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[2.6, 0]
 			]
 		}, !0, [2]);
-		for (let t of ms(e)) V(e, t, 1, "wait", 2.6, { x: cs(2.6, 52, (e) => a(e) * 6) }, !0, [2]);
-		rs(e, t, n * .44);
+		for (let t of er(e)) B(e, t, 1, "wait", 2.6, { x: fn(2.6, 52, (e) => a(e) * 6) }, !0, [2]);
+		sn(e, t, n * .44);
 	}),
-	ts("hopeful", "Hopeful", "Looks up and rises. Applications", "up", "hopeful", "accent", [
+	an("hopeful", "Hopeful", "Looks up and rises. Applications", "up", "hopeful", "accent", [
 		"Sending your application",
 		"Still sending. Fingers crossed",
 		"Almost sent",
@@ -4347,7 +1973,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 		"It didn't send"
 	], (e, t, n, r) => {
 		let i = n * .44;
-		if (r.length) return r.forEach((t, n) => V(e, t, 1, "wait", 3.8, {
+		if (r.length) return r.forEach((t, n) => B(e, t, 1, "wait", 3.8, {
 			y: [
 				[0, 0],
 				[1.5 + n * .12, n === 1 ? -16 : -10],
@@ -4362,13 +1988,13 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[3.4, 1],
 				[3.8, 1]
 			]
-		}, !0, [2, 3])), hs(e, r);
-		V(e, t, 1, "wait", 3.8, {
+		}, !0, [2, 3])), tr(e, r);
+		B(e, t, 1, "wait", 3.8, {
 			y: [
 				[0, 0],
 				[1.5, -14],
 				[2.3, -14],
-				[3.4, H(.97, i)],
+				[3.4, V(.97, i)],
 				[3.8, 0]
 			],
 			scaleY: [
@@ -4386,16 +2012,16 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[3.8, 1]
 			]
 		}, !0, [2]);
-		for (let t of ms(e)) V(e, t, 1, "wait", 3.8, { y: [
+		for (let t of er(e)) B(e, t, 1, "wait", 3.8, { y: [
 			[0, 0],
 			[1.5, -2],
 			[2.3, -2],
 			[3.4, 0],
 			[3.8, 0]
 		] }, !0, [2]);
-		rs(e, t, i);
+		sn(e, t, i);
 	}),
-	ts("bored", "Bored", "Sighs, taps, rolls over. Long waits", "history", "bored", "accent-500", [
+	an("bored", "Bored", "Sighs, taps, rolls over. Long waits", "history", "bored", "accent-500", [
 		"Loading",
 		"This is taking a while",
 		"Nearly there, at last",
@@ -4405,7 +2031,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 		let i = n * .44;
 		if (r.length) return r.forEach((t, n) => {
 			let r = (2 - n) * .12;
-			V(e, t, 1, "wait", 4.4, {
+			B(e, t, 1, "wait", 4.4, {
 				y: [
 					[0, 0],
 					[
@@ -4435,8 +2061,8 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 					[4.4, 1]
 				]
 			}, !0, [2, 3]);
-		}), hs(e, r, 14);
-		V(e, t, 1, "wait", 4.4, {
+		}), tr(e, r, 14);
+		B(e, t, 1, "wait", 4.4, {
 			scaleY: [
 				[0, 1],
 				[1, 1.05],
@@ -4462,9 +2088,9 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			],
 			y: [
 				[0, 0],
-				[1, H(1.05, i)],
-				[1.8, H(.9, i)],
-				[2.6, H(.9, i)],
+				[1, V(1.05, i)],
+				[1.8, V(.9, i)],
+				[2.6, V(.9, i)],
 				[3.2, 0],
 				[
 					3.5,
@@ -4486,7 +2112,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[4.1, 0],
 				[4.4, 0]
 			]
-		}), V(e, t, 2, "long", 5, {
+		}), B(e, t, 2, "long", 5, {
 			rotation: [
 				[0, 0],
 				[1, -70],
@@ -4508,9 +2134,9 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[3.6, 0],
 				[5, 0]
 			]
-		}), rs(e, t, i);
+		}), sn(e, t, i);
 	}),
-	ts("sleepy", "Sleepy", "Nods off, wakes with a start. Night work", "shut", "sleepy", "main", [
+	an("sleepy", "Sleepy", "Nods off, wakes with a start. Night work", "shut", "sleepy", "main", [
 		"Working in the background",
 		"Still going. You can close this",
 		"Almost done",
@@ -4518,7 +2144,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 		"It stopped. Nothing was lost"
 	], (e, t, n, r, i) => {
 		let a = n * .44, o = r.length ? [i.x + 62, i.y - 30] : [i.x + 48, i.y - 52];
-		for (let [t, n] of [[0, 12], [1, 8]]) V(e, _s(e, `z${t + 1}`, o[0] + t * 14, o[1] - t * 14, n, i.colour), 2, "long", 4, t ? {
+		for (let [t, n] of [[0, 12], [1, 8]]) B(e, rr(e, `z${t + 1}`, o[0] + t * 14, o[1] - t * 14, n, i.colour), 2, "long", 4, t ? {
 			y: [
 				[0, 0],
 				[1.6, 0],
@@ -4549,7 +2175,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 		});
 		if (r.length) return r.forEach((t, n) => {
 			let r = n * .1;
-			V(e, t, 1, "wait", 5.2, {
+			B(e, t, 1, "wait", 5.2, {
 				y: [
 					[0, 0],
 					[
@@ -4582,7 +2208,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 					[3.8, 1],
 					[5.2, 1]
 				]
-			}, !0, [3]), V(e, t, 2, "long", 4, {
+			}, !0, [3]), B(e, t, 2, "long", 4, {
 				y: [
 					[0, 6],
 					[2, 4],
@@ -4594,8 +2220,8 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 					[4, .82]
 				]
 			});
-		}), hs(e, r);
-		V(e, t, 1, "wait", 5.2, {
+		}), tr(e, r);
+		B(e, t, 1, "wait", 5.2, {
 			rotation: [
 				[0, 0],
 				[
@@ -4637,8 +2263,8 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			]
 		});
 		for (let t of ["left", "right"]) {
-			let r = ls(e, `${t}-lid15`), i = 17 * n / 200;
-			r && V(e, r, 1, "wait", 5.2, {
+			let r = pn(e, `${t}-lid15`), i = 17 * n / 200;
+			r && B(e, r, 1, "wait", 5.2, {
 				scaleY: [
 					[0, 1],
 					[
@@ -4673,7 +2299,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				]
 			});
 		}
-		V(e, t, 2, "long", 4, {
+		B(e, t, 2, "long", 4, {
 			rotation: [[0, 6], [4, 6]],
 			scaleY: [
 				[0, .97],
@@ -4686,34 +2312,34 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[4, 1.01]
 			],
 			y: [
-				[0, H(.97, a)],
-				[2, H(1.04, a)],
-				[4, H(.97, a)]
+				[0, V(.97, a)],
+				[2, V(1.04, a)],
+				[4, V(.97, a)]
 			]
-		}), rs(e, t, a);
+		}), sn(e, t, a);
 	}, { moods: { 2: "asleep" } }),
-	ts("focused", "Focused", "Frowns and works steadily. Saving", "focus", "focused", "main", [
+	an("focused", "Focused", "Frowns and works steadily. Saving", "focus", "focused", "main", [
 		"Saving your work",
 		"Still saving. It's a big one",
 		"Nearly saved",
 		"Saved",
 		"We couldn't save it"
 	], (e, t, n, r) => {
-		if (r.length) return r.forEach((t, n) => V(e, t, 1, "wait", 1.8, { scale: [
+		if (r.length) return r.forEach((t, n) => B(e, t, 1, "wait", 1.8, { scale: [
 			[0, 1],
 			[n * .6, 1],
 			[n * .6 + .3, 1.28],
 			[n * .6 + .6, 1],
 			[1.8, 1]
-		] }, !0, [2, 3])), hs(e, r, 16);
-		V(e, t, 1, "wait", 2.4, { y: [
+		] }, !0, [2, 3])), tr(e, r, 16);
+		B(e, t, 1, "wait", 2.4, { y: [
 			[0, 0],
 			[.6, 2.5],
 			[1.2, 0],
 			[1.8, 2.5],
 			[2.4, 0]
 		] }, !0, [2]);
-		for (let t of ms(e)) V(e, t, 1, "wait", 2.4, { x: [
+		for (let t of er(e)) B(e, t, 1, "wait", 2.4, { x: [
 			[
 				0,
 				-5,
@@ -4723,16 +2349,16 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			[2.2, -5],
 			[2.4, -5]
 		] }, !0, [2]);
-		rs(e, t, n * .44);
+		sn(e, t, n * .44);
 	}),
-	ts("determined", "Determined", "Pushes something heavy along. Uploads", "next", "determined", "accent", [
+	an("determined", "Determined", "Pushes something heavy along. Uploads", "next", "determined", "accent", [
 		"Uploading 12 photos",
 		"Still going. Big files",
 		"Last few photos",
 		"All 12 uploaded",
 		"Upload stopped"
 	], (e, t, n, r, i) => {
-		if (r.length) return r.forEach((t, n) => V(e, t, 1, "wait", 1.6, {
+		if (r.length) return r.forEach((t, n) => B(e, t, 1, "wait", 1.6, {
 			x: [
 				[0, 0],
 				[
@@ -4759,24 +2385,24 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[1.2, .97],
 				[1.6, 1]
 			]
-		}, !0, [2, 3])), hs(e, r);
+		}, !0, [2, 3])), tr(e, r);
 		let a = i.y + n * .44, o = e.box("load", "root", i.x + n * .46, a - 40, 40, 40, {
 			fill: "edge-strong",
 			corners: e.clean ? 4 : 8
 		});
-		e.say(o, { role: "none" }), e.say(e.box("band", "load", i.x + n * .46, a - 26, 40, 6, { fill: nc(i.colour) }), { role: "none" }), e.part("frame", "ground", "root", e.w / 2 - 90, a + 4, 180, 3, { fill: "#FFFFFF00" }, { clip: !0 });
+		e.say(o, { role: "none" }), e.say(e.box("band", "load", i.x + n * .46, a - 26, 40, 6, { fill: or(i.colour) }), { role: "none" }), e.part("frame", "ground", "root", e.w / 2 - 90, a + 4, 180, 3, { fill: "#FFFFFF00" }, { clip: !0 });
 		for (let t = 0; t < 8; t++) {
 			let n = e.box(`step${t + 1}`, "ground", e.w / 2 - 90 + t * 30, a + 4, 14, 3, {
 				fill: "text-off",
 				corners: 1.5
 			});
-			ds(e, n), V(e, n, 1, "wait", 1.6, { x: [[
+			hn(e, n), B(e, n, 1, "wait", 1.6, { x: [[
 				0,
 				0,
 				"linear"
 			], [1.6, -60]] }, !0, [2, 3]);
 		}
-		V(e, t, 1, "wait", 1.6, {
+		B(e, t, 1, "wait", 1.6, {
 			rotation: [
 				[0, 10],
 				[.8, 12],
@@ -4799,7 +2425,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[.8, .96],
 				[1.6, 1]
 			]
-		}, !0, [2]), V(e, o, 1, "wait", 1.6, {
+		}, !0, [2]), B(e, o, 1, "wait", 1.6, {
 			x: [
 				[0, 0],
 				[.8, 3],
@@ -4810,16 +2436,16 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[.8, 1.5],
 				[1.6, 0]
 			]
-		}, !0, [2, 3]), rs(e, t, n * .44);
+		}, !0, [2, 3]), sn(e, t, n * .44);
 	}, { dx: -26 }),
-	ts("confused", "Confused", "Tilts its head and wonders. Weak connection", "swap", "confused", "accent-500", [
+	an("confused", "Confused", "Tilts its head and wonders. Weak connection", "swap", "confused", "accent-500", [
 		"Trying again",
 		"Weak connection. Still trying",
 		"Back on track",
 		"Connected",
 		"Still no connection"
 	], (e, t, n, r, i) => {
-		if (tc(e, r.length ? i.x : i.x + 50, r.length ? i.y - 40 : i.y - 60, i.colour), r.length) return r.forEach((t, n) => V(e, t, 1, "wait", 3.6, n === 1 ? { y: [
+		if (ar(e, r.length ? i.x : i.x + 50, r.length ? i.y - 40 : i.y - 60, i.colour), r.length) return r.forEach((t, n) => B(e, t, 1, "wait", 3.6, n === 1 ? { y: [
 			[0, 0],
 			[.9, 0],
 			[1.2, -8],
@@ -4843,8 +2469,8 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[2.6, 0],
 				[3.6, 0]
 			]
-		}, !0, [2, 3])), hs(e, r);
-		V(e, t, 1, "wait", 3.6, {
+		}, !0, [2, 3])), tr(e, r);
+		B(e, t, 1, "wait", 3.6, {
 			rotation: [
 				[0, 0],
 				[
@@ -4870,7 +2496,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[3.6, 0]
 			]
 		}, !0, [2]);
-		for (let t of ms(e)) V(e, t, 1, "wait", 3.6, {
+		for (let t of er(e)) B(e, t, 1, "wait", 3.6, {
 			x: [
 				[0, 0],
 				[1.9, 0],
@@ -4886,16 +2512,16 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[3.6, 0]
 			]
 		}, !0, [2]);
-		rs(e, t, n * .44);
+		sn(e, t, n * .44);
 	}),
-	ts("proud", "Proud", "Stands taller near the end. Long jobs", "good", "proud", "accent", [
+	an("proud", "Proud", "Stands taller near the end. Long jobs", "good", "proud", "accent", [
 		"Building your report",
 		"Still building. It's a big one",
 		"Nearly done. Looking good",
 		"Your report is ready",
 		"We couldn't finish it"
 	], (e, t, n, r, i) => {
-		let a = n * .44, o = nc(i.colour);
+		let a = n * .44, o = or(i.colour);
 		if ((r.length ? [[
 			i.x - 64,
 			i.y - 34,
@@ -4912,7 +2538,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			i.x + 54,
 			i.y - 52,
 			20
-		]]).forEach(([t, n, r], i) => V(e, ec(e, `shine${i + 1}`, t, n, r, o), 1, "wait", 3, {
+		]]).forEach(([t, n, r], i) => B(e, ir(e, `shine${i + 1}`, t, n, r, o), 1, "wait", 3, {
 			scale: i ? [
 				[0, 1],
 				[.5, .4],
@@ -4931,7 +2557,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				0,
 				"linear"
 			], [3, 90]]
-		}, !0, [2, 3])), r.length) return r.forEach((t, n) => V(e, t, 1, "wait", 3, {
+		}, !0, [2, 3])), r.length) return r.forEach((t, n) => B(e, t, 1, "wait", 3, {
 			y: [
 				[0, 0],
 				[.4 + n * .15, -(4 + n * 6)],
@@ -4946,8 +2572,8 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[2.8, 1],
 				[3, 1]
 			]
-		}, !0, [2, 3])), hs(e, r);
-		V(e, t, 1, "wait", 3, {
+		}, !0, [2, 3])), tr(e, r);
+		B(e, t, 1, "wait", 3, {
 			scaleY: [
 				[0, 1.03],
 				[1.5, 1.07],
@@ -4959,16 +2585,16 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[3, .99]
 			],
 			y: [
-				[0, H(1.03, a)],
-				[1.5, H(1.07, a)],
-				[3, H(1.03, a)]
+				[0, V(1.03, a)],
+				[1.5, V(1.07, a)],
+				[3, V(1.03, a)]
 			],
 			rotation: [
 				[0, -2],
 				[1.5, 2],
 				[3, -2]
 			]
-		}, !0, [2]), V(e, t, 3, "near", 2, {
+		}, !0, [2]), B(e, t, 3, "near", 2, {
 			scaleY: [
 				[0, 1.1],
 				[1, 1.15],
@@ -4980,13 +2606,13 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[2, .95]
 			],
 			y: [
-				[0, H(1.1, a)],
-				[1, H(1.15, a)],
-				[2, H(1.1, a)]
+				[0, V(1.1, a)],
+				[1, V(1.15, a)],
+				[2, V(1.1, a)]
 			]
-		}), rs(e, t, a, !1);
+		}), sn(e, t, a, !1);
 	}, { moods: { 3: "proud" } })
-], ic = [
+], cr = [
 	{
 		id: "dots",
 		name: "Dots",
@@ -4996,9 +2622,9 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 		width: 72,
 		keeps: "middle",
 		props: [
-			ro,
-			ao,
-			...io
+			st,
+			lt,
+			...ct
 		],
 		start: {
 			colour: "main",
@@ -5010,21 +2636,21 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			say5: "",
 			again: ""
 		},
-		sets: oo,
-		states: so,
+		sets: ut,
+		states: dt,
 		build(e, t) {
-			let n = co(e, t, 44), r = e.w / 2;
+			let n = ft(e, t, 44), r = e.w / 2;
 			for (let n of [
 				-1,
 				0,
 				1
 			]) {
-				let i = e.oval(`dot${n + 2}`, "root", r + n * 22, 24, 14, 14, { fill: _a(t, "colour") || "main" }), a = (n + 1) * .14;
-				lo(e, i, [
+				let i = e.oval(`dot${n + 2}`, "root", r + n * 22, 24, 14, 14, { fill: rt(t, "colour") || "main" }), a = (n + 1) * .14;
+				pt(e, i, [
 					1,
 					2,
 					3
-				]), V(e, i, 1, "wait", 1.1, { y: [
+				]), B(e, i, 1, "wait", 1.1, { y: [
 					[0, 0],
 					[
 						.01 + a,
@@ -5040,7 +2666,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 					[1.1, 0]
 				] }, !0, [2, 3]);
 			}
-			uo(e, r, 22, 36), n.done();
+			mt(e, r, 22, 36), n.done();
 		}
 	},
 	{
@@ -5052,9 +2678,9 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 		width: 64,
 		keeps: "middle",
 		props: [
-			ro,
-			ao,
-			...io
+			st,
+			lt,
+			...ct
 		],
 		start: {
 			colour: "main",
@@ -5066,29 +2692,29 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			say5: "",
 			again: ""
 		},
-		sets: oo,
-		states: so,
+		sets: ut,
+		states: dt,
 		build(e, t) {
-			let n = 14.3598, r = () => e.w / 2, i = co(e, t, 64), a = e.oval("track", "root", r(), 32, 52, 52, {
+			let n = 14.3598, r = () => e.w / 2, i = ft(e, t, 64), a = e.oval("track", "root", r(), 32, 52, 52, {
 				stroke: "edge",
 				line: 7
 			}), o = e.path("arc", "root", r(), 32, 52, 52, `M0 -26C${n} -26 26 -14.3598 26 0C26 ${n} ${n} 26 0 26`, {
-				stroke: _a(t, "colour") || "main",
+				stroke: rt(t, "colour") || "main",
 				line: 7
 			}, { cap: "round" });
-			lo(e, a, [
+			pt(e, a, [
 				1,
 				2,
 				3
-			]), lo(e, o, [
+			]), pt(e, o, [
 				1,
 				2,
 				3
-			]), V(e, o, 1, "wait", 1.1, { rotation: [[
+			]), B(e, o, 1, "wait", 1.1, { rotation: [[
 				0,
 				0,
 				"linear"
-			], [1.1, 360]] }, !0, [2, 3]), uo(e, r(), 32, 52), i.done();
+			], [1.1, 360]] }, !0, [2, 3]), mt(e, r(), 32, 52), i.done();
 		}
 	},
 	{
@@ -5100,9 +2726,9 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 		width: 240,
 		keeps: "middle",
 		props: [
-			ro,
-			ao,
-			...io
+			st,
+			lt,
+			...ct
 		],
 		start: {
 			colour: "main",
@@ -5114,16 +2740,16 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			say5: "",
 			again: ""
 		},
-		sets: oo,
-		states: so,
+		sets: ut,
+		states: dt,
 		build(e, t) {
-			let n = co(e, t, 12), r = e.w, i = r * .4;
+			let n = ft(e, t, 12), r = e.w, i = r * .4;
 			e.part("frame", "track", "root", 0, 2, r, 8, {
 				fill: "bar-track",
 				corners: 4
 			}, { clip: !0 });
 			let a = e.box("run", "track", r / 2 - i / 2, 2, i, 8, {
-				fill: _a(t, "colour") || "main",
+				fill: rt(t, "colour") || "main",
 				corners: 4
 			}), o = e.box("full", "track", 0, 2, r, 8, {
 				fill: "success-500",
@@ -5132,11 +2758,11 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				fill: "error-500",
 				corners: 4
 			});
-			lo(e, a, [
+			pt(e, a, [
 				1,
 				2,
 				3
-			]), lo(e, o, [4]), lo(e, s, [5]), V(e, a, 1, "wait", 1.5, {
+			]), pt(e, o, [4]), pt(e, s, [5]), B(e, a, 1, "wait", 1.5, {
 				x: [[0, -(r + i) / 2], [1.5, (r + i) / 2]],
 				scaleX: [
 					[0, .7],
@@ -5146,21 +2772,21 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			}, !0, [2, 3]), n.done();
 		}
 	},
-	...ps,
-	ts("excited", "Excited", "Can't keep still. Orders, rewards", "star", "excited", "main", [
+	..._n,
+	an("excited", "Excited", "Can't keep still. Orders, rewards", "star", "excited", "main", [
 		"Getting your table",
 		"Still working. Sorry for the wait",
 		"Almost ready",
 		"It's yours. See you on Friday",
 		"We could not reach the kitchen"
 	], (e, t, n, r) => {
-		if (r.length) return ns(e, r, 34, .85);
+		if (r.length) return on(e, r, 34, .85);
 		let i = n * .44;
-		V(e, t, 1, "wait", .95, {
+		B(e, t, 1, "wait", .95, {
 			y: [
 				[
 					0,
-					H(.88, i),
+					V(.88, i),
 					"out"
 				],
 				[
@@ -5170,7 +2796,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				],
 				[
 					.48,
-					H(.88, i),
+					V(.88, i),
 					"out"
 				],
 				[
@@ -5178,7 +2804,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 					-22,
 					"in"
 				],
-				[.95, H(.88, i)]
+				[.95, V(.88, i)]
 			],
 			scaleY: [
 				[0, .88],
@@ -5201,7 +2827,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[.71, 6],
 				[.95, 0]
 			]
-		}), V(e, t, 2, "long", 3.4, {
+		}), B(e, t, 2, "long", 3.4, {
 			scaleY: [
 				[0, 1],
 				[1.9, 1],
@@ -5217,7 +2843,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			y: [
 				[0, 0],
 				[1.9, 0],
-				[2.4, H(.88, i)],
+				[2.4, V(.88, i)],
 				[3.4, 0]
 			],
 			rotation: [
@@ -5226,9 +2852,9 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[2.4, -4],
 				[3.4, 0]
 			]
-		}), rs(e, t, i);
+		}), sn(e, t, i);
 	}),
-	ts("fear", "Fear of the unknown", "Peeks, jumps back, comes closer", "eye", "fear", "accent-500", [
+	an("fear", "Fear of the unknown", "Peeks, jumps back, comes closer", "eye", "fear", "accent-500", [
 		"Having a look",
 		"It's dark in there. Still looking",
 		"I can see it",
@@ -5236,7 +2862,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 		"Nothing there"
 	], (e, t, n, r) => {
 		if (r.length) return r.forEach((t, n) => {
-			V(e, t, 1, "wait", 2.4, {
+			B(e, t, 1, "wait", 2.4, {
 				y: [
 					[0, 12],
 					[.5 + n * .1, -4],
@@ -5254,7 +2880,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 					[1.2, 1.5],
 					[2.4, 0]
 				]
-			}, !0, [2, 3]), V(e, t, 4, "done", .6, { y: [
+			}, !0, [2, 3]), B(e, t, 4, "done", .6, { y: [
 				[
 					0,
 					0,
@@ -5269,7 +2895,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			] }, !1);
 		});
 		let i = n * .7, a = (e) => n * e;
-		V(e, t, 1, "wait", 5.5, {
+		B(e, t, 1, "wait", 5.5, {
 			y: [
 				[0, i],
 				[.2, i],
@@ -5314,7 +2940,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[4.9, 0],
 				[5.5, 0]
 			]
-		}), V(e, t, 2, "long", 4, {
+		}), B(e, t, 2, "long", 4, {
 			y: [
 				[0, a(.12)],
 				[1, a(0)],
@@ -5342,9 +2968,9 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			duration: .5,
 			ease: "back"
 		});
-		rs(e, t, n * .44);
+		sn(e, t, n * .44);
 	}),
-	ts("patient", "Patient", "Breathes slowly. Long jobs", "moon", "patient", "accent", [
+	an("patient", "Patient", "Breathes slowly. Long jobs", "moon", "patient", "accent", [
 		"This one takes a while",
 		"Go on, I'll wait here",
 		"Nearly finished",
@@ -5353,12 +2979,12 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 	], (e, t, n, r) => {
 		let i = n * .44;
 		if (r.length) return r.forEach((t, n) => {
-			V(e, t, 1, "wait", 4.2, { scale: [
+			B(e, t, 1, "wait", 4.2, { scale: [
 				[0, .9],
 				[.6 + n * .5, .9],
 				[1.9 + n * .4, 1.15],
 				[4.2, .9]
-			] }, !0, [2, 3]), V(e, t, 4, "done", .6, { y: [
+			] }, !0, [2, 3]), B(e, t, 4, "done", .6, { y: [
 				[
 					0,
 					0,
@@ -5372,7 +2998,7 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[.6, 0]
 			] }, !1);
 		});
-		V(e, t, 1, "wait", 4.2, {
+		B(e, t, 1, "wait", 4.2, {
 			scaleX: [
 				[0, 1],
 				[2.1, 1.05],
@@ -5384,14 +3010,14 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 				[4.2, .97]
 			],
 			y: [
-				[0, H(.97, i)],
-				[2.1, H(1.04, i)],
-				[4.2, H(.97, i)]
+				[0, V(.97, i)],
+				[2.1, V(1.04, i)],
+				[4.2, V(.97, i)]
 			]
-		}, !0, [2]), rs(e, t, i);
+		}, !0, [2]), sn(e, t, i);
 	}),
-	...rc,
-	os("done", "Done", "A tick that draws itself", "check", "Booked", "See you on Friday at seven", (e) => {
+	...sr,
+	un("done", "Done", "A tick that draws itself", "check", "Booked", "See you on Friday at seven", (e) => {
 		let t = e.w / 2, n = e.oval("circle", "root", t, 44, 88, 88, { fill: "good" });
 		e.when(n, "open", !0, "open", {}, [e.moves(n, "show", .8, { scale: [[
 			0,
@@ -5451,10 +3077,10 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 		}
 		return 88;
 	}),
-	os("hooray", "Hooray", "Paper flies. For big moments", "life", "You did it!", "Your first plant is growing", (e) => {
+	un("hooray", "Hooray", "Paper flies. For big moments", "life", "You did it!", "Your first plant is growing", (e) => {
 		let t = e.w / 2;
-		is(e, "root", t, 55, "fly", "open", !0);
-		let n = es(e, "root", t, 55, 110, "main", { 1: "done" }, "stage");
+		cn(e, "root", t, 55, "fly", "open", !0);
+		let n = rn(e, "root", t, 55, 110, "main", { 1: "done" }, "stage");
 		return e.when(n, "open", !0, "open", {}, [e.moves(n, "jump", .9, {
 			y: [
 				[
@@ -5483,8 +3109,8 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 			]
 		})]), 110;
 	}),
-	os("sorry", "Sorry", "Looks down, then up at you", "close", "That didn't work", "Nothing was taken. Try again in a minute", (e) => {
-		let t = es(e, "root", e.w / 2, 55, 110, "main", { 1: "sorry" }, "stage");
+	un("sorry", "Sorry", "Looks down, then up at you", "close", "That didn't work", "Nothing was taken. Try again in a minute", (e) => {
+		let t = rn(e, "root", e.w / 2, 55, 110, "main", { 1: "sorry" }, "stage");
 		e.when(t, "open", !0, "open", {}, [e.moves(t, "look", 2, {
 			y: [
 				[0, 0],
@@ -5516,12 +3142,12 @@ var nc = (e) => e === "accent" ? "main" : "accent", rc = [
 		});
 		return 110;
 	})
-], ac = "#FFFFFF00";
-function oc(e, t, n, ...r) {
+], lr = "#FFFFFF00";
+function ur(e, t, n, ...r) {
 	let i = (n) => Math.min(...t.map((t) => e.apart(n, t)));
 	return r.find((e) => i(e) >= n) ?? r.reduce((e, t) => i(t) > i(e) ? t : e);
 }
-function sc(e, t, n, r, i) {
+function dr(e, t, n, r, i) {
 	let a = e.box(t, "", 0, 0, r, i, { fill: "#FFFFFF01" }, {
 		stops: !0,
 		access: { role: "none" }
@@ -5531,7 +3157,7 @@ function sc(e, t, n, r, i) {
 		duration: 0
 	}), e.when(a, n, !0, n, { duration: 0 });
 }
-function cc(e, t) {
+function fr(e, t) {
 	return e.clean ? e.shadow("high") : e.fun ? {
 		x: 0,
 		y: 4,
@@ -5544,7 +3170,7 @@ function cc(e, t) {
 		color: `${e.color(t).slice(0, 7)}52`
 	};
 }
-var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => String(Math.max(0, Math.round(e))).replace(/\B(?=(\d{3})+$)/g, ","), dc = (e, t) => Math.max(0, e.num("button-corners") - t), fc = [
+var pr = (e) => e.style.moves.way === "bouncy" ? "back" : "out", mr = (e) => String(Math.max(0, Math.round(e))).replace(/\B(?=(\d{3})+$)/g, ","), hr = (e, t) => Math.max(0, e.num("button-corners") - t), gr = [
 	{
 		id: "button-group",
 		kin: "Actions",
@@ -5554,7 +3180,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 		icon: "row",
 		width: 320,
 		props: [
-			z("count", "How many", [
+			L("count", "How many", [
 				["2", "2"],
 				["3", "3"],
 				["4", "4"]
@@ -5566,22 +3192,22 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 				4
 			].flatMap((e) => {
 				let t = (t) => Number(t.count) >= e;
-				return [I(`t${e}`, "Says", {
+				return [P(`t${e}`, "Says", {
 					under: `Button ${e}`,
 					when: t
-				}), L({
+				}), F({
 					id: `i${e}`,
 					when: t
 				})];
 			}),
-			z("kind", "Kind", [["second", "Second"], ["main", "Main"]]),
-			R("keeps", "Keeps one chosen"),
-			z("at", "Starts on", [
+			L("kind", "Kind", [["second", "Second"], ["main", "Main"]]),
+			I("keeps", "Keeps one chosen"),
+			L("at", "Starts on", [
 				["1", "1"],
 				["2", "2"],
 				["3", "3"],
 				["4", "4"]
-			], { when: (e) => F(e, "keeps") })
+			], { when: (e) => N(e, "keeps") })
 		],
 		start: {
 			count: "3",
@@ -5597,7 +3223,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			keeps: !0,
 			at: "1"
 		},
-		sets: [["value", "The one chosen, or pressed last, from 1"], ua],
+		sets: [["value", "The one chosen, or pressed last, from 1"], z],
 		states: [
 			{ name: "Normal" },
 			{
@@ -5614,7 +3240,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			}
 		],
 		build(e, t) {
-			let n = Math.min(4, Math.max(2, Number(t.count) || 3)), r = F(t, "keeps"), i = P(t, "kind") === "main" ? "main" : "second", a = e.button(i), o = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`)), s = Array.from({ length: n }, (e, n) => P(t, `i${n + 1}`));
+			let n = Math.min(4, Math.max(2, Number(t.count) || 3)), r = N(t, "keeps"), i = M(t, "kind") === "main" ? "main" : "second", a = e.button(i), o = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`)), s = Array.from({ length: n }, (e, n) => M(t, `i${n + 1}`));
 			e.reads(...o), e.w = Math.max(e.w, n * 54);
 			let c = e.input("value", r ? Math.min(n, Number(t.at) || 1) : 0), l = e.w / n, u = (e) => Math.max(8, l - 8 - 16 - (s[e] ? 20 + (o[e] ? 6 : 0) : 0)), d = Math.max(0, ...o.map((t, n) => t ? e.tall(t, "words-label", u(n)) : 0)), f = Math.max(52, d + 8 + 20), { shadow: p, ...m } = a.body, h = p ? e.say(e.box("under", "", 0, 0, e.w, f, {
 				corners: "button-corners",
@@ -5631,8 +3257,8 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 					opacity: i === "main" ? .35 : 1
 				}), { role: "none" });
 				let h = e.box(`button${o}`, "body", d + 4, 4, l - 8, f - 8, {
-					fill: ac,
-					corners: dc(e, 4)
+					fill: lr,
+					corners: hr(e, 4)
 				});
 				e.say(h, {
 					role: "button",
@@ -5675,12 +3301,12 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 		icon: "caret",
 		width: 200,
 		props: [
-			I("text", "Says", { hint: "Save" }),
-			L(),
-			z("kind", "Kind", [["main", "Main"], ["second", "Second"]]),
-			R("hug", "As wide as its words"),
-			I("more", "Arrow reads as", { hint: "More choices" }),
-			B
+			P("text", "Says", { hint: "Save" }),
+			F(),
+			L("kind", "Kind", [["main", "Main"], ["second", "Second"]]),
+			I("hug", "As wide as its words"),
+			P("more", "Arrow reads as", { hint: "More choices" }),
+			R
 		],
 		start: {
 			text: "Save",
@@ -5689,7 +3315,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			hug: !0,
 			more: "More choices"
 		},
-		sets: [["open", "Its list is open"], ua],
+		sets: [["open", "Its list is open"], z],
 		states: [
 			{ name: "Normal" },
 			{
@@ -5706,8 +3332,8 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			}
 		],
 		build(e, t) {
-			let n = P(t, "text"), r = P(t, "icon"), i = P(t, "kind") === "second" ? "second" : "main", a = e.button(i), o = e.num("space-6");
-			ma(e, t, fa(e, n, r, !1) + 52), e.w = Math.max(e.w, 108), e.reads(n);
+			let n = M(t, "text"), r = M(t, "icon"), i = M(t, "kind") === "second" ? "second" : "main", a = e.button(i), o = e.num("space-6");
+			et(e, t, ge(e, n, r, !1) + 52), e.w = Math.max(e.w, 108), e.reads(n);
 			let s = e.w - 52, c = r ? 20 + (r && n ? 8 : 0) : 0, l = Math.max(8, s - o * 2 - c), u = n ? Math.min(l, e.wide(n, "words-button")) : 0, d = n ? e.tall(n, "words-button", l) : 0, f = Math.max(52, d + 24), p = (s - u - c) / 2, { shadow: m, ...h } = a.body, g = m ? e.say(e.box("under", "", 0, 0, e.w, f, {
 				corners: "button-corners",
 				fill: h.fill,
@@ -5716,31 +3342,31 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 				corners: "button-corners",
 				...h
 			}), { role: "none" }), v = e.box("main", "body", 4, 4, s - 4 - 1, f - 8, {
-				fill: ac,
-				corners: dc(e, 4)
+				fill: lr,
+				corners: hr(e, 4)
 			});
 			e.say(v, {
 				role: "button",
-				label: P(t, "aloud") || n || "Button",
+				label: M(t, "aloud") || n || "Button",
 				off: e.id("off")
 			}), e.hover(v, { fill: a.over }), e.press(v, { emit: "pressed" }), r && e.say(e.icon("icon", "main", r, n ? p + 10 : s / 2, f / 2, 20, a.text), { role: "none" }), n && e.say(e.words("text", "main", n, p + c, (f - d) / 2, u, "words-button", a.text, "center"), { role: "none" }), e.say(e.box("line", "body", s - .5, 12, 1, f - 24, {
 				fill: i === "main" ? a.text : e.fun ? "ink" : "edge",
 				opacity: i === "main" ? .4 : 1
 			}), { role: "none" });
 			let y = e.box("more", "body", s + 1, 4, 47, f - 8, {
-				fill: ac,
-				corners: dc(e, 4)
+				fill: lr,
+				corners: hr(e, 4)
 			});
 			e.say(y, {
 				role: "button",
-				label: P(t, "more") || "More choices",
+				label: M(t, "more") || "More choices",
 				off: e.id("off")
 			}), e.hover(y, { fill: a.over }), e.press(y, e.set("open", "flip"), { emit: "changed" }, { feel: "tick" });
 			let b = e.say(e.icon("arrow", "more", "chevron-down", s + 26, f / 2, 20, a.text), { role: "none" });
 			e.rest(b, { duration: .2 }), e.when(b, "open", !0, "open", {
 				rotation: 180,
 				duration: .25,
-				ease: lc(e)
+				ease: pr(e)
 			}), e.when(y, "open", !0, "open", {
 				fill: a.over,
 				duration: .15
@@ -5761,15 +3387,15 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 		says: !0,
 		keeps: "bottom",
 		props: [
-			L(),
-			I("text", "Says", { hint: "None" }),
-			z("kind", "Kind", [
+			F(),
+			P("text", "Says", { hint: "None" }),
+			L("kind", "Kind", [
 				["main", "Main"],
 				["accent", "Second colour"],
 				["second", "Quiet"]
 			]),
-			R("big", "Bigger"),
-			B
+			I("big", "Bigger"),
+			R
 		],
 		start: {
 			icon: "plus",
@@ -5778,7 +3404,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			big: !1,
 			aloud: "Add a plant"
 		},
-		sets: [["away", "It is tucked away"], ua],
+		sets: [["away", "It is tucked away"], z],
 		states: [
 			{ name: "Normal" },
 			{
@@ -5799,20 +3425,20 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			}
 		],
 		build(e, t) {
-			let n = P(t, "text"), r = P(t, "icon") || "plus", i = P(t, "kind"), a = F(t, "big") ? 72 : 56, o = F(t, "big") ? 30 : 24, s = i === "accent" ? {
+			let n = M(t, "text"), r = M(t, "icon") || "plus", i = M(t, "kind"), a = N(t, "big") ? 72 : 56, o = N(t, "big") ? 30 : 24, s = i === "accent" ? {
 				body: { fill: "accent" },
 				text: e.on("accent", 4.5, "onAccent", "ink", "black", "white"),
 				over: ""
 			} : e.button(i === "second" ? "second" : "main");
-			n ? ma(e, t, 40 + o + 10 + e.wide(n, "words-button")) : e.w = a, e.reads(n);
+			n ? et(e, t, 40 + o + 10 + e.wide(n, "words-button")) : e.w = a, e.reads(n);
 			let c = Math.max(8, e.w - 40 - o - 10), l = n ? e.tall(n, "words-button", c) : 0, u = Math.max(a, l + 24), { shadow: d, ...f } = s.body, p = e.box("body", "", 0, 0, e.w, u, {
 				corners: e.clean || u > a ? "corner-3" : "corner-round",
 				...f,
-				shadow: i === "second" ? e.clean ? e.shadow("high") : e.shadow("middle") : cc(e, f.fill)
+				shadow: i === "second" ? e.clean ? e.shadow("high") : e.shadow("middle") : fr(e, f.fill)
 			});
 			e.say(p, {
 				role: "button",
-				label: P(t, "aloud") || n || r.replace(/-/g, " "),
+				label: M(t, "aloud") || n || r.replace(/-/g, " "),
 				off: e.id("off")
 			}), e.hover(p, s.over ? {
 				fill: s.over,
@@ -5825,7 +3451,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 				y: 24,
 				duration: .25,
 				ease: "in"
-			}), e.when(p, "off", !0, "off", { opacity: .45 }), sc(e, "tucked", "away", e.w, u), e.shut("", e.w, u), e.finish(u);
+			}), e.when(p, "off", !0, "off", { opacity: .45 }), dr(e, "tucked", "away", e.w, u), e.shut("", e.w, u), e.finish(u);
 		}
 	},
 	{
@@ -5837,15 +3463,15 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 		icon: "next",
 		width: 200,
 		props: [
-			I("text", "Says", { hint: "See all plants" }),
-			R("arrow", "Shows an arrow"),
-			R("small", "Smaller"),
+			P("text", "Says", { hint: "See all plants" }),
+			I("arrow", "Shows an arrow"),
+			I("small", "Smaller"),
 			{
 				id: "to",
 				name: "Opens",
 				type: "screen"
 			},
-			B
+			R
 		],
 		start: {
 			text: "See all plants",
@@ -5853,7 +3479,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			small: !1,
 			to: ""
 		},
-		sets: [ua],
+		sets: [z],
 		states: [
 			{ name: "Normal" },
 			{
@@ -5866,18 +3492,18 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			}
 		],
 		build(e, t) {
-			let n = P(t, "text"), r = F(t, "small") ? "words-label" : "words-body", i = F(t, "arrow"), a = i ? 24 : 0, o = P(t, "to");
-			ma(e, t, Math.max(44, e.wide(n, r) + a + 12)), e.reads(n);
-			let s = Math.max(20, e.w - 12 - a), c = e.letters(r), l = n ? r3(n, {
+			let n = M(t, "text"), r = N(t, "small") ? "words-label" : "words-body", i = N(t, "arrow"), a = i ? 24 : 0, o = M(t, "to");
+			et(e, t, Math.max(44, e.wide(n, r) + a + 12)), e.reads(n);
+			let s = Math.max(20, e.w - 12 - a), c = e.letters(r), l = n ? o4(n, {
 				...c,
 				width: s
-			}, !0) : [], u = n ? e.tall(n, r, s) : 0, d = Math.max(44, u + 12), f = (d - u) / 2, p = oc(e, ["paper", "soft"], 4.5, "link", "main", "ink"), m = e.box("body", "", 0, 0, e.w, d, {
-				fill: ac,
+			}, !0) : [], u = n ? e.tall(n, r, s) : 0, d = Math.max(44, u + 12), f = (d - u) / 2, p = ur(e, ["paper", "soft"], 4.5, "link", "main", "ink"), m = e.box("body", "", 0, 0, e.w, d, {
+				fill: lr,
 				corners: "corner-1"
 			}, o ? { link: { to: o } } : {});
 			e.say(m, {
 				role: "link",
-				label: P(t, "aloud") || n || "Link",
+				label: M(t, "aloud") || n || "Link",
 				off: e.id("off")
 			}), e.hover(m, { fill: "soft" }), e.press(m, { emit: "pressed" }), n && e.say(e.words("text", "body", n, 6, f, s, r, p), { role: "none" });
 			let h = l.length ? u / l.length : 0, g = e.fun ? 2 : 1.5;
@@ -5899,15 +3525,15 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 		icon: "named",
 		width: 200,
 		props: [
-			I("text", "Says", { hint: "Sunny spots" }),
-			L(),
-			z("kind", "Kind", [
+			P("text", "Says", { hint: "Sunny spots" }),
+			F(),
+			L("kind", "Kind", [
 				["choose", "Can be chosen"],
 				["remove", "Can be taken away"],
 				["plain", "Just pressed"]
 			]),
-			R("on", "Starts chosen", { when: (e) => e.kind === "choose" }),
-			B
+			I("on", "Starts chosen", { when: (e) => e.kind === "choose" }),
+			R
 		],
 		start: {
 			text: "Sunny spots",
@@ -5918,7 +3544,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 		sets: [
 			["on", "It is chosen"],
 			["gone", "It was taken away"],
-			ua
+			z
 		],
 		states: [
 			{ name: "Normal" },
@@ -5943,8 +3569,8 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			}
 		],
 		build(e, t) {
-			let n = P(t, "text"), r = P(t, "kind") || "choose", i = r === "choose", a = r === "remove", o = P(t, "icon") || (i ? "plus" : ""), s = "words-label", c = o ? 18 + (o && n ? 6 : 0) : 0, l = a ? 44 : 0;
-			ma(e, t, Math.max(44, 12 + c + e.wide(n, s) + (a ? l : 12))), e.w = Math.max(e.w, 44 + l), e.reads(n);
+			let n = M(t, "text"), r = M(t, "kind") || "choose", i = r === "choose", a = r === "remove", o = M(t, "icon") || (i ? "plus" : ""), s = "words-label", c = o ? 18 + (o && n ? 6 : 0) : 0, l = a ? 44 : 0;
+			et(e, t, Math.max(44, 12 + c + e.wide(n, s) + (a ? l : 12))), e.w = Math.max(e.w, 44 + l), e.reads(n);
 			let u = e.w - l, d = Math.max(8, u - 12 - c - (a ? 0 : 12)), f = n ? Math.min(d, e.wide(n, s)) : 0, p = n ? e.tall(n, s, d) : 0, m = Math.max(32, p + 12), h = Math.max(44, m), g = n ? 12 : (u - 18) / 2, _ = e.soft ? "soft" : "card-fill", v = e.fun ? {
 				stroke: "ink",
 				line: 2
@@ -5956,21 +3582,21 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 				"edge",
 				"paper",
 				"card-fill"
-			].find((t) => t !== _ && e.apart(y, t) >= 4.5) ?? _, x = e.on("main", 4.5, "onMain", "button-text", "paper", "ink"), S = e.say(e.box("row", "", 0, 0, e.w, h, { fill: ac }), { role: "none" }), C = e.say(e.box("pill", "row", 0, (h - m) / 2, e.w, m, {
+			].find((t) => t !== _ && e.apart(y, t) >= 4.5) ?? _, x = e.on("main", 4.5, "onMain", "button-text", "paper", "ink"), S = e.say(e.box("row", "", 0, 0, e.w, h, { fill: lr }), { role: "none" }), C = e.say(e.box("pill", "row", 0, (h - m) / 2, e.w, m, {
 				fill: _,
 				corners: m > 40 ? "corner-3" : "corner-round",
 				...v
 			}), { role: "none" });
 			e.hover(C, { fill: b });
 			let w = e.box("body", "pill", 0, 0, u, h, {
-				fill: ac,
+				fill: lr,
 				corners: "corner-round"
 			});
 			e.say(w, {
 				role: i ? "checkbox" : "button",
-				label: P(t, "aloud") || n || o.replace(/-/g, " ") || "Chip",
+				label: M(t, "aloud") || n || o.replace(/-/g, " ") || "Chip",
 				off: e.id("off"),
-				...i && { checked: e.input("on", F(t, "on")) }
+				...i && { checked: e.input("on", N(t, "on")) }
 			}), e.press(w, ...i ? [
 				e.set("on", "flip"),
 				{ emit: "changed" },
@@ -6003,7 +3629,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			}
 			if (a) {
 				let t = e.box("remove", "pill", u, 0, l, h, {
-					fill: ac,
+					fill: lr,
 					corners: "corner-round"
 				});
 				e.say(t, {
@@ -6015,7 +3641,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 					scale: .6,
 					duration: .2,
 					ease: "in"
-				}), sc(e, "taken", "gone", e.w, h);
+				}), dr(e, "taken", "gone", e.w, h);
 			}
 			for (let t of T) e.say(t, { role: "none" });
 			e.when(S, "off", !0, "off", { opacity: .45 }), e.shut("", e.w, h), e.finish(h);
@@ -6030,21 +3656,21 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 		icon: "share",
 		width: 200,
 		props: [
-			I("text", "Says", { hint: "None" }),
-			z("kind", "Kind", [
+			P("text", "Says", { hint: "None" }),
+			L("kind", "Kind", [
 				["second", "Second"],
 				["main", "Main"],
 				["plain", "Plain"]
 			]),
-			R("small", "Smaller"),
-			B
+			I("small", "Smaller"),
+			R
 		],
 		start: {
 			text: "Share",
 			kind: "second",
 			small: !1
 		},
-		sets: [ua],
+		sets: [z],
 		states: [
 			{ name: "Normal" },
 			{
@@ -6061,14 +3687,14 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			}
 		],
 		build(e, t) {
-			let n = P(t, "text"), r = F(t, "small"), i = P(t, "kind") || "second";
-			n ? ma(e, t, fa(e, n, "share", r)) : e.w = r ? 44 : 52, e.reads(n);
-			let { h: a, body: o, under: s, inner: c } = da(e, "body", "", 0, 0, e.w, {
+			let n = M(t, "text"), r = N(t, "small"), i = M(t, "kind") || "second";
+			n ? et(e, t, ge(e, n, "share", r)) : e.w = r ? 44 : 52, e.reads(n);
+			let { h: a, body: o, under: s, inner: c } = he(e, "body", "", 0, 0, e.w, {
 				text: n,
 				kind: i,
 				icon: "share",
 				small: r,
-				aloud: P(t, "aloud") || n || "Share"
+				aloud: M(t, "aloud") || n || "Share"
 			});
 			o.access.off = e.id("off");
 			let l = c[0], u = e.moves(l, "send", .6, {
@@ -6104,7 +3730,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			s && e.when(s, "off", !0, "off", {
 				opacity: 0,
 				duration: .15
-			}), e.when(o, "off", !0, "off", { fill: i === "plain" ? ac : "main-off" });
+			}), e.when(o, "off", !0, "off", { fill: i === "plain" ? lr : "main-off" });
 			for (let t of c) e.when(t, "off", !0, "off", t.type === "text" ? { textColor: d } : {
 				fill: d,
 				stroke: d
@@ -6121,15 +3747,15 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 		icon: "star",
 		width: 96,
 		props: [
-			z("icon", "Shape", [
+			L("icon", "Shape", [
 				["heart", "Heart"],
 				["star", "Star"],
 				["like", "Thumb"],
 				["bookmark", "Save"]
 			]),
-			I("count", "How many", { hint: "None" }),
-			R("on", "Starts liked"),
-			B
+			P("count", "How many", { hint: "None" }),
+			I("on", "Starts liked"),
+			R
 		],
 		start: {
 			icon: "heart",
@@ -6140,7 +3766,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 		sets: [
 			["on", "It is liked"],
 			["count", "How many, one more when liked"],
-			ua
+			z
 		],
 		states: [
 			{ name: "Normal" },
@@ -6158,9 +3784,9 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			}
 		],
 		build(e, t) {
-			let n = P(t, "icon") || "heart", r = P(t, "count").replace(/[,\s]/g, ""), i = /^\d{1,12}$/.test(r), a = i ? Number(r) : 0, o = "words-label", s = i ? e.wide(uc((a + 1) * 10), o) : 0;
-			e.w = i ? 44 + s + 10 : 44, e.reads(i ? uc(a) : "");
-			let c = i ? e.tall(uc(a), o, s) : 0, l = Math.max(44, c + 12), u = oc(e, ["paper", "soft"], 4.5, "quiet", "text", "ink"), d = oc(e, ["paper", "soft"], 3, ...{
+			let n = M(t, "icon") || "heart", r = M(t, "count").replace(/[,\s]/g, ""), i = /^\d{1,12}$/.test(r), a = i ? Number(r) : 0, o = "words-label", s = i ? e.wide(mr((a + 1) * 10), o) : 0;
+			e.w = i ? 44 + s + 10 : 44, e.reads(i ? mr(a) : "");
+			let c = i ? e.tall(mr(a), o, s) : 0, l = Math.max(44, c + 12), u = ur(e, ["paper", "soft"], 4.5, "quiet", "text", "ink"), d = ur(e, ["paper", "soft"], 3, ...{
 				heart: [
 					"error-500",
 					"error-600",
@@ -6187,13 +3813,13 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 				"main",
 				"link",
 				"ink"
-			]), f = e.input("on", F(t, "on")), p = e.box("body", "", 0, 0, e.w, l, {
-				fill: ac,
+			]), f = e.input("on", N(t, "on")), p = e.box("body", "", 0, 0, e.w, l, {
+				fill: lr,
 				corners: "corner-round"
 			});
 			e.say(p, {
 				role: "button",
-				label: P(t, "aloud") || "Like",
+				label: M(t, "aloud") || "Like",
 				checked: f,
 				off: e.id("off")
 			}), e.hover(p, { fill: "soft" });
@@ -6260,7 +3886,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 				v
 			];
 			if (i) {
-				let t = e.words("count", "body", uc(a), 44, (l - c) / 2, s, o, u);
+				let t = e.words("count", "body", mr(a), 44, (l - c) / 2, s, o, u);
 				t.counts = {
 					input: g,
 					times: 1,
@@ -6281,15 +3907,15 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 		icon: "copy",
 		width: 320,
 		props: [
-			I("text", "Copies", { hint: "TEQ-4821" }),
-			I("button", "Button", { hint: "Copy" }),
-			I("done", "When copied", { hint: "Copied" }),
-			z("shape", "Looks like", [
+			P("text", "Copies", { hint: "TEQ-4821" }),
+			P("button", "Button", { hint: "Copy" }),
+			P("done", "When copied", { hint: "Copied" }),
+			L("shape", "Looks like", [
 				["field", "The words and a button"],
 				["button", "Just a button"],
 				["round", "A round button"]
 			]),
-			B
+			R
 		],
 		start: {
 			text: "TEQ-4821",
@@ -6297,7 +3923,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			done: "Copied",
 			shape: "field"
 		},
-		sets: [["copied", "It shows it copied"], ua],
+		sets: [["copied", "It shows it copied"], z],
 		states: [
 			{ name: "Normal" },
 			{
@@ -6318,10 +3944,10 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			}
 		],
 		build(e, t) {
-			let n = P(t, "text"), r = P(t, "shape") || "field", i = r === "round", a = r === "field", o = i ? "" : P(t, "button") || (a ? "" : "Copy"), s = i ? "" : P(t, "done") || "Copied", c = "words-label", l = e.num("space-4"), u = e.button(i ? "second" : "main"), d = Math.max(o ? e.wide(o, c) : 0, s ? e.wide(s, c) : 0);
+			let n = M(t, "text"), r = M(t, "shape") || "field", i = r === "round", a = r === "field", o = i ? "" : M(t, "button") || (a ? "" : "Copy"), s = i ? "" : M(t, "done") || "Copied", c = "words-label", l = e.num("space-4"), u = e.button(i ? "second" : "main"), d = Math.max(o ? e.wide(o, c) : 0, s ? e.wide(s, c) : 0);
 			e.reads(n, o);
 			let f = o ? l * 2 + 18 + 6 + d : 44;
-			a && f > e.w * .45 && (f = 44), a || (f === 44 ? e.w = 44 : ma(e, t, f), f = e.w);
+			a && f > e.w * .45 && (f = 44), a || (f === 44 ? e.w = 44 : et(e, t, f), f = e.w);
 			let p = f > 44 ? [o, s] : ["", ""], m = Math.max(8, f - l * 2 - 18 - 6), h = Math.max(...p.map((t) => t ? e.tall(t, c, m) : 0)), g = Math.max(44, h + 16), _ = e.soft ? "soft" : "field-fill", v = e.on(_, 4.5, "ink", "text"), y = Math.max(20, e.w - l * 2 - f - 4), b = a && n ? e.tall(n, "words-body", y) : 0, x = a ? Math.max(52, g + 8, b + 24) : g, S = (x - g) / 2, C = a ? e.w - f - 4 : 0, w = "";
 			if (a) {
 				let t = e.fun ? {
@@ -6344,7 +3970,7 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			});
 			e.say(D, {
 				role: "button",
-				label: P(t, "aloud") || [o || "Copy", n].filter(Boolean).join(" ") || "Copy",
+				label: M(t, "aloud") || [o || "Copy", n].filter(Boolean).join(" ") || "Copy",
 				off: e.id("off")
 			}), e.hover(D, { fill: u.over }), e.press(D, { emit: "pressed" }, e.set("copied", !0), e.set("copied", !1, 2), { feel: "done" });
 			let O = e.on("good", 4.5, "good-text", "ink");
@@ -6372,19 +3998,19 @@ var lc = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uc = (e) => Str
 			}), re && (e.rest(re, {
 				opacity: 0,
 				duration: .1
-			}), e.when(re, "copied", !0, "copied", { duration: .15 })), e.when(a ? pc(e, "body") : D, "off", !0, "off", { opacity: .45 }), e.shut("", e.w, x), e.finish(x);
+			}), e.when(re, "copied", !0, "copied", { duration: .15 })), e.when(a ? _r(e, "body") : D, "off", !0, "off", { opacity: .45 }), e.shut("", e.w, x), e.finish(x);
 		}
 	}
-], pc = (e, t) => e.parts.find((n) => n.id === e.id(t)), mc = "#FFFFFF00", U = (e) => String(+e.toFixed(2)), hc = (e, t) => {
+], _r = (e, t) => e.parts.find((n) => n.id === e.id(t)), ei = "#FFFFFF00", H = (e) => String(+e.toFixed(2)), ti = (e, t) => {
 	let n = Number(String(e[t] ?? "").replace(/[^0-9.-]/g, ""));
 	return Number.isFinite(n) ? n : 0;
 };
-function gc(e) {
+function ni(e) {
 	let [t, n] = String(+Math.abs(e).toFixed(2)).split(".");
 	return `${e < 0 ? "-" : ""}${t.replace(/\B(?=(\d{3})+$)/g, ",")}${n ? `.${n}` : ""}`;
 }
-var _c = (e) => e >= 1e6 ? `${+(e / 1e6).toFixed(1)}m` : e >= 1e3 ? `${+(e / 1e3).toFixed(1)}k` : gc(e);
-function el(e) {
+var ri = (e) => e >= 1e6 ? `${+(e / 1e6).toFixed(1)}m` : e >= 1e3 ? `${+(e / 1e3).toFixed(1)}k` : ni(e);
+function ii(e) {
 	if (e <= 0) return 10;
 	let t = 10 ** Math.floor(Math.log10(e));
 	return ([
@@ -6399,11 +4025,11 @@ function el(e) {
 		10
 	].find((n) => n * t >= e) ?? 10) * t;
 }
-var W = (e, t) => {
+var U = (e, t) => {
 	let n = e.letters(t);
 	return Math.ceil(n.fontSize * n.lineHeight);
 };
-function tl(e, t, n, r) {
+function ai(e, t, n, r) {
 	if (!t || e.wide(t, n) <= r) return t;
 	let i = Array.from(t);
 	for (let t = i.length - 1; t > 0; t--) {
@@ -6412,8 +4038,8 @@ function tl(e, t, n, r) {
 	}
 	return "";
 }
-var nl = (e) => e.style.moves.way === "bouncy" ? "back" : "out";
-function rl(e, t, n, r = .5, i = {}) {
+var oi = (e) => e.style.moves.way === "bouncy" ? "back" : "out";
+function si(e, t, n, r = .5, i = {}) {
 	e.rest(t, {
 		opacity: 0,
 		...n,
@@ -6424,8 +4050,8 @@ function rl(e, t, n, r = .5, i = {}) {
 		...i
 	});
 }
-function il(e, t) {
-	let n = t.card !== !1, r = n ? e.sheet("root", "", 0, 0, e.w, 100, "low") : e.box("root", "", 0, 0, e.w, 100, { fill: mc }), i = n ? "card-fill" : "paper";
+function ci(e, t) {
+	let n = t.card !== !1, r = n ? e.sheet("root", "", 0, 0, e.w, 100, "low") : e.box("root", "", 0, 0, e.w, 100, { fill: ei }), i = n ? "card-fill" : "paper";
 	return {
 		root: r,
 		pad: n ? e.num("space-5") : 0,
@@ -6437,16 +4063,16 @@ function il(e, t) {
 		}
 	};
 }
-function al(e, t, n, r, i, a, o, s) {
+function li(e, t, n, r, i, a, o, s) {
 	if (!t && !n) return i;
-	let c = "words-label", l = "words-h6", u = n ? Math.min(e.wide(n, c), Math.round(a * .45)) : 0, d = tl(e, n, c, u), f = d ? a - u - 12 : a, p = 0;
+	let c = "words-label", l = "words-h6", u = n ? Math.min(e.wide(n, c), Math.round(a * .45)) : 0, d = ai(e, n, c, u), f = d ? a - u - 12 : a, p = 0;
 	if (t && (p = e.say(e.words("title", "root", t, r, i, f, l, o), { role: "none" }).look.height), d) {
-		let t = i + Math.max(0, (W(e, l) - W(e, c)) / 2);
+		let t = i + Math.max(0, (U(e, l) - U(e, c)) / 2);
 		p = Math.max(p, t - i + e.say(e.words("note", "root", d, r + a - u, t, u, c, s, "right"), { role: "none" }).look.height);
 	}
 	return i + p + 16;
 }
-function ol(e, t, n) {
+function ui(e, t, n) {
 	let r = [
 		"bar-fill",
 		"accent-500",
@@ -6474,54 +4100,54 @@ function ol(e, t, n) {
 	}
 	return c;
 }
-var sl = (e, t, n = !1) => {
+var di = (e, t, n = !1) => {
 	let r = t * Math.PI / 180;
 	return [(n ? -1 : 1) * e * Math.sin(r), -e * Math.cos(r)];
 };
-function cl(e, t, n, r = !1) {
-	let i = Math.max(1, Math.ceil((n - t) / 90)), a = (n - t) / i, o = 4 / 3 * Math.tan(a * Math.PI / 720), [s, c] = sl(e, t, r), l = `M${U(s)} ${U(c)}`;
+function fi(e, t, n, r = !1) {
+	let i = Math.max(1, Math.ceil((n - t) / 90)), a = (n - t) / i, o = 4 / 3 * Math.tan(a * Math.PI / 720), [s, c] = di(e, t, r), l = `M${H(s)} ${H(c)}`;
 	for (let n = 0; n < i; n++) {
-		let i = t + n * a, [u, d] = sl(e, i + a, r), [f, p] = sl(1, i + 90, r), [m, h] = sl(1, i + a + 90, r);
-		l += `C${U(s + f * o * e)} ${U(c + p * o * e)} ${U(u - m * o * e)} ${U(d - h * o * e)} ${U(u)} ${U(d)}`, [s, c] = [u, d];
+		let i = t + n * a, [u, d] = di(e, i + a, r), [f, p] = di(1, i + 90, r), [m, h] = di(1, i + a + 90, r);
+		l += `C${H(s + f * o * e)} ${H(c + p * o * e)} ${H(u - m * o * e)} ${H(d - h * o * e)} ${H(u)} ${H(d)}`, [s, c] = [u, d];
 	}
 	return l;
 }
-function ll(e, t) {
+function pi(e, t) {
 	let n = +(e * .5523).toFixed(2), r = t === "left" ? -1 : 1, i = +e.toFixed(2);
 	return `M0 ${-i}C${r * n} ${-i} ${r * i} ${-n} ${r * i} 0C${r * i} ${n} ${r * n} ${i} 0 ${i}`;
 }
-function ul(e) {
-	let t = e.length, n = e.slice(0, -1).map(([t, n], r) => (e[r + 1][1] - n) / (e[r + 1][0] - t || 1)), r = e.map((e, r) => r === 0 ? n[0] : r === t - 1 ? n[t - 2] : n[r - 1] * n[r] <= 0 ? 0 : 2 * n[r - 1] * n[r] / (n[r - 1] + n[r])), i = `M${U(e[0][0])} ${U(e[0][1])}`;
+function mi(e) {
+	let t = e.length, n = e.slice(0, -1).map(([t, n], r) => (e[r + 1][1] - n) / (e[r + 1][0] - t || 1)), r = e.map((e, r) => r === 0 ? n[0] : r === t - 1 ? n[t - 2] : n[r - 1] * n[r] <= 0 ? 0 : 2 * n[r - 1] * n[r] / (n[r - 1] + n[r])), i = `M${H(e[0][0])} ${H(e[0][1])}`;
 	for (let n = 0; n < t - 1; n++) {
 		let [t, a] = e[n], [o, s] = e[n + 1], c = (o - t) / 3;
-		i += `C${U(t + c)} ${U(a + r[n] * c)} ${U(o - c)} ${U(s - r[n + 1] * c)} ${U(o)} ${U(s)}`;
+		i += `C${H(t + c)} ${H(a + r[n] * c)} ${H(o - c)} ${H(s - r[n + 1] * c)} ${H(o)} ${H(s)}`;
 	}
 	return i;
 }
-function dl(e, t) {
-	let n = t / 2, r = U(n), i = U(-n);
+function hi(e, t) {
+	let n = t / 2, r = H(n), i = H(-n);
 	return [
-		`M0 ${i}C${U(n * .55)} ${i} ${r} ${U(-n * .55)} ${r} 0C${r} ${U(n * .55)} ${U(n * .55)} ${r} 0 ${r}C${U(-n * .55)} ${r} ${i} ${U(n * .55)} ${i} 0C${i} ${U(-n * .55)} ${U(-n * .55)} ${i} 0 ${i}Z`,
-		`M${U(-n * .85)} ${U(-n * .85)}L${U(n * .85)} ${U(-n * .85)}L${U(n * .85)} ${U(n * .85)}L${U(-n * .85)} ${U(n * .85)}Z`,
+		`M0 ${i}C${H(n * .55)} ${i} ${r} ${H(-n * .55)} ${r} 0C${r} ${H(n * .55)} ${H(n * .55)} ${r} 0 ${r}C${H(-n * .55)} ${r} ${i} ${H(n * .55)} ${i} 0C${i} ${H(-n * .55)} ${H(-n * .55)} ${i} 0 ${i}Z`,
+		`M${H(-n * .85)} ${H(-n * .85)}L${H(n * .85)} ${H(-n * .85)}L${H(n * .85)} ${H(n * .85)}L${H(-n * .85)} ${H(n * .85)}Z`,
 		`M0 ${i}L${r} 0L0 ${r}L${i} 0Z`,
-		`M0 ${i}L${r} ${U(n * .8)}L${i} ${U(n * .8)}Z`
+		`M0 ${i}L${r} ${H(n * .8)}L${i} ${H(n * .8)}Z`
 	][e % 4];
 }
-function fl(e, t, n, r, i, a, o, s) {
+function gi(e, t, n, r, i, a, o, s) {
 	let c = "words-caption", l = Math.max(0, ...t.map((t) => e.wide(t, c))), u = 1;
 	for (; l > r * u - 4 && u < t.length;) u++;
 	return t.forEach((l, d) => {
 		if (!l || (t.length - 1 - d) % u) return;
-		let f = Math.max(4, r * u / 2 - 2), p = Math.max(a, n(d) - f), m = Math.min(o, n(d) + f) - p, h = tl(e, l, c, m);
+		let f = Math.max(4, r * u / 2 - 2), p = Math.max(a, n(d) - f), m = Math.min(o, n(d) + f) - p, h = ai(e, l, c, m);
 		if (!h) return;
 		let g = p > n(d) - f ? "left" : p + m < n(d) + f ? "right" : "center";
 		e.say(e.words(`under${d + 1}`, "root", h, p, i, m, c, s, e.wide(h, c) >= m - 2 ? "center" : g), { role: "none" });
-	}), i + W(e, c);
+	}), i + U(e, c);
 }
-var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n + 1}`))), ml = (e, t, n) => Array.from({ length: e }, (e, r) => I(`v${r + 1}`, `Number ${r + 1}`, {
+var _i = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, ti(e, `v${n + 1}`))), ea = (e, t, n) => Array.from({ length: e }, (e, r) => P(`v${r + 1}`, `Number ${r + 1}`, {
 	hint: n,
 	...r ? {} : { under: t }
-})), hl = R("card", "On a card"), gl = ["open", "It shows. Off, then on again, and it grows in again"], _l = [
+})), ta = I("card", "On a card"), na = ["open", "It shows. Off, then on again, and it grows in again"], ra = [
 	{
 		id: "line-chart",
 		kin: "Charts",
@@ -6531,12 +4157,12 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 		group: "Elements",
 		width: 358,
 		props: [
-			I("title", "Title"),
-			I("note", "Note", { hint: "None" }),
-			...ml(7, "Numbers", "0"),
-			I("names", "Words under", { hint: "Mon, Tue, Wed" }),
-			R("grid", "Shows lines across"),
-			hl
+			P("title", "Title"),
+			P("note", "Note", { hint: "None" }),
+			...ea(7, "Numbers", "0"),
+			P("names", "Words under", { hint: "Mon, Tue, Wed" }),
+			I("grid", "Shows lines across"),
+			ta
 		],
 		start: {
 			title: "Steps this week",
@@ -6552,7 +4178,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			grid: !0,
 			card: !0
 		},
-		sets: [gl],
+		sets: [na],
 		states: [
 			{
 				name: "Shown",
@@ -6570,21 +4196,21 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			}
 		],
 		build(e, t) {
-			let n = P(t, "title"), r = P(t, "note"), i = pl(t, 7), a = P(t, "names").split(",").map((e) => e.trim()), o = i.length;
+			let n = M(t, "title"), r = M(t, "note"), i = _i(t, 7), a = M(t, "names").split(",").map((e) => e.trim()), o = i.length;
 			e.reads(n, r, ...a), e.input("open", !0);
-			let { root: s, pad: c, back: l, ink: u, quiet: d, done: f } = il(e, t), [p] = ol(e, l, 1), m = "words-caption", h = W(e, m), g = al(e, n, r, c, c, e.w - c * 2, u, d), _ = el(Math.max(...i)), v = [
+			let { root: s, pad: c, back: l, ink: u, quiet: d, done: f } = ci(e, t), [p] = ui(e, l, 1), m = "words-caption", h = U(e, m), g = li(e, n, r, c, c, e.w - c * 2, u, d), _ = ii(Math.max(...i)), v = [
 				_,
 				_ / 2,
 				0
-			], y = Math.max(...v.map((t) => e.wide(_c(t), m))) + 8, b = c + y, x = e.w - c - b, S = g + h / 2, C = S + 132, w = x / o, T = (e) => b + w * (e + .5), E = (e) => C - e / _ * 132;
+			], y = Math.max(...v.map((t) => e.wide(ri(t), m))) + 8, b = c + y, x = e.w - c - b, S = g + h / 2, C = S + 132, w = x / o, T = (e) => b + w * (e + .5), E = (e) => C - e / _ * 132;
 			v.forEach((n, r) => {
 				let i = S + 66 * r;
-				(F(t, "grid") || r === 2) && e.say(e.path(`grid${r + 1}`, "root", b + x / 2, i, x, 1, `M${U(-x / 2)} 0L${U(x / 2)} 0`, {
+				(N(t, "grid") || r === 2) && e.say(e.path(`grid${r + 1}`, "root", b + x / 2, i, x, 1, `M${H(-x / 2)} 0L${H(x / 2)} 0`, {
 					stroke: r === 2 ? "edge-strong" : "edge",
 					line: 1
-				}, r === 2 ? {} : { dash: [3, 4] }), { role: "none" }), e.say(e.words(`axis${r + 1}`, "root", _c(n), c, i - h / 2, y - 8, m, d, "right"), { role: "none" });
+				}, r === 2 ? {} : { dash: [3, 4] }), { role: "none" }), e.say(e.words(`axis${r + 1}`, "root", ri(n), c, i - h / 2, y - 8, m, d, "right"), { role: "none" });
 			});
-			let D = b + x / 2, O = S + 66, k = (t) => (e.flip ? -1 : 1) * (t - D), A = i.map((e, t) => [k(T(t)), E(e) - O]), j = ul(e.flip ? [...A].reverse() : A), ee = e.flip ? [A[o - 1], A[0]] : [A[0], A[o - 1]], te = e.fun ? 3 : e.clean ? 2 : 2.5, ne = e.path("fill", "root", D, O, x, 132, `${j}L${U(ee[1][0])} ${U(66)}L${U(ee[0][0])} ${U(66)}Z`, {
+			let D = b + x / 2, O = S + 66, k = (t) => (e.flip ? -1 : 1) * (t - D), A = i.map((e, t) => [k(T(t)), E(e) - O]), j = mi(e.flip ? [...A].reverse() : A), ee = e.flip ? [A[o - 1], A[0]] : [A[0], A[o - 1]], te = e.fun ? 3 : e.clean ? 2 : 2.5, ne = e.path("fill", "root", D, O, x, 132, `${j}L${H(ee[1][0])} ${H(66)}L${H(ee[0][0])} ${H(66)}Z`, {
 				fill: p,
 				opacity: e.fun ? .22 : .14
 			}), re = e.path("line", "root", D, O, x, 132, j, {
@@ -6603,11 +4229,11 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 				re,
 				ie
 			]) e.say(t, { role: "none" });
-			rl(e, ne, { y: 16 }, .6, { opacity: ne.look.opacity }), rl(e, re, { y: 16 }, .6), rl(e, ie, { scale: .2 }, .5);
-			let ae = fl(e, a, T, w, C + Math.max(8, h / 2 + 4), b, e.w - c, d), oe = i.map((e, t) => `${a[t] || `Point ${t + 1}`} ${gc(e)}`).join(", "), se = i.indexOf(Math.max(...i));
+			si(e, ne, { y: 16 }, .6, { opacity: ne.look.opacity }), si(e, re, { y: 16 }, .6), si(e, ie, { scale: .2 }, .5);
+			let ae = gi(e, a, T, w, C + Math.max(8, h / 2 + 4), b, e.w - c, d), oe = i.map((e, t) => `${a[t] || `Point ${t + 1}`} ${ni(e)}`).join(", "), se = i.indexOf(Math.max(...i));
 			e.say(s, {
 				role: "image",
-				label: `${n || "Line chart"}. ${oe}. Highest ${a[se] || `point ${se + 1}`}, ${gc(i[se])}.`
+				label: `${n || "Line chart"}. ${oe}. Highest ${a[se] || `point ${se + 1}`}, ${ni(i[se])}.`
 			}), f(ae + c), e.finish(ae + c);
 		}
 	},
@@ -6620,21 +4246,21 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 		group: "Elements",
 		width: 358,
 		props: [
-			I("title", "Title"),
-			I("note", "Note", { hint: "None" }),
+			P("title", "Title"),
+			P("note", "Note", { hint: "None" }),
 			...[
 				"Mon",
 				"Tue",
 				"Wed",
 				"Thu",
 				"Fri"
-			].map((e, t) => I(`t${t + 1}`, `Bar ${t + 1}`, {
+			].map((e, t) => P(`t${t + 1}`, `Bar ${t + 1}`, {
 				hint: e,
 				...t ? {} : { under: "Bars" }
 			})),
-			...ml(5, "Numbers", "0"),
-			R("numbers", "Shows the numbers"),
-			hl
+			...ea(5, "Numbers", "0"),
+			I("numbers", "Shows the numbers"),
+			ta
 		],
 		start: {
 			title: "Orders this week",
@@ -6652,7 +4278,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			numbers: !0,
 			card: !0
 		},
-		sets: [gl],
+		sets: [na],
 		states: [
 			{
 				name: "Shown",
@@ -6670,9 +4296,9 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			}
 		],
 		build(e, t) {
-			let n = P(t, "title"), r = P(t, "note"), i = pl(t, 5), a = i.map((e, n) => P(t, `t${n + 1}`)), o = i.length, s = F(t, "numbers");
+			let n = M(t, "title"), r = M(t, "note"), i = _i(t, 5), a = i.map((e, n) => M(t, `t${n + 1}`)), o = i.length, s = N(t, "numbers");
 			e.reads(n, r, ...a), e.input("open", !0);
-			let { root: c, pad: l, back: u, ink: d, quiet: f, done: p } = il(e, t), [m] = ol(e, u, 1), h = "words-label", g = W(e, h), _ = al(e, n, r, l, l, e.w - l * 2, d, f), v = Math.max(...i), y = v > 0 ? v : 1, b = i.indexOf(v), x = e.w - l * 2, S = x / o, C = Math.min(44, Math.round(S * .56)), w = _ + (s ? g + 6 : 0) + 128, T = (e) => l + S * (e + .5), E = e.clean ? "corner-1" : "corner-2", D = e.num(E), O = e.part("frame", "bars", "root", l, _, x, w - _, {}, { clip: !0 });
+			let { root: c, pad: l, back: u, ink: d, quiet: f, done: p } = ci(e, t), [m] = ui(e, u, 1), h = "words-label", g = U(e, h), _ = li(e, n, r, l, l, e.w - l * 2, d, f), v = Math.max(...i), y = v > 0 ? v : 1, b = i.indexOf(v), x = e.w - l * 2, S = x / o, C = Math.min(44, Math.round(S * .56)), w = _ + (s ? g + 6 : 0) + 128, T = (e) => l + S * (e + .5), E = e.clean ? "corner-1" : "corner-2", D = e.num(E), O = e.part("frame", "bars", "root", l, _, x, w - _, {}, { clip: !0 });
 			e.say(O, { role: "none" }), i.forEach((t, n) => {
 				let r = t > 0 ? Math.max(4, t / y * 128) : 0, i = T(n) - C / 2;
 				if (r) {
@@ -6689,18 +4315,18 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 						duration: .15
 					}), e.when(t, "open", !0, "in", {
 						duration: .45 + n * .08,
-						ease: nl(e)
+						ease: oi(e)
 					});
 				}
 				if (s) {
-					let i = tl(e, gc(t), h, S - 4);
-					i && rl(e, e.say(e.words(`value${n + 1}`, "root", i, T(n) - (S - 4) / 2, w - r - g - 6, S - 4, h, n === b ? d : f, "center"), { role: "none" }), { y: 8 }, .45 + n * .08);
+					let i = ai(e, ni(t), h, S - 4);
+					i && si(e, e.say(e.words(`value${n + 1}`, "root", i, T(n) - (S - 4) / 2, w - r - g - 6, S - 4, h, n === b ? d : f, "center"), { role: "none" }), { y: 8 }, .45 + n * .08);
 				}
 			}), e.say(e.box("base", "root", l, w, x, 1, { fill: "edge-strong" }), { role: "none" });
-			let k = fl(e, a, T, S, w + 8, l, e.w - l, f), A = i.map((e, t) => `${a[t] || `Bar ${t + 1}`} ${gc(e)}`).join(", ");
+			let k = gi(e, a, T, S, w + 8, l, e.w - l, f), A = i.map((e, t) => `${a[t] || `Bar ${t + 1}`} ${ni(e)}`).join(", ");
 			e.say(c, {
 				role: "image",
-				label: `${n || "Bar chart"}. ${A}. Highest ${a[b] || `bar ${b + 1}`}, ${gc(v)}.`
+				label: `${n || "Bar chart"}. ${A}. Highest ${a[b] || `bar ${b + 1}`}, ${ni(v)}.`
 			}), p(k + l), e.finish(k + l);
 		}
 	},
@@ -6713,20 +4339,20 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 		group: "Elements",
 		width: 358,
 		props: [
-			I("title", "Title"),
+			P("title", "Title"),
 			...[
 				"Food",
 				"Rent",
 				"Travel",
 				"Other"
-			].map((e, t) => I(`t${t + 1}`, `Part ${t + 1}`, {
+			].map((e, t) => P(`t${t + 1}`, `Part ${t + 1}`, {
 				hint: t > 1 ? "None" : e,
 				...t ? {} : { under: "Parts" }
 			})),
-			...ml(4, "Numbers", "0"),
-			I("before", "Before numbers", { hint: "₦" }),
-			I("middle", "Under the total", { hint: "Total" }),
-			hl
+			...ea(4, "Numbers", "0"),
+			P("before", "Before numbers", { hint: "₦" }),
+			P("middle", "Under the total", { hint: "Total" }),
+			ta
 		],
 		start: {
 			title: "Where the money went",
@@ -6742,7 +4368,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			middle: "Total",
 			card: !0
 		},
-		sets: [gl],
+		sets: [na],
 		states: [
 			{
 				name: "Shown",
@@ -6765,21 +4391,21 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			}
 		],
 		build(e, t) {
-			let n = P(t, "title"), r = String(t.before ?? "").trim(), i = P(t, "middle"), a = [
+			let n = M(t, "title"), r = String(t.before ?? "").trim(), i = M(t, "middle"), a = [
 				0,
 				1,
 				2,
 				3
 			].map((e) => ({
 				i: e,
-				name: P(t, `t${e + 1}`),
-				v: Math.max(0, hc(t, `v${e + 1}`))
+				name: M(t, `t${e + 1}`),
+				v: Math.max(0, ti(t, `v${e + 1}`))
 			})).filter((e) => e.v > 0 || e.name).slice(0, 4), o = a.reduce((e, t) => e + t.v, 0);
 			e.reads(n, ...a.map((e) => e.name)), e.input("open", !0);
-			let { root: s, pad: c, back: l, ink: u, quiet: d, done: f } = il(e, t), p = ol(e, l, Math.max(1, a.length)), m = e.w - c * 2, h = al(e, n, "", c, c, m, u, d), g = Math.round(Math.min(160, Math.max(120, m * .46))), _ = m - g - 24 >= 132, v = Math.round(g * (e.clean ? .11 : e.fun ? .15 : .13)), y = (g - v) / 2, b = "words-label", x = "words-body-small", S = "words-caption", C = a.map((e) => ({
+			let { root: s, pad: c, back: l, ink: u, quiet: d, done: f } = ci(e, t), p = ui(e, l, Math.max(1, a.length)), m = e.w - c * 2, h = li(e, n, "", c, c, m, u, d), g = Math.round(Math.min(160, Math.max(120, m * .46))), _ = m - g - 24 >= 132, v = Math.round(g * (e.clean ? .11 : e.fun ? .15 : .13)), y = (g - v) / 2, b = "words-label", x = "words-body-small", S = "words-caption", C = a.map((e) => ({
 				...e,
 				share: o ? `${Math.round(e.v / o * 100)}%` : "0%"
-			})), w = Math.max(...C.map((t) => e.wide(t.share, b)), 0), T = C.map((t) => Math.max(W(e, x) + (t.v ? W(e, S) : 0), 20)), E = T.reduce((e, t) => e + t, 0) + 12 * Math.max(0, C.length - 1), D = c + g / 2 + (_ ? 0 : (m - g) / 2), O = h + (_ ? Math.max(g, E) : g) / 2;
+			})), w = Math.max(...C.map((t) => e.wide(t.share, b)), 0), T = C.map((t) => Math.max(U(e, x) + (t.v ? U(e, S) : 0), 20)), E = T.reduce((e, t) => e + t, 0) + 12 * Math.max(0, C.length - 1), D = c + g / 2 + (_ ? 0 : (m - g) / 2), O = h + (_ ? Math.max(g, E) : g) / 2;
 			o || e.say(e.oval("track", "root", D, O, g - v, g - v, {
 				stroke: "bar-track",
 				line: v
@@ -6789,39 +4415,39 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 				if (!o || !t.v) return;
 				let r = t.v / o * 360, i = k + A / 2, a = Math.min(k + r - A / 2, i + 359.9);
 				if (k += r, a - i < .5) return;
-				let s = e.path(`part${n + 1}`, "root", D, O, g, g, cl(y, i, a, e.flip), {
+				let s = e.path(`part${n + 1}`, "root", D, O, g, g, fi(y, i, a, e.flip), {
 					stroke: p[n],
 					line: v
 				});
-				if (e.say(s, { role: "none" }), rl(e, s, {
+				if (e.say(s, { role: "none" }), si(e, s, {
 					rotation: -30,
 					scale: .9
 				}, .55 + n * .08), a - i >= 28) {
-					let [t, r] = sl(y, (i + a) / 2), o = Math.max(6, Math.round(v * .42)), s = e.path(`mark${n + 1}`, "root", D + t, O + r, o, o, dl(n, o), { fill: l });
-					e.say(s, { role: "none" }), rl(e, s, {}, .7);
+					let [t, r] = di(y, (i + a) / 2), o = Math.max(6, Math.round(v * .42)), s = e.path(`mark${n + 1}`, "root", D + t, O + r, o, o, hi(n, o), { fill: l });
+					e.say(s, { role: "none" }), si(e, s, {}, .7);
 				}
 			}), e.fun && e.say(e.oval("edge", "root", D, O, g, g, {
 				stroke: "ink",
 				line: 2
 			}), { role: "none" });
-			let j = g - v * 2 - 16, ee = `${r}${gc(o)}`, te = [
+			let j = g - v * 2 - 16, ee = `${r}${ni(o)}`, te = [
 				"words-h4",
 				"words-h5",
 				"words-h6",
 				"words-label"
-			].find((t) => e.wide(ee, t) <= j) ?? "words-label", ne = tl(e, ee, te, j), re = tl(e, i, "words-caption", j), ie = ne ? W(e, te) : 0, ae = O - (ie + (re ? W(e, "words-caption") : 0)) / 2;
+			].find((t) => e.wide(ee, t) <= j) ?? "words-label", ne = ai(e, ee, te, j), re = ai(e, i, "words-caption", j), ie = ne ? U(e, te) : 0, ae = O - (ie + (re ? U(e, "words-caption") : 0)) / 2;
 			ne && e.say(e.words("total", "root", ne, D - j / 2, ae, j, te, u, "center"), { role: "none" }), re && e.say(e.words("middle", "root", re, D - j / 2, ae + ie, j, "words-caption", d, "center"), { role: "none" });
 			let oe = _ ? c + g + 24 : c, se = _ ? m - g - 24 : m, ce = _ ? Math.max(h, O - E / 2) : h + g + 20;
 			C.forEach((t, n) => {
-				let i = se - 12 - 10 - w - 10, a = tl(e, t.name || `Part ${n + 1}`, x, i), o = W(e, x);
-				e.say(e.path(`key${n + 1}`, "root", oe + 6, ce + o / 2, 12, 12, dl(n, 12), { fill: p[n] }), { role: "none" }), a && e.say(e.words(`name${n + 1}`, "root", a, oe + 12 + 10, ce, i, x, u), { role: "none" });
-				let s = tl(e, `${r}${gc(t.v)}`, S, i);
-				t.v && s && e.say(e.words(`much${n + 1}`, "root", s, oe + 12 + 10, ce + o, i, S, d), { role: "none" }), e.say(e.words(`share${n + 1}`, "root", t.share, oe + se - w, ce + (o - W(e, b)) / 2, w, b, u, "right"), { role: "none" }), ce += T[n] + 12;
+				let i = se - 12 - 10 - w - 10, a = ai(e, t.name || `Part ${n + 1}`, x, i), o = U(e, x);
+				e.say(e.path(`key${n + 1}`, "root", oe + 6, ce + o / 2, 12, 12, hi(n, 12), { fill: p[n] }), { role: "none" }), a && e.say(e.words(`name${n + 1}`, "root", a, oe + 12 + 10, ce, i, x, u), { role: "none" });
+				let s = ai(e, `${r}${ni(t.v)}`, S, i);
+				t.v && s && e.say(e.words(`much${n + 1}`, "root", s, oe + 12 + 10, ce + o, i, S, d), { role: "none" }), e.say(e.words(`share${n + 1}`, "root", t.share, oe + se - w, ce + (o - U(e, b)) / 2, w, b, u, "right"), { role: "none" }), ce += T[n] + 12;
 			});
-			let le = Math.max(O + g / 2, ce - 12), ue = C.map((e, t) => `${e.name || `Part ${t + 1}`} ${r}${gc(e.v)}, ${e.share}`).join(". ");
+			let le = Math.max(O + g / 2, ce - 12), ue = C.map((e, t) => `${e.name || `Part ${t + 1}`} ${r}${ni(e.v)}, ${e.share}`).join(". ");
 			e.say(s, {
 				role: "image",
-				label: `${n || "Ring chart"}. ${i || "Total"} ${r}${gc(o)}. ${ue}.`
+				label: `${n || "Ring chart"}. ${i || "Total"} ${r}${ni(o)}. ${ue}.`
 			}), f(le + c), e.finish(le + c);
 		}
 	},
@@ -6834,10 +4460,10 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 		group: "Elements",
 		width: 240,
 		props: [
-			I("label", "Says"),
-			I("low", "Low end", { hint: "Low" }),
-			I("high", "High end", { hint: "High" }),
-			R("count", "Shows the number"),
+			P("label", "Says"),
+			P("low", "Low end", { hint: "Low" }),
+			P("high", "High end", { hint: "High" }),
+			I("count", "Shows the number"),
 			{
 				id: "value",
 				name: "Starts at",
@@ -6871,17 +4497,17 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			}
 		],
 		build(e, t) {
-			let n = P(t, "label"), r = P(t, "low"), i = P(t, "high"), a = F(t, "count"), o = "words-h3", s = "words-caption";
+			let n = M(t, "label"), r = M(t, "low"), i = M(t, "high"), a = N(t, "count"), o = "words-h3", s = "words-caption";
 			e.reads(n, r, i);
 			let c = e.input("value", Math.min(1, Math.max(0, Number(t.value) || 0)));
 			e.w = Math.max(e.w, 160);
-			let l = Math.min(e.w, 280), u = e.fun ? 18 : e.clean ? 12 : 16, d = (l - u) / 2, f = e.w / 2, p = l / 2, m = e.box("root", "", 0, 0, e.w, 100, { fill: mc });
+			let l = Math.min(e.w, 280), u = e.fun ? 18 : e.clean ? 12 : 16, d = (l - u) / 2, f = e.w / 2, p = l / 2, m = e.box("root", "", 0, 0, e.w, 100, { fill: ei });
 			e.say(m, {
 				role: "progress",
 				label: [n, r && i ? `from ${r} to ${i}` : ""].filter(Boolean).join(", ") || "Gauge",
 				value: c
 			});
-			let h = `M${U(-d)} 0C${U(-d)} ${U(-d * .5523)} ${U(-d * .5523)} ${U(-d)} 0 ${U(-d)}C${U(d * .5523)} ${U(-d)} ${U(d)} ${U(-d * .5523)} ${U(d)} 0`;
+			let h = `M${H(-d)} 0C${H(-d)} ${H(-d * .5523)} ${H(-d * .5523)} ${H(-d)} 0 ${H(-d)}C${H(d * .5523)} ${H(-d)} ${H(d)} ${H(-d * .5523)} ${H(d)} 0`;
 			e.say(e.path("track", "root", f, p, l, l, h, {
 				stroke: "bar-track",
 				line: u
@@ -6898,11 +4524,11 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 				from: [0, 1],
 				to: e.flip ? [180, 0] : [-180, 0],
 				time: .6
-			}], e.say(_, { role: "none" }), e.fun && e.say(e.path("edge", "root", f, p, l, l, `M${U(-l / 2)} 0C${U(-l / 2)} ${U(-l * .276)} ${U(-l * .276)} ${U(-l / 2)} 0 ${U(-l / 2)}C${U(l * .276)} ${U(-l / 2)} ${U(l / 2)} ${U(-l * .276)} ${U(l / 2)} 0`, {
+			}], e.say(_, { role: "none" }), e.fun && e.say(e.path("edge", "root", f, p, l, l, `M${H(-l / 2)} 0C${H(-l / 2)} ${H(-l * .276)} ${H(-l * .276)} ${H(-l / 2)} 0 ${H(-l / 2)}C${H(l * .276)} ${H(-l / 2)} ${H(l / 2)} ${H(-l * .276)} ${H(l / 2)} 0`, {
 				stroke: "ink",
 				line: 2
 			}), { role: "none" });
-			let v = d - u / 2 - 6, y = e.path("needle", "root", f, p, v * 2, v * 2, `M-3.5 0L0 ${U(-v)}L3.5 0Z`, { fill: "ink" }, { join: "round" });
+			let v = d - u / 2 - 6, y = e.path("needle", "root", f, p, v * 2, v * 2, `M-3.5 0L0 ${H(-v)}L3.5 0Z`, { fill: "ink" }, { join: "round" });
 			y.bind = [{
 				input: c,
 				property: "rotation",
@@ -6914,7 +4540,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 				stroke: "paper",
 				line: 3
 			}), { role: "none" });
-			let b = e.on("paper", 4.5, "ink", "text"), x = e.on("paper", 4.5, "quiet", "text", "ink"), S = W(e, o), C = W(e, s), w = Math.round(l * .3), T = tl(e, r, s, w), E = tl(e, i, s, w), D = e.wide("100%", o), O = l - 2 * w - 16 >= D, k = p + 14;
+			let b = e.on("paper", 4.5, "ink", "text"), x = e.on("paper", 4.5, "quiet", "text", "ink"), S = U(e, o), C = U(e, s), w = Math.round(l * .3), T = ai(e, r, s, w), E = ai(e, i, s, w), D = e.wide("100%", o), O = l - 2 * w - 16 >= D, k = p + 14;
 			T && e.say(e.words("low", "root", T, f - l / 2, k, w, s, x, "left"), { role: "none" }), E && e.say(e.words("high", "root", E, f + l / 2 - w, k, w, s, x, "right"), { role: "none" });
 			let A = p + 12;
 			if (!O && (T || E) && (A = k + C + 6), a) {
@@ -6933,14 +4559,14 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 		group: "Elements",
 		width: 120,
 		props: [
-			...ml(7, "Numbers", "0"),
-			z("colour", "Colour", [
+			...ea(7, "Numbers", "0"),
+			L("colour", "Colour", [
 				["trend", "Green going up, red going down"],
 				["main", "Main"],
 				["quiet", "Quiet"]
 			]),
-			R("fill", "Soft fill under it"),
-			B
+			I("fill", "Soft fill under it"),
+			R
 		],
 		start: {
 			v1: "12",
@@ -6954,7 +4580,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			fill: !0,
 			aloud: ""
 		},
-		sets: [gl],
+		sets: [na],
 		states: [
 			{
 				name: "Going up",
@@ -6983,24 +4609,24 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			}
 		],
 		build(e, t) {
-			let n = pl(t, 7), r = n.length, i = n[0], a = n[r - 1], o = P(t, "colour") || "trend";
+			let n = _i(t, 7), r = n.length, i = n[0], a = n[r - 1], o = M(t, "colour") || "trend";
 			e.input("open", !0), e.w = Math.max(48, e.w);
-			let s = Math.min(...n), c = Math.max(...n) - s || 1, l = e.w - 12, u = o === "main" ? e.on("paper", 3, "main", "link", "ink") : o === "quiet" ? e.on("paper", 3, "quiet", "text") : a >= i ? e.on("paper", 3, "good-text", "success-600", "ink") : e.on("paper", 3, "bad-text", "error-600", "ink"), d = e.box("root", "", 0, 0, e.w, 36, { fill: mc }), f = a > i ? `Going up, from ${gc(i)} to ${gc(a)}` : a < i ? `Going down, from ${gc(i)} to ${gc(a)}` : `Staying at ${gc(a)}`;
+			let s = Math.min(...n), c = Math.max(...n) - s || 1, l = e.w - 12, u = o === "main" ? e.on("paper", 3, "main", "link", "ink") : o === "quiet" ? e.on("paper", 3, "quiet", "text") : a >= i ? e.on("paper", 3, "good-text", "success-600", "ink") : e.on("paper", 3, "bad-text", "error-600", "ink"), d = e.box("root", "", 0, 0, e.w, 36, { fill: ei }), f = a > i ? `Going up, from ${ni(i)} to ${ni(a)}` : a < i ? `Going down, from ${ni(i)} to ${ni(a)}` : `Staying at ${ni(a)}`;
 			e.say(d, {
 				role: "image",
-				label: P(t, "aloud") || f
+				label: M(t, "aloud") || f
 			});
-			let p = (e) => 6 + l * e / (r - 1), m = (e) => 30 - (e - s) / c * 24, h = e.w / 2, g = ul(n.map((e, t) => [p(t) - h, m(e) - 18]));
-			F(t, "fill") && rl(e, e.say(e.path("fill", "root", h, 18, e.w, 36, `${g}L${U(p(r - 1) - h)} ${U(18)}L${U(p(0) - h)} ${U(18)}Z`, {
+			let p = (e) => 6 + l * e / (r - 1), m = (e) => 30 - (e - s) / c * 24, h = e.w / 2, g = mi(n.map((e, t) => [p(t) - h, m(e) - 18]));
+			N(t, "fill") && si(e, e.say(e.path("fill", "root", h, 18, e.w, 36, `${g}L${H(p(r - 1) - h)} ${H(18)}L${H(p(0) - h)} ${H(18)}Z`, {
 				fill: u,
 				opacity: .14
-			}), { role: "none" }), {}, .5, { opacity: .14 }), rl(e, e.say(e.path("line", "root", h, 18, e.w, 36, g, {
+			}), { role: "none" }), {}, .5, { opacity: .14 }), si(e, e.say(e.path("line", "root", h, 18, e.w, 36, g, {
 				stroke: u,
 				line: e.fun ? 2.5 : 2
 			}, {
 				cap: "round",
 				join: "round"
-			}), { role: "none" }), {}, .5), rl(e, e.say(e.oval("dot", "root", p(r - 1), m(a), 8, 8, {
+			}), { role: "none" }), {}, .5), si(e, e.say(e.oval("dot", "root", p(r - 1), m(a), 8, 8, {
 				fill: u,
 				stroke: "paper",
 				line: 2
@@ -7020,7 +4646,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 				"Move",
 				"Exercise",
 				"Stand"
-			].map((e, t) => I(`t${t + 1}`, `Ring ${t + 1}`, {
+			].map((e, t) => P(`t${t + 1}`, `Ring ${t + 1}`, {
 				hint: t === 2 ? "None" : e,
 				...t ? {} : { under: "Rings, from the outside in" }
 			})),
@@ -7033,7 +4659,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 				name: `Ring ${t + 1} starts at`,
 				type: "range"
 			})),
-			R("key", "Shows a key")
+			I("key", "Shows a key")
 		],
 		start: {
 			t1: "Move",
@@ -7048,7 +4674,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			["ring1", "The outer ring, 0 to 1"],
 			["ring2", "The middle ring, 0 to 1"],
 			["ring3", "The inner ring, 0 to 1"],
-			gl
+			na
 		],
 		states: [
 			{
@@ -7084,9 +4710,9 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 				1,
 				2,
 				3
-			].map((e) => P(t, `t${e}`)), r = n[2] ? 3 : 2, i = F(t, "key");
+			].map((e) => M(t, `t${e}`)), r = n[2] ? 3 : 2, i = N(t, "key");
 			e.reads(...n), e.input("open", !0);
-			let a = e.fun ? 16 : e.clean ? 12 : 14, o = ol(e, "paper", r), s = i && e.w - 132 - 20 >= 120, c = s ? 66 : e.w / 2, l = e.box("root", "", 0, 0, e.w, 100, { fill: mc });
+			let a = e.fun ? 16 : e.clean ? 12 : 14, o = ui(e, "paper", r), s = i && e.w - 132 - 20 >= 120, c = s ? 66 : e.w / 2, l = e.box("root", "", 0, 0, e.w, 100, { fill: ei });
 			e.say(l, { role: "none" });
 			let u = ["right", "left"].map((t) => {
 				let n = t === "right" === e.flip ? c - 66 : c, r = e.part("frame", `${t}-half`, "root", n, 0, 66, 132, {}, { clip: !0 });
@@ -7104,8 +4730,8 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 					role: "progress",
 					label: n[i] || `Ring ${i + 1}`,
 					value: s
-				}), rl(e, l, {}, .5, { opacity: .2 }), ["right", "left"].forEach((t, n) => {
-					let l = e.path(`${t}${i + 1}`, `${t}-half`, c, 66, r * 2 + a, r * 2 + a, ll(r, t === "right" ? "left" : "right"), {
+				}), si(e, l, {}, .5, { opacity: .2 }), ["right", "left"].forEach((t, n) => {
+					let l = e.path(`${t}${i + 1}`, `${t}-half`, c, 66, r * 2 + a, r * 2 + a, pi(r, t === "right" ? "left" : "right"), {
 						stroke: o[i],
 						line: a
 					});
@@ -7118,18 +4744,18 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 					}], e.say(l, { role: "none" });
 				});
 			}
-			for (let t of u) rl(e, t, {}, .6);
+			for (let t of u) si(e, t, {}, .6);
 			e.fun && e.say(e.oval("edge", "root", c, 66, 134, 134, {
 				stroke: "ink",
 				line: 2
 			}), { role: "none" });
 			let f = 132;
 			if (i) {
-				let t = "words-label", i = "words-h6", a = W(e, t) + W(e, i), c = r * a + (r - 1) * 10, l = s ? 152 : 0, u = s ? e.w - 132 - 20 : e.w, p = e.on("paper", 4.5, "ink", "text"), m = e.on("paper", 4.5, "quiet", "text", "ink"), h = s ? Math.max(0, (132 - c) / 2) : 152;
+				let t = "words-label", i = "words-h6", a = U(e, t) + U(e, i), c = r * a + (r - 1) * 10, l = s ? 152 : 0, u = s ? e.w - 132 - 20 : e.w, p = e.on("paper", 4.5, "ink", "text"), m = e.on("paper", 4.5, "quiet", "text", "ink"), h = s ? Math.max(0, (132 - c) / 2) : 152;
 				for (let s = 0; s < r; s++) {
-					let r = u - 22, c = tl(e, n[s] || `Ring ${s + 1}`, t, r);
-					e.say(e.path(`key${s + 1}`, "root", l + 6, h + W(e, t) / 2, 12, 12, dl(s, 12), { fill: o[s] }), { role: "none" }), c && e.say(e.words(`name${s + 1}`, "root", c, l + 22, h, r, t, m), { role: "none" });
-					let f = e.words(`share${s + 1}`, "root", "0%", l + 22, h + W(e, t), Math.max(r, e.wide("100%", i)), i, p);
+					let r = u - 22, c = ai(e, n[s] || `Ring ${s + 1}`, t, r);
+					e.say(e.path(`key${s + 1}`, "root", l + 6, h + U(e, t) / 2, 12, 12, hi(s, 12), { fill: o[s] }), { role: "none" }), c && e.say(e.words(`name${s + 1}`, "root", c, l + 22, h, r, t, m), { role: "none" });
+					let f = e.words(`share${s + 1}`, "root", "0%", l + 22, h + U(e, t), Math.max(r, e.wide("100%", i)), i, p);
 					f.counts = { input: d[s] }, e.say(f, { role: "none" }), h += a + 10;
 				}
 				f = s ? Math.max(132, h - 10) : h - 10;
@@ -7146,13 +4772,13 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 		group: "Elements",
 		width: 358,
 		props: [
-			I("title", "Title", { hint: "None" }),
+			P("title", "Title", { hint: "None" }),
 			...[
 				"Days",
 				"Hours",
 				"Minutes",
 				"Seconds"
-			].map((e, t) => I(`t${t + 1}`, `Under box ${t + 1}`, {
+			].map((e, t) => P(`t${t + 1}`, `Under box ${t + 1}`, {
 				hint: e,
 				...t ? {} : { under: "Words under" }
 			})),
@@ -7161,7 +4787,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 				"hours",
 				"minutes",
 				"seconds"
-			].map((e, t) => I(e, `${[
+			].map((e, t) => P(e, `${[
 				"Days",
 				"Hours",
 				"Minutes",
@@ -7198,21 +4824,21 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 			}
 		}],
 		build(e, t) {
-			let n = P(t, "title"), r = [
+			let n = M(t, "title"), r = [
 				1,
 				2,
 				3,
 				4
-			].map((e) => P(t, `t${e}`)), i = [
+			].map((e) => M(t, `t${e}`)), i = [
 				"days",
 				"hours",
 				"minutes",
 				"seconds"
 			], a = "words-h3", o = "words-caption";
 			e.reads(n, ...r);
-			let s = e.box("root", "", 0, 0, e.w, 100, { fill: mc }), c = e.on("paper", 4.5, "ink", "text"), l = e.on("paper", 4.5, "quiet", "text", "ink"), u = 0;
+			let s = e.box("root", "", 0, 0, e.w, 100, { fill: ei }), c = e.on("paper", 4.5, "ink", "text"), l = e.on("paper", 4.5, "quiet", "text", "ink"), u = 0;
 			n && (u += 12 + e.say(e.words("title", "root", n, 0, 0, e.w, "words-h6", c, "center"), { role: "none" }).look.height);
-			let d = e.w < 300 ? 6 : 10, f = (e.w - d * 3) / 4, p = Math.max(64, W(e, a) + 24), m = e.soft ? "soft" : "card-fill", h = e.fun ? {
+			let d = e.w < 300 ? 6 : 10, f = (e.w - d * 3) / 4, p = Math.max(64, U(e, a) + 24), m = e.soft ? "soft" : "card-fill", h = e.fun ? {
 				stroke: "ink",
 				line: 2
 			} : e.clean ? {
@@ -7220,7 +4846,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 				line: 1
 			} : {}, g = e.on(m, 4.5, "ink", "text"), _ = [];
 			i.forEach((n, i) => {
-				let s = i * (f + d), c = Math.max(0, Math.round(hc(t, n))), v = e.input(n, c), y = e.box(`box${i + 1}`, "root", s, u, f, p, {
+				let s = i * (f + d), c = Math.max(0, Math.round(ti(t, n))), v = e.input(n, c), y = e.box(`box${i + 1}`, "root", s, u, f, p, {
 					fill: m,
 					corners: e.clean ? "corner-1" : "corner-2",
 					...h,
@@ -7232,7 +4858,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 					} } : {}
 				});
 				e.say(y, { role: "none" });
-				let b = e.words(`count${i + 1}`, `box${i + 1}`, String(c), s + 4, u + (p - W(e, a)) / 2, f - 8, a, g, "center");
+				let b = e.words(`count${i + 1}`, `box${i + 1}`, String(c), s + 4, u + (p - U(e, a)) / 2, f - 8, a, g, "center");
 				b.counts = {
 					input: v,
 					times: 1,
@@ -7240,7 +4866,7 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 					before: "",
 					after: ""
 				};
-				let x = tl(e, r[i], o, f);
+				let x = ai(e, r[i], o, f);
 				x && e.words(`word${i + 1}`, "root", x, s, u + p + 8, f, o, l, "center"), _.push(r[i] || [
 					"Days",
 					"Hours",
@@ -7248,35 +4874,35 @@ var pl = (e, t) => Array.from({ length: t }, (t, n) => Math.max(0, hc(e, `v${n +
 					"Seconds"
 				][i]);
 			});
-			let v = u + p + (r.some((t) => tl(e, t, o, f)) ? 8 + W(e, o) : 0);
+			let v = u + p + (r.some((t) => ai(e, t, o, f)) ? 8 + U(e, o) : 0);
 			e.say(s, {
 				role: "status",
 				label: `${n || "Time to go"}: ${_.join(", ")}`
 			}), s.look.height = v, s.look.y = v / 2, e.finish(v);
 		}
 	}
-], eu = "#FFFFFF00", tu = "Chat and media", G = (e) => String(+e.toFixed(2)), K = (e, t) => e.say(t, { role: "none" }), nu = (e) => e.style.moves.way === "bouncy" ? "back" : "out", ru = (e, t) => {
+], ia = "#FFFFFF00", aa = "Chat and media", W = (e) => String(+e.toFixed(2)), G = (e, t) => e.say(t, { role: "none" }), oa = (e) => e.style.moves.way === "bouncy" ? "back" : "out", sa = (e, t) => {
 	let n = e.letters(t);
 	return Math.ceil(n.fontSize * n.lineHeight);
 };
-function iu(e, t, n, ...r) {
+function ca(e, t, n, ...r) {
 	let i = (n) => Math.min(...t.map((t) => e.apart(n, t)));
 	return r.find((e) => i(e) >= n) ?? r.reduce((e, t) => i(t) > i(e) ? t : e);
 }
-function au(e, t, n) {
+function la(e, t, n) {
 	let [r, i, a, o] = n.map((n) => Math.max(0, Math.min(n, e / 2, t / 2))), s = -e / 2, c = -t / 2, l = e / 2, u = t / 2, d = .4477;
 	return [
-		`M${G(s + r)} ${G(c)}L${G(l - i)} ${G(c)}C${G(l - i * d)} ${G(c)} ${G(l)} ${G(c + i * d)} ${G(l)} ${G(c + i)}`,
-		`L${G(l)} ${G(u - a)}C${G(l)} ${G(u - a * d)} ${G(l - a * d)} ${G(u)} ${G(l - a)} ${G(u)}`,
-		`L${G(s + o)} ${G(u)}C${G(s + o * d)} ${G(u)} ${G(s)} ${G(u - o * d)} ${G(s)} ${G(u - o)}`,
-		`L${G(s)} ${G(c + r)}C${G(s)} ${G(c + r * d)} ${G(s + r * d)} ${G(c)} ${G(s + r)} ${G(c)}Z`
+		`M${W(s + r)} ${W(c)}L${W(l - i)} ${W(c)}C${W(l - i * d)} ${W(c)} ${W(l)} ${W(c + i * d)} ${W(l)} ${W(c + i)}`,
+		`L${W(l)} ${W(u - a)}C${W(l)} ${W(u - a * d)} ${W(l - a * d)} ${W(u)} ${W(l - a)} ${W(u)}`,
+		`L${W(s + o)} ${W(u)}C${W(s + o * d)} ${W(u)} ${W(s)} ${W(u - o * d)} ${W(s)} ${W(u - o)}`,
+		`L${W(s)} ${W(c + r)}C${W(s)} ${W(c + r * d)} ${W(s + r * d)} ${W(c)} ${W(s + r)} ${W(c)}Z`
 	].join("");
 }
-function ou(e, t, n) {
+function ua(e, t, n) {
 	let r = 4 / 3 * Math.tan((n - t) / 4) * e, i = Math.cos, a = Math.sin;
-	return `M${G(e * i(t))} ${G(e * a(t))}C${G(e * i(t) - r * a(t))} ${G(e * a(t) + r * i(t))} ${G(e * i(n) + r * a(n))} ${G(e * a(n) - r * i(n))} ${G(e * i(n))} ${G(e * a(n))}`;
+	return `M${W(e * i(t))} ${W(e * a(t))}C${W(e * i(t) - r * a(t))} ${W(e * a(t) + r * i(t))} ${W(e * i(n) + r * a(n))} ${W(e * a(n) - r * i(n))} ${W(e * i(n))} ${W(e * a(n))}`;
 }
-function su(e, t) {
+function da(e, t) {
 	let n = (t) => ({
 		x: 0,
 		y: 3,
@@ -7332,7 +4958,7 @@ function su(e, t) {
 		paint: a
 	};
 }
-function cu(e, t, n, r) {
+function fa(e, t, n, r) {
 	let i = Math.min(t / 2, e.fun ? 18 : e.clean ? 14 : 20), a = [
 		i,
 		i,
@@ -7341,12 +4967,12 @@ function cu(e, t, n, r) {
 	];
 	return r && (a[n === e.flip ? 3 : 2] = 4), a;
 }
-function lu(e, t, n, r, i, a, o, s) {
-	if (s && e.doc.assets?.[s]) return K(e, e.part("image", t, n, r - a / 2, i - a / 2, a, a, { corners: "corner-round" }, { look: {
+function pa(e, t, n, r, i, a, o, s) {
+	if (s && e.doc.assets?.[s]) return G(e, e.part("image", t, n, r - a / 2, i - a / 2, a, a, { corners: "corner-round" }, { look: {
 		image: s,
 		fit: "cover"
 	} }));
-	let c = "soft", l = K(e, e.oval(t, n, r, i, a, a, {
+	let c = "soft", l = G(e, e.oval(t, n, r, i, a, a, {
 		fill: c,
 		...e.fun && {
 			stroke: "ink",
@@ -7355,11 +4981,11 @@ function lu(e, t, n, r, i, a, o, s) {
 	})), u = e.on(c, 4.5, "link", "main", "ink"), d = a >= 56 ? "words-h5" : "words-label", f = (e) => e.match(/^\P{M}\p{M}*/u)?.[0] ?? "", p = o.split(/\s+/).filter(Boolean).slice(0, 2).map(f).join("").toUpperCase();
 	if (p && e.wide(p, d) > a - 6 && (p = f(p)), p && e.wide(p, d) <= a - 4) {
 		let n = e.tall(p, d, a);
-		K(e, e.words(`${t}-text`, t, p, r - a / 2, i - n / 2, a, d, u, "center"));
-	} else K(e, e.icon(`${t}-icon`, t, "user", r, i, Math.round(a * .5), u));
+		G(e, e.words(`${t}-text`, t, p, r - a / 2, i - n / 2, a, d, u, "center"));
+	} else G(e, e.icon(`${t}-icon`, t, "user", r, i, Math.round(a * .5), u));
 	return l;
 }
-function uu(e, t, n, r, i, a, o, s, c, l) {
+function ma(e, t, n, r, i, a, o, s, c, l) {
 	let u = e.oval(t, n, r, i, a, a, {
 		fill: s,
 		...e.fun && {
@@ -7373,25 +4999,25 @@ function uu(e, t, n, r, i, a, o, s, c, l) {
 		checked: o,
 		off: e.id("off")
 	}), e.hover(u, { scale: 1.05 }), e.press(u, e.set("playing", "flip"), { emit: "changed" }, { feel: "tick" });
-	let d = Math.round(a * .46), f = K(e, e.icon(`${t}-play`, t, "play", r + (e.flip ? -1 : 1), i, d, c, c, "solid")), p = K(e, e.icon(`${t}-pause`, t, "pause", r, i, d, c, c, "solid"));
+	let d = Math.round(a * .46), f = G(e, e.icon(`${t}-play`, t, "play", r + (e.flip ? -1 : 1), i, d, c, c, "solid")), p = G(e, e.icon(`${t}-pause`, t, "pause", r, i, d, c, c, "solid"));
 	return e.rest(p, {
 		opacity: 0,
 		scale: .5,
 		duration: .12
 	}), e.when(p, "playing", !0, "playing", {
 		duration: .2,
-		ease: nu(e)
+		ease: oa(e)
 	}), e.when(f, "playing", !0, "playing", {
 		opacity: 0,
 		scale: .5,
 		duration: .12
 	}), u;
 }
-function du(e, t, n, r, i, a, o) {
-	let s = e.fun ? 8 : e.clean ? 4 : 6, c = K(e, e.part("frame", "track", "", r, i - s / 2, a, s, {
+function ha(e, t, n, r, i, a, o) {
+	let s = e.fun ? 8 : e.clean ? 4 : 6, c = G(e, e.part("frame", "track", "", r, i - s / 2, a, s, {
 		fill: "bar-track",
 		corners: "corner-round"
-	}, { clip: !0 })), l = K(e, e.box("fill", "track", r, i - s / 2, a, s, {
+	}, { clip: !0 })), l = G(e, e.box("fill", "track", r, i - s / 2, a, s, {
 		fill: "bar-fill",
 		corners: "corner-round"
 	}));
@@ -7401,7 +5027,7 @@ function du(e, t, n, r, i, a, o) {
 		from: [0, 1],
 		to: e.flip ? [a, 0] : [-a, 0],
 		time: .2
-	}], e.fun && K(e, e.box("edge", "", r, i - s / 2, a, s, {
+	}], e.fun && G(e, e.box("edge", "", r, i - s / 2, a, s, {
 		stroke: "ink",
 		line: 2,
 		corners: "corner-round"
@@ -7432,7 +5058,7 @@ function du(e, t, n, r, i, a, o) {
 		off: e.id("off")
 	});
 	let p = e.fun ? 16 : 14;
-	return K(e, e.oval("dot", "knob", u, i, p, p, e.fun ? {
+	return G(e, e.oval("dot", "knob", u, i, p, p, e.fun ? {
 		fill: "field-fill",
 		stroke: "ink",
 		line: 2
@@ -7443,19 +5069,19 @@ function du(e, t, n, r, i, a, o) {
 		shadow: e.clean ? void 0 : e.shadow("low")
 	})), e.hover(f, { scale: 1.15 }), c;
 }
-var fu = z("side", "Whose", [["mine", "Mine"], ["theirs", "Theirs"]]), pu = {
+var ga = L("side", "Whose", [["mine", "Mine"], ["theirs", "Theirs"]]), _a = {
 	id: "picture",
 	name: "Picture",
 	type: "picture"
 };
-function mu(e) {
+function eo(e) {
 	return /^\d{1,3}(:[0-5]\d){1,2}$/.test(e.trim()) ? e.trim().split(":").reduce((e, t) => e * 60 + Number(t), 0) : 0;
 }
-function hu(e) {
+function to(e) {
 	let t = Math.floor(e + 1e-9), n = Math.floor(t / 3600), r = Math.floor(t / 60) % 60, i = String(t % 60).padStart(2, "0");
 	return n ? `${n}:${String(r).padStart(2, "0")}:${i}` : `${r}:${i}`;
 }
-function gu(e, t, n, r) {
+function no(e, t, n, r) {
 	return e.counts = {
 		input: t,
 		times: n,
@@ -7464,10 +5090,10 @@ function gu(e, t, n, r) {
 		after: r
 	}, e;
 }
-var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
+var ro = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, io = [
 	{
 		id: "chat-bubble",
-		kin: tu,
+		kin: aa,
 		group: "Elements",
 		name: "Chat bubble",
 		about: "One message in a chat: mine or theirs, with its time, and a tick when it is read.",
@@ -7479,9 +5105,9 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 				name: "Words",
 				type: "long"
 			},
-			fu,
-			I("note", "Time", { hint: "09:41" }),
-			R("tail", "Has a tail")
+			ga,
+			P("note", "Time", { hint: "09:41" }),
+			I("tail", "Has a tail")
 		],
 		start: {
 			text: "On my way! Save me a seat by the window.",
@@ -7505,11 +5131,11 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "text"), r = P(t, "note"), i = P(t, "side") !== "theirs", a = "words-body", o = "words-caption";
+			let n = M(t, "text"), r = M(t, "note"), i = M(t, "side") !== "theirs", a = "words-body", o = "words-caption";
 			e.reads(n);
-			let s = su(e, i), c = Math.max(120, Math.round(e.w * .8)) - 28, l = i ? 22 : 0;
+			let s = da(e, i), c = Math.max(120, Math.round(e.w * .8)) - 28, l = i ? 22 : 0;
 			i && e.input("read", !1);
-			let u = r ? Math.min(e.wide(r, o), c - l - (l ? 4 : 0)) : 0, d = u + (u && l ? 4 : 0) + l, f = Math.min(c, Math.max(d, n ? e.wide(n, a) : 0, 20)), p = n ? e.tall(n, a, f) : 0, m = d ? Math.max(ru(e, o), 16) : 0, h = f + 28, g = Math.max(40, 20 + p + (p && m ? 2 : 0) + m), _ = i ? e.w - h : 0, v = e.path("bubble", "", _ + h / 2, g / 2, h, g, au(h, g, cu(e, g, i, F(t, "tail"))), s.paint);
+			let u = r ? Math.min(e.wide(r, o), c - l - (l ? 4 : 0)) : 0, d = u + (u && l ? 4 : 0) + l, f = Math.min(c, Math.max(d, n ? e.wide(n, a) : 0, 20)), p = n ? e.tall(n, a, f) : 0, m = d ? Math.max(sa(e, o), 16) : 0, h = f + 28, g = Math.max(40, 20 + p + (p && m ? 2 : 0) + m), _ = i ? e.w - h : 0, v = e.path("bubble", "", _ + h / 2, g / 2, h, g, la(h, g, fa(e, g, i, N(t, "tail"))), s.paint);
 			e.say(v, { role: "none" }), n && e.words("text", "bubble", n, _ + 14, 10, f, a, s.ink);
 			let y = g - 10 - m, b = _ + 14 + f;
 			if (r && e.words("note", "bubble", r, b - d, y + (m - e.tall(r, o, u)) / 2, u, o, s.note, "right"), i) {
@@ -7519,14 +5145,14 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 				}), o = e.say(e.icon("read1", "bubble", "check", t - 3, n, 16, i, i, "line"), {
 					role: "image",
 					label: "Read"
-				}), c = K(e, e.icon("read2", "bubble", "check", t + 3, n, 16, i, i, "line"));
+				}), c = G(e, e.icon("read2", "bubble", "check", t + 3, n, 16, i, i, "line"));
 				for (let t of [o, c]) e.rest(t, {
 					opacity: 0,
 					scale: .6,
 					duration: .12
 				}), e.when(t, "read", !0, "read", {
 					duration: .25,
-					ease: nu(e)
+					ease: oa(e)
 				});
 				e.when(a, "read", !0, "read", {
 					opacity: 0,
@@ -7538,13 +5164,13 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 	},
 	{
 		id: "typing",
-		kin: tu,
+		kin: aa,
 		group: "Elements",
 		name: "Typing dots",
 		about: "Three dots that bounce in turn while someone writes.",
 		icon: "more",
 		width: 72,
-		props: [R("tail", "Has a tail"), B],
+		props: [I("tail", "Has a tail"), R],
 		start: {
 			tail: !0,
 			aloud: "Typing"
@@ -7555,12 +5181,12 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			set: { open: !0 }
 		}],
 		build(e, t) {
-			let n = su(e, !1), r = e.input("open", !0);
+			let n = da(e, !1), r = e.input("open", !0);
 			e.w = 72;
-			let i = e.path("bubble", "", 36, 22, 72, 44, au(72, 44, cu(e, 44, !1, F(t, "tail"))), n.paint);
+			let i = e.path("bubble", "", 36, 22, 72, 44, la(72, 44, fa(e, 44, !1, N(t, "tail"))), n.paint);
 			e.say(i, {
 				role: "status",
-				label: P(t, "aloud") || "Typing"
+				label: M(t, "aloud") || "Typing"
 			}), e.rest(i, {
 				opacity: 0,
 				scale: .8,
@@ -7570,7 +5196,7 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 				-1,
 				0,
 				1
-			].map((t) => K(e, e.oval(`dot${t + 2}`, "bubble", 36 + t * 14, 22, 8, 8, { fill: a }))), s = null;
+			].map((t) => G(e, e.oval(`dot${t + 2}`, "bubble", 36 + t * 14, 22, 8, 8, { fill: a }))), s = null;
 			for (let [t, n] of o.entries()) {
 				let r = t * .15, i = e.moves(n, "bounce", 1.2, {
 					y: [
@@ -7600,7 +5226,7 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			}
 			e.when(i, "open", !0, "open", {
 				duration: .25,
-				ease: nu(e)
+				ease: oa(e)
 			}, s ? [s] : []), e.rule(i, {
 				when: {
 					input: r,
@@ -7612,24 +5238,24 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 	},
 	{
 		id: "comment",
-		kin: tu,
+		kin: aa,
 		group: "Elements",
 		name: "Comment",
 		about: "What someone said, with who and when, and buttons to like it or reply.",
 		icon: "post",
 		width: 342,
 		props: [
-			I("label", "Name"),
-			I("note", "When", { hint: "2h" }),
+			P("label", "Name"),
+			P("note", "When", { hint: "2h" }),
 			{
 				id: "text",
 				name: "Words",
 				type: "long"
 			},
-			pu,
-			I("count", "Likes", { hint: "None" }),
-			I("button", "Reply button", { hint: "None" }),
-			R("on", "Starts liked")
+			_a,
+			P("count", "Likes", { hint: "None" }),
+			P("button", "Reply button", { hint: "None" }),
+			I("on", "Starts liked")
 		],
 		start: {
 			label: "Chiamaka Obi",
@@ -7653,18 +5279,18 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "label"), r = P(t, "note"), i = P(t, "text"), a = P(t, "button"), o = P(t, "count").replace(/[,\s]/g, ""), s = /^\d{1,9}$/.test(o), c = s ? Number(o) : 0;
+			let n = M(t, "label"), r = M(t, "note"), i = M(t, "text"), a = M(t, "button"), o = M(t, "count").replace(/[,\s]/g, ""), s = /^\d{1,9}$/.test(o), c = s ? Number(o) : 0;
 			e.reads(n, i);
 			let l = Math.max(60, e.w - 52), u = "words-caption", d = "words-label", f = [
 				"paper",
 				"card-fill",
 				"soft"
-			], p = iu(e, f, 4.5, "ink", "text"), m = iu(e, f, 4.5, "quiet", "text", "ink"), h = iu(e, f, 4.5, "link", "main", "ink"), g = K(e, e.box("root", "", 0, 0, e.w, 100, { fill: eu }));
-			lu(e, "face", "root", 20, 20, 40, n, P(t, "picture"));
+			], p = ca(e, f, 4.5, "ink", "text"), m = ca(e, f, 4.5, "quiet", "text", "ink"), h = ca(e, f, 4.5, "link", "main", "ink"), g = G(e, e.box("root", "", 0, 0, e.w, 100, { fill: ia }));
+			pa(e, "face", "root", 20, 20, 40, n, M(t, "picture"));
 			let _ = r ? Math.min(e.wide(r, u), l * .4) : 0, v = Math.max(20, l - (_ ? _ + 8 : 0)), y = n ? Math.min(v, e.wide(n, d)) : 0, b = 0, x = 0;
-			n && (x = K(e, e.words("name", "root", n, 52, 0, y, d, p)).look.height), r && (x = Math.max(x, K(e, e.words("note", "root", r, 52 + (y ? y + 8 : 0), (ru(e, d) - ru(e, u)) / 2, _, u, m)).look.height)), b = x ? x + 4 : 0, i && (b += K(e, e.words("text", "root", i, 52, b, l, "words-body", p)).look.height + 2);
-			let S = e.input("on", F(t, "on")), C = s ? e.wide(String((c + 1) * 10), u) : 0, w = 44 + (s ? C - 6 : 0), T = e.box("like", "root", 40, b, w, 44, {
-				fill: eu,
+			n && (x = G(e, e.words("name", "root", n, 52, 0, y, d, p)).look.height), r && (x = Math.max(x, G(e, e.words("note", "root", r, 52 + (y ? y + 8 : 0), (sa(e, d) - sa(e, u)) / 2, _, u, m)).look.height)), b = x ? x + 4 : 0, i && (b += G(e, e.words("text", "root", i, 52, b, l, "words-body", p)).look.height + 2);
+			let S = e.input("on", N(t, "on")), C = s ? e.wide(String((c + 1) * 10), u) : 0, w = 44 + (s ? C - 6 : 0), T = e.box("like", "root", 40, b, w, 44, {
+				fill: ia,
 				corners: "corner-round"
 			});
 			e.say(T, {
@@ -7704,7 +5330,7 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 					{ feel: "tick" }
 				]
 			});
-			let D = iu(e, f, 3, "error-500", "error-600", "bad-text", "main"), O = K(e, e.icon("heart", "like", "heart", 62, b + 22, 20, m)), k = K(e, e.icon("heart-full", "like", "heart", 62, b + 22, 20, D, D, "solid"));
+			let D = ca(e, f, 3, "error-500", "error-600", "bad-text", "main"), O = G(e, e.icon("heart", "like", "heart", 62, b + 22, 20, m)), k = G(e, e.icon("heart-full", "like", "heart", 62, b + 22, 20, D, D, "solid"));
 			if (e.rest(k, {
 				opacity: 0,
 				scale: .3,
@@ -7716,7 +5342,7 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 				opacity: 0,
 				duration: .1
 			}), s) {
-				let t = K(e, e.words("likes", "like", String(c), 76, b + (44 - ru(e, u)) / 2, C, u, m));
+				let t = G(e, e.words("likes", "like", String(c), 76, b + (44 - sa(e, u)) / 2, C, u, m));
 				t.counts = {
 					input: E,
 					times: 1,
@@ -7727,20 +5353,20 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			let A = b + 44;
 			if (a) {
 				let t = 40 + w + 4, n = Math.max(44, e.w - t), r = Math.min(n, Math.max(44, e.wide(a, "words-label") + 24)), i = e.tall(a, "words-label", r - 24), o = Math.max(44, i + 12), s = e.box("reply", "root", t, b, r, o, {
-					fill: eu,
+					fill: ia,
 					corners: "corner-1"
 				});
 				e.say(s, {
 					role: "button",
 					label: a
-				}), e.hover(s, { fill: "soft" }), e.press(s, { emit: "pressed" }), K(e, e.words("reply-text", "reply", a, t + 12, b + (o - i) / 2, r - 24, "words-label", h, "center")), A = Math.max(A, b + o);
+				}), e.hover(s, { fill: "soft" }), e.press(s, { emit: "pressed" }), G(e, e.words("reply-text", "reply", a, t + 12, b + (o - i) / 2, r - 24, "words-label", h, "center")), A = Math.max(A, b + o);
 			}
 			g.look.height = A, g.look.y = A / 2, e.finish(A);
 		}
 	},
 	{
 		id: "notification",
-		kin: tu,
+		kin: aa,
 		group: "Elements",
 		name: "Notification",
 		about: "A notice from an app, with its icon, what happened and when. It can be closed.",
@@ -7748,11 +5374,11 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 		width: 358,
 		keeps: "middle",
 		props: [
-			L(),
-			I("title", "Title"),
-			I("text", "Words"),
-			I("note", "When", { hint: "now" }),
-			R("close", "Can be closed")
+			F(),
+			P("title", "Title"),
+			P("text", "Words"),
+			P("note", "When", { hint: "now" }),
+			I("close", "Can be closed")
 		],
 		start: {
 			icon: "wallet",
@@ -7773,9 +5399,9 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			}
 		}],
 		build(e, t) {
-			let n = P(t, "title"), r = P(t, "text"), i = P(t, "note"), a = P(t, "icon") || "bell", o = F(t, "close"), s = e.num("space-4") + 2, c = "words-caption";
+			let n = M(t, "title"), r = M(t, "text"), i = M(t, "note"), a = M(t, "icon") || "bell", o = N(t, "close"), s = e.num("space-4") + 2, c = "words-caption";
 			e.reads(n, r);
-			let l = e.input("open", !0), u = s + 40 + 12, d = Math.max(60, e.w - u - (o ? 46 : s)), f = "card-fill", p = e.apart("quiet", "soft") >= 4.5 && e.apart("ink", "soft") >= 4.5 ? "soft" : f, m = e.on(f, 4.5, "ink", "text"), h = iu(e, [f, p], 4.5, "quiet", "text", "ink"), g = e.sheet("body", "", 0, 0, e.w, 100, e.clean ? "high" : "middle", { corners: e.clean ? "corner-3" : "card-corners" });
+			let l = e.input("open", !0), u = s + 40 + 12, d = Math.max(60, e.w - u - (o ? 46 : s)), f = "card-fill", p = e.apart("quiet", "soft") >= 4.5 && e.apart("ink", "soft") >= 4.5 ? "soft" : f, m = e.on(f, 4.5, "ink", "text"), h = ca(e, [f, p], 4.5, "quiet", "text", "ink"), g = e.sheet("body", "", 0, 0, e.w, 100, e.clean ? "high" : "middle", { corners: e.clean ? "corner-3" : "card-corners" });
 			e.say(g, {
 				role: "button",
 				label: [
@@ -7785,24 +5411,24 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 				].filter(Boolean).join(". ") || "Notification"
 			}), e.hover(g, { fill: p }), e.press(g, { emit: "pressed" });
 			let _ = i ? Math.min(e.wide(i, c), d * .35) : 0, v = Math.max(20, d - (_ ? _ + 8 : 0)), y = s, b = 0;
-			n && (b = K(e, e.words("title", "body", n, u, y, v, "words-label", m)).look.height), i && (b = Math.max(b, K(e, e.words("note", "body", i, u + d - _, y + Math.max(0, (ru(e, "words-label") - ru(e, c)) / 2), _, c, h, "right")).look.height)), y += b, r && (y += (b ? 2 : 0) + K(e, e.words("text", "body", r, u, y + (b ? 2 : 0), d, "words-body-small", h)).look.height);
+			n && (b = G(e, e.words("title", "body", n, u, y, v, "words-label", m)).look.height), i && (b = Math.max(b, G(e, e.words("note", "body", i, u + d - _, y + Math.max(0, (sa(e, "words-label") - sa(e, c)) / 2), _, c, h, "right")).look.height)), y += b, r && (y += (b ? 2 : 0) + G(e, e.words("text", "body", r, u, y + (b ? 2 : 0), d, "words-body-small", h)).look.height);
 			let x = Math.max(40 + s * 2, y + s, o ? 52 : 0);
-			if (g.look.height = x, g.look.y = x / 2, K(e, e.box("app", "body", s, s, 40, 40, {
+			if (g.look.height = x, g.look.y = x / 2, G(e, e.box("app", "body", s, s, 40, 40, {
 				fill: "main",
 				corners: e.fun ? 12 : e.clean ? "corner-1" : "corner-2",
 				...e.fun && {
 					stroke: "ink",
 					line: 2
 				}
-			})), K(e, e.icon("app-icon", "app", a, s + 20, s + 20, 22, e.on("main", 3, "onMain", "white", "paper"))), o) {
+			})), G(e, e.icon("app-icon", "app", a, s + 20, s + 20, 22, e.on("main", 3, "onMain", "white", "paper"))), o) {
 				let t = e.box("close", "body", e.w - 46, 2, 44, 44, {
-					fill: eu,
+					fill: ia,
 					corners: "corner-round"
 				}, { stops: !0 });
 				e.say(t, {
 					role: "button",
 					label: "Close"
-				}), e.hover(t, { fill: "soft" }), e.press(t, e.set("open", !1), { emit: "closed" }), K(e, e.icon("close-icon", "close", "close", e.w - 24, 24, 18, e.on(f, 3, "quiet", "text", "ink")));
+				}), e.hover(t, { fill: "soft" }), e.press(t, e.set("open", !1), { emit: "closed" }), G(e, e.icon("close-icon", "close", "close", e.w - 24, 24, 18, e.on(f, 3, "quiet", "text", "ink")));
 			}
 			e.rest(g, {
 				opacity: 0,
@@ -7816,27 +5442,27 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 				then: [{ state: "open" }]
 			}), (g.states ??= {}).open = {
 				duration: .35,
-				ease: nu(e)
+				ease: oa(e)
 			}, e.finish(x);
 		}
 	},
 	{
 		id: "audio",
-		kin: tu,
+		kin: aa,
 		group: "Elements",
 		name: "Audio player",
 		about: "Plays a sound or a song, with a line and the time played. Your app plays it and moves the line.",
 		icon: "play",
 		width: 342,
 		props: [
-			I("title", "Title"),
-			I("note", "How long", { hint: "3:40" }),
+			P("title", "Title"),
+			P("note", "How long", { hint: "3:40" }),
 			{
 				id: "value",
 				name: "Starts at",
 				type: "range"
 			},
-			B
+			R
 		],
 		start: {
 			title: "Morning birdsong",
@@ -7859,34 +5485,34 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "title"), r = P(t, "note"), i = Math.min(1, Math.max(0, Number(t.value) || 0)), a = e.num("space-5"), o = "words-caption";
+			let n = M(t, "title"), r = M(t, "note"), i = Math.min(1, Math.max(0, Number(t.value) || 0)), a = e.num("space-5"), o = "words-caption";
 			e.reads(n);
-			let s = e.input("playing", !1), c = e.input("value", i), l = a + 48 + 14, u = Math.max(60, e.w - l - a), d = K(e, e.sheet("body", "", 0, 0, e.w, 100, "low")), f = e.on("card-fill", 4.5, "ink", "text"), p = e.on("card-fill", 4.5, "quiet", "text", "ink"), m = mu(r), h = ` / ${r.trim()}`, g = m ? `${hu(m * i)}${h}` : r, _ = r ? Math.min(m ? _u(e, r, h, o) : e.wide(r, o), u * .5) : 0, v = Math.max(20, u - (_ ? _ + 8 : 0)), y = 0;
-			if (n && (y = K(e, e.words("title", "body", n, l, a, v, "words-label", f)).look.height), r) {
-				let t = K(e, e.words("note", "body", g, l + u - _, a + (n ? Math.max(0, (ru(e, "words-label") - ru(e, o)) / 2) : 0), _, o, p, "right"));
-				m && gu(t, c, m, h), y = Math.max(y, t.look.height);
+			let s = e.input("playing", !1), c = e.input("value", i), l = a + 48 + 14, u = Math.max(60, e.w - l - a), d = G(e, e.sheet("body", "", 0, 0, e.w, 100, "low")), f = e.on("card-fill", 4.5, "ink", "text"), p = e.on("card-fill", 4.5, "quiet", "text", "ink"), m = eo(r), h = ` / ${r.trim()}`, g = m ? `${to(m * i)}${h}` : r, _ = r ? Math.min(m ? ro(e, r, h, o) : e.wide(r, o), u * .5) : 0, v = Math.max(20, u - (_ ? _ + 8 : 0)), y = 0;
+			if (n && (y = G(e, e.words("title", "body", n, l, a, v, "words-label", f)).look.height), r) {
+				let t = G(e, e.words("note", "body", g, l + u - _, a + (n ? Math.max(0, (sa(e, "words-label") - sa(e, o)) / 2) : 0), _, o, p, "right"));
+				m && no(t, c, m, h), y = Math.max(y, t.look.height);
 			}
 			let b = a + y + (y ? 8 : 0) + 10, x = Math.max(48 + a * 2, b + 10 + a);
-			d.look.height = x, d.look.y = x / 2, du(e, c, i, l, b, u, n ? `Where ${n} is` : "Where it is"), uu(e, "play", "body", a + 24, x / 2, 48, s, "button-fill", e.on("button-fill", 3, "button-text", "onMain", "paper"), P(t, "aloud") || (n ? `Play ${n}` : "Play")), e.finish(x);
+			d.look.height = x, d.look.y = x / 2, ha(e, c, i, l, b, u, n ? `Where ${n} is` : "Where it is"), ma(e, "play", "body", a + 24, x / 2, 48, s, "button-fill", e.on("button-fill", 3, "button-text", "onMain", "paper"), M(t, "aloud") || (n ? `Play ${n}` : "Play")), e.finish(x);
 		}
 	},
 	{
 		id: "video",
-		kin: tu,
+		kin: aa,
 		group: "Elements",
 		name: "Video player",
 		about: "A picture with a big play button, a line for how far along, and full screen. Your app plays the video.",
 		icon: "video",
 		width: 342,
 		props: [
-			pu,
-			I("note", "How long", { hint: "4:05" }),
+			_a,
+			P("note", "How long", { hint: "4:05" }),
 			{
 				id: "value",
 				name: "Starts at",
 				type: "range"
 			},
-			B
+			R
 		],
 		start: {
 			picture: "",
@@ -7918,9 +5544,9 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "note"), r = P(t, "picture"), i = Math.min(1, Math.max(0, Number(t.value) || 0)), a = e.fun ? 8 : 6, o = "words-caption";
+			let n = M(t, "note"), r = M(t, "picture"), i = Math.min(1, Math.max(0, Number(t.value) || 0)), a = e.fun ? 8 : 6, o = "words-caption";
 			e.reads(n);
-			let s = e.input("playing", !1), c = e.input("value", i), l = e.input("full", !1), u = K(e, e.sheet("body", "", 0, 0, e.w, 100, "low")), d = e.w - a * 2, f = Math.round(d * 9 / 16), p = Math.max(0, e.num("card-corners") - a), m = r && e.doc.assets?.[r] ? e.part("image", "picture", "body", a, a, d, f, { corners: p }, { look: {
+			let s = e.input("playing", !1), c = e.input("value", i), l = e.input("full", !1), u = G(e, e.sheet("body", "", 0, 0, e.w, 100, "low")), d = e.w - a * 2, f = Math.round(d * 9 / 16), p = Math.max(0, e.num("card-corners") - a), m = r && e.doc.assets?.[r] ? e.part("image", "picture", "body", a, a, d, f, { corners: p }, { look: {
 				image: r,
 				fit: "cover"
 			} }) : e.box("picture", "body", a, a, d, f, {
@@ -7929,7 +5555,7 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			});
 			e.say(m, {
 				role: "button",
-				label: P(t, "aloud") || "Play the video",
+				label: M(t, "aloud") || "Play the video",
 				checked: s
 			}), e.press(m, e.set("playing", "flip"), { emit: "changed" }, { feel: "tick" });
 			let h = e.w / 2, g = a + f / 2, _ = e.oval("big", "picture", h, g, 64, 64, {
@@ -7940,21 +5566,21 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 					line: 2
 				}
 			});
-			K(e, _);
+			G(e, _);
 			let v = e.on("raised", 3, "main", "link", "ink");
-			K(e, e.icon("big-icon", "big", "play", h + (e.flip ? -2 : 2), g, 28, v, v, "solid")), e.hover(_, { scale: 1.08 }), e.rest(_, { duration: .2 }), e.when(_, "playing", !0, "playing", {
+			G(e, e.icon("big-icon", "big", "play", h + (e.flip ? -2 : 2), g, 28, v, v, "solid")), e.hover(_, { scale: 1.08 }), e.rest(_, { duration: .2 }), e.when(_, "playing", !0, "playing", {
 				opacity: 0,
 				scale: .7,
 				duration: .2,
 				ease: "in"
 			});
-			let y = mu(n), b = ` / ${n.trim()}`, x = y ? `${hu(y * i)}${b}` : n, S = e.on("card-fill", 4.5, "quiet", "text", "ink"), C = n ? Math.min(y ? _u(e, n, b, o) : e.wide(n, o), d * .4) : 0, w = Math.max(48, (n ? e.tall(x, o, C) : 0) + 12), T = a + f + 2, E = a + 14, D = Math.max(40, e.w - E - 44 - a - (C ? C + 18 : 4));
-			if (du(e, c, i, E, T + w / 2, D, "Where the video is"), n) {
-				let t = K(e, e.words("note", "body", x, E + D + 12, T + (w - e.tall(x, o, C)) / 2, C, o, S, "right"));
-				y && gu(t, c, y, b);
+			let y = eo(n), b = ` / ${n.trim()}`, x = y ? `${to(y * i)}${b}` : n, S = e.on("card-fill", 4.5, "quiet", "text", "ink"), C = n ? Math.min(y ? ro(e, n, b, o) : e.wide(n, o), d * .4) : 0, w = Math.max(48, (n ? e.tall(x, o, C) : 0) + 12), T = a + f + 2, E = a + 14, D = Math.max(40, e.w - E - 44 - a - (C ? C + 18 : 4));
+			if (ha(e, c, i, E, T + w / 2, D, "Where the video is"), n) {
+				let t = G(e, e.words("note", "body", x, E + D + 12, T + (w - e.tall(x, o, C)) / 2, C, o, S, "right"));
+				y && no(t, c, y, b);
 			}
 			let O = e.box("full", "body", e.w - a - 44, T + (w - 44) / 2, 44, 44, {
-				fill: eu,
+				fill: ia,
 				corners: "corner-round"
 			});
 			e.say(O, {
@@ -7962,7 +5588,7 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 				label: "Full screen",
 				checked: l
 			}), e.hover(O, { fill: "soft" }), e.press(O, e.set("full", "flip"), { emit: "changed" }, { feel: "tick" });
-			let k = K(e, e.icon("full-icon", "full", "fullscreen", O.look.x, O.look.y, 20, S)), A = K(e, e.icon("full-exit", "full", "fullscreen-exit", O.look.x, O.look.y, 20, S));
+			let k = G(e, e.icon("full-icon", "full", "fullscreen", O.look.x, O.look.y, 20, S)), A = G(e, e.icon("full-exit", "full", "fullscreen-exit", O.look.x, O.look.y, 20, S));
 			e.rest(A, {
 				opacity: 0,
 				duration: .12
@@ -7976,22 +5602,22 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 	},
 	{
 		id: "voice-note",
-		kin: tu,
+		kin: aa,
 		group: "Elements",
 		name: "Voice note",
 		about: "A recorded message in a chat. Its bars fill as it plays.",
 		icon: "pause",
 		width: 280,
 		props: [
-			fu,
-			I("note", "How long", { hint: "0:42" }),
+			ga,
+			P("note", "How long", { hint: "0:42" }),
 			{
 				id: "value",
 				name: "Starts at",
 				type: "range"
 			},
-			R("tail", "Has a tail"),
-			B
+			I("tail", "Has a tail"),
+			R
 		],
 		start: {
 			side: "theirs",
@@ -8021,15 +5647,15 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "side") === "mine", r = P(t, "note"), i = Math.min(1, Math.max(0, Number(t.value) || 0)), a = "words-caption";
+			let n = M(t, "side") === "mine", r = M(t, "note"), i = Math.min(1, Math.max(0, Number(t.value) || 0)), a = "words-caption";
 			e.reads(r);
-			let o = su(e, n), s = e.input("playing", !1), c = e.input("value", i), l = r ? Math.min(e.wide(r, a), e.w * .3) : 0, u = r ? e.tall(r, a, l) : 0, d = Math.max(60, u + 24);
-			K(e, e.path("bubble", "", e.w / 2, d / 2, e.w, d, au(e.w, d, cu(e, d, n, F(t, "tail"))), o.paint));
+			let o = da(e, n), s = e.input("playing", !1), c = e.input("value", i), l = r ? Math.min(e.wide(r, a), e.w * .3) : 0, u = r ? e.tall(r, a, l) : 0, d = Math.max(60, u + 24);
+			G(e, e.path("bubble", "", e.w / 2, d / 2, e.w, d, la(e.w, d, fa(e, d, n, N(t, "tail"))), o.paint));
 			let f = n ? o.ink : "main", p = n ? e.on(o.ink, 3, "main", "link", "ink") : e.on("main", 3, "onMain", "white", "paper");
-			if (uu(e, "play", "bubble", 32, d / 2, 44, s, f, p, P(t, "aloud") || "Play voice note"), r) {
-				let t = mu(r), n = K(e, e.words("note", "bubble", r, e.w - 14 - l, (d - u) / 2, l, a, o.note, "right"));
+			if (ma(e, "play", "bubble", 32, d / 2, 44, s, f, p, M(t, "aloud") || "Play voice note"), r) {
+				let t = eo(r), n = G(e, e.words("note", "bubble", r, e.w - 14 - l, (d - u) / 2, l, a, o.note, "right"));
 				if (t) {
-					let r = gu(K(e, e.words("played", "bubble", hu(t * i), e.w - 14 - l, (d - u) / 2, l, a, o.note, "right")), c, t, "");
+					let r = no(G(e, e.words("played", "bubble", to(t * i), e.w - 14 - l, (d - u) / 2, l, a, o.note, "right")), c, t, "");
 					e.rest(r, {
 						opacity: 0,
 						duration: .12
@@ -8042,12 +5668,12 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			let m = e.w - 14 - (l ? l + 12 : 0), h = Math.max(20, m - 66), g = Math.max(8, Math.min(36, Math.floor(h / 6))), _ = h / g, v = Math.min(3, _ - 2);
 			for (let t = 0; t < g; t++) {
 				let r = (.25 + .75 * (Math.abs(Math.sin(t * 12.9898 + 1) * 43758.5453) % 1)) * (.45 + .55 * Math.sin(Math.PI * (t + .5) / g)), i = Math.round(6 + 20 * r), a = 66 + _ * t + (_ - v) / 2;
-				K(e, e.box(`bar${t + 1}`, "bubble", a, (d - i) / 2, v, i, {
+				G(e, e.box(`bar${t + 1}`, "bubble", a, (d - i) / 2, v, i, {
 					fill: o.weak,
 					corners: "corner-round",
 					opacity: n ? .45 : 1
 				}));
-				let s = K(e, e.box(`lit${t + 1}`, "bubble", a, (d - i) / 2, v, i, {
+				let s = G(e, e.box(`lit${t + 1}`, "bubble", a, (d - i) / 2, v, i, {
 					fill: o.strong,
 					corners: "corner-round"
 				}));
@@ -8064,16 +5690,16 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 	},
 	{
 		id: "story-ring",
-		kin: tu,
+		kin: aa,
 		group: "Elements",
 		name: "Story ring",
 		about: "Someone's picture in a bright ring while they have a story you have not seen.",
 		icon: "ellipse",
 		width: 88,
 		props: [
-			I("label", "Name"),
-			pu,
-			B
+			P("label", "Name"),
+			_a,
+			R
 		],
 		start: {
 			label: "Adaeze",
@@ -8092,33 +5718,33 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "label"), r = e.fun ? 4 : 3, i = "words-caption";
+			let n = M(t, "label"), r = e.fun ? 4 : 3, i = "words-caption";
 			e.reads(n), e.w = Math.max(e.w, 72);
 			let a = e.w / 2, o = (72 - r) / 2;
 			e.input("seen", !1);
 			let s = n ? e.tall(n, i, e.w) : 0, c = 72 + (n ? 6 + s : 0), l = e.box("body", "", 0, 0, e.w, c, {
-				fill: eu,
+				fill: ia,
 				corners: "corner-2"
 			});
 			e.say(l, {
 				role: "button",
-				label: P(t, "aloud") || (n ? `${n}, story` : "Story")
+				label: M(t, "aloud") || (n ? `${n}, story` : "Story")
 			}), e.press(l, e.set("seen", !0), { emit: "pressed" }, { feel: "tap" });
-			let u = K(e, e.box("ring", "body", a - 36, 0, 72, 72, { fill: eu }));
-			K(e, e.oval("ring-main", "ring", a, 36, 72 - r, 72 - r, {
+			let u = G(e, e.box("ring", "body", a - 36, 0, 72, 72, { fill: ia }));
+			G(e, e.oval("ring-main", "ring", a, 36, 72 - r, 72 - r, {
 				stroke: "main",
 				line: r
 			}));
 			let d = Math.PI * 2 / 16;
 			for (let t = 0; t < 16; t++) {
 				let n = t * d, i = n + d + .02, s = n + d / 2, c = (1 + Math.cos(s - Math.PI * 3 / 4)) / 2;
-				c < .04 || K(e, e.path(`ring${t + 1}`, "ring", a, 36, 72 - r, 72 - r, ou(o, n, i), {
+				c < .04 || G(e, e.path(`ring${t + 1}`, "ring", a, 36, 72 - r, 72 - r, ua(o, n, i), {
 					stroke: "accent",
 					line: r,
 					opacity: +c.toFixed(2)
 				}));
 			}
-			let f = K(e, e.oval("ring-seen", "body", a, 36, 72 - r, 72 - r, {
+			let f = G(e, e.oval("ring-seen", "body", a, 36, 72 - r, 72 - r, {
 				stroke: "edge-strong",
 				line: 1.5
 			}));
@@ -8128,22 +5754,22 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 			}), e.when(f, "seen", !0, "seen", { duration: .3 }), e.rest(u, { duration: .2 }), e.when(u, "seen", !0, "seen", {
 				opacity: 0,
 				duration: .3
-			}), e.hover(u, { scale: 1.05 }), lu(e, "face", "body", a, 36, 72 - r * 2 - 6, n, P(t, "picture")), n && K(e, e.words("name", "body", n, 0, 78, e.w, i, iu(e, ["paper", "card-fill"], 4.5, "ink", "text"), "center")), e.finish(c);
+			}), e.hover(u, { scale: 1.05 }), pa(e, "face", "body", a, 36, 72 - r * 2 - 6, n, M(t, "picture")), n && G(e, e.words("name", "body", n, 0, 78, e.w, i, ca(e, ["paper", "card-fill"], 4.5, "ink", "text"), "center")), e.finish(c);
 		}
 	},
 	{
 		id: "call-controls",
-		kin: tu,
+		kin: aa,
 		group: "Elements",
 		name: "Call controls",
 		about: "Round buttons for a call: mute, camera, speaker, and a red one to end it.",
 		icon: "phone",
 		width: 342,
 		props: [
-			I("t1", "Mute says"),
-			I("t2", "Camera says"),
-			I("t3", "Speaker says"),
-			I("t4", "End says")
+			P("t1", "Mute says"),
+			P("t2", "Camera says"),
+			P("t3", "Speaker says"),
+			P("t4", "End says")
 		],
 		start: {
 			t1: "Mute",
@@ -8180,9 +5806,9 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 				2,
 				3,
 				4
-			].map((e) => P(t, `t${e}`)), r = e.w / 4, i = Math.min(60, r - 12), a = "words-caption", o = ["paper", "card-fill"];
+			].map((e) => M(t, `t${e}`)), r = e.w / 4, i = Math.min(60, r - 12), a = "words-caption", o = ["paper", "card-fill"];
 			e.reads(...n), e.input("muted", !1), e.input("camera", !0), e.input("speaker", !1);
-			let s = Math.max(0, ...n.map((t) => t ? e.tall(t, a, r - 4) : 0)), c = i + (s ? 8 + s : 0), l = i / 2, u = iu(e, o, 4.5, "text", "ink"), d = e.button("second"), f = e.on("ink", 3, "paper", "card-fill", "white"), p = e.button("danger").body.fill, m = e.on(p, 3, "white", "paper", "onMain");
+			let s = Math.max(0, ...n.map((t) => t ? e.tall(t, a, r - 4) : 0)), c = i + (s ? 8 + s : 0), l = i / 2, u = ca(e, o, 4.5, "text", "ink"), d = e.button("second"), f = e.on("ink", 3, "paper", "card-fill", "white"), p = e.button("danger").body.fill, m = e.on(p, 3, "white", "paper", "onMain");
 			[
 				[
 					"mute",
@@ -8218,7 +5844,7 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 				]
 			].forEach(([t, o, s, h, g, _], v) => {
 				let y = r * v, b = y + r / 2, x = n[v], S = e.box(t, "", y, 0, r, c, {
-					fill: eu,
+					fill: ia,
 					corners: "corner-2"
 				});
 				e.say(S, {
@@ -8226,7 +5852,7 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 					label: x || g,
 					...o && { checked: e.id(o) }
 				});
-				let C = K(e, e.oval(`${t}-ball`, t, b, l, i, i, o ? {
+				let C = G(e, e.oval(`${t}-ball`, t, b, l, i, i, o ? {
 					...d.body,
 					...e.fun && { shadow: void 0 }
 				} : {
@@ -8244,10 +5870,10 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 				}));
 				e.hover(C, o ? { fill: d.over } : { scale: 1.06 });
 				let w = Math.round(i * .42);
-				if (!o) e.press(S, { emit: "pressed" }, { feel: "tap" }), K(e, e.icon(`${t}-icon`, t, s, b, l, w, m));
+				if (!o) e.press(S, { emit: "pressed" }, { feel: "tap" }), G(e, e.icon(`${t}-icon`, t, s, b, l, w, m));
 				else {
 					e.press(S, e.set(o, "flip"), { emit: "changed" }, { feel: "tick" });
-					let n = K(e, e.icon(`${t}-icon`, t, s, b, l, w, d.text)), r = K(e, e.icon(`${t}-other`, t, h, b, l, w, f));
+					let n = G(e, e.icon(`${t}-icon`, t, s, b, l, w, d.text)), r = G(e, e.icon(`${t}-other`, t, h, b, l, w, f));
 					e.rest(r, {
 						opacity: 0,
 						duration: .12
@@ -8260,24 +5886,24 @@ var _u = (e, t, n, r) => e.wide(`${t.replace(/\d/g, "8")}${n}`, r) + 2, ed = [
 						duration: .12
 					});
 				}
-				x && K(e, e.words(`${t}-text`, t, x, y + 2, i + 8, r - 4, a, u, "center"));
+				x && G(e, e.words(`${t}-text`, t, x, y + 2, i + 8, r - 4, a, u, "center"));
 			}), e.finish(c);
 		}
 	}
-], td = "#FFFFFF00", nd = (e, t, n) => Math.min(n, Math.max(t, Math.round(e))), rd = (e, t) => Array.from({ length: t - e + 1 }, (t, n) => [String(e + n), String(e + n)]), id = (e, t) => Array.from({ length: e }, (e, n) => t(n + 1, (e) => Number(e.count) >= n + 1)).flat(), ad = (e) => e.style.moves.way === "bouncy" ? "back" : "out", od = (e, t) => Math.ceil(e.letters(t).fontSize * e.letters(t).lineHeight);
-function sd(e, t, n, ...r) {
+], ao = "#FFFFFF00", oo = (e, t, n) => Math.min(n, Math.max(t, Math.round(e))), so = (e, t) => Array.from({ length: t - e + 1 }, (t, n) => [String(e + n), String(e + n)]), co = (e, t) => Array.from({ length: e }, (e, n) => t(n + 1, (e) => Number(e.count) >= n + 1)).flat(), lo = (e) => e.style.moves.way === "bouncy" ? "back" : "out", uo = (e, t) => Math.ceil(e.letters(t).fontSize * e.letters(t).lineHeight);
+function fo(e, t, n, ...r) {
 	let i = (n) => Math.min(...t.map((t) => e.apart(n, t)));
 	return r.find((e) => i(e) >= n) ?? r.reduce((e, t) => i(t) > i(e) ? t : e);
 }
-var cd = (e, t) => t === e.flip ? "chevron-left" : "chevron-right", ld = [
+var po = (e, t) => t === e.flip ? "chevron-left" : "chevron-right", mo = [
 	["primary-100", "primary-700"],
 	["accent-100", "accent-700"],
 	["secondary-200", "secondary-800"],
 	["info-100", "info-700"],
 	["success-100", "success-700"],
 	["error-100", "error-700"]
-], ud = typeof Intl < "u" && "Segmenter" in Intl ? new Intl.Segmenter() : null, dd = (e) => ud ? [...ud.segment(e)][0]?.segment ?? "" : Array.from(e)[0] ?? "", fd = (e) => Array.from(e).reduce((e, t) => e * 31 + t.codePointAt(0) >>> 0, 7);
-function pd(e, t, n, r = n) {
+], ho = typeof Intl < "u" && "Segmenter" in Intl ? new Intl.Segmenter() : null, go = (e) => ho ? [...ho.segment(e)][0]?.segment ?? "" : Array.from(e)[0] ?? "", _o = (e) => Array.from(e).reduce((e, t) => e * 31 + t.codePointAt(0) >>> 0, 7);
+function es(e, t, n, r = n) {
 	let i = n >= 64 ? [
 		"words-h3",
 		"words-h5",
@@ -8288,11 +5914,11 @@ function pd(e, t, n, r = n) {
 		"words-label",
 		"words-caption"
 	] : ["words-label", "words-caption"];
-	for (let a of [t, dd(t)]) for (let t of i) if (e.wide(a, t) <= Math.min(n * .78, r) && od(e, t) <= n) return [a, t];
+	for (let a of [t, go(t)]) for (let t of i) if (e.wide(a, t) <= Math.min(n * .78, r) && uo(e, t) <= n) return [a, t];
 	return null;
 }
-function md(e, t, n, r, i, a, o) {
-	let [s, c] = ld[fd(o.who) % ld.length], l = e.on(s, 4.5, c, "ink", "black"), u = o.ring ? {
+function ts(e, t, n, r, i, a, o) {
+	let [s, c] = mo[_o(o.who) % mo.length], l = e.on(s, 4.5, c, "ink", "black"), u = o.ring ? {
 		stroke: o.ring,
 		line: 2
 	} : e.fun ? {
@@ -8309,14 +5935,14 @@ function md(e, t, n, r, i, a, o) {
 		image: o.picture,
 		fit: "cover"
 	} }), { role: "none" }), d;
-	let f = o.icon ? null : pd(e, o.who.split(/[\s-]+/).map((e) => e.replace(/^[^\p{L}\p{N}]+/u, "")).filter(Boolean).slice(0, 2).map((e) => dd(e).toLocaleUpperCase()).join(""), a, o.most);
+	let f = o.icon ? null : es(e, o.who.split(/[\s-]+/).map((e) => e.replace(/^[^\p{L}\p{N}]+/u, "")).filter(Boolean).slice(0, 2).map((e) => go(e).toLocaleUpperCase()).join(""), a, o.most);
 	if (f) {
 		let [n, o] = f, s = Math.min(a, e.wide(n, o)), c = e.tall(n, o, s);
 		e.say(e.words(`${t}-text`, t, n, r - s / 2, i - c / 2, s, o, l, "center"), { role: "none" });
 	} else e.say(e.icon(`${t}-icon`, t, "user", r, i, Math.round(a * .5), l), { role: "none" });
 	return d;
 }
-function hd(e, t, n, r, i) {
+function ns(e, t, n, r, i) {
 	for (let a = 0; a <= i; a++) e.rule(t, {
 		when: { press: !0 },
 		if: [{
@@ -8330,7 +5956,7 @@ function hd(e, t, n, r, i) {
 		]
 	});
 }
-function gd(e, t, n, r, i, a) {
+function rs(e, t, n, r, i, a) {
 	e.rest(t, { duration: .25 });
 	for (let o = 0; o <= r; o++) {
 		let r = a(o) - a(i);
@@ -8341,7 +5967,7 @@ function gd(e, t, n, r, i, a) {
 		});
 	}
 }
-var _d = [
+var is = [
 	"January",
 	"February",
 	"March",
@@ -8354,7 +5980,7 @@ var _d = [
 	"October",
 	"November",
 	"December"
-], ef = {
+], as = {
 	blue: [
 		"info",
 		"info-text",
@@ -8385,7 +6011,7 @@ var _d = [
 		"text",
 		"neutral"
 	]
-}, tf = [
+}, os = [
 	{
 		id: "avatar",
 		kin: "Content",
@@ -8395,23 +6021,23 @@ var _d = [
 		icon: "ellipse",
 		width: 240,
 		props: [
-			I("label", "Name"),
-			z("shows", "Shows", [["letters", "First letters"], ["icon", "A person"]]),
+			P("label", "Name"),
+			L("shows", "Shows", [["letters", "First letters"], ["icon", "A person"]]),
 			{
 				id: "picture",
 				name: "Picture",
 				type: "picture"
 			},
-			z("size", "Size", [
+			L("size", "Size", [
 				["small", "Small"],
 				["middle", "Middle"],
 				["large", "Large"]
 			]),
-			R("dot", "Shows they are here now"),
-			R("named", "Shows the name beside it"),
-			I("note", "Under the name", {
+			I("dot", "Shows they are here now"),
+			I("named", "Shows the name beside it"),
+			P("note", "Under the name", {
 				hint: "None",
-				when: (e) => F(e, "named")
+				when: (e) => N(e, "named")
 			})
 		],
 		start: {
@@ -8446,18 +6072,18 @@ var _d = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "label"), r = P(t, "note"), i = {
+			let n = M(t, "label"), r = M(t, "note"), i = {
 				small: 32,
 				middle: 48,
 				large: 72
-			}[P(t, "size")] ?? 48, a = F(t, "named") && !!(n || r), o = F(t, "dot");
-			e.reads(n, r), a ? ma(e, t, i + 12 + Math.max(e.wide(n, "words-button"), r ? e.wide(r, "words-body-small") : 0)) : e.w = i, e.w = Math.max(e.w, i + (a ? 52 : 0));
+			}[M(t, "size")] ?? 48, a = N(t, "named") && !!(n || r), o = N(t, "dot");
+			e.reads(n, r), a ? et(e, t, i + 12 + Math.max(e.wide(n, "words-button"), r ? e.wide(r, "words-body-small") : 0)) : e.w = i, e.w = Math.max(e.w, i + (a ? 52 : 0));
 			let s = e.w - i - 12, c = a && n ? e.tall(n, "words-button", s) : 0, l = a && r ? e.tall(r, "words-body-small", s) + (c ? 2 : 0) : 0, u = Math.max(i, c + l), d = u / 2;
-			if (md(e, "face", "", i / 2, d, i, {
+			if (ts(e, "face", "", i / 2, d, i, {
 				who: n,
 				label: `${n || "Person"}${o ? ", here now" : ""}`,
-				icon: P(t, "shows") === "icon",
-				picture: P(t, "picture")
+				icon: M(t, "shows") === "icon",
+				picture: M(t, "picture")
 			}), o) {
 				let t = Math.max(10, Math.round(i * .24));
 				e.say(e.oval("dot", "face", i / 2 + i * .35, d + i * .35, t, t, {
@@ -8478,14 +6104,14 @@ var _d = [
 		icon: "group",
 		width: 300,
 		props: [
-			z("count", "How many faces", rd(2, 5)),
-			...id(5, (e, t) => [I(`t${e}`, "Name", {
+			L("count", "How many faces", so(2, 5)),
+			...co(5, (e, t) => [P(`t${e}`, "Name", {
 				under: `Person ${e}`,
 				when: t
 			})]),
-			I("more", "How many more", { hint: "0" }),
-			I("text", "Words beside", { hint: "None" }),
-			z("size", "Size", [["small", "Small"], ["middle", "Middle"]])
+			P("more", "How many more", { hint: "0" }),
+			P("text", "Words beside", { hint: "None" }),
+			L("size", "Size", [["small", "Small"], ["middle", "Middle"]])
 		],
 		start: {
 			count: "4",
@@ -8516,15 +6142,15 @@ var _d = [
 			}
 		],
 		build(e, t) {
-			let n = nd(Number(t.count) || 4, 2, 5), r = P(t, "size") === "small" ? 32 : 40, i = Math.round(r * .75), a = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`)), o = nd(Number(P(t, "more")) || 0, 0, 999), s = P(t, "text"), c = `+${o}`;
+			let n = oo(Number(t.count) || 4, 2, 5), r = M(t, "size") === "small" ? 32 : 40, i = Math.round(r * .75), a = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`)), o = oo(Number(M(t, "more")) || 0, 0, 999), s = M(t, "text"), c = `+${o}`;
 			e.reads(s, ...a);
-			let l = ["words-label", "words-caption"].find((t) => od(e, t) <= r - 4) ?? "words-caption", u = o ? Math.max(r, e.wide(c, l) + 12) : 0, d = o ? n * i + u : (n - 1) * i + r;
-			s ? ma(e, t, d + 12 + e.wide(s, "words-label")) : e.w = d, e.w = Math.max(e.w, d);
+			let l = ["words-label", "words-caption"].find((t) => uo(e, t) <= r - 4) ?? "words-caption", u = o ? Math.max(r, e.wide(c, l) + 12) : 0, d = o ? n * i + u : (n - 1) * i + r;
+			s ? et(e, t, d + 12 + e.wide(s, "words-label")) : e.w = d, e.w = Math.max(e.w, d);
 			let f = s && e.w - d - 12 >= 96, p = f ? e.w - d - 12 : e.w, m = s ? e.tall(s, "words-label", p) : 0, h = f ? Math.max(r, m) : r + (s ? 8 + m : 0), g = f ? h / 2 : r / 2, _ = a.filter(Boolean), v = _.length ? `${_.join(", ")}${o ? ` and ${o} more` : ""}` : `${n + o} people`;
-			if (e.say(e.box("faces", "", 0, g - r / 2, d, r, { fill: td }), {
+			if (e.say(e.box("faces", "", 0, g - r / 2, d, r, { fill: ao }), {
 				role: "img",
 				label: v
-			}), a.forEach((t, n) => md(e, `face${n + 1}`, "faces", n * i + r / 2, g, r, {
+			}), a.forEach((t, n) => ts(e, `face${n + 1}`, "faces", n * i + r / 2, g, r, {
 				who: t,
 				ring: "paper",
 				most: 2 * (i - r / 2) - 2,
@@ -8549,7 +6175,7 @@ var _d = [
 		about: "Rows and columns under a header. Long words wrap.",
 		icon: "column",
 		width: 342,
-		props: [I("title", "Title", { hint: "None" }), {
+		props: [P("title", "Title", { hint: "None" }), {
 			id: "rows",
 			name: "Rows",
 			type: "long",
@@ -8567,7 +6193,7 @@ var _d = [
 			}
 		}],
 		build(e, t) {
-			let n = P(t, "title"), r = String(t.rows ?? "").split("\n").map((e) => e.trim()).filter(Boolean).slice(0, 8), i = nd(Math.max(1, ...r.map((e) => e.split("|").length)), 1, 4), a = r.map((e) => Array.from({ length: i }, (t, n) => (e.split("|")[n] ?? "").trim()));
+			let n = M(t, "title"), r = String(t.rows ?? "").split("\n").map((e) => e.trim()).filter(Boolean).slice(0, 8), i = oo(Math.max(1, ...r.map((e) => e.split("|").length)), 1, 4), a = r.map((e) => Array.from({ length: i }, (t, n) => (e.split("|")[n] ?? "").trim()));
 			e.reads(n, ...a.flat());
 			let o = "words-label", s = "words-body-small", c = e.clean ? 0 : 4, l = e.w - c * 2, u = (e, t) => Math.max(...a.map((n, r) => t(n[e], r ? s : o))) + 24, d = Array.from({ length: i }, (t, n) => u(n, (t, n) => e.wide(t, n))), f = Array.from({ length: i }, (t, n) => Math.min(d[n], u(n, (t, n) => Math.max(0, ...t.split(/\s+/).map((t) => e.wide(t, n)))))), p = f.reduce((e, t) => e + t, 0), m = d.reduce((e, t, n) => e + t - f[n], 0), h = p >= l ? f.map((e) => l * e / p) : f.map((e, t) => e + (m ? Math.min(1, (l - p) / m) * (d[t] - e) : 0)), g = l - h.reduce((e, t) => e + t, 0);
 			for (let e = 0; e < i; e++) h[e] += g / i;
@@ -8578,9 +6204,9 @@ var _d = [
 				role: "table",
 				label: n || "Table"
 			});
-			let S = e.clean ? "card-fill" : "soft", C = sd(e, [S], 4.5, e.clean ? "quiet" : "ink", "text", "ink"), w = e.on("card-fill", 4.5, "text", "ink");
+			let S = e.clean ? "card-fill" : "soft", C = fo(e, [S], 4.5, e.clean ? "quiet" : "ink", "text", "ink"), w = e.on("card-fill", 4.5, "text", "ink");
 			y += c, a.forEach((t, n) => {
-				let r = n ? s : o, i = Math.max(n ? 40 : 36, Math.max(...t.map((t, n) => t ? e.tall(t, r, h[n] - 24) : 0)) + 20), u = e.say(n || e.clean ? e.box(`row${n + 1}`, "body", c, y, l, i, { fill: td }) : e.box(`row${n + 1}`, "body", c, y, l, i, {
+				let r = n ? s : o, i = Math.max(n ? 40 : 36, Math.max(...t.map((t, n) => t ? e.tall(t, r, h[n] - 24) : 0)) + 20), u = e.say(n || e.clean ? e.box(`row${n + 1}`, "body", c, y, l, i, { fill: ao }) : e.box(`row${n + 1}`, "body", c, y, l, i, {
 					fill: S,
 					corners: "corner-1"
 				}), { role: "none" });
@@ -8601,9 +6227,9 @@ var _d = [
 		icon: "fold",
 		width: 342,
 		props: [
-			z("count", "How many", rd(2, 5)),
-			z("at", "Starts open", [["0", "None"], ...rd(1, 5)]),
-			...id(5, (e, t) => [I(`t${e}`, "Question", {
+			L("count", "How many", so(2, 5)),
+			L("at", "Starts open", [["0", "None"], ...so(1, 5)]),
+			...co(5, (e, t) => [P(`t${e}`, "Question", {
 				under: `Item ${e}`,
 				when: t
 			}), {
@@ -8646,9 +6272,9 @@ var _d = [
 			}
 		],
 		build(e, t) {
-			let n = nd(Number(t.count) || 3, 2, 5), r = nd(Number(t.at) || 0, 0, n), i = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`)), a = Array.from({ length: n }, (e, n) => P(t, `a${n + 1}`));
+			let n = oo(Number(t.count) || 3, 2, 5), r = oo(Number(t.at) || 0, 0, n), i = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`)), a = Array.from({ length: n }, (e, n) => M(t, `a${n + 1}`));
 			e.reads(...i, ...a), e.input("open", r);
-			let o = e.clean ? 4 : 16, s = Math.max(40, e.w - o * 2 - 20 - 12), c = e.clean ? 0 : 8, l = !e.clean, u = i.map((t) => Math.max(56, (t ? e.tall(t, "words-button", s) : 0) + 28)), d = a.map((t) => t ? e.tall(t, "words-body-small", e.w - o * 2) + 16 : 0), f = (e, t) => Array.from({ length: t }, (t, n) => u[n] + c + (e === n + 1 ? d[n] : 0)).reduce((e, t) => e + t, 0), p = l ? ["card-fill", "paper"] : ["paper", "soft"], m = sd(e, p, 4.5, "ink", "text"), h = sd(e, p, 4.5, "quiet", "text", "ink"), g = sd(e, p, 3, "quiet", "text", "ink"), _ = e.fun ? {
+			let o = e.clean ? 4 : 16, s = Math.max(40, e.w - o * 2 - 20 - 12), c = e.clean ? 0 : 8, l = !e.clean, u = i.map((t) => Math.max(56, (t ? e.tall(t, "words-button", s) : 0) + 28)), d = a.map((t) => t ? e.tall(t, "words-body-small", e.w - o * 2) + 16 : 0), f = (e, t) => Array.from({ length: t }, (t, n) => u[n] + c + (e === n + 1 ? d[n] : 0)).reduce((e, t) => e + t, 0), p = l ? ["card-fill", "paper"] : ["paper", "soft"], m = fo(e, p, 4.5, "ink", "text"), h = fo(e, p, 4.5, "quiet", "text", "ink"), g = fo(e, p, 3, "quiet", "text", "ink"), _ = e.fun ? {
 				stroke: "ink",
 				line: 2
 			} : {}, v = e.soft ? e.shadow("low") : e.fun ? {
@@ -8659,7 +6285,7 @@ var _d = [
 			} : void 0;
 			for (let t = 0; t < n; t++) {
 				let c = t + 1, p = f(r, t), y = i[t], b = a[t];
-				if (gd(e, e.say(e.box(`item${c}`, "", 0, p, e.w, u[t], { fill: td }), { role: "none" }), "open", n, r, (e) => f(e, t)), l) {
+				if (rs(e, e.say(e.box(`item${c}`, "", 0, p, e.w, u[t], { fill: ao }), { role: "none" }), "open", n, r, (e) => f(e, t)), l) {
 					e.say(e.box(`card${c}`, `item${c}`, 0, p, e.w, u[t], {
 						fill: "card-fill",
 						corners: "corner-2",
@@ -8678,7 +6304,7 @@ var _d = [
 					}), e.when(n, "open", c, "open", { duration: .2 });
 				}
 				let x = e.box(`head${c}`, `item${c}`, 0, p, e.w, u[t], {
-					fill: td,
+					fill: ao,
 					corners: l ? "corner-2" : "corner-1"
 				});
 				e.say(x, {
@@ -8686,12 +6312,12 @@ var _d = [
 					label: y || `Question ${c}`,
 					checked: e.id("open"),
 					is: c
-				}), hd(e, x, "open", c, n), y && e.say(e.words(`q${c}`, `head${c}`, y, o, p + (u[t] - e.tall(y, "words-button", s)) / 2, s, "words-button", m), { role: "none" });
+				}), ns(e, x, "open", c, n), y && e.say(e.words(`q${c}`, `head${c}`, y, o, p + (u[t] - e.tall(y, "words-button", s)) / 2, s, "words-button", m), { role: "none" });
 				let S = e.say(e.icon(`chevron${c}`, `head${c}`, "chevron-down", e.w - o - 10, p + u[t] / 2, 20, g), { role: "none" });
 				if (e.rest(S, { duration: .25 }), e.when(S, "open", c, "open", {
 					rotation: 180,
 					duration: .25,
-					ease: ad(e)
+					ease: lo(e)
 				}), b) {
 					let n = e.say(e.words(`a${c}`, `item${c}`, b, o, p + u[t] - 8, e.w - o * 2, "words-body-small", h), { role: "none" });
 					e.rest(n, {
@@ -8700,7 +6326,7 @@ var _d = [
 						duration: .15
 					}), e.when(n, "open", c, "open", { duration: .25 });
 				}
-				!l && t < n - 1 && gd(e, e.say(e.box(`line${c}`, `item${c}`, 0, p + u[t] + (r === c ? d[t] : 0) - .5, e.w, 1, { fill: "edge" }), { role: "none" }), "open", n, r, (e) => e === c ? d[t] : 0);
+				!l && t < n - 1 && rs(e, e.say(e.box(`line${c}`, `item${c}`, 0, p + u[t] + (r === c ? d[t] : 0) - .5, e.w, 1, { fill: "edge" }), { role: "none" }), "open", n, r, (e) => e === c ? d[t] : 0);
 			}
 			e.finish(Math.max(...Array.from({ length: n + 1 }, (e, t) => f(t, n))) - c);
 		}
@@ -8714,16 +6340,16 @@ var _d = [
 		icon: "spreadX",
 		width: 342,
 		props: [
-			z("count", "How many", rd(2, 5)),
-			z("at", "Starts on", rd(1, 5)),
-			R("arrows", "Shows arrows"),
-			...id(5, (e, t) => [
-				I(`t${e}`, "Title", {
+			L("count", "How many", so(2, 5)),
+			L("at", "Starts on", so(1, 5)),
+			I("arrows", "Shows arrows"),
+			...co(5, (e, t) => [
+				P(`t${e}`, "Title", {
 					under: `Card ${e}`,
 					when: t
 				}),
-				I(`w${e}`, "Words", { when: t }),
-				L({
+				P(`w${e}`, "Words", { when: t }),
+				F({
 					id: `i${e}`,
 					when: t
 				}),
@@ -8771,11 +6397,11 @@ var _d = [
 			}
 		],
 		build(e, t) {
-			let n = nd(Number(t.count) || 3, 2, 5), r = F(t, "arrows"), i = e.w - 32, a = Math.round(Math.min(150, e.w * .42)), o = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`)), s = Array.from({ length: n }, (e, n) => P(t, `w${n + 1}`));
+			let n = oo(Number(t.count) || 3, 2, 5), r = N(t, "arrows"), i = e.w - 32, a = Math.round(Math.min(150, e.w * .42)), o = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`)), s = Array.from({ length: n }, (e, n) => M(t, `w${n + 1}`));
 			e.reads(...o, ...s);
-			let c = e.input("value", nd(Number(t.at) || 1, 1, n)), l = Math.max(0, e.num("card-corners") - (e.fun ? 6 : 8)), u = (t) => 16 + a + 16 + (o[t] ? e.tall(o[t], "words-h5", i) + (s[t] ? 4 : 0) : 0) + (s[t] ? e.tall(s[t], "words-body-small", i) : 0) + 16, d = Math.max(...o.map((e, t) => u(t)));
+			let c = e.input("value", oo(Number(t.at) || 1, 1, n)), l = Math.max(0, e.num("card-corners") - (e.fun ? 6 : 8)), u = (t) => 16 + a + 16 + (o[t] ? e.tall(o[t], "words-h5", i) + (s[t] ? 4 : 0) : 0) + (s[t] ? e.tall(s[t], "words-body-small", i) : 0) + 16, d = Math.max(...o.map((e, t) => u(t)));
 			for (let r = 0; r < n; r++) {
-				let c = r + 1, u = e.sheet(`card${c}`, "", 0, 0, e.w, d, "low"), f = P(t, `p${c}`), p = P(t, `i${c}`) || "leaf";
+				let c = r + 1, u = e.sheet(`card${c}`, "", 0, 0, e.w, d, "low"), f = M(t, `p${c}`), p = M(t, `i${c}`) || "leaf";
 				e.say(u, {
 					role: "group",
 					label: `${o[r] || `Card ${c}`}, ${c} of ${n}`
@@ -8844,7 +6470,7 @@ var _d = [
 				e.when(o, "value", r ? n : 1, "end", {
 					opacity: .4,
 					duration: .15
-				}), e.say(e.icon(`${t}-icon`, t, cd(e, r), i + 22, f, 20, a.text), { role: "none" });
+				}), e.say(e.icon(`${t}-icon`, t, po(e, r), i + 22, f, 20, a.text), { role: "none" });
 			}
 			let p = (e.w - (n * 8 + (n - 1) * 10)) / 2;
 			for (let t = 1; t <= n; t++) {
@@ -8856,7 +6482,7 @@ var _d = [
 					fill: e.fun ? "ink" : "main",
 					scale: 1.35,
 					duration: .2,
-					ease: ad(e)
+					ease: lo(e)
 				});
 			}
 			e.finish(f + 22);
@@ -8871,14 +6497,14 @@ var _d = [
 		icon: "image",
 		width: 342,
 		props: [
-			I("title", "Title", { hint: "None" }),
-			I("note", "How many", { hint: "24 photos" }),
-			z("count", "Places", [
+			P("title", "Title", { hint: "None" }),
+			P("note", "How many", { hint: "24 photos" }),
+			L("count", "Places", [
 				["4", "4"],
 				["6", "6"],
 				["9", "9"]
 			]),
-			I("more", "More not shown", { hint: "0" }),
+			P("more", "More not shown", { hint: "0" }),
 			...Array.from({ length: 9 }, (e, t) => ({
 				id: `p${t + 1}`,
 				name: "Picture",
@@ -8916,7 +6542,7 @@ var _d = [
 				4,
 				6,
 				9
-			].includes(Number(t.count)) ? Number(t.count) : 6, r = n === 4 ? 2 : 3, i = (e.w - 8 * (r - 1)) / r, a = P(t, "title"), o = P(t, "note"), s = nd(Number(P(t, "more")) || 0, 0, 9999);
+			].includes(Number(t.count)) ? Number(t.count) : 6, r = n === 4 ? 2 : 3, i = (e.w - 8 * (r - 1)) / r, a = M(t, "title"), o = M(t, "note"), s = oo(Number(M(t, "more")) || 0, 0, 9999);
 			e.reads(a, o), e.input("value", 0);
 			let c = 0;
 			if (a || o) {
@@ -8928,7 +6554,7 @@ var _d = [
 				line: 2
 			} : {}, d = n + s;
 			for (let a = 0; a < n; a++) {
-				let o = a + 1, f = a % r * (i + 8), p = c + Math.floor(a / r) * (i + 8), m = P(t, `p${o}`), [h, g] = ld[a % 5], _ = s && o === n, v = e.box(`tile${o}`, "", f, p, i, i, {
+				let o = a + 1, f = a % r * (i + 8), p = c + Math.floor(a / r) * (i + 8), m = M(t, `p${o}`), [h, g] = mo[a % 5], _ = s && o === n, v = e.box(`tile${o}`, "", f, p, i, i, {
 					fill: h,
 					corners: l,
 					...u
@@ -8971,9 +6597,9 @@ var _d = [
 				name: "Words",
 				type: "long"
 			},
-			I("label", "Who said it"),
-			I("note", "Who they are", { hint: "None" }),
-			R("face", "Shows their first letters")
+			P("label", "Who said it"),
+			P("note", "Who they are", { hint: "None" }),
+			I("face", "Shows their first letters")
 		],
 		start: {
 			text: "My fern came back to life in two weeks. Now I know what it needs.",
@@ -8986,12 +6612,12 @@ var _d = [
 			props: { face: !1 }
 		}],
 		build(e, t) {
-			let n = P(t, "text"), r = P(t, "label"), i = P(t, "note"), a = F(t, "face") && !!r, o = e.clean ? 0 : 20, s = o + (e.clean ? 20 : 0), c = e.w - s - o;
+			let n = M(t, "text"), r = M(t, "label"), i = M(t, "note"), a = N(t, "face") && !!r, o = e.clean ? 0 : 20, s = o + (e.clean ? 20 : 0), c = e.w - s - o;
 			e.reads(n, r, i);
 			let l = e.soft ? "soft" : e.fun ? "card-fill" : "paper", u = e.on(l, 4.5, "ink", "text"), d = e.on(l, 4.5, "quiet", "text", "ink"), f = e.soft ? e.box("body", "", 0, 0, e.w, 100, {
 				fill: "soft",
 				corners: "card-corners"
-			}) : e.fun ? e.sheet("body", "", 0, 0, e.w, 100, "middle") : e.box("body", "", 0, 0, e.w, 100, { fill: td });
+			}) : e.fun ? e.sheet("body", "", 0, 0, e.w, 100, "middle") : e.box("body", "", 0, 0, e.w, 100, { fill: ao });
 			e.say(f, { role: "none" });
 			let p = o;
 			if (!e.clean) {
@@ -9005,7 +6631,7 @@ var _d = [
 			if (n && (p += e.say(e.words("text", "body", n, s, p, c, "words-h5", u), { role: "none" }).look.height), r || i) {
 				p += n ? 16 : 0;
 				let t = a ? 52 : 0, o = Math.max(40, c - t), l = r ? e.tall(r, "words-label", o) : 0, f = i ? e.tall(i, "words-body-small", o) + (l ? 2 : 0) : 0, m = Math.max(a ? 40 : 0, l + f);
-				a && md(e, "face", "body", s + 20, p + m / 2, 40, { who: r }), r && e.say(e.words("who", "body", r, s + t, p + (m - l - f) / 2, o, "words-label", u), { role: "none" }), i && e.say(e.words("note", "body", i, s + t, p + (m - l - f) / 2 + l + (l ? 2 : 0), o, "words-body-small", d), { role: "none" }), p += m;
+				a && ts(e, "face", "body", s + 20, p + m / 2, 40, { who: r }), r && e.say(e.words("who", "body", r, s + t, p + (m - l - f) / 2, o, "words-label", u), { role: "none" }), i && e.say(e.words("note", "body", i, s + t, p + (m - l - f) / 2 + l + (l ? 2 : 0), o, "words-body-small", d), { role: "none" }), p += m;
 			}
 			let m = Math.max(e.clean ? 24 : 64, p + o);
 			f.look.height = m, f.look.y = m / 2, e.clean && e.say(e.box("bar", "body", 0, 0, 4, m, {
@@ -9023,8 +6649,8 @@ var _d = [
 		icon: "named",
 		width: 120,
 		props: [
-			I("text", "Says"),
-			z("kind", "Colour", [
+			P("text", "Says"),
+			L("kind", "Colour", [
 				["blue", "Blue"],
 				["green", "Green"],
 				["orange", "Orange"],
@@ -9032,9 +6658,9 @@ var _d = [
 				["teal", "Teal"],
 				["grey", "Grey"]
 			]),
-			L(),
-			R("dot", "Shows a dot"),
-			R("strong", "Solid colour")
+			F(),
+			I("dot", "Shows a dot"),
+			I("strong", "Solid colour")
 		],
 		start: {
 			text: "Indoor",
@@ -9078,11 +6704,11 @@ var _d = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "text"), [r, i, a] = ef[P(t, "kind")] ?? ef.green, o = F(t, "strong"), s = P(t, "icon"), c = F(t, "dot") && !s, l = "words-label";
+			let n = M(t, "text"), [r, i, a] = as[M(t, "kind")] ?? as.green, o = N(t, "strong"), s = M(t, "icon"), c = N(t, "dot") && !s, l = "words-label";
 			e.reads(n);
 			let u = o ? e.on("#FFFFFF", 4.5, `${a}-600`, `${a}-700`, `${a}-800`) : r, d = o ? e.on(u, 4.5, "white", "black") : e.on(u, 4.5, i, "ink", "text"), f = s ? 16 : c ? 8 : 0, p = f + (f && n ? 6 : 0);
-			ma(e, t, Math.max(24, 20 + p + e.wide(n, l))), e.w = Math.max(e.w, f ? 20 + f : 24);
-			let m = Math.max(8, e.w - 20 - p), h = n ? e.tall(n, l, m) : od(e, l), g = Math.max(24, h + 6), _ = e.box("pill", "", 0, 0, e.w, g, {
+			et(e, t, Math.max(24, 20 + p + e.wide(n, l))), e.w = Math.max(e.w, f ? 20 + f : 24);
+			let m = Math.max(8, e.w - 20 - p), h = n ? e.tall(n, l, m) : uo(e, l), g = Math.max(24, h + 6), _ = e.box("pill", "", 0, 0, e.w, g, {
 				fill: u,
 				corners: e.soft ? g > 40 ? "corner-2" : "corner-round" : "corner-1",
 				...e.fun && {
@@ -9094,7 +6720,7 @@ var _d = [
 				role: "status",
 				label: n || "Tag"
 			});
-			let v = n ? 3 + od(e, l) / 2 : g / 2, y = n ? Math.min(m, e.wide(n, l)) : 0, b = n ? 10 : (e.w - f) / 2;
+			let v = n ? 3 + uo(e, l) / 2 : g / 2, y = n ? Math.min(m, e.wide(n, l)) : 0, b = n ? 10 : (e.w - f) / 2;
 			s && e.say(e.icon("icon", "pill", s, b + f / 2, v, f, d), { role: "none" }), c && e.say(e.oval("dot", "pill", b + f / 2, v, f, f, { fill: o ? d : e.on(u, 3, `${a}-500`, `${a}-600`, `${a}-700`, i) }), { role: "none" }), n && e.say(e.words("text", "pill", n, b + p, (g - h) / 2, y, l, d), { role: "none" }), e.finish(g);
 		}
 	},
@@ -9107,18 +6733,18 @@ var _d = [
 		icon: "timeline",
 		width: 342,
 		props: [
-			z("count", "How many", rd(2, 5)),
-			z("at", "Happening now", [["0", "None"], ...rd(1, 5)]),
-			...id(5, (e, t) => [
-				I(`t${e}`, "Says", {
+			L("count", "How many", so(2, 5)),
+			L("at", "Happening now", [["0", "None"], ...so(1, 5)]),
+			...co(5, (e, t) => [
+				P(`t${e}`, "Says", {
 					under: `Event ${e}`,
 					when: t
 				}),
-				I(`w${e}`, "Words", {
+				P(`w${e}`, "Words", {
 					hint: "None",
 					when: t
 				}),
-				I(`n${e}`, "When", {
+				P(`n${e}`, "When", {
 					hint: "09:30",
 					when: t
 				})
@@ -9159,9 +6785,9 @@ var _d = [
 			}
 		],
 		build(e, t) {
-			let n = nd(Number(t.count) || 4, 2, 5), r = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`)), i = Array.from({ length: n }, (e, n) => P(t, `w${n + 1}`)), a = Array.from({ length: n }, (e, n) => P(t, `n${n + 1}`));
+			let n = oo(Number(t.count) || 4, 2, 5), r = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`)), i = Array.from({ length: n }, (e, n) => M(t, `w${n + 1}`)), a = Array.from({ length: n }, (e, n) => M(t, `n${n + 1}`));
 			e.reads(...r, ...i);
-			let o = e.input("value", nd(Number(t.at) || 0, 0, 6)), s = "words-label", c = a.some(Boolean) ? Math.min(Math.round(e.w * .24), Math.max(...a.map((t) => e.wide(t, s)))) : 0, l = c + (c ? 12 : 0) + 10, u = l + 10 + 14, d = Math.max(40, e.w - u), f = od(e, "words-button"), p = e.fun ? "ink" : "main", m = e.on("paper", 4.5, "quiet", "text", "ink"), h = e.on(p, 4.5, "onMain", "paper", "white", "black"), g = 0, _ = [];
+			let o = e.input("value", oo(Number(t.at) || 0, 0, 6)), s = "words-label", c = a.some(Boolean) ? Math.min(Math.round(e.w * .24), Math.max(...a.map((t) => e.wide(t, s)))) : 0, l = c + (c ? 12 : 0) + 10, u = l + 10 + 14, d = Math.max(40, e.w - u), f = uo(e, "words-button"), p = e.fun ? "ink" : "main", m = e.on("paper", 4.5, "quiet", "text", "ink"), h = e.on(p, 4.5, "onMain", "paper", "white", "black"), g = 0, _ = [];
 			for (let t = 0; t < n; t++) {
 				let o = r[t] ? e.tall(r[t], "words-button", d) : f, l = i[t] ? e.tall(i[t], "words-body-small", d) + 2 : 0, u = a[t] ? e.tall(a[t], s, c) : 0;
 				_.push(g), g += Math.max(o + l, u, 20) + (t < n - 1 ? 20 : 0);
@@ -9204,7 +6830,7 @@ var _d = [
 					duration: .2
 				}), e.when(S, "value", g, "now", {
 					duration: .3,
-					ease: ad(e)
+					ease: lo(e)
 				});
 				let C = e.say(e.oval(`core${g}`, `dot${g}`, l, y, 8, 8, { fill: p }), { role: "none" });
 				e.rest(C, {
@@ -9213,7 +6839,7 @@ var _d = [
 					duration: .15
 				}), e.when(C, "value", g, "now", {
 					duration: .25,
-					ease: ad(e)
+					ease: lo(e)
 				}), e.when(x, "value", g, "now", {
 					stroke: p,
 					duration: .2
@@ -9232,7 +6858,7 @@ var _d = [
 					duration: .3,
 					ease: "back"
 				});
-				a[t] && e.say(e.words(`when${g}`, "", a[t], 0, v + (f - od(e, s)) / 2, c, s, m, "right"), { role: "none" });
+				a[t] && e.say(e.words(`when${g}`, "", a[t], 0, v + (f - uo(e, s)) / 2, c, s, m, "right"), { role: "none" });
 				let T = r[t] ? e.tall(r[t], "words-button", d) : 0;
 				r[t] && e.say(e.words(`title${g}`, "", r[t], u, v, d, "words-button", "ink"), { role: "none" }), i[t] && e.say(e.words(`text${g}`, "", i[t], u, v + (T || f) + 2, d, "words-body-small", m), { role: "none" });
 			}
@@ -9248,17 +6874,17 @@ var _d = [
 		icon: "ruler",
 		width: 300,
 		props: [
-			I("label", "What it is"),
-			I("title", "Figure"),
-			I("change", "Change", { hint: "12%" }),
-			z("way", "It went", [
+			P("label", "What it is"),
+			P("title", "Figure"),
+			P("change", "Change", { hint: "12%" }),
+			L("way", "It went", [
 				["up", "Up"],
 				["down", "Down"],
 				["same", "Nowhere"]
 			]),
-			R("upIsBad", "Up is bad news", { hint: "For costs or waiting times" }),
-			I("note", "Compared with", { hint: "None" }),
-			R("card", "On a card")
+			I("upIsBad", "Up is bad news", { hint: "For costs or waiting times" }),
+			P("note", "Compared with", { hint: "None" }),
+			I("card", "On a card")
 		],
 		start: {
 			label: "Saved this month",
@@ -9293,9 +6919,9 @@ var _d = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "label"), r = P(t, "title"), i = P(t, "change"), a = P(t, "way") || "up", o = P(t, "note"), s = F(t, "card"), c = s ? 20 : 0, l = e.w - c * 2;
+			let n = M(t, "label"), r = M(t, "title"), i = M(t, "change"), a = M(t, "way") || "up", o = M(t, "note"), s = N(t, "card"), c = s ? 20 : 0, l = e.w - c * 2;
 			e.reads(n, r, o);
-			let u = a === "same" ? null : a === "up" !== F(t, "upIsBad"), d = u === null ? "edge" : u ? "good" : "bad", f = e.on(d, 4.5, u === null ? "text" : u ? "good-text" : "bad-text", "ink"), p = s ? "card-fill" : "paper", m = s ? e.sheet("body", "", 0, 0, e.w, 100, "low") : e.box("body", "", 0, 0, e.w, 100, { fill: td });
+			let u = a === "same" ? null : a === "up" !== N(t, "upIsBad"), d = u === null ? "edge" : u ? "good" : "bad", f = e.on(d, 4.5, u === null ? "text" : u ? "good-text" : "bad-text", "ink"), p = s ? "card-fill" : "paper", m = s ? e.sheet("body", "", 0, 0, e.w, 100, "low") : e.box("body", "", 0, 0, e.w, 100, { fill: ao });
 			e.say(m, { role: "none" });
 			let h = c;
 			n && (h += e.say(e.words("label", "body", n, c, h, l, "words-label", e.on(p, 4.5, "quiet", "text", "ink")), { role: "none" }).look.height + 4);
@@ -9336,18 +6962,18 @@ var _d = [
 		icon: "card",
 		width: 320,
 		props: [
-			I("title", "Plan"),
-			I("badge", "Badge", { hint: "None" }),
-			I("text", "Words", { hint: "None" }),
-			I("price", "Price"),
-			I("per", "For each", { hint: "a month" }),
-			z("count", "How many things", rd(1, 5)),
-			...id(5, (e, t) => [I(`t${e}`, "Comes with", {
+			P("title", "Plan"),
+			P("badge", "Badge", { hint: "None" }),
+			P("text", "Words", { hint: "None" }),
+			P("price", "Price"),
+			P("per", "For each", { hint: "a month" }),
+			L("count", "How many things", so(1, 5)),
+			...co(5, (e, t) => [P(`t${e}`, "Comes with", {
 				under: `Thing ${e}`,
 				when: t
 			})]),
-			I("button", "Button"),
-			R("best", "Stands out")
+			P("button", "Button"),
+			I("best", "Stands out")
 		],
 		start: {
 			title: "Grow",
@@ -9376,7 +7002,7 @@ var _d = [
 			}
 		],
 		build(e, t) {
-			let n = e.w - 40, r = P(t, "title"), i = P(t, "badge"), a = P(t, "text"), o = P(t, "price"), s = P(t, "per"), c = P(t, "button"), l = F(t, "best"), u = nd(Number(t.count) || 4, 1, 5), d = Array.from({ length: u }, (e, n) => P(t, `t${n + 1}`));
+			let n = e.w - 40, r = M(t, "title"), i = M(t, "badge"), a = M(t, "text"), o = M(t, "price"), s = M(t, "per"), c = M(t, "button"), l = N(t, "best"), u = oo(Number(t.count) || 4, 1, 5), d = Array.from({ length: u }, (e, n) => M(t, `t${n + 1}`));
 			e.reads(r, a, ...d);
 			let f = e.sheet("body", "", 0, 0, e.w, 100, l ? "high" : "middle", l ? {
 				stroke: e.fun ? "ink" : "main",
@@ -9403,7 +7029,7 @@ var _d = [
 			}
 			if (d.some(Boolean)) {
 				p += 16, e.say(e.box("line", "body", 20, p, n, 1, { fill: "edge" }), { role: "none" }), p += 16;
-				let t = e.on("card-fill", 4.5, "text", "ink"), r = e.on("good", 3, "good-text", "ink"), i = n - 20 - 10, a = od(e, "words-body-small");
+				let t = e.on("card-fill", 4.5, "text", "ink"), r = e.on("good", 3, "good-text", "ink"), i = n - 20 - 10, a = uo(e, "words-body-small");
 				d.forEach((n, o) => {
 					if (!n) return;
 					let s = o + 1, c = e.tall(n, "words-body-small", i), l = p + Math.max(a, 20) / 2;
@@ -9412,7 +7038,7 @@ var _d = [
 			}
 			if (c) {
 				p += 20;
-				let t = da(e, "button", "body", 20, p, n, {
+				let t = he(e, "button", "body", 20, p, n, {
 					text: c,
 					kind: l || e.soft ? "main" : "second",
 					small: !1
@@ -9432,17 +7058,17 @@ var _d = [
 		icon: "layout",
 		width: 342,
 		props: [
-			z("month", "Starts on", _d.map((e, t) => [String(t + 1), e])),
-			I("year", "Year", { hint: "2026" }),
-			z("months", "Months to go through", [
+			L("month", "Starts on", is.map((e, t) => [String(t + 1), e])),
+			P("year", "Year", { hint: "2026" }),
+			L("months", "Months to go through", [
 				["1", "1"],
 				["3", "3"],
 				["6", "6"],
 				["12", "12"]
 			]),
-			I("today", "Today is day", { hint: "None" }),
-			I("at", "Chosen at the start", { hint: "None" }),
-			R("monday", "Weeks start on Monday")
+			P("today", "Today is day", { hint: "None" }),
+			P("at", "Chosen at the start", { hint: "None" }),
+			I("monday", "Weeks start on Monday")
 		],
 		start: {
 			month: "12",
@@ -9482,18 +7108,18 @@ var _d = [
 			}
 		],
 		build(e, t) {
-			let n = nd(Number(t.month) || 12, 1, 12), r = nd(Number(P(t, "year")) || 2026, 1, 9999), i = F(t, "monday"), a = nd(Number(t.months) || 12, 1, 12), o = Array.from({ length: a }, (e, t) => {
+			let n = oo(Number(t.month) || 12, 1, 12), r = oo(Number(M(t, "year")) || 2026, 1, 9999), i = N(t, "monday"), a = oo(Number(t.months) || 12, 1, 12), o = Array.from({ length: a }, (e, t) => {
 				let a = n - 1 + t, o = r + Math.floor(a / 12), s = a % 12 + 1;
 				return {
 					m: s,
 					days: new Date(Date.UTC(o, s, 0)).getUTCDate(),
 					lead: (new Date(Date.UTC(o, s - 1, 1)).getUTCDay() + (i ? 6 : 0)) % 7,
-					name: `${_d[s - 1]} ${o}`
+					name: `${is[s - 1]} ${o}`
 				};
 			}), s = Math.max(...o.map((e) => Math.ceil((e.lead + e.days) / 7))), c = s * 7, l = (e, t) => {
 				let n = t - e.lead;
 				return n >= 1 && n <= e.days ? n : 0;
-			}, u = o[0], d = nd(Number(P(t, "today")) || 0, 0, u.days), f = nd(Number(P(t, "at")) || 0, 0, u.days), p = f ? f + u.lead : 0, m = e.input("month", 0), h = e.input("value", f), g = e.input("in", 0), _ = e.input("cell", p), v = e.input("pick", p), y = Array.from({ length: c }, (t, n) => e.input(`d${n + 1}`, l(u, n + 1)));
+			}, u = o[0], d = oo(Number(M(t, "today")) || 0, 0, u.days), f = oo(Number(M(t, "at")) || 0, 0, u.days), p = f ? f + u.lead : 0, m = e.input("month", 0), h = e.input("value", f), g = e.input("in", 0), _ = e.input("cell", p), v = e.input("pick", p), y = Array.from({ length: c }, (t, n) => e.input(`d${n + 1}`, l(u, n + 1)));
 			e.w = Math.max(e.w, 328);
 			let b = (e.w - 20) / 7, x = e.sheet("body", "", 0, 0, e.w, 100, "middle");
 			e.say(x, {
@@ -9527,7 +7153,7 @@ var _d = [
 			});
 			for (let [t, n] of [["previous", !1], ["next", !0]]) {
 				let r = n ? e.w - 10 - 44 : 10, i = e.box(t, "body", r, 10 + (D - 44) / 2, 44, 44, {
-					fill: td,
+					fill: ao,
 					corners: "corner-round"
 				});
 				e.say(i, {
@@ -9546,7 +7172,7 @@ var _d = [
 						{ feel: "tick" }
 					]
 				});
-				let o = e.say(e.icon(`${t}-icon`, t, cd(e, n), r + 22, 10 + D / 2, 20, e.on("card-fill", 3, "ink", "text")), { role: "none" });
+				let o = e.say(e.icon(`${t}-icon`, t, po(e, n), r + 22, 10 + D / 2, 20, e.on("card-fill", 3, "ink", "text")), { role: "none" });
 				e.rest(o, { duration: .15 }), e.when(o, "month", n ? a - 1 : 0, "end", {
 					opacity: .35,
 					duration: .15
@@ -9578,7 +7204,7 @@ var _d = [
 			};
 			for (let t = 1; t <= c; t++) {
 				let n = (t - 1) % 7, r = Math.floor((t - 1) / 7), i = 10 + n * b + b / 2, a = O + r * 46 + 22, o = l(u, t), s = y[t - 1], c = e.box(`cell${t}`, "body", i - 22, a - 22, 44, 44, {
-					fill: td,
+					fill: ao,
 					corners: e.clean ? "corner-2" : "corner-round"
 				}, { counts: {
 					input: s,
@@ -9631,13 +7257,13 @@ var _d = [
 			O += s * 46 - 2 + 10, x.look.height = O, x.look.y = O / 2, e.finish(O);
 		}
 	}
-], nf = (e) => +e.toFixed(2), q = (e, t) => `${nf(e)} ${nf(t)}`;
-function rf(e, t, n) {
+], ss = (e) => +e.toFixed(2), K = (e, t) => `${ss(e)} ${ss(t)}`;
+function cs(e, t, n) {
 	let r = n * .5523;
-	return `M${q(e, t - n)}C${q(e + r, t - n)} ${q(e + n, t - r)} ${q(e + n, t)}C${q(e + n, t + r)} ${q(e + r, t + n)} ${q(e, t + n)}C${q(e - r, t + n)} ${q(e - n, t + r)} ${q(e - n, t)}C${q(e - n, t - r)} ${q(e - r, t - n)} ${q(e, t - n)}Z`;
+	return `M${K(e, t - n)}C${K(e + r, t - n)} ${K(e + n, t - r)} ${K(e + n, t)}C${K(e + n, t + r)} ${K(e + r, t + n)} ${K(e, t + n)}C${K(e - r, t + n)} ${K(e - n, t + r)} ${K(e - n, t)}C${K(e - n, t - r)} ${K(e - r, t - n)} ${K(e, t - n)}Z`;
 }
-function af(e) {
-	let t = e.length, n = (n) => e[(n + t) % t], r = `M${q(...e[0])}`;
+function ls(e) {
+	let t = e.length, n = (n) => e[(n + t) % t], r = `M${K(...e[0])}`;
 	for (let e = 0; e < t; e++) {
 		let [t, i, a, o] = [
 			n(e - 1),
@@ -9645,51 +7271,51 @@ function af(e) {
 			n(e + 1),
 			n(e + 2)
 		];
-		r += `C${q(i[0] + (a[0] - t[0]) / 6, i[1] + (a[1] - t[1]) / 6)} ${q(a[0] - (o[0] - i[0]) / 6, a[1] - (o[1] - i[1]) / 6)} ${q(...a)}`;
+		r += `C${K(i[0] + (a[0] - t[0]) / 6, i[1] + (a[1] - t[1]) / 6)} ${K(a[0] - (o[0] - i[0]) / 6, a[1] - (o[1] - i[1]) / 6)} ${K(...a)}`;
 	}
 	return `${r}Z`;
 }
-var of = (e, t, n, r = 0) => af(n.map((i, a) => {
+var us = (e, t, n, r = 0) => ls(n.map((i, a) => {
 	let o = a / n.length * Math.PI * 2 + r;
 	return [Math.cos(o) * e * i, Math.sin(o) * t * i];
 }));
-function sf(e, t, n, r, i) {
-	let a = `M${q(e, n)}`, o = -1;
-	for (let s = e; s < t - .01; s += i / 2, o = -o) a += `C${q(s + i / 6, n + o * r * 1.33)} ${q(s + i / 3, n + o * r * 1.33)} ${q(s + i / 2, n)}`;
+function ds(e, t, n, r, i) {
+	let a = `M${K(e, n)}`, o = -1;
+	for (let s = e; s < t - .01; s += i / 2, o = -o) a += `C${K(s + i / 6, n + o * r * 1.33)} ${K(s + i / 3, n + o * r * 1.33)} ${K(s + i / 2, n)}`;
 	return a;
 }
-var cf = (e, t, n, r, i, a) => `${sf(e, t, n, r, i)}L${q(t + i, n)}L${q(t + i, a)}L${q(e, a)}Z`;
-function lf(e, t, n, r, i) {
+var fs = (e, t, n, r, i, a) => `${ds(e, t, n, r, i)}L${K(t + i, n)}L${K(t + i, a)}L${K(e, a)}Z`;
+function ps(e, t, n, r, i) {
 	let a = i * Math.PI / 180, o = Math.cos(a), s = Math.sin(a);
 	for (let a of t) {
 		let t = a.look.x - n, c = a.look.y - r;
 		a.look.x = n + t * o - c * s, a.look.y = r + t * s + c * o, a.look.rotation = e.flip ? -i : i;
 	}
 }
-var uf = (e, t, n) => {
+var ms = (e, t, n) => {
 	let r = Math.abs(n * Math.PI / 180);
 	return [e * Math.cos(r) + t * Math.sin(r), e * Math.sin(r) + t * Math.cos(r)];
 };
-function df(e, t, n, r, i) {
+function hs(e, t, n, r, i) {
 	e.moves(t, n, r, i, !0);
 	let a = e.timelines.find((t) => t.id === e.id(n));
 	a && (a.autoplay = !0);
 }
-var J = (e, ...t) => {
+var q = (e, ...t) => {
 	for (let n of t) e.say(n, { role: "none" });
 	return t[0];
-}, ff = {
+}, gs = {
 	id: "picture",
 	name: "Picture",
 	type: "picture"
-}, pf = (e, t) => {
-	let n = P(t, "picture");
+}, _s = (e, t) => {
+	let n = M(t, "picture");
 	return n && e.doc.assets?.[n] ? n : "";
-}, mf = [
+}, ec = [
 	["main", "Main"],
 	["accent", "Second"],
 	["accent-500", "Third"]
-], hf = [
+], tc = [
 	{
 		id: "backdrop",
 		kin: "Decoration",
@@ -9699,18 +7325,18 @@ var J = (e, ...t) => {
 		group: "Elements",
 		width: 390,
 		props: [
-			z("shapes", "Shapes", [
+			L("shapes", "Shapes", [
 				["blobs", "Blobs"],
 				["waves", "Waves"],
 				["rings", "Rings"]
 			]),
-			z("shape", "Size", [
+			L("shape", "Size", [
 				["screen", "A phone screen"],
 				["square", "Square"],
 				["band", "A band"]
 			]),
-			z("ground", "Ground", [["paper", "Page"], ["soft", "Tint"]]),
-			R("drift", "Drifts gently")
+			L("ground", "Ground", [["paper", "Page"], ["soft", "Tint"]]),
+			I("drift", "Drifts gently")
 		],
 		start: {
 			shapes: "blobs",
@@ -9738,8 +7364,8 @@ var J = (e, ...t) => {
 				screen: 2.165,
 				square: 1,
 				band: .5
-			}[P(t, "shape")] ?? 2.165)), i = P(t, "shapes") || "blobs", a = F(t, "drift");
-			J(e, e.part("frame", "root", "", 0, 0, n, r, { fill: P(t, "ground") === "soft" ? "soft" : "paper" }, { clip: !0 }));
+			}[M(t, "shape")] ?? 2.165)), i = M(t, "shapes") || "blobs", a = N(t, "drift");
+			q(e, e.part("frame", "root", "", 0, 0, n, r, { fill: M(t, "ground") === "soft" ? "soft" : "paper" }, { clip: !0 }));
 			let o = e.clean ? .1 : e.soft ? .32 : .2, s = e.soft ? Math.round(Math.min(n, r) * .09) : 0, c = Math.min(n, r);
 			if (i === "waves") {
 				let t = n * .72;
@@ -9763,11 +7389,11 @@ var J = (e, ...t) => {
 						.9
 					]
 				].forEach(([i, c, l, u], d) => {
-					let f = e.path(`wave${d + 1}`, "root", n / 2, r / 2, n, r, cf(-n / 2 - t, n / 2 + t * .5, c - r / 2, l, t * u, r / 2 + 60), {
+					let f = e.path(`wave${d + 1}`, "root", n / 2, r / 2, n, r, fs(-n / 2 - t, n / 2 + t * .5, c - r / 2, l, t * u, r / 2 + 60), {
 						fill: i,
 						opacity: e.soft ? .2 + d * .06 : o * (.6 + d * .35)
 					});
-					s && (f.look.blur = s * .35), a && df(e, f, "drift", 18, { x: [
+					s && (f.look.blur = s * .35), a && hs(e, f, "drift", 18, { x: [
 						[
 							0,
 							0,
@@ -9781,11 +7407,11 @@ var J = (e, ...t) => {
 						[18, 0]
 					] });
 				});
-				let i = e.path("wave-top", "root", n / 2, r / 2, n, r, cf(-n / 2 - t, n / 2 + t, r * .12 - r / 2, c * .04, t, -r / 2 - 60), {
+				let i = e.path("wave-top", "root", n / 2, r / 2, n, r, fs(-n / 2 - t, n / 2 + t, r * .12 - r / 2, c * .04, t, -r / 2 - 60), {
 					fill: "accent-500",
 					opacity: e.soft ? .22 : o * .9
 				});
-				s && (i.look.blur = s * .35), a && df(e, i, "drift", 18, { x: [
+				s && (i.look.blur = s * .35), a && hs(e, i, "drift", 18, { x: [
 					[
 						0,
 						0,
@@ -9816,7 +7442,7 @@ var J = (e, ...t) => {
 						line: e.fun ? 2 : 1.5,
 						opacity: (e.fun ? .5 : .36) - o * .06
 					});
-					a && df(e, l, "drift", 8, { scale: [
+					a && hs(e, l, "drift", 8, { scale: [
 						[
 							0,
 							1,
@@ -9894,13 +7520,13 @@ var J = (e, ...t) => {
 					],
 					.3
 				]), t.forEach(([t, n, r, i, l, u], d) => {
-					let f = s ? i * 1.25 : i, p = e.path(`blob${d + 1}`, "root", n, r, f * 2.2, f * 2.2, of(f, f * .92, l, u), {
+					let f = s ? i * 1.25 : i, p = e.path(`blob${d + 1}`, "root", n, r, f * 2.2, f * 2.2, us(f, f * .92, l, u), {
 						fill: t,
 						opacity: o * (d === 2 ? 1.1 : 1)
 					});
 					s && (p.look.blur = s);
 					let m = d % 2 ? -1 : 1;
-					a && df(e, p, "drift", 16, {
+					a && hs(e, p, "drift", 16, {
 						x: [
 							[
 								0,
@@ -9977,7 +7603,7 @@ var J = (e, ...t) => {
 						fill: s,
 						opacity: .7
 					});
-					a && df(e, l, "drift", 16, { y: [
+					a && hs(e, l, "drift", 16, { y: [
 						[
 							0,
 							0,
@@ -10004,29 +7630,29 @@ var J = (e, ...t) => {
 		group: "Elements",
 		width: 320,
 		props: [
-			z("kind", "Pattern", [
+			L("kind", "Pattern", [
 				["dots", "Dots"],
 				["grid", "Grid"],
 				["stripes", "Stripes"],
 				["waves", "Waves"]
 			]),
-			z("colour", "Colour", [...mf, ["quiet", "Grey"]]),
-			z("density", "How close", [
+			L("colour", "Colour", [...ec, ["quiet", "Grey"]]),
+			L("density", "How close", [
 				["loose", "Loose"],
 				["normal", "Normal"],
 				["tight", "Tight"]
 			]),
-			z("strength", "How strong", [
+			L("strength", "How strong", [
 				["faint", "Faint"],
 				["medium", "Medium"],
 				["strong", "Strong"]
 			]),
-			z("shape", "Size", [
+			L("shape", "Size", [
 				["band", "A band"],
 				["card", "A card"],
 				["square", "Square"]
 			]),
-			R("ground", "On a tint")
+			I("ground", "On a tint")
 		],
 		start: {
 			kind: "dots",
@@ -10056,42 +7682,42 @@ var J = (e, ...t) => {
 				band: .4,
 				card: .62,
 				square: 1
-			}[P(t, "shape")] ?? .62)), i = P(t, "kind") || "dots", a = P(t, "colour") || "main", o = {
+			}[M(t, "shape")] ?? .62)), i = M(t, "kind") || "dots", a = M(t, "colour") || "main", o = {
 				faint: .22,
 				medium: .45,
 				strong: .85
-			}[P(t, "strength")] ?? .45, s = {
+			}[M(t, "strength")] ?? .45, s = {
 				loose: 28,
 				normal: 20,
 				tight: 14
-			}[P(t, "density")] ?? 20;
+			}[M(t, "density")] ?? 20;
 			for (; n / s * (r / s) > 360;) s += 2;
-			J(e, e.part("frame", "root", "", 0, 0, n, r, {
-				fill: F(t, "ground") ? "soft" : "#FFFFFF00",
+			q(e, e.part("frame", "root", "", 0, 0, n, r, {
+				fill: N(t, "ground") ? "soft" : "#FFFFFF00",
 				corners: e.clean ? "corner-2" : "card-corners",
-				...e.fun && F(t, "ground") ? {
+				...e.fun && N(t, "ground") ? {
 					stroke: "ink",
 					line: 2
 				} : {}
 			}, { clip: !0 }));
 			let c = i === "grid" || i === "stripes", l = c ? Math.ceil(n / s) + 1 : Math.max(1, Math.floor(n / s)), u = c ? Math.ceil(r / s) + 1 : Math.max(1, Math.floor(r / s)), d = -n / 2 + (n - (l - 1) * s) / 2, f = -r / 2 + (r - (u - 1) * s) / 2, p = "";
 			if (i === "grid") {
-				for (let e = 0; e < l; e++) p += `M${q(d + e * s, -r / 2)}L${q(d + e * s, r / 2)}`;
-				for (let e = 0; e < u; e++) p += `M${q(-n / 2, f + e * s)}L${q(n / 2, f + e * s)}`;
+				for (let e = 0; e < l; e++) p += `M${K(d + e * s, -r / 2)}L${K(d + e * s, r / 2)}`;
+				for (let e = 0; e < u; e++) p += `M${K(-n / 2, f + e * s)}L${K(n / 2, f + e * s)}`;
 				e.path("marks", "root", n / 2, r / 2, n, r, p, {
 					stroke: a,
 					line: e.fun ? 1.5 : 1,
 					opacity: o
 				});
 			} else if (i === "stripes") {
-				for (let e = -n / 2 - r; e < n / 2 + s; e += s) p += `M${q(e, r / 2)}L${q(e + r, -r / 2)}`;
+				for (let e = -n / 2 - r; e < n / 2 + s; e += s) p += `M${K(e, r / 2)}L${K(e + r, -r / 2)}`;
 				e.path("marks", "root", n / 2, r / 2, n, r, p, {
 					stroke: a,
 					line: Math.max(1.5, s * .3),
 					opacity: o
 				}, { cap: "butt" });
 			} else if (i === "waves") {
-				for (let e = 0; e < u; e++) p += sf(-n / 2 - s, n / 2 + s * 2, f + e * s, s * .18, s * 2.2);
+				for (let e = 0; e < u; e++) p += ds(-n / 2 - s, n / 2 + s * 2, f + e * s, s * .18, s * 2.2);
 				e.path("marks", "root", n / 2, r / 2, n, r, p, {
 					stroke: a,
 					line: e.fun ? 2 : 1.5,
@@ -10104,7 +7730,7 @@ var J = (e, ...t) => {
 				let t = Math.max(1.4, s * (e.fun ? .13 : .1));
 				for (let r = 0; r < u; r++) for (let i = 0; i < l; i++) {
 					let a = d + i * s + (!e.clean && r % 2 ? s / 2 : 0), o = f + r * s;
-					a <= n / 2 - t - 2 && (p += rf(a, o, t));
+					a <= n / 2 - t - 2 && (p += cs(a, o, t));
 				}
 				e.path("marks", "root", n / 2, r / 2, n, r, p, {
 					fill: a,
@@ -10122,12 +7748,12 @@ var J = (e, ...t) => {
 		icon: "minus",
 		group: "Elements",
 		width: 320,
-		props: [z("kind", "Line", [
+		props: [L("kind", "Line", [
 			["words", "With words"],
 			["plain", "Plain"],
 			["dotted", "Dotted"],
 			["wavy", "Wavy"]
-		]), I("text", "Says", {
+		]), P("text", "Says", {
 			hint: "or",
 			when: (e) => e.kind === "words"
 		})],
@@ -10151,11 +7777,11 @@ var J = (e, ...t) => {
 			}
 		],
 		build(e, t) {
-			let n = P(t, "kind") || "plain", r = n === "words" ? P(t, "text") : "", i = e.w, a = e.fun ? "edge-strong" : "edge", o = e.clean ? 1 : e.soft ? 1.5 : 2;
+			let n = M(t, "kind") || "plain", r = n === "words" ? M(t, "text") : "", i = e.w, a = e.fun ? "edge-strong" : "edge", o = e.clean ? 1 : e.soft ? 1.5 : 2;
 			e.reads(r);
 			let s = "words-label", c = !e.clean, l = c ? 12 : 0, u = Math.max(40, Math.round(i * .6) - l * 2), d = r ? Math.min(u, e.wide(r, s)) : 0, f = r ? e.tall(r, s, d) : 0, p = r ? f + (c ? 8 : 0) : 0, m = Math.max(r ? p : 0, n === "wavy" ? 12 : n === "dotted" ? 8 : 4, 16), h = m / 2, g = (i - (r ? d + l * 2 + (c ? 12 : 24) : 0)) / 2, _ = (t, r, i) => {
 				if (!(i - r < 1)) {
-					if (n === "wavy") J(e, e.path(t, "", (r + i) / 2, h, i - r, 8, sf(-(i - r) / 2, (i - r) / 2, 0, 2.6, 16), {
+					if (n === "wavy") q(e, e.path(t, "", (r + i) / 2, h, i - r, 8, ds(-(i - r) / 2, (i - r) / 2, 0, 2.6, 16), {
 						stroke: a,
 						line: Math.max(1.5, o)
 					}, {
@@ -10163,13 +7789,13 @@ var J = (e, ...t) => {
 						join: "round"
 					}));
 					else if (n === "dotted") {
-						let n = J(e, e.path(t, "", (r + i) / 2, h, i - r, 4, `M${q(-(i - r) / 2 + 2, 0)}L${q((i - r) / 2 - 2, 0)}`, {
+						let n = q(e, e.path(t, "", (r + i) / 2, h, i - r, 4, `M${K(-(i - r) / 2 + 2, 0)}L${K((i - r) / 2 - 2, 0)}`, {
 							stroke: e.clean ? "edge-strong" : a,
 							line: 3,
 							opacity: e.clean ? .6 : 1
 						}, { cap: "round" }));
 						n.look.dash = [0, 9];
-					} else J(e, e.box(t, "", r, h - o / 2, i - r, o, {
+					} else q(e, e.box(t, "", r, h - o / 2, i - r, o, {
 						fill: a,
 						corners: e.clean ? "corner-0" : "corner-round"
 					}));
@@ -10179,14 +7805,14 @@ var J = (e, ...t) => {
 			else {
 				_("line", 0, g), _("line2", i - g, i);
 				let t = (i - d) / 2 - l, n = c ? "soft" : "paper";
-				c && J(e, e.box("pill", "", t, h - p / 2, d + l * 2, p, {
+				c && q(e, e.box("pill", "", t, h - p / 2, d + l * 2, p, {
 					fill: "soft",
 					corners: f > e.letters(s).fontSize * e.letters(s).lineHeight * 1.5 ? "corner-3" : "corner-round",
 					...e.fun && {
 						stroke: "ink",
 						line: 1.5
 					}
-				})), J(e, e.words("text", c ? "pill" : "", r, (i - d) / 2, h - f / 2, d, s, e.on(n, 4.5, "quiet", "text", "ink"), "center"));
+				})), q(e, e.words("text", c ? "pill" : "", r, (i - d) / 2, h - f / 2, d, s, e.on(n, 4.5, "quiet", "text", "ink"), "center"));
 			}
 			e.finish(m);
 		}
@@ -10200,17 +7826,17 @@ var J = (e, ...t) => {
 		group: "Elements",
 		width: 240,
 		props: [
-			z("kind", "Frame", [
+			L("kind", "Frame", [
 				["polaroid", "Polaroid"],
 				["simple", "Simple"],
 				["ring", "Rounded with a ring"]
 			]),
-			ff,
-			I("text", "Words under it", {
+			gs,
+			P("text", "Words under it", {
 				hint: "None",
 				when: (e) => e.kind === "polaroid"
 			}),
-			B
+			R
 		],
 		start: {
 			kind: "polaroid",
@@ -10230,7 +7856,7 @@ var J = (e, ...t) => {
 			}
 		],
 		build(e, t) {
-			let n = P(t, "kind") || "simple", r = pf(e, t), i = n === "polaroid" ? P(t, "text") : "", a = P(t, "aloud");
+			let n = M(t, "kind") || "simple", r = _s(e, t), i = n === "polaroid" ? M(t, "text") : "", a = M(t, "aloud");
 			e.reads(i);
 			let o = (t, n, i, o, s, c) => {
 				if (r) return e.part("image", "picture", t, n, i, o, s, { corners: c }, {
@@ -10243,11 +7869,11 @@ var J = (e, ...t) => {
 						label: a
 					} : { role: "none" }
 				});
-				let l = J(e, e.box("picture", t, n, i, o, s, {
+				let l = q(e, e.box("picture", t, n, i, o, s, {
 					fill: "soft",
 					corners: c
 				}));
-				return J(e, e.icon("sign", "picture", "landscape", n + o / 2, i + s / 2, Math.min(48, Math.round(Math.min(o, s) * .3)), e.on("soft", 3, "main", "link", "ink"), "accent")), a && e.say(l, {
+				return q(e, e.icon("sign", "picture", "landscape", n + o / 2, i + s / 2, Math.min(48, Math.round(Math.min(o, s) * .3)), e.on("soft", 3, "main", "link", "ink"), "accent")), a && e.say(l, {
 					role: "image",
 					label: a
 				}), l;
@@ -10264,8 +7890,8 @@ var J = (e, ...t) => {
 						H: r + a + s
 					};
 				}, s = a(n);
-				for (let e = 0; e < 4; e++) s = a(Math.floor(s.W - (uf(s.W, s.H, -3)[0] - n)));
-				let { W: c, pad: l, pw: u, th: d, foot: f, H: p } = s, [m, h] = uf(c, p, -3), g = (e.w - c) / 2 - 1, _ = (h - p) / 2, v = [J(e, e.box("card", "", g + 1, _ + 1, c, p, {
+				for (let e = 0; e < 4; e++) s = a(Math.floor(s.W - (ms(s.W, s.H, -3)[0] - n)));
+				let { W: c, pad: l, pw: u, th: d, foot: f, H: p } = s, [m, h] = ms(c, p, -3), g = (e.w - c) / 2 - 1, _ = (h - p) / 2, v = [q(e, e.box("card", "", g + 1, _ + 1, c, p, {
 					fill: "raised",
 					corners: "corner-1",
 					shadow: e.shadow("middle"),
@@ -10277,13 +7903,13 @@ var J = (e, ...t) => {
 						line: 1
 					} : {}
 				})), o("card", g + 1 + l, _ + 1 + l, u, u, "corner-0")];
-				r || v.push(e.parts.at(-1)), i && v.push(J(e, e.words("text", "card", i, g + 1 + l + 4, _ + 1 + l + u + (f - d) / 2, u - 8, t, e.on("raised", 4.5, "ink", "text"), "center"))), lf(e, v, e.w / 2, (h + 2) / 2, -3), e.finish(Math.ceil(h) + 2);
+				r || v.push(e.parts.at(-1)), i && v.push(q(e, e.words("text", "card", i, g + 1 + l + 4, _ + 1 + l + u + (f - d) / 2, u - 8, t, e.on("raised", 4.5, "ink", "text"), "center"))), ps(e, v, e.w / 2, (h + 2) / 2, -3), e.finish(Math.ceil(h) + 2);
 				return;
 			}
 			let s = e.w;
 			if (n === "ring") {
 				let t = e.fun ? 3 : 2.5, n = 6 + t, r = Math.round((s - n * 2) * .75), i = r + n * 2, a = e.num("corner-3") + 4;
-				J(e, e.box("ring", "", t / 2, t / 2, s - t, i - t, {
+				q(e, e.box("ring", "", t / 2, t / 2, s - t, i - t, {
 					stroke: e.fun ? "ink" : "main",
 					line: t,
 					corners: a + n - t / 2,
@@ -10293,7 +7919,7 @@ var J = (e, ...t) => {
 						blur: 18,
 						color: `${e.color("main").slice(0, 7)}33`
 					} }
-				})), e.fun && J(e, e.box("ring2", "", n - 3, n - 3, s - (n - 3) * 2, i - (n - 3) * 2, {
+				})), e.fun && q(e, e.box("ring2", "", n - 3, n - 3, s - (n - 3) * 2, i - (n - 3) * 2, {
 					stroke: "accent",
 					line: 2,
 					corners: a + 3
@@ -10301,7 +7927,7 @@ var J = (e, ...t) => {
 				return;
 			}
 			let c = e.clean ? 8 : 10, l = Math.round((s - c * 2) * .75), u = l + c * 2;
-			J(e, e.box("mat", "", 0, 0, s, u, {
+			q(e, e.box("mat", "", 0, 0, s, u, {
 				fill: "card-fill",
 				corners: e.clean ? "corner-1" : "corner-2",
 				...e.fun ? {
@@ -10329,16 +7955,16 @@ var J = (e, ...t) => {
 		group: "Elements",
 		width: 96,
 		props: [
-			I("text", "Says", { hint: "New" }),
-			z("shape", "Shape", [
+			P("text", "Says", { hint: "New" }),
+			L("shape", "Shape", [
 				["burst", "Starburst"],
 				["seal", "Seal"],
 				["round", "Rounded"]
 			]),
-			z("colour", "Colour", [...mf, ["error", "Red"]]),
-			R("straight", "Sits straight"),
-			R("wiggle", "Wiggles now and then"),
-			B
+			L("colour", "Colour", [...ec, ["error", "Red"]]),
+			I("straight", "Sits straight"),
+			I("wiggle", "Wiggles now and then"),
+			R
 		],
 		start: {
 			text: "New",
@@ -10368,7 +7994,7 @@ var J = (e, ...t) => {
 			}
 		],
 		build(e, t) {
-			let n = P(t, "text"), r = "words-h6", i = !!n && e.tall(n, r, 120) > Math.ceil(e.letters(r).fontSize * e.letters(r).lineHeight) * 2 + 1, a = i ? "round" : P(t, "shape") || "burst", o = P(t, "colour") || "accent", s = o.startsWith("error") ? e.on("white", 4.6, "error-600", "error-700", "error-800") : o, c = F(t, "straight") ? 0 : a === "round" ? -6 : -10;
+			let n = M(t, "text"), r = "words-h6", i = !!n && e.tall(n, r, 120) > Math.ceil(e.letters(r).fontSize * e.letters(r).lineHeight) * 2 + 1, a = i ? "round" : M(t, "shape") || "burst", o = M(t, "colour") || "accent", s = o.startsWith("error") ? e.on("white", 4.6, "error-600", "error-700", "error-800") : o, c = N(t, "straight") ? 0 : a === "round" ? -6 : -10;
 			e.reads(n);
 			let l = e.on(s, 4.6, "onMain", "onAccent", "white", "black", "ink", "paper"), u = n ? Math.min(a === "round" ? 180 : 120, e.wide(n, r)) : 0, d = n ? e.tall(n, r, u) : 0, f = {
 				fill: s,
@@ -10384,7 +8010,7 @@ var J = (e, ...t) => {
 				} : { shadow: e.shadow("low") }
 			}, p, m, h;
 			if (a === "round") {
-				let t = Math.max(64, u + 32), n = Math.max(36, d + 16), [r, a] = uf(t, n, c);
+				let t = Math.max(64, u + 32), n = Math.max(36, d + 16), [r, a] = ms(t, n, c);
 				m = Math.ceil(r) + 6, h = Math.ceil(a) + 6, p = e.box("body", "", (m - t) / 2, (h - n) / 2, t, n, {
 					...f,
 					corners: i ? "corner-3" : "corner-round"
@@ -10395,10 +8021,10 @@ var J = (e, ...t) => {
 				let i = "";
 				if (a === "burst") for (let e = 0; e < r * 2; e++) {
 					let t = e / (r * 2) * Math.PI * 2 - Math.PI / 2, a = e % 2 ? n * .84 : n;
-					i += `${e ? "L" : "M"}${q(Math.cos(t) * a, Math.sin(t) * a)}`;
+					i += `${e ? "L" : "M"}${K(Math.cos(t) * a, Math.sin(t) * a)}`;
 				}
 				else for (let e = 0; e < r; e++) {
-					let t = e / r * Math.PI * 2, a = (e + 1) / r * Math.PI * 2, o = a - t, s = n * 1.1, c = (e, t) => q(Math.cos(e) * t, Math.sin(e) * t);
+					let t = e / r * Math.PI * 2, a = (e + 1) / r * Math.PI * 2, o = a - t, s = n * 1.1, c = (e, t) => K(Math.cos(e) * t, Math.sin(e) * t);
 					i += `${e ? "" : `M${c(t, n)}`}C${c(t + o / 3, s)} ${c(t + o * 2 / 3, s)} ${c(a, n)}`;
 				}
 				p = e.path("body", "", m / 2, h / 2, n * 2.2, n * 2.2, `${i}Z`, f, { join: "round" });
@@ -10410,11 +8036,11 @@ var J = (e, ...t) => {
 					role: "image",
 					label: e || "Sticker"
 				};
-			}(P(t, "aloud") || n)), e.clean && a !== "round" && g.push(J(e, e.oval("inner", "body", m / 2, h / 2, (Math.hypot(u / 2, d / 2) + 4) * 2, (Math.hypot(u / 2, d / 2) + 4) * 2, {
+			}(M(t, "aloud") || n)), e.clean && a !== "round" && g.push(q(e, e.oval("inner", "body", m / 2, h / 2, (Math.hypot(u / 2, d / 2) + 4) * 2, (Math.hypot(u / 2, d / 2) + 4) * 2, {
 				stroke: l,
 				line: 1,
 				opacity: .35
-			}))), n ? g.push(J(e, e.words("text", "body", n, (m - u) / 2, (h - d) / 2, u, r, l, "center"))) : g.push(J(e, e.icon("sign", "body", "sparkle", m / 2, h / 2, 24, l))), lf(e, g, m / 2, h / 2, c), F(t, "wiggle")) for (let t of g) df(e, t, "wiggle", 4, { rotation: [
+			}))), n ? g.push(q(e, e.words("text", "body", n, (m - u) / 2, (h - d) / 2, u, r, l, "center"))) : g.push(q(e, e.icon("sign", "body", "sparkle", m / 2, h / 2, 24, l))), ps(e, g, m / 2, h / 2, c), N(t, "wiggle")) for (let t of g) hs(e, t, "wiggle", 4, { rotation: [
 				[0, 0],
 				[
 					3,
@@ -10439,10 +8065,10 @@ var J = (e, ...t) => {
 		group: "Elements",
 		width: 220,
 		props: [
-			z("device", "Device", [["phone", "Phone"], ["laptop", "Laptop"]]),
-			z("finish", "Finish", [["dark", "Dark"], ["light", "Light"]]),
-			ff,
-			B
+			L("device", "Device", [["phone", "Phone"], ["laptop", "Laptop"]]),
+			L("finish", "Finish", [["dark", "Dark"], ["light", "Light"]]),
+			gs,
+			R
 		],
 		start: {
 			device: "phone",
@@ -10462,7 +8088,7 @@ var J = (e, ...t) => {
 			}
 		],
 		build(e, t) {
-			let n = P(t, "finish") !== "light", r = pf(e, t), i = P(t, "aloud"), a = n ? "black" : "neutral-100", o = n ? "edge-strong" : "neutral-300", s = e.fun ? {
+			let n = M(t, "finish") !== "light", r = _s(e, t), i = M(t, "aloud"), a = n ? "black" : "neutral-100", o = n ? "edge-strong" : "neutral-300", s = e.fun ? {
 				stroke: "ink",
 				line: 2
 			} : {
@@ -10486,23 +8112,23 @@ var J = (e, ...t) => {
 					label: i
 				} : { role: "none" }), l;
 			};
-			if (P(t, "device") === "laptop") {
+			if (M(t, "device") === "laptop") {
 				let t = Math.max(240, e.w), r = Math.round(t * .82), i = Math.round(r * .64), o = (t - r) / 2, u = Math.max(8, Math.round(r * .035)), d = Math.max(10, Math.round(t * .04)), f = Math.round(r * .04);
-				e.w = t, J(e, e.box("lid", "", o, 0, r, i, {
+				e.w = t, q(e, e.box("lid", "", o, 0, r, i, {
 					fill: a,
 					corners: f,
 					shadow: c,
 					...s
-				})), l("lid", o + u, u * 1.4, r - u * 2, i - u * 2.4, Math.max(2, f - u)), J(e, e.oval("camera", "lid", t / 2, u * .7, 4, 4, { fill: n ? "neutral-600" : "neutral-400" }));
-				let p = d * .6, m = `M${q(-t / 2, -d / 2)}L${q(t / 2, -d / 2)}L${q(t / 2 - 2, d / 2 - p)}C${q(t / 2 - 6, d / 2)} ${q(t / 2 - 12, d / 2)} ${q(t / 2 - 20, d / 2)}L${q(-t / 2 + 20, d / 2)}C${q(-t / 2 + 12, d / 2)} ${q(-t / 2 + 6, d / 2)} ${q(-t / 2 + 2, d / 2 - p)}Z`;
-				J(e, e.path("base", "", t / 2, i + d / 2, t, d, m, {
+				})), l("lid", o + u, u * 1.4, r - u * 2, i - u * 2.4, Math.max(2, f - u)), q(e, e.oval("camera", "lid", t / 2, u * .7, 4, 4, { fill: n ? "neutral-600" : "neutral-400" }));
+				let p = d * .6, m = `M${K(-t / 2, -d / 2)}L${K(t / 2, -d / 2)}L${K(t / 2 - 2, d / 2 - p)}C${K(t / 2 - 6, d / 2)} ${K(t / 2 - 12, d / 2)} ${K(t / 2 - 20, d / 2)}L${K(-t / 2 + 20, d / 2)}C${K(-t / 2 + 12, d / 2)} ${K(-t / 2 + 6, d / 2)} ${K(-t / 2 + 2, d / 2 - p)}Z`;
+				q(e, e.path("base", "", t / 2, i + d / 2, t, d, m, {
 					fill: n ? "neutral-600" : "neutral-300",
 					shadow: e.clean ? void 0 : e.shadow("low"),
 					...e.fun ? {
 						stroke: "ink",
 						line: 2
 					} : {}
-				})), J(e, e.box("notch", "base", t / 2 - t * .08, i, t * .16, Math.max(3, d * .35), {
+				})), q(e, e.box("notch", "base", t / 2 - t * .08, i, t * .16, Math.max(3, d * .35), {
 					fill: n ? "neutral-800" : "neutral-400",
 					corners: "corner-1"
 				})), e.finish(i + d);
@@ -10535,19 +8161,19 @@ var J = (e, ...t) => {
 					.28,
 					.12
 				]
-			]) J(e, e.box(t, "", r, f * i, 4, f * a, {
+			]) q(e, e.box(t, "", r, f * i, 4, f * a, {
 				fill: n ? o : "neutral-400",
 				corners: "corner-1"
 			}));
-			J(e, e.box("body", "", 3, 0, d, f, {
+			q(e, e.box("body", "", 3, 0, d, f, {
 				fill: a,
 				corners: p,
 				shadow: c,
 				...s
-			})), l("body", 3 + m, m, d - m * 2, f - m * 2, p - m), J(e, e.box("island", "screen", u / 2 - d * .15, m + d * .035, d * .3, Math.max(10, d * .085), {
+			})), l("body", 3 + m, m, d - m * 2, f - m * 2, p - m), q(e, e.box("island", "screen", u / 2 - d * .15, m + d * .035, d * .3, Math.max(10, d * .085), {
 				fill: "black",
 				corners: "corner-round"
-			})), J(e, e.box("home", "screen", u / 2 - d * .18, f - m - d * .05, d * .36, 4, {
+			})), q(e, e.box("home", "screen", u / 2 - d * .18, f - m - d * .05, d * .36, 4, {
 				fill: "edge-strong",
 				corners: "corner-round",
 				opacity: .6
@@ -10563,13 +8189,13 @@ var J = (e, ...t) => {
 		group: "Elements",
 		width: 200,
 		props: [
-			z("picture", "Shows", [
+			L("picture", "Shows", [
 				["box", "An open box"],
 				["search", "A cloud and a magnifier"],
 				["plant", "A calm plant"]
 			]),
-			R("drift", "Floats gently"),
-			B
+			I("drift", "Floats gently"),
+			R
 		],
 		start: {
 			picture: "box",
@@ -10588,13 +8214,13 @@ var J = (e, ...t) => {
 			}
 		],
 		build(e, t) {
-			let n = Math.max(140, e.w), r = Math.round(n * .8), i = n / 2, a = r * .48, o = n / 200, s = P(t, "picture") || "box", c = F(t, "drift");
+			let n = Math.max(140, e.w), r = Math.round(n * .8), i = n / 2, a = r * .48, o = n / 200, s = M(t, "picture") || "box", c = N(t, "drift");
 			e.w = n;
 			let l = e.on("soft", 3, "main", "link", "ink"), u = {
 				box: "An empty box",
 				search: "Nothing found",
 				plant: "A plant"
-			}[s] ?? "A picture", d = e.path("back", "", i, a, n * .8, r * .9, of(n * .36, r * .4, [
+			}[s] ?? "A picture", d = e.path("back", "", i, a, n * .8, r * .9, us(n * .36, r * .4, [
 				1,
 				.94,
 				1.04,
@@ -10605,13 +8231,13 @@ var J = (e, ...t) => {
 			], .4), { fill: "soft" });
 			e.say(d, {
 				role: "image",
-				label: P(t, "aloud") || u
-			}), J(e, e.oval("floor", "back", i, r * .86, n * .42, 9 * o, {
+				label: M(t, "aloud") || u
+			}), q(e, e.oval("floor", "back", i, r * .86, n * .42, 9 * o, {
 				fill: "edge",
 				opacity: .8
 			}));
 			let f = (t, n) => {
-				c && df(e, t, "float", 4, { y: [
+				c && hs(e, t, "float", 4, { y: [
 					[
 						0,
 						0,
@@ -10625,7 +8251,7 @@ var J = (e, ...t) => {
 					[4, 0]
 				] });
 			}, p = (t, n) => {
-				c && df(e, t, "float", 4, {
+				c && hs(e, t, "float", 4, {
 					scale: [
 						[
 							0,
@@ -10645,29 +8271,29 @@ var J = (e, ...t) => {
 						[4, 1]
 					]
 				});
-			}, m = (t, n, r, i, a, s) => p(J(e, e.icon(t, "back", "sparkle", n, r, i * o, a)), s);
+			}, m = (t, n, r, i, a, s) => p(q(e, e.icon(t, "back", "sparkle", n, r, i * o, a)), s);
 			if (s === "search") {
-				let t = J(e, e.icon("cloud", "back", "cloud", i - 10 * o, a - 6 * o, 104 * o, e.on("soft", 2, "edge-strong", "quiet"), "edge-strong")), n = J(e, e.oval("lens", "back", i + 32 * o, a + 26 * o, 50 * o, 50 * o, {
+				let t = q(e, e.icon("cloud", "back", "cloud", i - 10 * o, a - 6 * o, 104 * o, e.on("soft", 2, "edge-strong", "quiet"), "edge-strong")), n = q(e, e.oval("lens", "back", i + 32 * o, a + 26 * o, 50 * o, 50 * o, {
 					fill: "card-fill",
 					shadow: e.shadow("middle"),
 					...e.fun && {
 						stroke: "ink",
 						line: 2
 					}
-				})), r = J(e, e.icon("glass", "lens", "search", i + 32 * o, a + 26 * o, 26 * o, e.on("card-fill", 3, "main", "link", "ink"), "accent"));
+				})), r = q(e, e.icon("glass", "lens", "search", i + 32 * o, a + 26 * o, 26 * o, e.on("card-fill", 3, "main", "link", "ink"), "accent"));
 				f(t, 1);
 				for (let e of [n, r]) f(e, 0);
-				m("spark1", i - 58 * o, a - 40 * o, 16, "accent", 0), J(e, e.oval("dot1", "back", i + 62 * o, a - 34 * o, 7 * o, 7 * o, { fill: "accent-500" }));
+				m("spark1", i - 58 * o, a - 40 * o, 16, "accent", 0), q(e, e.oval("dot1", "back", i + 62 * o, a - 34 * o, 7 * o, 7 * o, { fill: "accent-500" }));
 			} else if (s === "plant") {
-				let t = a + 18 * o, n = 64 * o, r = 46 * o, s = 46 * o, u = `M${q(-n / 2, -r / 2)}L${q(n / 2, -r / 2)}L${q(s / 2 + 2 * o, r / 2 - 6 * o)}C${q(s / 2, r / 2)} ${q(s / 2 - 2 * o, r / 2)} ${q(s / 2 - 8 * o, r / 2)}L${q(-s / 2 + 8 * o, r / 2)}C${q(-s / 2 + 2 * o, r / 2)} ${q(-s / 2, r / 2)} ${q(-s / 2 - 2 * o, r / 2 - 6 * o)}Z`, d = e.fun ? {
+				let t = a + 18 * o, n = 64 * o, r = 46 * o, s = 46 * o, u = `M${K(-n / 2, -r / 2)}L${K(n / 2, -r / 2)}L${K(s / 2 + 2 * o, r / 2 - 6 * o)}C${K(s / 2, r / 2)} ${K(s / 2 - 2 * o, r / 2)} ${K(s / 2 - 8 * o, r / 2)}L${K(-s / 2 + 8 * o, r / 2)}C${K(-s / 2 + 2 * o, r / 2)} ${K(-s / 2, r / 2)} ${K(-s / 2 - 2 * o, r / 2 - 6 * o)}Z`, d = e.fun ? {
 					stroke: "ink",
 					line: 2
 				} : {}, f = (n, r, a, s, l, u) => {
-					let f = s * Math.PI / 180, p = i, m = t - 4 * o, h = `M0 ${nf(r / 2)}C${q(a, r / 4)} ${q(a, -r / 4)} 0 ${nf(-r / 2)}C${q(-a, -r / 4)} ${q(-a, r / 4)} 0 ${nf(r / 2)}Z`, g = J(e, e.path(n, "back", p + Math.sin(f) * r / 2, m - Math.cos(f) * r / 2, a * 2, r, h, {
+					let f = s * Math.PI / 180, p = i, m = t - 4 * o, h = `M0 ${ss(r / 2)}C${K(a, r / 4)} ${K(a, -r / 4)} 0 ${ss(-r / 2)}C${K(-a, -r / 4)} ${K(-a, r / 4)} 0 ${ss(r / 2)}Z`, g = q(e, e.path(n, "back", p + Math.sin(f) * r / 2, m - Math.cos(f) * r / 2, a * 2, r, h, {
 						fill: l,
 						...d
 					}));
-					g.look.rotation = e.flip ? -s : s, c && df(e, g, "float", 4, { rotation: [
+					g.look.rotation = e.flip ? -s : s, c && hs(e, g, "float", 4, { rotation: [
 						[
 							0,
 							0,
@@ -10681,22 +8307,22 @@ var J = (e, ...t) => {
 						[4, 0]
 					] });
 				};
-				J(e, e.path("stem", "back", i, t - 22 * o, 4 * o, 40 * o, `M0 ${nf(20 * o)}L0 ${nf(-20 * o)}`, {
+				q(e, e.path("stem", "back", i, t - 22 * o, 4 * o, 40 * o, `M0 ${ss(20 * o)}L0 ${ss(-20 * o)}`, {
 					stroke: "success-600",
 					line: 3 * o
-				}, { cap: "round" })), f("leaf1", 58 * o, 15 * o, -38, "success-400", 0), f("leaf2", 50 * o, 13 * o, 40, "success-500", 1), f("leaf3", 70 * o, 16 * o, 4, "success-500", 2), J(e, e.path("pot", "back", i, t + r / 2 + 6 * o, n, r, u, {
+				}, { cap: "round" })), f("leaf1", 58 * o, 15 * o, -38, "success-400", 0), f("leaf2", 50 * o, 13 * o, 40, "success-500", 1), f("leaf3", 70 * o, 16 * o, 4, "success-500", 2), q(e, e.path("pot", "back", i, t + r / 2 + 6 * o, n, r, u, {
 					fill: "accent",
 					...d
-				})), J(e, e.box("rim", "pot", i - n / 2 - 5 * o, t, n + 10 * o, 12 * o, {
+				})), q(e, e.box("rim", "pot", i - n / 2 - 5 * o, t, n + 10 * o, 12 * o, {
 					fill: "secondary-600",
 					corners: "corner-1",
 					...d
 				})), m("spark1", i + 56 * o, a - 46 * o, 18, "accent", 0), m("spark2", i - 60 * o, a - 16 * o, 13, l, 1);
-			} else f(J(e, e.icon("box", "back", "box-open", i, a + 2 * o, 92 * o, l, "accent")), 0), m("spark1", i + 52 * o, a - 44 * o, 20, "accent", 0), m("spark2", i - 56 * o, a - 22 * o, 14, l, 1), J(e, e.oval("dot1", "back", i + 64 * o, a + 8 * o, 7 * o, 7 * o, { fill: "accent-500" })), J(e, e.oval("dot2", "back", i - 40 * o, a - 52 * o, 5 * o, 5 * o, { fill: l }));
+			} else f(q(e, e.icon("box", "back", "box-open", i, a + 2 * o, 92 * o, l, "accent")), 0), m("spark1", i + 52 * o, a - 44 * o, 20, "accent", 0), m("spark2", i - 56 * o, a - 22 * o, 14, l, 1), q(e, e.oval("dot1", "back", i + 64 * o, a + 8 * o, 7 * o, 7 * o, { fill: "accent-500" })), q(e, e.oval("dot2", "back", i - 40 * o, a - 52 * o, 5 * o, 5 * o, { fill: l }));
 			e.finish(r);
 		}
 	}
-], gf = {
+], nc = {
 	info: {
 		back: "info",
 		ink: "info-text",
@@ -10717,13 +8343,13 @@ var J = (e, ...t) => {
 		ink: "bad-text",
 		sign: "error"
 	}
-}, _f = [
+}, rc = [
 	["info", "Info"],
 	["good", "Good"],
 	["warning", "Warning"],
 	["problem", "Problem"]
-], ep = (e) => e.style.moves.way === "bouncy" ? "back" : "out";
-function tp(e, t, n, r, i, a, o) {
+], ic = (e) => e.style.moves.way === "bouncy" ? "back" : "out";
+function ac(e, t, n, r, i, a, o) {
 	let s = e.box(t, n, r, i, 44, 44, {
 		fill: "#FFFFFF00",
 		corners: "corner-round"
@@ -10733,12 +8359,12 @@ function tp(e, t, n, r, i, a, o) {
 		label: "Close"
 	}), e.press(s, o, { emit: "closed" }), e.say(e.icon(`${t}-icon`, t, "close", r + 22, i + 22, 20, c), { role: "none" }), s;
 }
-var np = "M0 -44C26 -46 45 -28 44 0C43 28 24 45 -2 44C-28 43 -45 26 -44 -1C-43 -27 -25 -42 0 -44Z", rp = (e, t) => e.replace(/-?\d+(\.\d+)?/g, (e) => String(+(Number(e) * t).toFixed(2)));
-function ip(e, t) {
+var oc = "M0 -44C26 -46 45 -28 44 0C43 28 24 45 -2 44C-28 43 -45 26 -44 -1C-43 -27 -25 -42 0 -44Z", sc = (e, t) => e.replace(/-?\d+(\.\d+)?/g, (e) => String(+(Number(e) * t).toFixed(2)));
+function cc(e, t) {
 	let n = +(e * .5523).toFixed(2), r = t === "left" ? -1 : 1, i = +e.toFixed(2);
 	return `M0 ${-i}C${r * n} ${-i} ${r * i} ${-n} ${r * i} 0C${r * i} ${n} ${r * n} ${i} 0 ${i}`;
 }
-var ap = [
+var lc = [
 	{
 		id: "banner",
 		kin: "Feedback",
@@ -10748,11 +8374,11 @@ var ap = [
 		group: "Elements",
 		width: 358,
 		props: [
-			z("kind", "Kind", _f),
-			I("title", "Title"),
-			I("text", "Words"),
-			I("button", "Button", { hint: "None" }),
-			R("close", "Can be closed")
+			L("kind", "Kind", rc),
+			P("title", "Title"),
+			P("text", "Words"),
+			P("button", "Button", { hint: "None" }),
+			I("close", "Can be closed")
 		],
 		start: {
 			kind: "info",
@@ -10784,9 +8410,9 @@ var ap = [
 			}
 		],
 		build(e, t) {
-			let n = gf[P(t, "kind")] ?? gf.info, r = P(t, "title"), i = P(t, "text"), a = P(t, "button"), o = F(t, "close"), s = e.num("space-4");
+			let n = nc[M(t, "kind")] ?? nc.info, r = M(t, "title"), i = M(t, "text"), a = M(t, "button"), o = N(t, "close"), s = e.num("space-4");
 			e.reads(r, i);
-			let c = e.input("open", !0), l = s + 24 + 12, u = Math.max(60, e.w - l - (o ? 48 : s)), d = e.on(n.back, 4.5, n.ink, "ink", "text"), f = e.on(n.back, 4.5, "ink", "text", n.ink), p = r ? e.tall(r, "words-label", u) : 0, m = i ? e.tall(i, "words-body-small", u) + (r ? 2 : 0) : 0, h = r ? Math.ceil(e.letters("words-label").fontSize * e.letters("words-label").lineHeight) : i ? Math.ceil(e.letters("words-body-small").fontSize * e.letters("words-body-small").lineHeight) : 0, g = a ? Math.min(u, fa(e, a, "", !0)) : 0, _ = e.fun ? {
+			let c = e.input("open", !0), l = s + 24 + 12, u = Math.max(60, e.w - l - (o ? 48 : s)), d = e.on(n.back, 4.5, n.ink, "ink", "text"), f = e.on(n.back, 4.5, "ink", "text", n.ink), p = r ? e.tall(r, "words-label", u) : 0, m = i ? e.tall(i, "words-body-small", u) + (r ? 2 : 0) : 0, h = r ? Math.ceil(e.letters("words-label").fontSize * e.letters("words-label").lineHeight) : i ? Math.ceil(e.letters("words-body-small").fontSize * e.letters("words-body-small").lineHeight) : 0, g = a ? Math.min(u, ge(e, a, "", !0)) : 0, _ = e.fun ? {
 				stroke: "ink",
 				line: 2
 			} : e.clean ? {
@@ -10804,13 +8430,13 @@ var ap = [
 				..._
 			});
 			e.say(v, {
-				role: P(t, "kind") === "problem" ? "alert" : "status",
+				role: M(t, "kind") === "problem" ? "alert" : "status",
 				label: [r, i].filter(Boolean).join(". ") || "News"
 			});
 			let y = s;
 			if (r && e.say(e.words("title", "body", r, l, y, u, "words-label", f), { role: "none" }), i && e.say(e.words("text", "body", i, l, y + p + (r ? 2 : 0), u, "words-body-small", f), { role: "none" }), y += p + m, a) {
 				y += p + m ? 10 : 0;
-				let t = da(e, "button", "body", l, y, g, {
+				let t = he(e, "button", "body", l, y, g, {
 					text: a,
 					kind: "second",
 					small: !0
@@ -10818,7 +8444,7 @@ var ap = [
 				e.press(t.body, { emit: "pressed" }), y += t.h;
 			}
 			let b = Math.max(56, y + s), x = h ? s + h / 2 : b / 2;
-			v.look.height = b, v.look.y = b / 2, e.say(e.icon("sign", "body", n.sign, s + 12, x, 24, d), { role: "none" }), o && tp(e, "close", "body", e.w - 46, Math.max(2, x - 22), n.back, e.set("open", !1)), e.rest(v, {
+			v.look.height = b, v.look.y = b / 2, e.say(e.icon("sign", "body", n.sign, s + 12, x, 24, d), { role: "none" }), o && ac(e, "close", "body", e.w - 46, Math.max(2, x - 22), n.back, e.set("open", !1)), e.rest(v, {
 				opacity: 0,
 				y: -12,
 				duration: .18
@@ -10830,7 +8456,7 @@ var ap = [
 				then: [{ state: "open" }]
 			}), (v.states ??= {}).open = {
 				duration: .3,
-				ease: ep(e)
+				ease: ic(e)
 			}, e.finish(b);
 		}
 	},
@@ -10845,16 +8471,16 @@ var ap = [
 		keeps: "bottom",
 		over: "bottom",
 		props: [
-			I("title", "Title"),
+			P("title", "Title"),
 			{
 				id: "text",
 				name: "Words",
 				type: "long"
 			},
-			I("yes", "Button"),
-			I("no", "Second button", { hint: "None" }),
-			R("handle", "Shows a handle"),
-			R("close", "Has a close button")
+			P("yes", "Button"),
+			P("no", "Second button", { hint: "None" }),
+			I("handle", "Shows a handle"),
+			I("close", "Has a close button")
 		],
 		start: {
 			title: "Share your garden",
@@ -10870,7 +8496,7 @@ var ap = [
 			set: { open: !0 }
 		}],
 		build(e, t) {
-			let n = e.num("space-5"), r = e.w - n * 2, i = P(t, "title"), a = P(t, "text"), o = P(t, "yes"), s = P(t, "no"), c = F(t, "close"), { width: l, height: u } = e.doc.board, { x: d, y: f, height: p } = e.top.look;
+			let n = e.num("space-5"), r = e.w - n * 2, i = M(t, "title"), a = M(t, "text"), o = M(t, "yes"), s = M(t, "no"), c = N(t, "close"), { width: l, height: u } = e.doc.board, { x: d, y: f, height: p } = e.top.look;
 			e.reads(i, a);
 			let m = e.box("dim", "", 0, 0, l, u, { fill: "overlay" }, { stops: !0 });
 			e.say(m, {
@@ -10883,12 +8509,12 @@ var ap = [
 			let h = e.sheet("body", "dim", 0, 0, e.w, 100, "high", { corners: e.clean ? "corner-3" : "card-corners" });
 			h.stops = !0;
 			let g = n;
-			F(t, "handle") && (e.say(e.box("handle", "body", (e.w - 36) / 2, 10, 36, 5, {
+			N(t, "handle") && (e.say(e.box("handle", "body", (e.w - 36) / 2, 10, 36, 5, {
 				fill: "edge-strong",
 				corners: "corner-round"
 			}), { role: "none" }), g = Math.max(g, 28));
 			let _ = r - (c ? 40 : 0);
-			c && tp(e, "close", "body", e.w - n - 36, g - 10, "card-fill", e.set("open", !1));
+			c && ac(e, "close", "body", e.w - n - 36, g - 10, "card-fill", e.set("open", !1));
 			let v = c ? 34 : 0;
 			i && (v = Math.max(v, e.say(e.words("title", "body", i, n, g, _, "words-h5", "ink"), { role: "none" }).look.height + 6)), g += v, a && (g += e.say(e.words("text", "body", a, n, g, i || !c ? r : _, "words-body", "text"), { role: "none" }).look.height), g += n;
 			for (let [t, i, a] of [[
@@ -10901,7 +8527,7 @@ var ap = [
 				"second"
 			]]) {
 				if (!i) continue;
-				let o = da(e, t, "body", n, g, r, {
+				let o = he(e, t, "body", n, g, r, {
 					text: i,
 					kind: a,
 					small: !0
@@ -10926,7 +8552,7 @@ var ap = [
 		icon: "aside",
 		group: "Elements",
 		width: 240,
-		props: [I("text", "Says"), z("side", "Sits", [["below", "Below what it points at"], ["above", "Above what it points at"]])],
+		props: [P("text", "Says"), L("side", "Sits", [["below", "Below what it points at"], ["above", "Above what it points at"]])],
 		start: {
 			text: "Water once a week",
 			side: "below"
@@ -10941,8 +8567,8 @@ var ap = [
 			props: { side: "above" }
 		}],
 		build(e, t) {
-			let n = P(t, "text"), r = P(t, "side") !== "above", i = "words-body-small";
-			e.reads(n), e.w = Math.max(44, Math.min(e.wide(n, i) + 24, 260, pa(e)));
+			let n = M(t, "text"), r = M(t, "side") !== "above", i = "words-body-small";
+			e.reads(n), e.w = Math.max(44, Math.min(e.wide(n, i) + 24, 260, _e(e)));
 			let a = e.w - 24, o = Math.max(e.tall(n, i, a), 16) + 16, s = r ? 7 : 0, c = e.on("ink", 4.5, "paper", "card-fill", "raised"), l = e.box("bubble", "", 0, s, e.w, o, {
 				fill: "ink",
 				corners: e.clean ? "corner-1" : "corner-2"
@@ -10970,11 +8596,11 @@ var ap = [
 		group: "Elements",
 		width: 280,
 		props: [
-			I("title", "Title"),
-			I("text", "Words"),
-			I("button", "Button", { hint: "None" }),
-			z("side", "Sits", [["below", "Below what it points at"], ["above", "Above what it points at"]]),
-			R("close", "Has a close button")
+			P("title", "Title"),
+			P("text", "Words"),
+			P("button", "Button", { hint: "None" }),
+			L("side", "Sits", [["below", "Below what it points at"], ["above", "Above what it points at"]]),
+			I("close", "Has a close button")
 		],
 		start: {
 			title: "Sunny spot",
@@ -10993,7 +8619,7 @@ var ap = [
 			props: { side: "above" }
 		}],
 		build(e, t) {
-			let n = e.num("space-4"), r = e.w - n * 2, i = P(t, "title"), a = P(t, "text"), o = P(t, "button"), s = F(t, "close"), c = P(t, "side") !== "above";
+			let n = e.num("space-4"), r = e.w - n * 2, i = M(t, "title"), a = M(t, "text"), o = M(t, "button"), s = N(t, "close"), c = M(t, "side") !== "above";
 			e.reads(i, a);
 			let l = c ? 10 : 0, u = e.fun ? {
 				stroke: "ink",
@@ -11007,11 +8633,11 @@ var ap = [
 			});
 			d.look.rotation = 45, e.say(d, { role: "none" });
 			let f = e.sheet("body", "", 0, l, e.w, 100, "high"), p = r - (s ? 40 : 0), m = l + n;
-			s && tp(e, "close", "body", e.w - n - 36, m - 10, "card-fill", e.set("open", !1));
+			s && ac(e, "close", "body", e.w - n - 36, m - 10, "card-fill", e.set("open", !1));
 			let h = s ? 34 : 0;
 			if (i && (h = Math.max(h, e.say(e.words("title", "body", i, n, m, p, "words-h6", "ink"), { role: "none" }).look.height + 4)), m += h, a && (m += e.say(e.words("text", "body", a, n, m, i || !s ? r : p, "words-body-small", "quiet"), { role: "none" }).look.height), o) {
 				(i || a || s) && (m += n);
-				let t = da(e, "button", "body", n, m, r, {
+				let t = he(e, "button", "body", n, m, r, {
 					text: o,
 					kind: "main",
 					small: !0
@@ -11030,7 +8656,7 @@ var ap = [
 				duration: .15
 			}), e.when(t, "open", !0, "open", {
 				duration: .25,
-				ease: ep(e)
+				ease: ic(e)
 			});
 			e.finish(g + 10);
 		}
@@ -11044,22 +8670,22 @@ var ap = [
 		group: "Elements",
 		width: 120,
 		props: [
-			z("shows", "Shows", [
+			L("shows", "Shows", [
 				["words", "Words"],
 				["number", "A number"],
 				["dot", "Just a dot"]
 			]),
-			I("text", "Says", { when: (e) => e.shows === "words" }),
-			z("kind", "Kind", [
+			P("text", "Says", { when: (e) => e.shows === "words" }),
+			L("kind", "Kind", [
 				["main", "Main"],
 				["quiet", "Quiet"],
-				..._f
+				...rc
 			]),
-			I("count", "Number", {
+			P("count", "Number", {
 				hint: "3",
 				when: (e) => e.shows === "number"
 			}),
-			B
+			R
 		],
 		start: {
 			shows: "words",
@@ -11090,7 +8716,7 @@ var ap = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "shows") || "words", r = P(t, "kind"), i = gf[r], a = r === "main" || !r ? "button-fill" : r === "quiet" ? "soft" : i.back, o = r === "main" || !r ? e.on(a, 4.5, "button-text", "onMain", "paper") : e.on(a, 4.5, i?.ink ?? "ink", "ink", "text"), s = e.fun ? {
+			let n = M(t, "shows") || "words", r = M(t, "kind"), i = nc[r], a = r === "main" || !r ? "button-fill" : r === "quiet" ? "soft" : i.back, o = r === "main" || !r ? e.on(a, 4.5, "button-text", "onMain", "paper") : e.on(a, 4.5, i?.ink ?? "ink", "ink", "text"), s = e.fun ? {
 				stroke: "ink",
 				line: 1.5
 			} : {}, c = "words-label";
@@ -11100,14 +8726,14 @@ var ap = [
 					...s
 				}), {
 					role: "status",
-					label: P(t, "aloud") || "New"
+					label: M(t, "aloud") || "New"
 				}), e.finish(12);
 				return;
 			}
-			let l = n === "number" ? "" : P(t, "text");
+			let l = n === "number" ? "" : M(t, "text");
 			e.reads(l);
-			let u = n === "number" ? e.input("value", Math.max(0, Math.round(Number(P(t, "count"))) || 0)) : "", d = n === "number" ? "999" : l;
-			ma(e, t, Math.max(24, e.wide(d, c) + 16));
+			let u = n === "number" ? e.input("value", Math.max(0, Math.round(Number(M(t, "count"))) || 0)) : "", d = n === "number" ? "999" : l;
+			et(e, t, Math.max(24, e.wide(d, c) + 16));
 			let f = e.w - 16, p = Math.max(e.tall(d || "0", c, f), 14) + 6, m = e.box("pill", "", 0, 0, e.w, p, {
 				fill: a,
 				corners: "corner-round",
@@ -11115,7 +8741,7 @@ var ap = [
 			});
 			if (e.say(m, {
 				role: "status",
-				label: P(t, "aloud") || l || (n === "number" ? "New" : "Badge"),
+				label: M(t, "aloud") || l || (n === "number" ? "New" : "Badge"),
 				...u && { value: u }
 			}), n === "number") {
 				let t = e.words("text", "pill", "0", 8, 3, f, c, o, "center");
@@ -11148,8 +8774,8 @@ var ap = [
 		group: "Elements",
 		width: 160,
 		props: [
-			I("label", "Says"),
-			R("count", "Shows the number"),
+			P("label", "Says"),
+			I("count", "Shows the number"),
 			{
 				id: "value",
 				name: "Starts at",
@@ -11181,7 +8807,7 @@ var ap = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "label"), r = F(t, "count"), i = "words-h5", a = e.fun ? 12 : e.clean ? 8 : 10;
+			let n = M(t, "label"), r = N(t, "count"), i = "words-h5", a = e.fun ? 12 : e.clean ? 8 : 10;
 			e.reads(n);
 			let o = e.input("value", Math.min(1, Math.max(0, Number(t.value) || 0))), s = Math.round(Math.max(88, r ? e.wide("100%", i) + a * 2 + 16 : 0));
 			e.w = Math.max(e.w, s);
@@ -11205,7 +8831,7 @@ var ap = [
 			]]) {
 				let i = t === "right" === e.flip ? c - s / 2 : c, u = e.part("frame", `${t}-half`, "", i, 0, s / 2, s, {}, { clip: !0 });
 				e.say(u, { role: "none" });
-				let d = e.path(`${t}-arc`, `${t}-half`, c, s / 2, s - a, s - a, ip(l, r), {
+				let d = e.path(`${t}-arc`, `${t}-half`, c, s / 2, s - a, s - a, cc(l, r), {
 					stroke: "bar-fill",
 					line: a
 				});
@@ -11238,14 +8864,14 @@ var ap = [
 		width: 160,
 		keeps: "middle",
 		props: [
-			I("label", "Says", { hint: "Nothing" }),
-			z("size", "Size", [
+			P("label", "Says", { hint: "Nothing" }),
+			L("size", "Size", [
 				["small", "Small"],
 				["middle", "Middle"],
 				["large", "Large"]
 			]),
-			z("where", "Words go", [["below", "Below"], ["beside", "Beside"]], { when: (e) => !!P(e, "label") }),
-			B
+			L("where", "Words go", [["below", "Below"], ["beside", "Beside"]], { when: (e) => !!M(e, "label") }),
+			R
 		],
 		start: {
 			label: "Loading your plants",
@@ -11274,25 +8900,25 @@ var ap = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "label"), r = {
+			let n = M(t, "label"), r = {
 				small: 24,
 				middle: 40,
 				large: 56
-			}[P(t, "size")] ?? 40, i = r < 32 ? 3 : r < 48 ? 4 : 6, a = n && P(t, "where") === "beside", o = "words-body-small";
+			}[M(t, "size")] ?? 40, i = r < 32 ? 3 : r < 48 ? 4 : 6, a = n && M(t, "where") === "beside", o = "words-body-small";
 			e.reads(n);
 			let s = e.input("open", !0);
-			n ? a ? (ma(e, t, r + 12 + e.wide(n, o)), e.w = Math.max(e.w, r + 12 + 40)) : e.w = Math.max(e.w, r) : e.w = Math.max(r, 44);
+			n ? a ? (et(e, t, r + 12 + e.wide(n, o)), e.w = Math.max(e.w, r + 12 + 40)) : e.w = Math.max(e.w, r) : e.w = Math.max(r, 44);
 			let c = a ? e.w - r - 12 : e.w, l = n ? e.tall(n, o, c) : 0, u = a ? Math.max(r, l) : n ? r + 10 + l : Math.max(r, 44), d = e.box("root", "", 0, 0, e.w, u, { fill: "#FFFFFF00" });
 			e.say(d, {
 				role: "status",
-				label: P(t, "aloud") || n || "Loading"
+				label: M(t, "aloud") || n || "Loading"
 			});
 			let f = a ? r / 2 : e.w / 2, p = a ? u / 2 : n ? r / 2 : u / 2, m = (r - i) / 2;
 			e.say(e.oval("track", "root", f, p, r - i, r - i, {
 				stroke: "bar-track",
 				line: i
 			}), { role: "none" });
-			let h = e.path("arc", "root", f, p, r - i, r - i, ip(m, "right"), {
+			let h = e.path("arc", "root", f, p, r - i, r - i, cc(m, "right"), {
 				stroke: "bar-fill",
 				line: i
 			}, { cap: "round" });
@@ -11322,11 +8948,11 @@ var ap = [
 		icon: "card",
 		group: "Elements",
 		width: 320,
-		props: [z("shape", "Stands for", [
+		props: [L("shape", "Stands for", [
 			["row", "A row"],
 			["card", "A card"],
 			["lines", "Lines of words"]
-		]), B],
+		]), R],
 		start: {
 			shape: "row",
 			aloud: "Loading"
@@ -11349,10 +8975,10 @@ var ap = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "shape") || "row", r = "edge", i = e.num("space-4"), a = e.input("open", !0), o = [], s = n === "card", c = s ? i : 0, l = e.w - c * 2, u = s ? e.sheet("root", "", 0, 0, e.w, 100, "low") : e.box("root", "", 0, 0, e.w, 100, { fill: "#FFFFFF00" });
+			let n = M(t, "shape") || "row", r = "edge", i = e.num("space-4"), a = e.input("open", !0), o = [], s = n === "card", c = s ? i : 0, l = e.w - c * 2, u = s ? e.sheet("root", "", 0, 0, e.w, 100, "low") : e.box("root", "", 0, 0, e.w, 100, { fill: "#FFFFFF00" });
 			e.say(u, {
 				role: "status",
-				label: P(t, "aloud") || "Loading"
+				label: M(t, "aloud") || "Loading"
 			});
 			let d = (t, n, i, a) => o.push(e.box(`line${t}`, "root", n, i, a, 12, {
 				fill: r,
@@ -11409,14 +9035,14 @@ var ap = [
 		width: 300,
 		says: !1,
 		props: [
-			L(),
-			I("title", "Title"),
+			F(),
+			P("title", "Title"),
 			{
 				id: "text",
 				name: "Words",
 				type: "long"
 			},
-			I("button", "Button", { hint: "None" })
+			P("button", "Button", { hint: "None" })
 		],
 		start: {
 			icon: "inbox-empty",
@@ -11429,9 +9055,9 @@ var ap = [
 			props: { button: "" }
 		}],
 		build(e, t) {
-			let n = P(t, "title"), r = P(t, "text"), i = P(t, "button"), a = P(t, "icon") || "inbox-empty", o = e.w / 2;
+			let n = M(t, "title"), r = M(t, "text"), i = M(t, "button"), a = M(t, "icon") || "inbox-empty", o = e.w / 2;
 			e.reads(n, r);
-			let s = e.fun ? e.path("art", "", o, 48, 96, 96, rp(np, 96 / 88), {
+			let s = e.fun ? e.path("art", "", o, 48, 96, 96, sc(oc, 96 / 88), {
 				fill: "soft",
 				stroke: "ink",
 				line: 2
@@ -11446,7 +9072,7 @@ var ap = [
 			let c = 96;
 			if (n && (c += 16 + e.say(e.words("title", "", n, 0, c + 16, e.w, "words-h5", "ink", "center"), { role: "none" }).look.height), r && (c += 6 + e.say(e.words("text", "", r, 0, c + 6, e.w, "words-body", "quiet", "center"), { role: "none" }).look.height), i) {
 				c += 20;
-				let t = Math.min(e.w, fa(e, i, "", !1)), n = da(e, "button", "", (e.w - t) / 2, c, t, {
+				let t = Math.min(e.w, ge(e, i, "", !1)), n = he(e, "button", "", (e.w - t) / 2, c, t, {
 					text: i,
 					kind: "main"
 				});
@@ -11455,25 +9081,25 @@ var ap = [
 			e.finish(c);
 		}
 	}
-], op = "#FFFFFF00", sp = (e, t, n) => {
+], uc = "#FFFFFF00", dc = (e, t, n) => {
 	let r = Number(String(e[t] ?? "").replace(/,/g, ""));
 	return String(e[t] ?? "").trim() !== "" && Number.isFinite(r) ? r : n;
-}, cp = (e, t, n) => Math.min(n, Math.max(t, e)), lp = (e, t, n, r) => cp(Math.round(sp(e, "count", r)), t, n), up = (e, t) => {
+}, fc = (e, t, n) => Math.min(n, Math.max(t, e)), pc = (e, t, n, r) => fc(Math.round(dc(e, "count", r)), t, n), mc = (e, t) => {
 	let n = e.letters(t);
 	return Math.ceil(n.fontSize * n.lineHeight);
-}, dp = (e, t, n = () => []) => Array.from({ length: e }, (e, r) => {
+}, hc = (e, t, n = () => []) => Array.from({ length: e }, (e, r) => {
 	let i = r + 1, a = (e) => Number(e.count) >= i;
-	return [I(`t${i}`, "Says", {
+	return [P(`t${i}`, "Says", {
 		under: `${t} ${i}`,
 		when: a
 	}), ...n(i, a)];
-}).flat(), fp = (e, t = 2) => Array.from({ length: e - t + 1 }, (e, n) => [String(n + t), String(n + t)]), Y = (e, t) => e.say(t, { role: "none" });
-function pp(e, t) {
-	let n = P(t, "label");
-	return n ? Y(e, e.words("label", "", n, 0, 0, e.w, "words-label", "ink")).look.height + 6 : 0;
+}).flat(), gc = (e, t = 2) => Array.from({ length: e - t + 1 }, (e, n) => [String(n + t), String(n + t)]), J = (e, t) => e.say(t, { role: "none" });
+function _c(e, t) {
+	let n = M(t, "label");
+	return n ? J(e, e.words("label", "", n, 0, 0, e.w, "words-label", "ink")).look.height + 6 : 0;
 }
-function mp(e, t, n, r = "text.wrong") {
-	let i = P(t, "help"), a = P(t, "wrong"), o = i ? Y(e, e.words("help", "", i, 0, n + 6, e.w, "words-body-small", "quiet")) : null, s = a ? Y(e, e.words("wrong", "", a, 0, n + 6, e.w, "words-body-small", e.on("paper", 4.5, "bad-text", "error-700", "error-300"))) : null;
+function el(e, t, n, r = "text.wrong") {
+	let i = M(t, "help"), a = M(t, "wrong"), o = i ? J(e, e.words("help", "", i, 0, n + 6, e.w, "words-body-small", "quiet")) : null, s = a ? J(e, e.words("wrong", "", a, 0, n + 6, e.w, "words-body-small", e.on("paper", 4.5, "bad-text", "error-700", "error-300"))) : null;
 	return o && s && e.when(o, r, !0, "wrong", {
 		opacity: 0,
 		duration: .12
@@ -11483,22 +9109,22 @@ function mp(e, t, n, r = "text.wrong") {
 		duration: .12
 	}), e.when(s, r, !0, "wrong", { duration: .18 })), n + Math.max(0, ...[o, s].map((e) => e ? e.look.height + 6 : 0));
 }
-function hp(e, t, n, r, i = {}, a) {
-	e.reads(P(t, "label"), P(t, "hint"));
-	let o = pp(e, t), { bottom: s, text: c } = ha(e, {
+function tl(e, t, n, r, i = {}, a) {
+	e.reads(M(t, "label"), M(t, "hint"));
+	let o = _c(e, t), { bottom: s, text: c } = tt(e, {
 		...t,
 		...i,
 		kind: n
 	}, o, r);
-	a?.(o, s - o, c), e.finish(mp(e, t, s));
+	a?.(o, s - o, c), e.finish(el(e, t, s));
 }
-var gp = (e) => [
-	I("label", "Label", { under: "What it says" }),
-	I("hint", "Hint", { hint: e }),
-	I("help", "Help"),
-	I("wrong", "If wrong"),
-	R("required", "Must be filled")
-], _p = (e, t, n) => [
+var nl = (e) => [
+	P("label", "Label", { under: "What it says" }),
+	P("hint", "Hint", { hint: e }),
+	P("help", "Help"),
+	P("wrong", "If wrong"),
+	I("required", "Must be filled")
+], rl = (e, t, n) => [
 	{ name: "Normal" },
 	{
 		name: "Typing",
@@ -11518,12 +9144,12 @@ var gp = (e) => [
 		name: "Off",
 		set: { "text.off": !0 }
 	}
-], em = ["text.off", "It is off"], tm = (e, t, ...n) => [
+], il = ["text.off", "It is off"], al = (e, t, ...n) => [
 	e.set("value", t),
 	...n,
 	{ emit: "changed" },
 	{ feel: "tick" }
-], nm = [
+], ol = [
 	["main", "Main colour"],
 	["accent", "Second colour"],
 	["accent-500", "Third colour"],
@@ -11532,7 +9158,7 @@ var gp = (e) => [
 	["info-500", "Blue"],
 	["warning-500", "Orange"],
 	["neutral-900", "Dark"]
-], rm = [
+], sl = [
 	{
 		id: "password",
 		kin: "Forms",
@@ -11542,9 +9168,9 @@ var gp = (e) => [
 		group: "Elements",
 		width: 320,
 		props: [
-			...gp("8 letters or more"),
-			R("autofill", "Offer saved passwords"),
-			I("max", "Most letters", { hint: "Any" })
+			...nl("8 letters or more"),
+			I("autofill", "Offer saved passwords"),
+			P("max", "Most letters", { hint: "Any" })
 		],
 		start: {
 			label: "Password",
@@ -11555,8 +9181,8 @@ var gp = (e) => [
 			autofill: !0,
 			pattern: ".{8,}"
 		},
-		sets: [em, ["see", "The password can be seen"]],
-		states: [..._p("sunfl", "sunflower22", "sun"), {
+		sets: [il, ["see", "The password can be seen"]],
+		states: [...rl("sunfl", "sunflower22", "sun"), {
 			name: "Shown",
 			set: {
 				see: !0,
@@ -11565,11 +9191,11 @@ var gp = (e) => [
 			typed: "sunflower22"
 		}],
 		build(e, t) {
-			hp(e, t, "password", "lock", {}, (t, n, r) => {
+			tl(e, t, "password", "lock", {}, (t, n, r) => {
 				let i = e.soft ? "paper" : "field-fill", a = e.on(i, 3, "quiet", "text", "ink"), o = e.parts.find((t) => t.id === e.id("bang")), s = r.look.width;
 				r.look.width = Math.max(20, s - 40), r.look.x -= (s - r.look.width) / 2, o && (o.look.x -= 40);
 				let c = e.box("eye", "body", e.w - 44 - 3, t + (n - 44) / 2, 44, 44, {
-					fill: op,
+					fill: uc,
 					corners: "corner-1"
 				});
 				e.say(c, {
@@ -11585,7 +9211,7 @@ var gp = (e) => [
 					},
 					then: [e.set("text.shown", t)]
 				});
-				let l = Y(e, e.icon("eye-open", "eye", "eye", e.w - 22 - 3, t + n / 2, 22, a)), u = Y(e, e.icon("eye-shut", "eye", "eye-off", e.w - 22 - 3, t + n / 2, 22, a));
+				let l = J(e, e.icon("eye-open", "eye", "eye", e.w - 22 - 3, t + n / 2, 22, a)), u = J(e, e.icon("eye-shut", "eye", "eye-off", e.w - 22 - 3, t + n / 2, 22, a));
 				e.rest(u, {
 					opacity: 0,
 					duration: .12
@@ -11604,7 +9230,7 @@ var gp = (e) => [
 		icon: "pen",
 		group: "Elements",
 		width: 320,
-		props: [...gp("Tell us more"), I("max", "Most letters", { hint: "Any" })],
+		props: [...nl("Tell us more"), P("max", "Most letters", { hint: "Any" })],
 		start: {
 			label: "Notes",
 			hint: "Anything we should know",
@@ -11613,10 +9239,10 @@ var gp = (e) => [
 			required: !1,
 			max: "300"
 		},
-		sets: [em],
-		states: _p("Water it on Fri", "Water it on Fridays. It likes the window by the door.", "W"),
+		sets: [il],
+		states: rl("Water it on Fri", "Water it on Fridays. It likes the window by the door.", "W"),
 		build(e, t) {
-			hp(e, t, "long", "");
+			tl(e, t, "long", "");
 		}
 	},
 	{
@@ -11628,12 +9254,12 @@ var gp = (e) => [
 		group: "Elements",
 		width: 320,
 		props: [
-			I("label", "Label"),
-			I("hint", "Says before a choice", { hint: "Choose one" }),
-			z("count", "How many", fp(6)),
-			z("at", "Starts on", [["0", "Nothing"], ...fp(6, 1)]),
-			...dp(6, "Choice"),
-			B
+			P("label", "Label"),
+			P("hint", "Says before a choice", { hint: "Choose one" }),
+			L("count", "How many", gc(6)),
+			L("at", "Starts on", [["0", "Nothing"], ...gc(6, 1)]),
+			...hc(6, "Choice"),
+			R
 		],
 		start: {
 			label: "Plant type",
@@ -11650,7 +9276,7 @@ var gp = (e) => [
 		sets: [
 			["value", "The one chosen, from 1. Nothing is 0"],
 			["open", "The list shows"],
-			ua
+			z
 		],
 		states: [
 			{
@@ -11667,9 +9293,9 @@ var gp = (e) => [
 			}
 		],
 		build(e, t) {
-			let n = lp(t, 2, 6, 4), r = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`) || `Choice ${n + 1}`), i = P(t, "label"), a = P(t, "hint");
-			e.reads(i, a, ...r), e.input("value", cp(Math.round(sp(t, "at", 0)), 0, n)), e.input("open", !1), e.input("closed", !0);
-			let o = pp(e, t), s = e.num("space-4") + 2, c = e.soft ? "paper" : "field-fill", l = Math.max(20, e.w - s * 2 - 30), u = up(e, "words-body"), d = Math.max(50, ...[a, ...r].map((t) => (t ? e.tall(t, "words-body", l) : u) + 26)), f = e.box("body", "", 0, o, e.w, d, {
+			let n = pc(t, 2, 6, 4), r = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`) || `Choice ${n + 1}`), i = M(t, "label"), a = M(t, "hint");
+			e.reads(i, a, ...r), e.input("value", fc(Math.round(dc(t, "at", 0)), 0, n)), e.input("open", !1), e.input("closed", !0);
+			let o = _c(e, t), s = e.num("space-4") + 2, c = e.soft ? "paper" : "field-fill", l = Math.max(20, e.w - s * 2 - 30), u = mc(e, "words-body"), d = Math.max(50, ...[a, ...r].map((t) => (t ? e.tall(t, "words-body", l) : u) + 26)), f = e.box("body", "", 0, o, e.w, d, {
 				fill: c,
 				stroke: e.fun ? "ink" : "field-edge",
 				line: e.fun ? 2 : 1.25,
@@ -11677,7 +9303,7 @@ var gp = (e) => [
 			});
 			e.say(f, {
 				role: "button",
-				label: P(t, "aloud") || i || a || "Choose",
+				label: M(t, "aloud") || i || a || "Choose",
 				checked: e.id("open"),
 				off: e.id("off")
 			}), e.press(f, e.set("open", "flip"), e.set("closed", "flip"), { feel: "tick" }), e.when(f, "open", !0, "open", {
@@ -11686,20 +9312,20 @@ var gp = (e) => [
 			});
 			let p = e.on(c, 4.5, "quiet", "text", "ink");
 			if (a) {
-				let t = Y(e, e.words("hint", "body", a, s, o + (d - e.tall(a, "words-body", l)) / 2, l, "words-body", p));
+				let t = J(e, e.words("hint", "body", a, s, o + (d - e.tall(a, "words-body", l)) / 2, l, "words-body", p));
 				for (let r = 1; r <= n; r++) e.when(t, "value", r, "chosen", {
 					opacity: 0,
 					duration: .1
 				});
 			}
 			r.forEach((t, n) => {
-				let r = Y(e, e.words(`shown${n + 1}`, "body", t, s, o + (d - e.tall(t, "words-body", l)) / 2, l, "words-body", "ink"));
+				let r = J(e, e.words(`shown${n + 1}`, "body", t, s, o + (d - e.tall(t, "words-body", l)) / 2, l, "words-body", "ink"));
 				e.rest(r, {
 					opacity: 0,
 					duration: .1
 				}), e.when(r, "value", n + 1, "chosen", { duration: .1 });
 			});
-			let m = Y(e, e.icon("arrow", "body", "chevron-down", e.w - s - 10, o + d / 2, 20, p));
+			let m = J(e, e.icon("arrow", "body", "chevron-down", e.w - s - 10, o + d / 2, 20, p));
 			e.when(m, "open", !0, "open", {
 				rotation: 180,
 				duration: .18
@@ -11708,7 +9334,7 @@ var gp = (e) => [
 				stroke: "edge"
 			});
 			let h = r.map((t) => Math.max(44, e.tall(t, "words-body", e.w - 56) + 16)), g = o + d + 4, _ = e.sheet("list", "", 0, g, e.w, h.reduce((e, t) => e + t, 0) + 8, "middle", { corners: "field-corners" });
-			_.stops = !0, Y(e, _), e.rest(_, {
+			_.stops = !0, J(e, _), e.rest(_, {
 				opacity: 0,
 				y: -6,
 				duration: .12
@@ -11716,7 +9342,7 @@ var gp = (e) => [
 			let v = g + 4;
 			r.forEach((t, n) => {
 				let r = n + 1, i = e.box(`choice${r}`, "list", 4, v, e.w - 8, h[n], {
-					fill: op,
+					fill: uc,
 					corners: "corner-1"
 				});
 				e.say(i, {
@@ -11731,9 +9357,9 @@ var gp = (e) => [
 						input: e.id("open"),
 						is: !0
 					}],
-					then: tm(e, r, e.set("open", !1), e.set("closed", !0))
-				}), e.hover(i, { fill: "soft" }), Y(e, e.words(`text${r}`, `choice${r}`, t, 12, v + (h[n] - e.tall(t, "words-body", e.w - 56)) / 2, e.w - 56, "words-body", "ink"));
-				let a = Y(e, e.icon(`tick${r}`, `choice${r}`, "check", e.w - 26, v + h[n] / 2, 20, e.on("card-fill", 3, "link", "main", "ink")));
+					then: al(e, r, e.set("open", !1), e.set("closed", !0))
+				}), e.hover(i, { fill: "soft" }), J(e, e.words(`text${r}`, `choice${r}`, t, 12, v + (h[n] - e.tall(t, "words-body", e.w - 56)) / 2, e.w - 56, "words-body", "ink"));
+				let a = J(e, e.icon(`tick${r}`, `choice${r}`, "check", e.w - 26, v + h[n] / 2, 20, e.on("card-fill", 3, "link", "main", "ink")));
 				e.rest(a, {
 					opacity: 0,
 					duration: .1
@@ -11750,10 +9376,10 @@ var gp = (e) => [
 		group: "Elements",
 		width: 320,
 		props: [
-			I("label", "Asks"),
-			z("count", "How many", fp(5)),
-			z("at", "Starts on", [["0", "Nothing"], ...fp(5, 1)]),
-			...dp(5, "Answer")
+			P("label", "Asks"),
+			L("count", "How many", gc(5)),
+			L("at", "Starts on", [["0", "Nothing"], ...gc(5, 1)]),
+			...hc(5, "Answer")
 		],
 		start: {
 			label: "How much light?",
@@ -11765,7 +9391,7 @@ var gp = (e) => [
 			t4: "Indoors",
 			t5: "Any"
 		},
-		sets: [["value", "The one chosen, from 1. Nothing is 0"], ua],
+		sets: [["value", "The one chosen, from 1. Nothing is 0"], z],
 		states: [
 			{
 				name: "First chosen",
@@ -11781,12 +9407,12 @@ var gp = (e) => [
 			}
 		],
 		build(e, t) {
-			let n = lp(t, 2, 5, 3), r = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`) || `Answer ${n + 1}`), i = Math.max(20, e.w - 24 - 12), a = up(e, "words-body");
-			e.reads(P(t, "label"), ...r), e.input("value", cp(Math.round(sp(t, "at", 1)), 0, n));
-			let o = pp(e, t);
+			let n = pc(t, 2, 5, 3), r = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`) || `Answer ${n + 1}`), i = Math.max(20, e.w - 24 - 12), a = mc(e, "words-body");
+			e.reads(M(t, "label"), ...r), e.input("value", fc(Math.round(dc(t, "at", 1)), 0, n));
+			let o = _c(e, t);
 			r.forEach((t, n) => {
 				let r = n + 1, s = e.tall(t, "words-body", i), c = Math.max(44, s + 16), l = o + (s > a * 1.5 ? (c - s) / 2 + a / 2 : c / 2), u = e.box(`row${r}`, "", 0, o, e.w, c, {
-					fill: op,
+					fill: uc,
 					corners: "corner-1"
 				});
 				e.say(u, {
@@ -11795,12 +9421,12 @@ var gp = (e) => [
 					checked: e.id("value"),
 					is: r,
 					off: e.id("off")
-				}), e.press(u, ...tm(e, r));
-				let d = Y(e, e.oval(`ring${r}`, `row${r}`, 12, l, 24, 24, {
+				}), e.press(u, ...al(e, r));
+				let d = J(e, e.oval(`ring${r}`, `row${r}`, 12, l, 24, 24, {
 					fill: "field-fill",
 					stroke: e.fun ? "ink" : "edge-strong",
 					line: 2
-				})), f = Y(e, e.oval(`dot${r}`, `ring${r}`, 12, l, 12, 12, { fill: e.fun ? "ink" : "main" }));
+				})), f = J(e, e.oval(`dot${r}`, `ring${r}`, 12, l, 12, 12, { fill: e.fun ? "ink" : "main" }));
 				e.rest(f, {
 					opacity: 0,
 					scale: .3,
@@ -11811,7 +9437,7 @@ var gp = (e) => [
 				}), e.when(d, "value", r, "on", {
 					stroke: e.fun ? "ink" : "main",
 					duration: .12
-				}), Y(e, e.words(`text${r}`, `row${r}`, t, 36, o + (c - s) / 2, i, "words-body", "ink")), e.when(u, "off", !0, "off", { opacity: .45 }), o += c;
+				}), J(e, e.words(`text${r}`, `row${r}`, t, 36, o + (c - s) / 2, i, "words-body", "ink")), e.when(u, "off", !0, "off", { opacity: .45 }), o += c;
 			}), e.shut("", e.w, o), e.finish(o);
 		}
 	},
@@ -11824,18 +9450,18 @@ var gp = (e) => [
 		group: "Elements",
 		width: 320,
 		props: [
-			I("label", "Says"),
-			I("most", "Goes up to", { hint: "100" }),
-			I("before", "Before the number", { hint: "₦" }),
-			I("unit", "After the number", { hint: "%" }),
-			R("count", "Shows the number"),
-			R("whole", "Stops on whole numbers"),
+			P("label", "Says"),
+			P("most", "Goes up to", { hint: "100" }),
+			P("before", "Before the number", { hint: "₦" }),
+			P("unit", "After the number", { hint: "%" }),
+			I("count", "Shows the number"),
+			I("whole", "Stops on whole numbers"),
 			{
 				id: "value",
 				name: "Starts at",
 				type: "range"
 			},
-			B
+			R
 		],
 		start: {
 			label: "Water",
@@ -11846,7 +9472,7 @@ var gp = (e) => [
 			whole: !1,
 			value: .4
 		},
-		sets: [["value", "Where it is, 0 to 1"], ua],
+		sets: [["value", "Where it is, 0 to 1"], z],
 		states: [
 			{
 				name: "Low",
@@ -11866,11 +9492,11 @@ var gp = (e) => [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "label"), r = Math.max(1, sp(t, "most", 100)), i = P(t, "before"), a = String(t.unit ?? ""), o = cp(Number(t.value) || 0, 0, 1), s = F(t, "count"), c = s ? e.wide(`${i}${Math.round(r).toLocaleString("en")}${a}`, "words-label") + 4 : 0;
+			let n = M(t, "label"), r = Math.max(1, dc(t, "most", 100)), i = M(t, "before"), a = String(t.unit ?? ""), o = fc(Number(t.value) || 0, 0, 1), s = N(t, "count"), c = s ? e.wide(`${i}${Math.round(r).toLocaleString("en")}${a}`, "words-label") + 4 : 0;
 			e.w = Math.max(e.w, 88 + c), e.reads(n);
 			let l = e.input("value", o), u = 0;
-			if (n && (u = Y(e, e.words("label", "", n, 0, 0, Math.max(20, e.w - c - 8), "words-label", "ink")).look.height + 4), s) {
-				let t = Y(e, e.words("count", "", `${i}${Math.round(o * r).toLocaleString("en")}${a}`, e.w - c, 0, c, "words-label", "quiet", "right"));
+			if (n && (u = J(e, e.words("label", "", n, 0, 0, Math.max(20, e.w - c - 8), "words-label", "ink")).look.height + 4), s) {
+				let t = J(e, e.words("count", "", `${i}${Math.round(o * r).toLocaleString("en")}${a}`, e.w - c, 0, c, "words-label", "quiet", "right"));
 				t.counts = {
 					input: l,
 					times: r,
@@ -11879,10 +9505,10 @@ var gp = (e) => [
 					after: a
 				}, u = Math.max(u, t.look.height + 4);
 			}
-			let d = e.w - 44, f = e.fun ? 12 : e.clean ? 6 : 8, p = u + 22 - f / 2, m = Y(e, e.part("frame", "track", "", 22, p, d, f, {
+			let d = e.w - 44, f = e.fun ? 12 : e.clean ? 6 : 8, p = u + 22 - f / 2, m = J(e, e.part("frame", "track", "", 22, p, d, f, {
 				fill: "bar-track",
 				corners: "corner-round"
-			}, { clip: !0 })), h = Y(e, e.box("fill", "track", 22, p, d, f, {
+			}, { clip: !0 })), h = J(e, e.box("fill", "track", 22, p, d, f, {
 				fill: "bar-fill",
 				corners: "corner-round"
 			}));
@@ -11892,12 +9518,12 @@ var gp = (e) => [
 				from: [0, 1],
 				to: e.flip ? [d, 0] : [-d, 0],
 				time: 0
-			}], e.fun && Y(e, e.box("edge", "", 22, p, d, f, {
+			}], e.fun && J(e, e.box("edge", "", 22, p, d, f, {
 				stroke: "ink",
 				line: 2,
 				corners: "corner-round"
 			}));
-			let g = F(t, "whole") && r <= 100 ? Math.round(r) + 1 : 0, _ = 22 + d * o, v = e.flip ? e.w - _ : _, y = e.box("knob", "", v - 22, u, 44, 44, {
+			let g = N(t, "whole") && r <= 100 ? Math.round(r) + 1 : 0, _ = 22 + d * o, v = e.flip ? e.w - _ : _, y = e.box("knob", "", v - 22, u, 44, 44, {
 				fill: "#FFFFFF01",
 				corners: "corner-round"
 			}, { drag: {
@@ -11919,7 +9545,7 @@ var gp = (e) => [
 			} });
 			e.say(y, {
 				role: "slider",
-				label: P(t, "aloud") || n || "Amount",
+				label: M(t, "aloud") || n || "Amount",
 				value: l,
 				off: e.id("off")
 			});
@@ -11937,7 +9563,7 @@ var gp = (e) => [
 				stroke: "edge-strong",
 				line: 1.5
 			};
-			Y(e, e.oval("dot", "knob", v, u + 22, b, b, x)), e.when(y, "off", !0, "off", { opacity: .45 }), e.when(m, "off", !0, "off", { opacity: .45 }), e.shut("", e.w, u + 44), e.finish(u + 44);
+			J(e, e.oval("dot", "knob", v, u + 22, b, b, x)), e.when(y, "off", !0, "off", { opacity: .45 }), e.when(m, "off", !0, "off", { opacity: .45 }), e.shut("", e.w, u + 44), e.finish(u + 44);
 		}
 	},
 	{
@@ -11949,12 +9575,12 @@ var gp = (e) => [
 		group: "Elements",
 		width: 320,
 		props: [
-			I("label", "Says"),
-			I("help", "Help"),
-			I("least", "Lowest", { hint: "0" }),
-			I("most", "Highest", { hint: "10" }),
-			I("step", "Goes up by", { hint: "1" }),
-			I("at", "Starts at", { hint: "1" })
+			P("label", "Says"),
+			P("help", "Help"),
+			P("least", "Lowest", { hint: "0" }),
+			P("most", "Highest", { hint: "10" }),
+			P("step", "Goes up by", { hint: "1" }),
+			P("at", "Starts at", { hint: "1" })
 		],
 		start: {
 			label: "Guests",
@@ -11964,7 +9590,7 @@ var gp = (e) => [
 			step: "1",
 			at: "2"
 		},
-		sets: [["value", "The number it shows"], ua],
+		sets: [["value", "The number it shows"], z],
 		states: [
 			{
 				name: "Normal",
@@ -11984,13 +9610,13 @@ var gp = (e) => [
 			}
 		],
 		build(e, t) {
-			let n = sp(t, "least", 0), r = Math.max(n + 1, sp(t, "most", 10)), i = Math.abs(sp(t, "step", 1)) || 1, a = Math.min(6, (String(i).split(".")[1] ?? "").length), o = P(t, "label"), s = P(t, "help"), c = cp(sp(t, "at", n), n, r), l = (e) => e.toLocaleString("en", {
+			let n = dc(t, "least", 0), r = Math.max(n + 1, dc(t, "most", 10)), i = Math.abs(dc(t, "step", 1)) || 1, a = Math.min(6, (String(i).split(".")[1] ?? "").length), o = M(t, "label"), s = M(t, "help"), c = fc(dc(t, "at", n), n, r), l = (e) => e.toLocaleString("en", {
 				minimumFractionDigits: a,
 				maximumFractionDigits: a
 			}), u = Math.max(44, ...[n, r].map((t) => e.wide(l(t), "words-h5") + 12)), d = 88 + u;
 			e.w = !o && !s ? Math.max(44, Math.min(e.w, d)) : Math.max(e.w, d + 72), e.reads(o, s);
 			let f = e.input("value", c), p = Math.max(0, e.w - d - 12), m = o ? e.tall(o, "words-body", p) : 0, h = s ? e.tall(s, "words-body-small", p) + (o ? 2 : 0) : 0, g = Math.max(48, m + h + 16), _ = g / 2;
-			o && Y(e, e.words("label", "", o, 0, (g - m - h) / 2, p, "words-body", "ink")), s && Y(e, e.words("help", "", s, 0, (g + m - h) / 2 + (o ? 2 : 0), p, "words-body-small", "quiet"));
+			o && J(e, e.words("label", "", o, 0, (g - m - h) / 2, p, "words-body", "ink")), s && J(e, e.words("help", "", s, 0, (g + m - h) / 2 + (o ? 2 : 0), p, "words-body-small", "quiet"));
 			let v = e.button("second"), y = e.w - d, b = (t, n, r, i, a) => {
 				let o = e.box(t, "", t === "less" ? y : e.w - 44, _ - 22, 44, 44, {
 					corners: e.clean ? "button-corners" : "corner-round",
@@ -12003,13 +9629,13 @@ var gp = (e) => [
 				}), e.hover(o, { fill: v.over }), e.press(o, {
 					set: f,
 					by: r
-				}, { emit: "changed" }, { feel: "tick" }), Y(e, e.icon(`${t}-icon`, t, n, o.look.x, _, 20, v.text)), e.when(o, "value", i, "end", {
+				}, { emit: "changed" }, { feel: "tick" }), J(e, e.icon(`${t}-icon`, t, n, o.look.x, _, 20, v.text)), e.when(o, "value", i, "end", {
 					opacity: .4,
 					duration: .12
 				}), e.when(o, "off", !0, "off", { opacity: .45 });
 			};
 			b("less", "minus", -i, n, "Less"), b("more", "plus", i, r, "More");
-			let x = up(e, "words-h5"), S = Y(e, e.words("count", "", l(c), y + 44, _ - x / 2, u, "words-h5", "ink", "center"));
+			let x = mc(e, "words-h5"), S = J(e, e.words("count", "", l(c), y + 44, _ - x / 2, u, "words-h5", "ink", "center"));
 			S.counts = {
 				input: f,
 				times: 1,
@@ -12039,7 +9665,7 @@ var gp = (e) => [
 		icon: "timeline",
 		group: "Elements",
 		width: 320,
-		props: gp("Choose a day"),
+		props: nl("Choose a day"),
 		start: {
 			label: "Visit day",
 			hint: "Choose a day",
@@ -12047,10 +9673,10 @@ var gp = (e) => [
 			wrong: "Choose a day",
 			required: !0
 		},
-		sets: [em],
-		states: _p("2026-12", "2026-12-24", "2026"),
+		sets: [il],
+		states: rl("2026-12", "2026-12-24", "2026"),
 		build(e, t) {
-			hp(e, t, "date", "calendar");
+			tl(e, t, "date", "calendar");
 		}
 	},
 	{
@@ -12061,7 +9687,7 @@ var gp = (e) => [
 		icon: "history",
 		group: "Elements",
 		width: 320,
-		props: gp("19:30"),
+		props: nl("19:30"),
 		start: {
 			label: "Time",
 			hint: "19:30",
@@ -12069,10 +9695,10 @@ var gp = (e) => [
 			wrong: "Use a time like 19:30",
 			required: !0
 		},
-		sets: [em],
-		states: _p("19:", "19:30", "7.30pm"),
+		sets: [il],
+		states: rl("19:", "19:30", "7.30pm"),
 		build(e, t) {
-			hp(e, t, "text", "clock", {
+			tl(e, t, "text", "clock", {
 				pattern: "([01]?[0-9]|2[0-3]):[0-5][0-9]",
 				max: 5
 			});
@@ -12087,16 +9713,16 @@ var gp = (e) => [
 		group: "Elements",
 		width: 320,
 		props: [
-			I("label", "Label"),
-			z("count", "How many numbers", [
+			P("label", "Label"),
+			L("count", "How many numbers", [
 				["4", "4"],
 				["5", "5"],
 				["6", "6"],
 				["8", "8"]
 			]),
-			I("help", "Help"),
-			I("wrong", "If wrong"),
-			B
+			P("help", "Help"),
+			P("wrong", "If wrong"),
+			R
 		],
 		start: {
 			label: "Enter the code",
@@ -12104,7 +9730,7 @@ var gp = (e) => [
 			help: "We sent it to your phone",
 			wrong: "That code is not right"
 		},
-		sets: [em],
+		sets: [il],
 		states: [
 			{ name: "Normal" },
 			{
@@ -12127,11 +9753,11 @@ var gp = (e) => [
 			}
 		],
 		build(e, t) {
-			let n = lp(t, 4, 8, 6), r = n > 6 ? 6 : 8, i = P(t, "wrong");
-			e.w = Math.max(e.w, n * 44 + (n - 1) * r), e.reads(P(t, "label"));
-			let a = pp(e, t), o = Math.min(56, Math.floor((e.w - r * (n - 1)) / n)), s = Math.max(52, Math.min(60, Math.round(o * 1.15))), c = n * o + (n - 1) * r, l = (e.w - c) / 2, u = Y(e, e.box("row", "", l, a, c, s, { fill: op })), d = e.fun ? "ink" : "field-edge", f = e.soft ? "paper" : "field-fill";
+			let n = pc(t, 4, 8, 6), r = n > 6 ? 6 : 8, i = M(t, "wrong");
+			e.w = Math.max(e.w, n * 44 + (n - 1) * r), e.reads(M(t, "label"));
+			let a = _c(e, t), o = Math.min(56, Math.floor((e.w - r * (n - 1)) / n)), s = Math.max(52, Math.min(60, Math.round(o * 1.15))), c = n * o + (n - 1) * r, l = (e.w - c) / 2, u = J(e, e.box("row", "", l, a, c, s, { fill: uc })), d = e.fun ? "ink" : "field-edge", f = e.soft ? "paper" : "field-fill";
 			for (let t = 0; t < n; t++) {
-				let n = Y(e, e.box(`box${t + 1}`, "row", l + t * (o + r), a, o, s, {
+				let n = J(e, e.box(`box${t + 1}`, "row", l + t * (o + r), a, o, s, {
 					fill: f,
 					stroke: d,
 					line: e.fun ? 2 : 1.25,
@@ -12151,7 +9777,7 @@ var gp = (e) => [
 			let p = "words-h4", m = e.letters(p), h = e.wide("0", p) - 1 - (m.letterSpacing ?? 0), g = l + o / 2 - h / 2, _ = e.box("text", "row", g, a, l + c - g, s, { text: "ink" }, {
 				field: {
 					kind: "code",
-					label: P(t, "aloud") || P(t, "label") || "One-time code",
+					label: M(t, "aloud") || M(t, "label") || "One-time code",
 					hint: "",
 					max: n,
 					required: !0,
@@ -12179,7 +9805,7 @@ var gp = (e) => [
 					is: !0
 				},
 				then: [v, { feel: "oops" }]
-			}), e.finish(mp(e, t, a + s));
+			}), e.finish(el(e, t, a + s));
 		}
 	},
 	{
@@ -12192,11 +9818,11 @@ var gp = (e) => [
 		width: 320,
 		says: !0,
 		props: [
-			I("title", "Says"),
-			I("help", "Help"),
-			I("note", "When added"),
-			I("wrong", "If it fails"),
-			B
+			P("title", "Says"),
+			P("help", "Help"),
+			P("note", "When added"),
+			P("wrong", "If it fails"),
+			R
 		],
 		start: {
 			title: "Add a photo",
@@ -12207,7 +9833,7 @@ var gp = (e) => [
 		sets: [
 			["stage", "Sending is 1, added is 2, failed is 3"],
 			["value", "How far it has sent, 0 to 1"],
-			ua
+			z
 		],
 		states: [
 			{
@@ -12235,7 +9861,7 @@ var gp = (e) => [
 			}
 		],
 		build(e, t) {
-			let n = e.num("space-5"), r = Math.max(40, e.w - n * 2), i = P(t, "title"), a = P(t, "help"), o = P(t, "note"), s = P(t, "wrong"), c = "field-fill";
+			let n = e.num("space-5"), r = Math.max(40, e.w - n * 2), i = M(t, "title"), a = M(t, "help"), o = M(t, "note"), s = M(t, "wrong"), c = "field-fill";
 			e.reads(i, a), e.input("stage", 0);
 			let l = e.input("value", 0), u = i ? e.tall(i, "words-button", r) : 0, d = (t, n = r) => t ? e.tall(t, "words-body-small", n) : 0, f = Math.max(8, d(a), d(o, r - 26), d(s, r - 26)), p = n + 48 + 10, m = p + (u ? u + 4 : 0), h = m + f + n, g = e.box("body", "", 0, 0, e.w, h, {
 				fill: c,
@@ -12245,12 +9871,12 @@ var gp = (e) => [
 			});
 			e.say(g, {
 				role: "button",
-				label: P(t, "aloud") || i || "Add a file",
+				label: M(t, "aloud") || i || "Add a file",
 				off: e.id("off")
 			}), e.press(g, { emit: "pressed" }), e.hover(g, { stroke: "focus" }), e.when(g, "stage", 3, "failed", {
 				stroke: "bad-text",
 				duration: .12
-			}), Y(e, e.oval("tile", "body", e.w / 2, n + 24, 48, 48, { fill: "soft" })), Y(e, e.icon("sign", "tile", "upload", e.w / 2, n + 24, 24, e.on("soft", 3, "main", "link", "ink"))), i && Y(e, e.words("title", "body", i, n, p, r, "words-button", "ink", "center"));
+			}), J(e, e.oval("tile", "body", e.w / 2, n + 24, 48, 48, { fill: "soft" })), J(e, e.icon("sign", "tile", "upload", e.w / 2, n + 24, 24, e.on("soft", 3, "main", "link", "ink"))), i && J(e, e.words("title", "body", i, n, p, r, "words-button", "ink", "center"));
 			let _ = (t) => {
 				for (let n of [
 					1,
@@ -12266,8 +9892,8 @@ var gp = (e) => [
 					duration: .12
 				}), e.when(t, "stage", n, "here", { duration: .18 });
 			};
-			a && _(Y(e, e.words("help", "body", a, n, m + (f - d(a)) / 2, r, "words-body-small", e.on(c, 4.5, "quiet", "text", "ink"), "center")));
-			let y = Math.min(r, 200), b = Y(e, e.part("frame", "bar", "body", (e.w - y) / 2, m + (f - 8) / 2, y, 8, {
+			a && _(J(e, e.words("help", "body", a, n, m + (f - d(a)) / 2, r, "words-body-small", e.on(c, 4.5, "quiet", "text", "ink"), "center")));
+			let y = Math.min(r, 200), b = J(e, e.part("frame", "bar", "body", (e.w - y) / 2, m + (f - 8) / 2, y, 8, {
 				fill: "bar-track",
 				corners: "corner-round"
 			}, { clip: !0 }));
@@ -12276,7 +9902,7 @@ var gp = (e) => [
 				label: i || "Sending",
 				value: l
 			});
-			let x = Y(e, e.box("sent", "bar", (e.w - y) / 2, m + (f - 8) / 2, y, 8, {
+			let x = J(e, e.box("sent", "bar", (e.w - y) / 2, m + (f - 8) / 2, y, 8, {
 				fill: "bar-fill",
 				corners: "corner-round"
 			}));
@@ -12288,8 +9914,8 @@ var gp = (e) => [
 				time: .4
 			}], v(b, 1);
 			let S = (t, n, i, a, o) => {
-				let s = up(e, "words-body-small"), l = Math.min(r - 26, e.wide(n, "words-body-small")), u = (e.w - l - 26) / 2, p = d(n, r - 26), h = e.on(c, 4.5, ...a, "ink");
-				v(Y(e, e.icon(`${t}-sign`, "body", i, u + 10, p > s * 1.5 ? m + (f - p) / 2 + s / 2 : m + f / 2, 20, e.on(c, 3, ...a, "ink"))), o), v(Y(e, e.words(t, "body", n, u + 26, m + (f - p) / 2, l, "words-body-small", h, l < r - 26 ? "center" : "left")), o);
+				let s = mc(e, "words-body-small"), l = Math.min(r - 26, e.wide(n, "words-body-small")), u = (e.w - l - 26) / 2, p = d(n, r - 26), h = e.on(c, 4.5, ...a, "ink");
+				v(J(e, e.icon(`${t}-sign`, "body", i, u + 10, p > s * 1.5 ? m + (f - p) / 2 + s / 2 : m + f / 2, 20, e.on(c, 3, ...a, "ink"))), o), v(J(e, e.words(t, "body", n, u + 26, m + (f - p) / 2, l, "words-body-small", h, l < r - 26 ? "center" : "left")), o);
 			};
 			o && S("note", o, "check", ["good-text", "success-700"], 2), s && S("wrong", s, "error", ["bad-text", "error-700"], 3), e.when(g, "off", !0, "off", { opacity: .45 }), e.shut("", e.w, h), e.finish(h);
 		}
@@ -12303,17 +9929,17 @@ var gp = (e) => [
 		group: "Elements",
 		width: 280,
 		props: [
-			I("label", "Asks"),
-			z("at", "Starts on", [["0", "No stars"], ...fp(5, 1)]),
-			R("count", "Shows the number"),
-			B
+			P("label", "Asks"),
+			L("at", "Starts on", [["0", "No stars"], ...gc(5, 1)]),
+			I("count", "Shows the number"),
+			R
 		],
 		start: {
 			label: "How was it?",
 			at: "0",
 			count: !0
 		},
-		sets: [["value", "Stars given, 0 to 5"], ua],
+		sets: [["value", "Stars given, 0 to 5"], z],
 		states: [
 			{
 				name: "No stars",
@@ -12329,12 +9955,12 @@ var gp = (e) => [
 			}
 		],
 		build(e, t) {
-			let n = F(t, "count"), r = n ? e.wide("5 of 5", "words-label") + 4 : 0;
-			e.w = Math.max(e.w, 236 + (r ? r + 12 : 0)), e.reads(P(t, "label"));
-			let i = e.input("value", cp(Math.round(sp(t, "at", 0)), 0, 5)), a = pp(e, t), o = e.on("paper", 3, "edge-strong", "quiet", "ink"), s = e.on("paper", 3, "secondary-600", "warning-600", "main"), c = e.apart("accent", "paper") >= 1.4 ? "accent" : s;
+			let n = N(t, "count"), r = n ? e.wide("5 of 5", "words-label") + 4 : 0;
+			e.w = Math.max(e.w, 236 + (r ? r + 12 : 0)), e.reads(M(t, "label"));
+			let i = e.input("value", fc(Math.round(dc(t, "at", 0)), 0, 5)), a = _c(e, t), o = e.on("paper", 3, "edge-strong", "quiet", "ink"), s = e.on("paper", 3, "secondary-600", "warning-600", "main"), c = e.apart("accent", "paper") >= 1.4 ? "accent" : s;
 			for (let t = 1; t <= 5; t++) {
 				let n = (t - 1) * 48, r = e.box(`star${t}`, "", n, a, 44, 44, {
-					fill: op,
+					fill: uc,
 					corners: "corner-round"
 				});
 				e.say(r, {
@@ -12343,8 +9969,8 @@ var gp = (e) => [
 					checked: i,
 					is: t,
 					off: e.id("off")
-				}), e.press(r, ...tm(e, t));
-				let l = Y(e, e.icon(`line${t}`, `star${t}`, "star", n + 22, a + 22, 32, o, o, "line")), u = Y(e, e.icon(`full${t}`, `star${t}`, "star", n + 22, a + 22, 32, c, s, "solid"));
+				}), e.press(r, ...al(e, t));
+				let l = J(e, e.icon(`line${t}`, `star${t}`, "star", n + 22, a + 22, 32, o, o, "line")), u = J(e, e.icon(`full${t}`, `star${t}`, "star", n + 22, a + 22, 32, c, s, "solid"));
 				e.rest(u, {
 					opacity: 0,
 					scale: .5,
@@ -12359,7 +9985,7 @@ var gp = (e) => [
 				});
 			}
 			if (n) {
-				let n = up(e, "words-label"), o = Y(e, e.words("count", "", `${sp(t, "at", 0)} of 5`, e.w - r, a + (44 - n) / 2, r, "words-label", "quiet", "right"));
+				let n = mc(e, "words-label"), o = J(e, e.words("count", "", `${dc(t, "at", 0)} of 5`, e.w - r, a + (44 - n) / 2, r, "words-label", "quiet", "right"));
 				o.counts = {
 					input: i,
 					times: 1,
@@ -12382,10 +10008,10 @@ var gp = (e) => [
 		group: "Elements",
 		width: 320,
 		props: [
-			I("label", "Asks"),
-			z("count", "How many", fp(8, 3)),
-			z("at", "Starts on", [["0", "Nothing"], ...fp(8, 1)]),
-			...Array.from({ length: 8 }, (e, t) => z(`c${t + 1}`, "Colour", nm, {
+			P("label", "Asks"),
+			L("count", "How many", gc(8, 3)),
+			L("at", "Starts on", [["0", "Nothing"], ...gc(8, 1)]),
+			...Array.from({ length: 8 }, (e, t) => L(`c${t + 1}`, "Colour", ol, {
 				under: `Colour ${t + 1}`,
 				when: (e) => Number(e.count) >= t + 1
 			}))
@@ -12394,9 +10020,9 @@ var gp = (e) => [
 			label: "Pot colour",
 			count: "6",
 			at: "1",
-			...Object.fromEntries(nm.map(([e], t) => [`c${t + 1}`, e]))
+			...Object.fromEntries(ol.map(([e], t) => [`c${t + 1}`, e]))
 		},
-		sets: [["value", "The one chosen, from 1. Nothing is 0"], ua],
+		sets: [["value", "The one chosen, from 1. Nothing is 0"], z],
 		states: [
 			{
 				name: "First chosen",
@@ -12412,12 +10038,12 @@ var gp = (e) => [
 			}
 		],
 		build(e, t) {
-			let n = lp(t, 3, 8, 6);
-			e.w = Math.max(e.w, 44), e.reads(P(t, "label")), e.input("value", cp(Math.round(sp(t, "at", 1)), 0, n));
-			let r = pp(e, t), i = Math.max(1, Math.floor((e.w + 6) / 50)), a = Math.ceil(n / i);
+			let n = pc(t, 3, 8, 6);
+			e.w = Math.max(e.w, 44), e.reads(M(t, "label")), e.input("value", fc(Math.round(dc(t, "at", 1)), 0, n));
+			let r = _c(e, t), i = Math.max(1, Math.floor((e.w + 6) / 50)), a = Math.ceil(n / i);
 			for (let a = 0; a < n; a++) {
-				let n = a + 1, [o, s] = nm.find(([e]) => e === P(t, `c${n}`)) ?? nm[a % nm.length], c = a % i * 50, l = r + Math.floor(a / i) * 50, u = c + 22, d = l + 22, f = e.box(`swatch${n}`, "", c, l, 44, 44, {
-					fill: op,
+				let n = a + 1, [o, s] = ol.find(([e]) => e === M(t, `c${n}`)) ?? ol[a % ol.length], c = a % i * 50, l = r + Math.floor(a / i) * 50, u = c + 22, d = l + 22, f = e.box(`swatch${n}`, "", c, l, 44, 44, {
+					fill: uc,
 					corners: "corner-round"
 				});
 				e.say(f, {
@@ -12426,8 +10052,8 @@ var gp = (e) => [
 					checked: e.id("value"),
 					is: n,
 					off: e.id("off")
-				}), e.press(f, ...tm(e, n));
-				let p = Y(e, e.oval(`ring${n}`, `swatch${n}`, u, d, 42, 42, {
+				}), e.press(f, ...al(e, n));
+				let p = J(e, e.oval(`ring${n}`, `swatch${n}`, u, d, 42, 42, {
 					stroke: "ink",
 					line: 2
 				}));
@@ -12438,7 +10064,7 @@ var gp = (e) => [
 				}), e.when(p, "value", n, "on", {
 					duration: .2,
 					ease: e.clean ? "out" : "back"
-				}), Y(e, e.oval(`colour${n}`, `swatch${n}`, u, d, 32, 32, {
+				}), J(e, e.oval(`colour${n}`, `swatch${n}`, u, d, 32, 32, {
 					fill: o,
 					...e.fun ? {
 						stroke: "ink",
@@ -12448,7 +10074,7 @@ var gp = (e) => [
 						line: 1
 					}
 				}));
-				let m = Y(e, e.icon(`tick${n}`, `swatch${n}`, "check", u, d, 18, e.on(o, 3, "onMain", "ink", "paper"), void 0, "line"));
+				let m = J(e, e.icon(`tick${n}`, `swatch${n}`, "check", u, d, 18, e.on(o, 3, "onMain", "ink", "paper"), void 0, "line"));
 				e.rest(m, {
 					opacity: 0,
 					scale: .4,
@@ -12462,19 +10088,19 @@ var gp = (e) => [
 			e.shut("", e.w, o), e.finish(o);
 		}
 	}
-], im = "#FFFFFF00", X = {
+], cl = "#FFFFFF00", ll = {
 	cap: "round",
 	join: "round"
-}, am = z("colour", "Colour", [
+}, ul = L("colour", "Colour", [
 	["main", "Main"],
 	["accent", "Second"],
 	["accent-500", "Third"]
-]), om = (e, t, n) => Math.min(n, Math.max(t, e)), sm = (e, t) => e.replace(/-?\d+(\.\d+)?/g, (e) => String(+(Number(e) * t).toFixed(2))), cm = (e) => +e.toFixed(2), lm = (e, t) => cm((1 - e) * t);
-function um(e, t, n, r, i) {
+]), dl = (e, t, n) => Math.min(n, Math.max(t, e)), fl = (e, t) => e.replace(/-?\d+(\.\d+)?/g, (e) => String(+(Number(e) * t).toFixed(2))), pl = (e) => +e.toFixed(2), ml = (e, t) => pl((1 - e) * t);
+function hl(e, t, n, r, i) {
 	let a = e.moves(t, n, r, i, !0), o = e.timelines.find((t) => t.id === e.id(n));
 	return o.autoplay = !0, a;
 }
-function dm(e, t, n, r, i = {}) {
+function gl(e, t, n, r, i = {}) {
 	e.rest(t, {
 		opacity: 0,
 		duration: .25
@@ -12484,19 +10110,19 @@ function dm(e, t, n, r, i = {}) {
 		...i
 	});
 }
-var fm = (e, t, n, r) => {
+var _l = (e, t, n, r) => {
 	let i = r * Math.PI / 180;
 	return [e - n * Math.sin(i), t + n * Math.cos(i)];
 };
-function pm(e, t, n) {
+function eu(e, t, n) {
 	let r = n * Math.PI / 180, i = Math.cos(r), a = Math.sin(r);
 	return {
-		x: cm(e * i - t * a - e),
-		y: cm(e * a + t * i - t),
-		rotation: cm(n)
+		x: pl(e * i - t * a - e),
+		y: pl(e * a + t * i - t),
+		rotation: pl(n)
 	};
 }
-function mm(e, t, n) {
+function tu(e, t, n) {
 	let r = {
 		x: [],
 		y: [],
@@ -12505,12 +10131,12 @@ function mm(e, t, n) {
 	return n.forEach(([i, a], o) => {
 		let [s, c] = o ? n[o - 1] : [i, a], l = Math.max(1, Math.ceil(Math.abs(a - c) / 20));
 		for (let n = +!!o; n <= l; n++) {
-			let o = s + (i - s) * n / l, u = pm(e, t, c + (a - c) * n / l);
-			r.x.push([cm(o), u.x]), r.y.push([cm(o), u.y]), r.rotation.push([cm(o), u.rotation]);
+			let o = s + (i - s) * n / l, u = eu(e, t, c + (a - c) * n / l);
+			r.x.push([pl(o), u.x]), r.y.push([pl(o), u.y]), r.rotation.push([pl(o), u.rotation]);
 		}
 	}), r;
 }
-var hm = (e, t) => ({
+var nu = (e, t) => ({
 	fill: t,
 	...e.fun ? {
 		stroke: "ink",
@@ -12522,30 +10148,30 @@ var hm = (e, t) => ({
 		blur: 14,
 		color: "#00000024"
 	} } : {}
-}), Z = (e, ...t) => {
+}), Y = (e, ...t) => {
 	for (let n of t) e.say(n, { role: "none" });
-}, gm = (e, t = []) => {
+}, ru = (e, t = []) => {
 	let n = e.behavior ??= {};
 	n.behaviors = [{
 		type: "idle",
 		wander: 0,
 		blink: !0
 	}, ...t];
-}, _m = "M0 6.75C-6 2.75 -8 -0.25 -8 -2.75C-8 -5.25 -6 -6.75 -4 -6.75C-2 -6.75 -0.5 -5.75 0 -4.25C0.5 -5.75 2 -6.75 4 -6.75C6 -6.75 8 -5.25 8 -2.75C8 -0.25 6 2.75 0 6.75Z", eh = "M0 -4.5C1.6 -2 3 0 3 1.8C3 3.4 1.6 4.5 0 4.5C-1.6 4.5 -3 3.4 -3 1.8C-3 0 -1.6 -2 0 -4.5Z", th = "M-4 -4L4 -4L-4 4L4 4", nh = [
+}, iu = "M0 6.75C-6 2.75 -8 -0.25 -8 -2.75C-8 -5.25 -6 -6.75 -4 -6.75C-2 -6.75 -0.5 -5.75 0 -4.25C0.5 -5.75 2 -6.75 4 -6.75C6 -6.75 8 -5.25 8 -2.75C8 -0.25 6 2.75 0 6.75Z", au = "M0 -4.5C1.6 -2 3 0 3 1.8C3 3.4 1.6 4.5 0 4.5C-1.6 4.5 -3 3.4 -3 1.8C-3 0 -1.6 -2 0 -4.5Z", ou = "M-4 -4L4 -4L-4 4L4 4", su = [
 	"Happy",
 	"Thinking",
 	"Sad",
 	"Sleeping"
-], rh = "M0 -46C30 -46 48 -24 48 6C48 32 30 46 0 46C-30 46 -48 32 -48 6C-48 -24 -30 -46 0 -46Z";
-function ih(e, t) {
+], cu = "M0 -46C30 -46 48 -24 48 6C48 32 30 46 0 46C-30 46 -48 32 -48 6C-48 -24 -30 -46 0 -46Z";
+function lu(e, t) {
 	e.w = Math.max(170, e.w);
-	let n = e.w / 2, r = P(t, "colour") || "main";
-	e.input("mood", om(Math.round(Number(t.mood) || 0), 0, 3)), e.input("wave", !1);
+	let n = e.w / 2, r = M(t, "colour") || "main";
+	e.input("mood", dl(Math.round(Number(t.mood) || 0), 0, 3)), e.input("wave", !1);
 	let i = e.oval("shadow", "", n, 166, 86, 10, {
 		fill: "black",
 		opacity: .1
 	}), a = [-1, 1].map((t) => {
-		let i = -25 * t, [a, o] = [n + 40 * t, 116], [s, c] = fm(a, o, 15, i), l = [s - a, c - o], u = e.box(t < 0 ? "left-arm" : "right-arm", "body", s - 8, c - 17, 16, 34, {
+		let i = -25 * t, [a, o] = [n + 40 * t, 116], [s, c] = _l(a, o, 15, i), l = [s - a, c - o], u = e.box(t < 0 ? "left-arm" : "right-arm", "body", s - 8, c - 17, 16, 34, {
 			fill: r,
 			corners: 8,
 			...e.fun ? {
@@ -12553,9 +10179,9 @@ function ih(e, t) {
 				line: 2.5
 			} : {}
 		});
-		u.look.rotation = i, Z(e, u);
+		u.look.rotation = i, Y(e, u);
 		for (let n of [2, 3]) e.when(u, "mood", n, `is${n}`, {
-			...pm(...l, -8 * t - i),
+			...eu(...l, -8 * t - i),
 			duration: .6
 		});
 		return {
@@ -12564,20 +10190,20 @@ function ih(e, t) {
 			v: l
 		};
 	});
-	Z(e, i, ...[-1, 1].map((t) => e.oval(t < 0 ? "left-foot" : "right-foot", "body", n + 21 * t, 162, 28, 13, {
+	Y(e, i, ...[-1, 1].map((t) => e.oval(t < 0 ? "left-foot" : "right-foot", "body", n + 21 * t, 162, 28, 13, {
 		fill: r,
 		...e.fun ? {
 			stroke: "ink",
 			line: 2.5
 		} : {}
 	})));
-	let o = e.path("body", "", n, 118, 96, 92, rh, hm(e, r)), s = Object.fromEntries(nh.map((e, t) => [t, e]));
+	let o = e.path("body", "", n, 118, 96, 92, cu, nu(e, r)), s = Object.fromEntries(su.map((e, t) => [t, e]));
 	e.say(o, {
 		role: "button",
-		label: P(t, "aloud") || "Mascot. Press to say hello",
+		label: M(t, "aloud") || "Mascot. Press to say hello",
 		value: e.id("mood"),
 		says: s
-	}), gm(o);
+	}), ru(o);
 	let c = e.oval("belly", "body", n, 148, 50, 26, {
 		fill: "white",
 		opacity: .2
@@ -12599,13 +10225,13 @@ function ih(e, t) {
 		let o = e.oval(`${r}-glint`, `${r}-eye`, i + 2.5, 104, 5, 5, { fill: "white" }), s = e.path(`${r}-shut`, "body", i, 110, 13, 4, "M-6.5 -2C-3 2 3 2 6.5 -2", {
 			stroke: "black",
 			line: 2.6
-		}, X);
-		dm(e, s, "mood", [3]);
+		}, ll);
+		gl(e, s, "mood", [3]);
 		let c = e.path(`${r}-brow`, "body", i + 1 * t, 93, 12, 3, t < 0 ? "M-6 1.5L6 -1.5" : "M-6 -1.5L6 1.5", {
 			stroke: "black",
 			line: 2.6
-		}, X);
-		dm(e, c, "mood", [2]);
+		}, ll);
+		gl(e, c, "mood", [2]);
 		let l = e.oval(`${r}-cheek`, "body", n + 31 * t, 122, 13, 7, {
 			fill: "error-300",
 			opacity: .75
@@ -12613,27 +10239,27 @@ function ih(e, t) {
 		e.when(l, "mood", 2, "is2", {
 			opacity: 0,
 			duration: .4
-		}), Z(e, a, o, s, c, l);
+		}), Y(e, a, o, s, c, l);
 	}
 	let l = e.path("wonder-brow", "body", n + 19, 91, 12, 3, "M-6 1.5C-2 -1.5 2 -1.5 6 0", {
 		stroke: "black",
 		line: 2.6
-	}, X);
-	dm(e, l, "mood", [1]);
-	let u = e.path("smile", "body", n, 127, 22, 12, "M-11 -6C-5 -5 5 -5 11 -6C11 1 6 6 0 6C-6 6 -11 1 -11 -6Z", { fill: "black" }, X), d = e.oval("tongue", "smile", n, 130.4, 10, 4.4, { fill: "error-400" });
-	dm(e, u, "mood", [0]);
+	}, ll);
+	gl(e, l, "mood", [1]);
+	let u = e.path("smile", "body", n, 127, 22, 12, "M-11 -6C-5 -5 5 -5 11 -6C11 1 6 6 0 6C-6 6 -11 1 -11 -6Z", { fill: "black" }, ll), d = e.oval("tongue", "smile", n, 130.4, 10, 4.4, { fill: "error-400" });
+	gl(e, u, "mood", [0]);
 	let f = e.path("hmm", "body", n + 5, 129, 12, 3, "M-6 0.5C-4 -1.5 -2 -1.5 0 0C2 1.5 4 1.5 6 -0.5", {
 		stroke: "black",
 		line: 2.6
-	}, X);
-	dm(e, f, "mood", [1]);
+	}, ll);
+	gl(e, f, "mood", [1]);
 	let p = e.path("frown", "body", n, 131, 16, 5, "M-8 2.5C-4 -2.5 4 -2.5 8 2.5", {
 		stroke: "black",
 		line: 2.8
-	}, X);
-	dm(e, p, "mood", [2]);
+	}, ll);
+	gl(e, p, "mood", [2]);
 	let m = e.oval("snore", "body", n, 130, 7, 7, { fill: "black" });
-	dm(e, m, "mood", [3]), Z(e, c, l, u, d, f, p, m), e.when(o, "mood", 1, "is1", {
+	gl(e, m, "mood", [3]), Y(e, c, l, u, d, f, p, m), e.when(o, "mood", 1, "is1", {
 		rotation: -4,
 		duration: .6
 	}), e.when(o, "mood", 2, "is2", {
@@ -12665,7 +10291,7 @@ function ih(e, t) {
 			fill: r,
 			opacity: .45
 		});
-		return dm(e, s, "mood", [1]), um(e, s, "think", 2.4, {
+		return gl(e, s, "mood", [1]), hl(e, s, "think", 2.4, {
 			opacity: [
 				[0, .25],
 				[.25 + o * .3, .25],
@@ -12693,13 +10319,13 @@ function ih(e, t) {
 		-58,
 		1.4
 	]].map(([t, i, a], o) => {
-		let s = e.path(`z${o + 1}`, "", n + t, 118 + i, 8 * a, 8 * a, sm(th, a), {
+		let s = e.path(`z${o + 1}`, "", n + t, 118 + i, 8 * a, 8 * a, fl(ou, a), {
 			stroke: e.on("paper", 3, r, "link", "ink"),
 			line: 2.4
-		}, X);
-		dm(e, s, "mood", [3]);
+		}, ll);
+		gl(e, s, "mood", [3]);
 		let c = o * 1.6;
-		return um(e, s, "sleep", 3.2, {
+		return hl(e, s, "sleep", 3.2, {
 			y: [
 				[0, 6],
 				[c, 6],
@@ -12722,13 +10348,13 @@ function ih(e, t) {
 			]
 		}), s;
 	});
-	um(e, m, "sleep", 3.2, { scale: [
+	hl(e, m, "sleep", 3.2, { scale: [
 		[0, .75],
 		[1.6, 1.15],
 		[3.2, .75]
 	] });
-	let _ = e.path("tear", "body", n - 23, 123, 6, 9, eh, { fill: "info-400" });
-	dm(e, _, "mood", [2]), um(e, _, "cry", 4, {
+	let _ = e.path("tear", "body", n - 23, 123, 6, 9, au, { fill: "info-400" });
+	gl(e, _, "mood", [2]), hl(e, _, "cry", 4, {
 		y: [
 			[0, 0],
 			[1.6, 0],
@@ -12749,7 +10375,7 @@ function ih(e, t) {
 			[2, 1],
 			[4, 1]
 		]
-	}), Z(e, ...h, ...g, _), um(e, o, "breathe", 3.6, {
+	}), Y(e, ...h, ...g, _), hl(e, o, "breathe", 3.6, {
 		scaleY: [
 			[0, 1],
 			[1.8, 1.03],
@@ -12762,15 +10388,15 @@ function ih(e, t) {
 		],
 		y: [
 			[0, 0],
-			[1.8, lm(1.03, 46)],
+			[1.8, ml(1.03, 46)],
 			[3.6, 0]
 		]
-	}), um(e, i, "breathe", 3.6, { scaleX: [
+	}), hl(e, i, "breathe", 3.6, { scaleX: [
 		[0, 1],
 		[1.8, .96],
 		[3.6, 1]
 	] });
-	let v = a[1], y = (e) => e - v.base, b = e.moves(v.arm, "wave", 1.5, mm(...v.v, [
+	let v = a[1], y = (e) => e - v.base, b = e.moves(v.arm, "wave", 1.5, tu(...v.v, [
 		[0, 0],
 		[.3, y(-150)],
 		[.48, y(-122)],
@@ -12835,16 +10461,16 @@ function ih(e, t) {
 		then: [b, e.set("wave", !1, 1.5)]
 	}), e.finish(176);
 }
-var ah = "M0 -40C32 -40 50 -18 50 10C50 30 36 40 0 40C-36 40 -50 30 -50 10C-50 -18 -32 -40 0 -40Z", oh = "M-12 12C-13 0 -10 -9 -6 -12C-3 -13 6 -2 12 6Z", sh = "M12 12C13 0 10 -9 6 -12C3 -13 -6 -2 -12 6Z";
-function ch(e, t) {
+var uu = "M0 -40C32 -40 50 -18 50 10C50 30 36 40 0 40C-36 40 -50 30 -50 10C-50 -18 -32 -40 0 -40Z", du = "M-12 12C-13 0 -10 -9 -6 -12C-3 -13 6 -2 12 6Z", fu = "M12 12C13 0 10 -9 6 -12C3 -13 -6 -2 -12 6Z";
+function pu(e, t) {
 	e.w = Math.max(170, e.w);
-	let n = e.w / 2 - 6, r = P(t, "colour") || "accent-500", i = P(t, "kind") !== "blob";
+	let n = e.w / 2 - 6, r = M(t, "colour") || "accent-500", i = M(t, "kind") !== "blob";
 	e.input("purring", !1);
 	let a = e.oval("shadow", "", n, 146, 92, 10, {
 		fill: "black",
 		opacity: .1
 	});
-	Z(e, a);
+	Y(e, a);
 	let o = e.fun ? {
 		stroke: "ink",
 		line: 2.5
@@ -12853,21 +10479,21 @@ function ch(e, t) {
 		s = e.path("tail", "body", n + 58, 108, 20, 36, "M-8 18C6 16 10 6 8 -4C7 -12 2 -16 -2 -18", {
 			stroke: r,
 			line: 9
-		}, X), um(e, s, "swish", 3.6, mm(8, -18, [
+		}, ll), hl(e, s, "swish", 3.6, tu(8, -18, [
 			[0, 0],
 			[1.2, 9],
 			[2.4, -5],
 			[3.6, 0]
 		]));
 		for (let t of [-1, 1]) {
-			let i = t < 0 ? "left" : "right", a = t < 0 ? oh : sh, s = n + 27 * t, c = e.path(`${i}-ear`, "body", s, 72, 25, 25, a, {
+			let i = t < 0 ? "left" : "right", a = t < 0 ? du : fu, s = n + 27 * t, c = e.path(`${i}-ear`, "body", s, 72, 25, 25, a, {
 				fill: r,
 				...o
-			}, X);
-			Z(e, c, e.path(`${i}-inner`, `${i}-ear`, s + 1 * t, 70, 12.5, 12.5, sm(a, .5), {
+			}, ll);
+			Y(e, c, e.path(`${i}-inner`, `${i}-ear`, s + 1 * t, 70, 12.5, 12.5, fl(a, .5), {
 				fill: "error-300",
 				opacity: .8
-			})), t > 0 && um(e, c, "twitch", 6.5, { rotation: [
+			})), t > 0 && hl(e, c, "twitch", 6.5, { rotation: [
 				[0, 0],
 				[4.6, 0],
 				[4.72, 12],
@@ -12878,20 +10504,20 @@ function ch(e, t) {
 			] });
 		}
 	}
-	let c = e.path("body", "", n, 106, 100, 80, ah, hm(e, r));
+	let c = e.path("body", "", n, 106, 100, 80, uu, nu(e, r));
 	if (e.say(c, {
 		role: "button",
-		label: P(t, "aloud") || (i ? "Cat. Press to pet it" : "Pet. Press to pet it"),
+		label: M(t, "aloud") || (i ? "Cat. Press to pet it" : "Pet. Press to pet it"),
 		checked: e.id("purring")
-	}), gm(c, [{
+	}), ru(c, [{
 		type: "attention",
 		radius: 260
-	}]), c.behavior.personality = { preset: "curious" }, s && Z(e, s), !i) {
+	}]), c.behavior.personality = { preset: "curious" }, s && Y(e, s), !i) {
 		let t = e.path("stem", "body", n, 60, 4, 14, "M0 7C0 2 0 -2 1 -7", {
 			stroke: "good-text",
 			line: 3
-		}, X);
-		Z(e, t, e.path("leaf", "stem", n + 9, 52, 18, 10, "M-9 5C-6 -3 3 -5 9 -5C7 2 0 6 -9 5Z", { fill: "success-500" }), e.path("leaf2", "stem", n - 7, 55, 14, 8, "M7 4C5 -2 -2 -4 -7 -4C-5 1 0 5 7 4Z", { fill: "success-400" })), um(e, t, "swish", 4, {
+		}, ll);
+		Y(e, t, e.path("leaf", "stem", n + 9, 52, 18, 10, "M-9 5C-6 -3 3 -5 9 -5C7 2 0 6 -9 5Z", { fill: "success-500" }), e.path("leaf2", "stem", n - 7, 55, 14, 8, "M7 4C5 -2 -2 -4 -7 -4C-5 1 0 5 7 4Z", { fill: "success-400" })), hl(e, t, "swish", 4, {
 			rotation: [
 				[0, -6],
 				[2, 6],
@@ -12904,7 +10530,7 @@ function ch(e, t) {
 			]
 		});
 	}
-	Z(e, ...[-1, 1].map((t) => e.oval(t < 0 ? "left-paw" : "right-paw", "body", n + 15 * t, 142, 20, 10, {
+	Y(e, ...[-1, 1].map((t) => e.oval(t < 0 ? "left-paw" : "right-paw", "body", n + 15 * t, 142, 20, 10, {
 		fill: "white",
 		opacity: .35
 	})));
@@ -12918,26 +10544,26 @@ function ch(e, t) {
 		let s = e.oval(`${r}-glint`, `${r}-eye`, a + 2, 95, 4, 4, { fill: "white" }), c = e.path(`${r}-glad`, "body", a, 98, 11, 4, "M-5.5 2C-3 -2 3 -2 5.5 2", {
 			stroke: "black",
 			line: 2.4
-		}, X);
+		}, ll);
 		e.when(o, "purring", !0, "glad", {
 			opacity: 0,
 			duration: .15
-		}), dm(e, c, "purring", [!0], { duration: .15 }), Z(e, o, s, c, e.oval(`${r}-cheek`, "body", n + 25 * t, 109, 10, 5.5, {
+		}), gl(e, c, "purring", [!0], { duration: .15 }), Y(e, o, s, c, e.oval(`${r}-cheek`, "body", n + 25 * t, 109, 10, 5.5, {
 			fill: "error-300",
 			opacity: .6
-		})), i && Z(e, e.path(`${r}-whiskers`, "body", n + 39 * t, 108, 16, 8, t < 0 ? "M-8 -4L8 -1M-8 4L8 1" : "M8 -4L-8 -1M8 4L-8 1", {
+		})), i && Y(e, e.path(`${r}-whiskers`, "body", n + 39 * t, 108, 16, 8, t < 0 ? "M-8 -4L8 -1M-8 4L8 1" : "M8 -4L-8 -1M8 4L-8 1", {
 			stroke: "black",
 			line: 1.4,
 			opacity: .35
-		}, X));
+		}, ll));
 	}
 	let l = i ? e.path("nose", "body", n, 107, 7, 4.5, "M-3.5 -2.25L3.5 -2.25C3.5 0 1.5 2.25 0 2.25C-1.5 2.25 -3.5 0 -3.5 -2.25Z", { fill: "error-400" }) : null;
-	Z(e, e.path("mouth", "body", n, 111, 12, 3, "M-6 -1.5C-6 1.5 -1 1.5 0 -1.5C1 1.5 6 1.5 6 -1.5", {
+	Y(e, e.path("mouth", "body", n, 111, 12, 3, "M-6 -1.5C-6 1.5 -1 1.5 0 -1.5C1 1.5 6 1.5 6 -1.5", {
 		stroke: "black",
 		line: 2
-	}, X), ...l ? [l] : []);
-	let u = e.path("heart", "", n + 44, 62, 16, 13.5, _m, { fill: "error-500" });
-	dm(e, u, "purring", [!0], { duration: 0 }), Z(e, u), um(e, c, "breathe", 4, {
+	}, ll), ...l ? [l] : []);
+	let u = e.path("heart", "", n + 44, 62, 16, 13.5, iu, { fill: "error-500" });
+	gl(e, u, "purring", [!0], { duration: 0 }), Y(e, u), hl(e, c, "breathe", 4, {
 		scaleY: [
 			[0, 1],
 			[2, 1.035],
@@ -12950,16 +10576,16 @@ function ch(e, t) {
 		],
 		y: [
 			[0, 0],
-			[2, lm(1.035, 40)],
+			[2, ml(1.035, 40)],
 			[4, 0]
 		]
-	}), um(e, a, "breathe", 4, { scaleX: [
+	}), hl(e, a, "breathe", 4, { scaleX: [
 		[0, 1],
 		[2, .96],
 		[4, 1]
 	] });
 	let d = [[0, 0], [.45, 0]];
-	for (let e = 1; e <= 16; e++) d.push([cm(.45 + e * .05), e === 16 ? 0 : e % 2 ? .7 : -.7]);
+	for (let e = 1; e <= 16; e++) d.push([pl(.45 + e * .05), e === 16 ? 0 : e % 2 ? .7 : -.7]);
 	let f = e.moves(c, "purr", 1.4, {
 		scaleY: [
 			[
@@ -12991,9 +10617,9 @@ function ch(e, t) {
 				0,
 				"out"
 			],
-			[.12, lm(.88, 40)],
-			[.3, lm(1.08, 40) - 6],
-			[.45, lm(.98, 40)],
+			[.12, ml(.88, 40)],
+			[.3, ml(1.08, 40) - 6],
+			[.45, ml(.98, 40)],
 			[.6, 0],
 			[1.4, 0]
 		],
@@ -13034,7 +10660,7 @@ function ch(e, t) {
 		then: [f]
 	}), e.finish(156);
 }
-var lh = [
+var mu = [
 	[
 		"sad",
 		26,
@@ -13071,12 +10697,12 @@ var lh = [
 		!0
 	]
 ];
-function uh(e, t) {
+function hu(e, t) {
 	e.w = Math.max(80, e.w);
-	let n = om(e.w - 8, 72, 200), r = n / 100, i = e.w / 2, a = n / 2 + 4, o = P(t, "colour") || "accent", s = e.input("value", om(Number(t.value) || 0, 0, 1)), c = e.oval("face", "", i, a, n, n, hm(e, o));
+	let n = dl(e.w - 8, 72, 200), r = n / 100, i = e.w / 2, a = n / 2 + 4, o = M(t, "colour") || "accent", s = e.input("value", dl(Number(t.value) || 0, 0, 1)), c = e.oval("face", "", i, a, n, n, nu(e, o));
 	e.say(c, {
 		role: "image",
-		label: P(t, "aloud") || "Mood",
+		label: M(t, "aloud") || "Mood",
 		value: s,
 		says: {
 			0: "Sad",
@@ -13085,7 +10711,7 @@ function uh(e, t) {
 			.75: "Glad",
 			1: "Happy"
 		}
-	}), gm(c);
+	}), ru(c);
 	let l = (e, ...t) => {
 		e.bind = [...e.bind ?? [], ...t.map(([e, t, n, r, i = "opacity"]) => ({
 			input: s,
@@ -13116,20 +10742,20 @@ function uh(e, t) {
 			1,
 			0
 		]);
-		let u = e.oval(`${n}-glint`, `${n}-eye`, o + 2.3 * r, s - 3.5 * r, 4.5 * r, 4.5 * r, { fill: "white" }), d = e.path(`${n}-glad`, "face", o, s, 13 * r, 5 * r, sm("M-6.5 2.5C-3 -2.5 3 -2.5 6.5 2.5", r), {
+		let u = e.oval(`${n}-glint`, `${n}-eye`, o + 2.3 * r, s - 3.5 * r, 4.5 * r, 4.5 * r, { fill: "white" }), d = e.path(`${n}-glad`, "face", o, s, 13 * r, 5 * r, fl("M-6.5 2.5C-3 -2.5 3 -2.5 6.5 2.5", r), {
 			stroke: "black",
 			line: 3 * r
-		}, X);
+		}, ll);
 		l(d, [
 			.82,
 			.97,
 			0,
 			1
 		]);
-		let f = e.path(`${n}-brow`, "face", o + t * r, s - 15 * r, 13 * r, 4 * r, sm(t < 0 ? "M-6.5 2L6.5 -2" : "M-6.5 -2L6.5 2", r), {
+		let f = e.path(`${n}-brow`, "face", o + t * r, s - 15 * r, 13 * r, 4 * r, fl(t < 0 ? "M-6.5 2L6.5 -2" : "M-6.5 -2L6.5 2", r), {
 			stroke: "black",
 			line: 3 * r
-		}, X);
+		}, ll);
 		l(f, [
 			.28,
 			.45,
@@ -13145,13 +10771,13 @@ function uh(e, t) {
 			.9,
 			0,
 			1
-		]), Z(e, c, u, d, f, p);
+		]), Y(e, c, u, d, f, p);
 	}
-	lh.forEach(([t, n, o, s, c], u) => {
-		let d = u / 4, f = e.path(`mouth-${t}`, "face", i, a + (c ? 18 : 20) * r, n * r, Math.max(1, o * r), sm(s, r), c ? { fill: "black" } : {
+	mu.forEach(([t, n, o, s, c], u) => {
+		let d = u / 4, f = e.path(`mouth-${t}`, "face", i, a + (c ? 18 : 20) * r, n * r, Math.max(1, o * r), fl(s, r), c ? { fill: "black" } : {
 			stroke: "black",
 			line: 3.4 * r
-		}, X);
+		}, ll);
 		l(f, ...[u > 0 && [
 			d - .25,
 			d,
@@ -13162,15 +10788,15 @@ function uh(e, t) {
 			d + .25,
 			1,
 			0
-		]].filter(Boolean)), Z(e, f), c && Z(e, e.oval("tongue", f.id.slice(e.top.id.length + 1), i, a + 22.5 * r, 15 * r, 6 * r, { fill: "error-400" }));
+		]].filter(Boolean)), Y(e, f), c && Y(e, e.oval("tongue", f.id.slice(e.top.id.length + 1), i, a + 22.5 * r, 15 * r, 6 * r, { fill: "error-400" }));
 	});
-	let u = e.path("tear", "face", i - 25 * r, a + 6 * r, 7 * r, 10.5 * r, sm(eh, r * 1.15), { fill: "info-400" });
+	let u = e.path("tear", "face", i - 25 * r, a + 6 * r, 7 * r, 10.5 * r, fl(au, r * 1.15), { fill: "info-400" });
 	l(u, [
 		0,
 		.2,
 		1,
 		0
-	]), um(e, u, "cry", 4, {
+	]), hl(e, u, "cry", 4, {
 		y: [
 			[0, 0],
 			[1.6, 0],
@@ -13185,7 +10811,7 @@ function uh(e, t) {
 			[3.2, 0],
 			[4, 0]
 		]
-	}), Z(e, u), um(e, c, "float", 4.4, {
+	}), Y(e, u), hl(e, c, "float", 4.4, {
 		y: [
 			[0, 0],
 			[2.2, -2 * r],
@@ -13198,14 +10824,14 @@ function uh(e, t) {
 		]
 	}), e.finish(n + 8);
 }
-var dh = [
+var gu = [
 	["like", "Like"],
 	["love", "Love"],
 	["laugh", "Laugh"],
 	["wow", "Wow"],
 	["sad", "Sad"]
 ];
-function fh(e, t, n, r, i, a, o) {
+function _u(e, t, n, r, i, a, o) {
 	let s = o / 100, c = `art${n}`;
 	if (t === "like") return { art: e.icon(c, r, "like", i, a, o, e.on("card-fill", 3, "link", "main", "ink"), void 0, "solid") };
 	if (t === "love") return { art: e.icon(c, r, "heart", i, a, o, e.on("card-fill", 3, "error-500", "bad-text"), void 0, "solid") };
@@ -13221,26 +10847,26 @@ function fh(e, t, n, r, i, a, o) {
 	};
 	for (let n of [-1, 1]) {
 		let r = i + 18 * n * s, o = a - 10 * s;
-		t === "laugh" && u.push(e.path(`${c}-eye${n}`, c, r, o, 16 * s, 8 * s, sm(n < 0 ? "M-8 4L6 0L-8 -4" : "M8 4L-6 0L8 -4", s), d, X)), t === "wow" && (u.push(e.oval(`${c}-eye${n}`, c, r, o - 2 * s, 14 * s, 20 * s, { fill: "black" })), u.push(e.path(`${c}-brow${n}`, c, r, o - 22 * s, 16 * s, 4 * s, sm("M-8 2C-3 -2 3 -2 8 2", s), d, X))), t === "sad" && (u.push(e.oval(`${c}-eye${n}`, c, r, o, 12 * s, 14 * s, { fill: "black" })), u.push(e.path(`${c}-brow${n}`, c, r, o - 17 * s, 16 * s, 5 * s, sm(n < 0 ? "M-8 2.5L8 -2.5" : "M-8 -2.5L8 2.5", s), d, X)));
+		t === "laugh" && u.push(e.path(`${c}-eye${n}`, c, r, o, 16 * s, 8 * s, fl(n < 0 ? "M-8 4L6 0L-8 -4" : "M8 4L-6 0L8 -4", s), d, ll)), t === "wow" && (u.push(e.oval(`${c}-eye${n}`, c, r, o - 2 * s, 14 * s, 20 * s, { fill: "black" })), u.push(e.path(`${c}-brow${n}`, c, r, o - 22 * s, 16 * s, 4 * s, fl("M-8 2C-3 -2 3 -2 8 2", s), d, ll))), t === "sad" && (u.push(e.oval(`${c}-eye${n}`, c, r, o, 12 * s, 14 * s, { fill: "black" })), u.push(e.path(`${c}-brow${n}`, c, r, o - 17 * s, 16 * s, 5 * s, fl(n < 0 ? "M-8 2.5L8 -2.5" : "M-8 -2.5L8 2.5", s), d, ll)));
 	}
 	if (t === "laugh") {
-		let t = e.path(`${c}-mouth`, c, i, a + 18 * s, 50 * s, 26 * s, sm("M-25 -13C-12 -10 12 -10 25 -13C24 3 13 13 0 13C-13 13 -24 3 -25 -13Z", s), { fill: "black" });
+		let t = e.path(`${c}-mouth`, c, i, a + 18 * s, 50 * s, 26 * s, fl("M-25 -13C-12 -10 12 -10 25 -13C24 3 13 13 0 13C-13 13 -24 3 -25 -13Z", s), { fill: "black" });
 		u.push(t, e.oval(`${c}-tongue`, `${c}-mouth`, i, a + 25 * s, 24 * s, 10 * s, { fill: "error-400" }));
 	}
 	if (t === "wow" && u.push(e.oval(`${c}-mouth`, c, i, a + 22 * s, 20 * s, 26 * s, { fill: "black" })), t === "sad") {
-		u.push(e.path(`${c}-mouth`, c, i, a + 24 * s, 32 * s, 12 * s, sm("M-16 6C-8 -6 8 -6 16 6", s), d, X));
-		let t = e.path(`${c}-tear`, c, i - 24 * s, a + 4 * s, 14 * s, 21 * s, sm(eh, s * 2.3), { fill: "info-400" });
+		u.push(e.path(`${c}-mouth`, c, i, a + 24 * s, 32 * s, 12 * s, fl("M-16 6C-8 -6 8 -6 16 6", s), d, ll));
+		let t = e.path(`${c}-tear`, c, i - 24 * s, a + 4 * s, 14 * s, 21 * s, fl(au, s * 2.3), { fill: "info-400" });
 		u.push(t), e.rest(t, {
 			opacity: 0,
 			duration: .2
 		}), e.when(t, "value", n, "on", { duration: .3 });
 	}
-	return Z(e, ...u), { art: l };
+	return Y(e, ...u), { art: l };
 }
-function ph(e, t) {
+function ed(e, t) {
 	e.w = Math.max(268, e.w);
-	let n = (e.w - 12 - 16) / 5, r = Math.max(48, Math.min(64, n)) + 12, i = r - 12, a = Math.round(i * .6), o = e.input("value", om(Math.round(Number(t.at) || 0), 0, 5)), s = e.sheet("tray", "", 0, 0, e.w, r, "low", { corners: "corner-round" });
-	Z(e, s);
+	let n = (e.w - 12 - 16) / 5, r = Math.max(48, Math.min(64, n)) + 12, i = r - 12, a = Math.round(i * .6), o = e.input("value", dl(Math.round(Number(t.at) || 0), 0, 5)), s = e.sheet("tray", "", 0, 0, e.w, r, "low", { corners: "corner-round" });
+	Y(e, s);
 	let c = (e) => [
 		0,
 		1,
@@ -13249,14 +10875,14 @@ function ph(e, t) {
 		4,
 		5
 	].filter((t) => t !== e);
-	dh.forEach(([s, l], u) => {
+	gu.forEach(([s, l], u) => {
 		let d = u + 1, f = 6 + u * (n + 4), p = f + n / 2, m = r / 2, h = e.box(`reaction${d}`, "tray", f, 6, n, i, {
-			fill: im,
+			fill: cl,
 			corners: "corner-round"
 		});
 		e.say(h, {
 			role: "button",
-			label: P(t, `a${d}`) || l,
+			label: M(t, `a${d}`) || l,
 			checked: o,
 			is: d,
 			off: e.id("off")
@@ -13276,24 +10902,24 @@ function ph(e, t) {
 		}), e.when(g, "value", d, "on", {
 			duration: .35,
 			ease: "back"
-		}), Z(e, g);
+		}), Y(e, g);
 		let _ = {
 			like: "link",
 			love: "error-500"
 		}[s] ?? "accent";
 		for (let t = 0; t < 6; t++) {
 			let n = t / 6 * Math.PI * 2 - Math.PI / 2, r = i * .52, a = e.oval(`spark${d}-${t + 1}`, `reaction${d}`, p, m, 5, 5, { fill: _ });
-			dm(e, a, "value", [d], { duration: 0 }), e.moves(a, `pop${d}`, .5, {
+			gl(e, a, "value", [d], { duration: 0 }), e.moves(a, `pop${d}`, .5, {
 				x: [[
 					0,
 					0,
 					"out"
-				], [.45, cm(Math.cos(n) * r)]],
+				], [.45, pl(Math.cos(n) * r)]],
 				y: [[
 					0,
 					0,
 					"out"
-				], [.45, cm(Math.sin(n) * r)]],
+				], [.45, pl(Math.sin(n) * r)]],
 				opacity: [
 					[0, 1],
 					[.3, 1],
@@ -13301,10 +10927,10 @@ function ph(e, t) {
 					[.5, 0]
 				],
 				scale: [[0, 1], [.45, .4]]
-			}), Z(e, a);
+			}), Y(e, a);
 		}
-		let { art: v } = fh(e, s, d, `reaction${d}`, p, m, a);
-		Z(e, v), e.when(v, "value", d, "on", {
+		let { art: v } = _u(e, s, d, `reaction${d}`, p, m, a);
+		Y(e, v), e.when(v, "value", d, "on", {
 			scale: 1.12,
 			y: -2,
 			duration: .35,
@@ -13402,7 +11028,7 @@ function ph(e, t) {
 		}
 	}), e.when(s, "off", !0, "off", { opacity: .45 }), e.shut("", e.w, r), e.finish(r);
 }
-var mh = [
+var td = [
 	{
 		id: "mascot",
 		kin: "Living things",
@@ -13413,9 +11039,9 @@ var mh = [
 		width: 200,
 		keeps: "middle",
 		props: [
-			z("mood", "Mood", nh.map((e, t) => [String(t), e])),
-			am,
-			B
+			L("mood", "Mood", su.map((e, t) => [String(t), e])),
+			ul,
+			R
 		],
 		start: {
 			mood: "0",
@@ -13445,7 +11071,7 @@ var mh = [
 				set: { wave: !0 }
 			}
 		],
-		build: (e, t) => ih(e, t)
+		build: (e, t) => lu(e, t)
 	},
 	{
 		id: "pet",
@@ -13457,9 +11083,9 @@ var mh = [
 		width: 200,
 		keeps: "middle",
 		props: [
-			z("kind", "Kind", [["cat", "Cat"], ["blob", "Blob with a sprout"]]),
-			am,
-			B
+			L("kind", "Kind", [["cat", "Cat"], ["blob", "Blob with a sprout"]]),
+			ul,
+			R
 		],
 		start: {
 			kind: "cat",
@@ -13478,7 +11104,7 @@ var mh = [
 				props: { kind: "blob" }
 			}
 		],
-		build: (e, t) => ch(e, t)
+		build: (e, t) => pu(e, t)
 	},
 	{
 		id: "mood-face",
@@ -13496,8 +11122,8 @@ var mh = [
 				type: "range",
 				hint: "Sad to happy"
 			},
-			am,
-			B
+			ul,
+			R
 		],
 		start: {
 			value: 1,
@@ -13527,7 +11153,7 @@ var mh = [
 				set: { value: 1 }
 			}
 		],
-		build: (e, t) => uh(e, t)
+		build: (e, t) => hu(e, t)
 	},
 	{
 		id: "reactions",
@@ -13537,7 +11163,7 @@ var mh = [
 		about: "Like, love, laugh, wow or sad. One at a time, and it pops when chosen.",
 		icon: "star",
 		width: 300,
-		props: [z("at", "Starts on", [["0", "None"], ...dh.map(([, e], t) => [String(t + 1), e])]), ...dh.map(([, e], t) => I(`a${t + 1}`, "Read as", {
+		props: [L("at", "Starts on", [["0", "None"], ...gu.map(([, e], t) => [String(t + 1), e])]), ...gu.map(([, e], t) => P(`a${t + 1}`, "Read as", {
 			under: e,
 			hint: e
 		}))],
@@ -13549,7 +11175,7 @@ var mh = [
 			a4: "Wow",
 			a5: "Sad"
 		},
-		sets: [["value", "The one chosen, 1 to 5, or 0 for none"], ua],
+		sets: [["value", "The one chosen, 1 to 5, or 0 for none"], z],
 		states: [
 			{
 				name: "None",
@@ -13576,30 +11202,30 @@ var mh = [
 				set: { off: !0 }
 			}
 		],
-		build: (e, t) => ph(e, t)
+		build: (e, t) => ed(e, t)
 	}
-], hh = "#FFFFFF00", Q = (e, t) => e.say(t, { role: "none" }), gh = (e, t, n) => {
+], nd = "#FFFFFF00", X = (e, t) => e.say(t, { role: "none" }), rd = (e, t, n) => {
 	let r = Number(String(e[t] ?? "").replace(/,/g, ""));
 	return String(e[t] ?? "").trim() !== "" && Number.isFinite(r) ? r : n;
-}, _h = (e, t, n) => Math.min(n, Math.max(t, e)), eg = (e, t) => {
+}, id = (e, t, n) => Math.min(n, Math.max(t, e)), ad = (e, t) => {
 	let n = e.letters(t);
 	return Math.ceil(n.fontSize * n.lineHeight);
-}, tg = (e, t = 1) => Array.from({ length: e - t + 1 }, (e, n) => [String(n + t), String(n + t)]), ng = (e) => e.style.moves.way === "bouncy" ? "back" : "out", rg = (e) => String(+e.toFixed(2));
-function ig(e, t, n, ...r) {
+}, od = (e, t = 1) => Array.from({ length: e - t + 1 }, (e, n) => [String(n + t), String(n + t)]), sd = (e) => e.style.moves.way === "bouncy" ? "back" : "out", cd = (e) => String(+e.toFixed(2));
+function ld(e, t, n, ...r) {
 	let i = (n) => Math.min(...t.map((t) => e.apart(n, t)));
 	return r.find((e) => i(e) >= n) ?? r.reduce((e, t) => i(t) > i(e) ? t : e);
 }
-var ag = (e, t) => {
+var ud = (e, t) => {
 	let n = e.replace(/^[+\-−–\s]+/, "");
 	return n ? `${t ? "+" : "−"}${n}` : "";
-}, og = (e) => e.fun ? {
+}, dd = (e) => e.fun ? {
 	stroke: "ink",
 	line: 2
 } : e.clean ? {
 	stroke: "card-edge",
 	line: 1
 } : {};
-function sg(e, t, n, r, i, a, o, s, c, l) {
+function fd(e, t, n, r, i, a, o, s, c, l) {
 	if (s && e.doc.assets?.[s]) return e.part("image", t, n, r, i, a, o, { corners: l }, {
 		look: {
 			image: s,
@@ -13607,13 +11233,13 @@ function sg(e, t, n, r, i, a, o, s, c, l) {
 		},
 		access: { role: "none" }
 	});
-	let u = Q(e, e.box(t, n, r, i, a, o, {
+	let u = X(e, e.box(t, n, r, i, a, o, {
 		fill: "soft",
 		corners: l
 	}));
-	return Q(e, e.icon(`${t}-icon`, t, c || "images", r + a / 2, i + o / 2, Math.round(Math.min(48, Math.min(a, o) * .42)), e.on("soft", 3, "main", "link", "ink"), "accent")), u;
+	return X(e, e.icon(`${t}-icon`, t, c || "images", r + a / 2, i + o / 2, Math.round(Math.min(48, Math.min(a, o) * .42)), e.on("soft", 3, "main", "link", "ink"), "accent")), u;
 }
-function cg(e, t, n, r, i, a, o) {
+function pd(e, t, n, r, i, a, o) {
 	let s = e.button(o.kind), c = "words-label", l = Math.min(e.num("space-4"), Math.max(4, (a - 18) / 2)), u = Math.max(8, a - l * 2 - 18 - 6), d = Math.max(0, ...[o.text, o.done].map((t) => t ? e.tall(t, c, u) : 0)), f = Math.max(44, d + 16), p = e.box(t, n, r, i, a, f, {
 		corners: "button-corners",
 		...s.body
@@ -13639,7 +11265,7 @@ function cg(e, t, n, r, i, a, o) {
 	]].forEach(([n, s, l], d) => {
 		let p = n ? Math.min(u, e.wide(n, c)) : 0, m = r + (a - 18 - (p ? 6 + p : 0)) / 2, h = [];
 		h.push(e.icon(`${t}-icon${d + 1}`, t, s, m + 9, i + f / 2, 18 + (d ? 2 : 0), l, l, d ? "line" : void 0)), n && h.push(e.words(`${t}-text${d + 1}`, t, n, m + 18 + 6, i + (f - e.tall(n, c, p)) / 2, p, c, l));
-		for (let t of h) Q(e, t), d ? (e.rest(t, {
+		for (let t of h) X(e, t), d ? (e.rest(t, {
 			opacity: 0,
 			...t.type !== "text" && { scale: .4 },
 			duration: .12
@@ -13655,28 +11281,28 @@ function cg(e, t, n, r, i, a, o) {
 		body: p
 	};
 }
-function lg(e, t, n, r, i) {
-	let a = n * .5523, o = i * .5523, s = (t) => rg(t - e / 2), c = (e) => rg(e - t / 2), l = (e, t) => `${s(e)} ${c(t)}`;
+function md(e, t, n, r, i) {
+	let a = n * .5523, o = i * .5523, s = (t) => cd(t - e / 2), c = (e) => cd(e - t / 2), l = (e, t) => `${s(e)} ${c(t)}`;
 	return `M${l(n, 0)}L${l(e - n, 0)}C${l(e - n + a, 0)} ${l(e, n - a)} ${l(e, n)}L${l(e, r - i)}C${l(e - o, r - i)} ${l(e - i, r - o)} ${l(e - i, r)}C${l(e - i, r + o)} ${l(e - o, r + i)} ${l(e, r + i)}L${l(e, t - n)}C${l(e, t - n + a)} ${l(e - n + a, t)} ${l(e - n, t)}L${l(n, t)}C${l(n - a, t)} ${l(0, t - n + a)} ${l(0, t - n)}L${l(0, r + i)}C${l(o, r + i)} ${l(i, r + o)} ${l(i, r)}C${l(i, r - o)} ${l(o, r - i)} ${l(0, r - i)}L${l(0, n)}C${l(0, n - a)} ${l(n - a, 0)} ${l(n, 0)}Z`;
 }
-function ug(e, t, n, r) {
-	let i = n * .5523, a = (t) => rg(t - e / 2), o = (e) => rg(e - t / 2), s = (e, t) => `${a(e)} ${o(t)}`, c = Math.max(4, Math.round(e / 18)), l = e / c, u = `M${s(0, n)}C${s(0, n - i)} ${s(n - i, 0)} ${s(n, 0)}L${s(e - n, 0)}C${s(e - n + i, 0)} ${s(e, n - i)} ${s(e, n)}L${s(e, t - r)}`;
+function hd(e, t, n, r) {
+	let i = n * .5523, a = (t) => cd(t - e / 2), o = (e) => cd(e - t / 2), s = (e, t) => `${a(e)} ${o(t)}`, c = Math.max(4, Math.round(e / 18)), l = e / c, u = `M${s(0, n)}C${s(0, n - i)} ${s(n - i, 0)} ${s(n, 0)}L${s(e - n, 0)}C${s(e - n + i, 0)} ${s(e, n - i)} ${s(e, n)}L${s(e, t - r)}`;
 	for (let n = 0; n < c; n++) u += `L${s(e - l * (n + .5), t)}L${s(e - l * (n + 1), t - r)}`;
 	return `${u}Z`;
 }
-function dg(e, t, n, r, i, a, o) {
-	return Q(e, e.path(t, n, r + a / 2, i, a, 2, `M${rg(-a / 2)} 0L${rg(a / 2)} 0`, {
+function gd(e, t, n, r, i, a, o) {
+	return X(e, e.path(t, n, r + a / 2, i, a, 2, `M${cd(-a / 2)} 0L${cd(a / 2)} 0`, {
 		stroke: o,
 		line: 1.5
 	}, { dash: [6, 5] }));
 }
-var fg = {
+var _d = {
 	card: "card",
 	bank: "bank",
 	wallet: "wallet",
 	cash: "cash",
 	phone: "phone"
-}, pg = [
+}, ef = [
 	{
 		id: "bank-card",
 		kin: "Money and shopping",
@@ -13686,18 +11312,18 @@ var fg = {
 		icon: "card",
 		width: 320,
 		props: [
-			I("title", "Bank", { hint: "Kora Bank" }),
-			I("label", "Name on card"),
-			I("digits", "Last four digits", { hint: "4821" }),
-			I("until", "Ends", { hint: "09/29" }),
-			z("kind", "Kind", [
+			P("title", "Bank", { hint: "Kora Bank" }),
+			P("label", "Name on card"),
+			P("digits", "Last four digits", { hint: "4821" }),
+			P("until", "Ends", { hint: "09/29" }),
+			L("kind", "Kind", [
 				["Debit", "Debit"],
 				["Credit", "Credit"],
 				["Virtual", "Virtual"],
 				["", "Not shown"]
 			]),
-			R("frozen", "Starts frozen"),
-			B
+			I("frozen", "Starts frozen"),
+			R
 		],
 		start: {
 			title: "Kora Bank",
@@ -13713,9 +11339,9 @@ var fg = {
 			set: { frozen: !0 }
 		}],
 		build(e, t) {
-			let n = P(t, "title"), r = P(t, "label"), i = P(t, "digits").replace(/\D/g, "").slice(-4), a = P(t, "until"), o = P(t, "kind");
+			let n = M(t, "title"), r = M(t, "label"), i = M(t, "digits").replace(/\D/g, "").slice(-4), a = M(t, "until"), o = M(t, "kind");
 			e.reads(n, r);
-			let s = e.num("space-5") + 4, c = e.w, l = "button-fill", u = ig(e, [l], 4.5, "button-text", "onMain", "white", "black", "paper", "ink"), d = o ? Math.min(c * .3, e.wide(o, "words-label")) : 0, f = n ? e.tall(n, "words-h6", c - s * 2 - (d ? d + 12 : 0)) : 0, p = o ? e.tall(o, "words-label", d) : 0, m = e.box("body", "", 0, 0, c, 100, {
+			let s = e.num("space-5") + 4, c = e.w, l = "button-fill", u = ld(e, [l], 4.5, "button-text", "onMain", "white", "black", "paper", "ink"), d = o ? Math.min(c * .3, e.wide(o, "words-label")) : 0, f = n ? e.tall(n, "words-h6", c - s * 2 - (d ? d + 12 : 0)) : 0, p = o ? e.tall(o, "words-label", d) : 0, m = e.box("body", "", 0, 0, c, 100, {
 				fill: l,
 				corners: e.clean ? "corner-2" : "corner-3",
 				shadow: e.fun ? {
@@ -13733,42 +11359,42 @@ var fg = {
 					stroke: "ink",
 					line: 2
 				}
-			}), h = Q(e, e.part("frame", "glow", "body", 0, 0, c, 100, { corners: e.clean ? "corner-2" : "corner-3" }, { clip: !0 }));
-			Q(e, e.oval("glow1", "glow", c * .92, 10, c * .9, c * .9, {
+			}), h = X(e, e.part("frame", "glow", "body", 0, 0, c, 100, { corners: e.clean ? "corner-2" : "corner-3" }, { clip: !0 }));
+			X(e, e.oval("glow1", "glow", c * .92, 10, c * .9, c * .9, {
 				fill: u,
 				opacity: .08
-			})), Q(e, e.oval("glow2", "glow", c * 1.02, 40, c * .6, c * .6, {
+			})), X(e, e.oval("glow2", "glow", c * 1.02, 40, c * .6, c * .6, {
 				fill: u,
 				opacity: .07
-			})), n && Q(e, e.words("bank", "body", n, s, s, c - s * 2 - (d ? d + 12 : 0), "words-h6", u)), o && Q(e, e.words("kind", "body", o, c - s - d, s + (Math.min(f || p, eg(e, "words-h6")) - Math.min(p, eg(e, "words-label"))) / 2, d, "words-label", u, "right"));
+			})), n && X(e, e.words("bank", "body", n, s, s, c - s * 2 - (d ? d + 12 : 0), "words-h6", u)), o && X(e, e.words("kind", "body", o, c - s - d, s + (Math.min(f || p, ad(e, "words-h6")) - Math.min(p, ad(e, "words-label"))) / 2, d, "words-label", u, "right"));
 			let g = s + Math.max(f, p, 22) + 16;
-			Q(e, e.box("chip", "body", s, g, 42, 32, {
+			X(e, e.box("chip", "body", s, g, 42, 32, {
 				fill: "accent",
 				corners: 6
-			})), Q(e, e.path("chip-lines", "chip", s + 21, g + 16, 42, 32, "M-21 -5L-7 -5M-21 5L-7 5M7 -5L21 -5M7 5L21 5M-7 -16L-7 16M7 -16L7 16", {
+			})), X(e, e.path("chip-lines", "chip", s + 21, g + 16, 42, 32, "M-21 -5L-7 -5M-21 5L-7 5M7 -5L21 -5M7 5L21 5M-7 -16L-7 16M7 -16L7 16", {
 				stroke: "onAccent",
 				line: 1,
 				opacity: .35
-			})), Q(e, e.icon("touch", "body", "contactless", s + 42 + 22, g + 16, 24, u)), g += 50;
+			})), X(e, e.icon("touch", "body", "contactless", s + 42 + 22, g + 16, 24, u)), g += 50;
 			let _ = `•••• •••• •••• ${i || "0000"}`, v = `•••• ${i || "0000"}`, y = e.wide(_, "words-h5") <= c - s * 2 ? _ : v;
-			g += Q(e, e.words("number", "body", y, s, g, c - s * 2, "words-h5", u)).look.height + 16;
-			let b = a ? Math.min(c * .4, Math.max(e.wide("Ends", "words-caption"), e.wide(a, "words-label"))) : 0, x = Math.max(40, c - s * 2 - (b ? b + 16 : 0)), S = eg(e, "words-caption"), C = 0;
-			r && (Q(e, e.words("name-cap", "body", "Name", s, g, x, "words-caption", u)), C = Math.max(C, S + 2 + Q(e, e.words("name", "body", r, s, g + S + 2, x, "words-label", u)).look.height)), a && (Q(e, e.words("until-cap", "body", "Ends", c - s - b, g, b, "words-caption", u, "right")), C = Math.max(C, S + 2 + Q(e, e.words("until", "body", a, c - s - b, g + S + 2, b, "words-label", u, "right")).look.height));
+			g += X(e, e.words("number", "body", y, s, g, c - s * 2, "words-h5", u)).look.height + 16;
+			let b = a ? Math.min(c * .4, Math.max(e.wide("Ends", "words-caption"), e.wide(a, "words-label"))) : 0, x = Math.max(40, c - s * 2 - (b ? b + 16 : 0)), S = ad(e, "words-caption"), C = 0;
+			r && (X(e, e.words("name-cap", "body", "Name", s, g, x, "words-caption", u)), C = Math.max(C, S + 2 + X(e, e.words("name", "body", r, s, g + S + 2, x, "words-label", u)).look.height)), a && (X(e, e.words("until-cap", "body", "Ends", c - s - b, g, b, "words-caption", u, "right")), C = Math.max(C, S + 2 + X(e, e.words("until", "body", a, c - s - b, g + S + 2, b, "words-label", u, "right")).look.height));
 			let w = Math.max(Math.round(c / 1.586), g + C + s);
 			m.look.height = w, m.look.y = w / 2, h.look.height = w, h.look.y = w / 2, e.say(m, {
 				role: "image",
-				label: P(t, "aloud") || [
+				label: M(t, "aloud") || [
 					n,
 					o && `${o} card`,
 					i && `ending ${i.split("").join(" ")}`,
 					r,
 					a && `ends ${a}`
 				].filter(Boolean).join(", ") || "Bank card"
-			}), e.input("frozen", F(t, "frozen")), e.when(m, "frozen", !0, "frozen", {
+			}), e.input("frozen", N(t, "frozen")), e.when(m, "frozen", !0, "frozen", {
 				opacity: .4,
 				duration: .2
 			});
-			let T = Math.min(c - 32, 32 + e.wide("Frozen", "words-label") + 28), E = Q(e, e.box("pill", "", (c - T) / 2, (w - 40) / 2, T, 40, {
+			let T = Math.min(c - 32, 32 + e.wide("Frozen", "words-label") + 28), E = X(e, e.box("pill", "", (c - T) / 2, (w - 40) / 2, T, 40, {
 				fill: "card-fill",
 				corners: "corner-round",
 				shadow: e.shadow("low"),
@@ -13777,13 +11403,13 @@ var fg = {
 					line: 2
 				}
 			})), D = e.on("card-fill", 4.5, "ink", "text");
-			Q(e, e.icon("pill-icon", "pill", "lock", (c - T) / 2 + 14 + 10, w / 2, 20, D)), Q(e, e.words("pill-text", "pill", "Frozen", (c - T) / 2 + 14 + 28, (w - eg(e, "words-label")) / 2, T - 14 - 28 - 10, "words-label", D)), e.rest(E, {
+			X(e, e.icon("pill-icon", "pill", "lock", (c - T) / 2 + 14 + 10, w / 2, 20, D)), X(e, e.words("pill-text", "pill", "Frozen", (c - T) / 2 + 14 + 28, (w - ad(e, "words-label")) / 2, T - 14 - 28 - 10, "words-label", D)), e.rest(E, {
 				opacity: 0,
 				scale: .8,
 				duration: .15
 			}), e.when(E, "frozen", !0, "frozen", {
 				duration: .3,
-				ease: ng(e)
+				ease: sd(e)
 			}), e.finish(w);
 		}
 	},
@@ -13796,11 +11422,11 @@ var fg = {
 		icon: "eye",
 		width: 342,
 		props: [
-			I("label", "Says", { hint: "Total balance" }),
-			I("title", "Amount", { hint: "₦245,800.50" }),
-			R("hidden", "Starts hidden"),
-			I("yes", "First button", { hint: "None" }),
-			I("no", "Second button", { hint: "None" })
+			P("label", "Says", { hint: "Total balance" }),
+			P("title", "Amount", { hint: "₦245,800.50" }),
+			I("hidden", "Starts hidden"),
+			P("yes", "First button", { hint: "None" }),
+			P("no", "Second button", { hint: "None" })
 		],
 		start: {
 			label: "Total balance",
@@ -13815,12 +11441,12 @@ var fg = {
 			set: { hidden: !0 }
 		}],
 		build(e, t) {
-			let n = P(t, "label"), r = P(t, "title"), i = P(t, "yes"), a = P(t, "no"), o = e.num("space-5") + (e.clean ? 0 : 4), s = e.w - o * 2;
+			let n = M(t, "label"), r = M(t, "title"), i = M(t, "yes"), a = M(t, "no"), o = e.num("space-5") + (e.clean ? 0 : 4), s = e.w - o * 2;
 			e.reads(n);
-			let c = e.sheet("body", "", 0, 0, e.w, 100, "middle"), l = e.on("card-fill", 4.5, "quiet", "text", "ink"), u = e.input("hidden", F(t, "hidden")), d = s - 44 - 8, f = n ? e.tall(n, "words-label", d) : 0, p = Math.max(44, f);
-			n && Q(e, e.words("label", "body", n, o, o + (p - f) / 2, d, "words-label", l));
+			let c = e.sheet("body", "", 0, 0, e.w, 100, "middle"), l = e.on("card-fill", 4.5, "quiet", "text", "ink"), u = e.input("hidden", N(t, "hidden")), d = s - 44 - 8, f = n ? e.tall(n, "words-label", d) : 0, p = Math.max(44, f);
+			n && X(e, e.words("label", "body", n, o, o + (p - f) / 2, d, "words-label", l));
 			let m = e.box("eye", "body", e.w - o - 44 + 10, o, 44, 44, {
-				fill: hh,
+				fill: nd,
 				corners: "corner-round"
 			});
 			e.say(m, {
@@ -13828,7 +11454,7 @@ var fg = {
 				label: "Hide the amount",
 				checked: u
 			}), e.hover(m, { fill: "soft" }), e.press(m, e.set("hidden", "flip"), { emit: "changed" }, { feel: "tick" });
-			let h = Q(e, e.icon("eye-open", "eye", "eye", e.w - o + 10 - 22, o + 22, 22, l)), g = Q(e, e.icon("eye-shut", "eye", "eye-off", e.w - o + 10 - 22, o + 22, 22, l));
+			let h = X(e, e.icon("eye-open", "eye", "eye", e.w - o + 10 - 22, o + 22, 22, l)), g = X(e, e.icon("eye-shut", "eye", "eye-off", e.w - o + 10 - 22, o + 22, 22, l));
 			e.rest(g, {
 				opacity: 0,
 				duration: .12
@@ -13849,7 +11475,7 @@ var fg = {
 					duration: .15
 				});
 			}
-			let x = Q(e, e.words("dots", "body", y, o, _, s, v, "ink"));
+			let x = X(e, e.words("dots", "body", y, o, _, s, v, "ink"));
 			e.rest(x, {
 				opacity: 0,
 				y: 6,
@@ -13870,7 +11496,7 @@ var fg = {
 				_ += o;
 				let t = (s - 10) / 2, n = S.length === 2 && S.every(([n]) => e.wide(n, "words-label") + 18 + 8 + e.num("space-5") * 2 <= t);
 				S.forEach(([r, i, a, c], l) => {
-					let u = n ? t : s, d = da(e, c, "body", n ? o + l * (t + 10) : o, _, u, {
+					let u = n ? t : s, d = he(e, c, "body", n ? o + l * (t + 10) : o, _, u, {
 						text: r,
 						kind: i,
 						icon: a,
@@ -13893,12 +11519,12 @@ var fg = {
 		width: 342,
 		says: !0,
 		props: [
-			I("title", "Who"),
-			I("text", "When"),
-			I("note", "Amount", { hint: "₦25,000" }),
-			z("way", "Money", [["in", "Came in"], ["out", "Went out"]]),
-			L({ hint: "An arrow" }),
-			B
+			P("title", "Who"),
+			P("text", "When"),
+			P("note", "Amount", { hint: "₦25,000" }),
+			L("way", "Money", [["in", "Came in"], ["out", "Went out"]]),
+			F({ hint: "An arrow" }),
+			R
 		],
 		start: {
 			title: "Chidi Eze",
@@ -13925,25 +11551,25 @@ var fg = {
 			}
 		],
 		build(e, t) {
-			let n = P(t, "title"), r = P(t, "text"), i = P(t, "way") !== "out", a = ag(P(t, "note"), i), o = P(t, "icon") || (i ? "arrow-sw" : "arrow-ne");
+			let n = M(t, "title"), r = M(t, "text"), i = M(t, "way") !== "out", a = ud(M(t, "note"), i), o = M(t, "icon") || (i ? "arrow-sw" : "arrow-ne");
 			e.reads(n, r);
 			let s = e.clean ? e.num("space-3") : e.num("space-4"), c = s + 44 + 12, l = a ? Math.min(e.w * .42, e.wide(a, "words-button")) : 0, u = Math.max(40, e.w - c - s - (l ? l + 12 : 0)), d = "card-fill", f = Math.min(e.apart("quiet", "soft"), e.apart("ink", "soft")) >= 4.5 ? "soft" : "paper", p = n ? e.tall(n, "words-button", u) : 0, m = r ? e.tall(r, "words-body-small", u) + (n ? 2 : 0) : 0, h = a ? e.tall(a, "words-button", l) : 0, g = Math.max(68, p + m + 24, h + 24), _ = e.clean ? e.box("body", "", 0, 0, e.w, g, { fill: d }) : e.sheet("body", "", 0, 0, e.w, g, "low", { corners: "corner-2" });
-			e.clean && Q(e, e.box("line", "body", 0, g - 1, e.w, 1, { fill: "edge" })), e.say(_, {
+			e.clean && X(e, e.box("line", "body", 0, g - 1, e.w, 1, { fill: "edge" })), e.say(_, {
 				role: "button",
-				label: P(t, "aloud") || [
+				label: M(t, "aloud") || [
 					n,
 					r,
 					a && `${i ? "money in" : "money out"} ${a.slice(1)}`
 				].filter(Boolean).join(", ") || "Payment"
 			}), e.hover(_, { fill: f }), e.press(_, { emit: "pressed" });
 			let v = i ? "good" : "soft", y = i ? e.on("good", 3, "good-text", "success-700", "ink") : e.on("soft", 3, "main", "link", "ink");
-			Q(e, e.oval("tile", "body", s + 22, g / 2, 44, 44, {
+			X(e, e.oval("tile", "body", s + 22, g / 2, 44, 44, {
 				fill: v,
 				...e.fun && {
 					stroke: "ink",
 					line: 1.5
 				}
-			})), Q(e, e.icon("sign", "tile", o, s + 22, g / 2, 22, y)), n && Q(e, e.words("title", "body", n, c, (g - p - m) / 2, u, "words-button", "ink")), r && Q(e, e.words("text", "body", r, c, (g + p - m) / 2 + (n ? 2 : 0), u, "words-body-small", ig(e, [d, f], 4.5, "quiet", "text", "ink"))), a && Q(e, e.words("amount", "body", a, e.w - s - l, (g - h) / 2, l, "words-button", i ? ig(e, [d, f], 4.5, "good-text", "success-700", "success-800", "ink") : "ink", "right")), e.finish(g);
+			})), X(e, e.icon("sign", "tile", o, s + 22, g / 2, 22, y)), n && X(e, e.words("title", "body", n, c, (g - p - m) / 2, u, "words-button", "ink")), r && X(e, e.words("text", "body", r, c, (g + p - m) / 2 + (n ? 2 : 0), u, "words-body-small", ld(e, [d, f], 4.5, "quiet", "text", "ink"))), a && X(e, e.words("amount", "body", a, e.w - s - l, (g - h) / 2, l, "words-button", i ? ld(e, [d, f], 4.5, "good-text", "success-700", "success-800", "ink") : "ink", "right")), e.finish(g);
 		}
 	},
 	{
@@ -13955,9 +11581,9 @@ var fg = {
 		icon: "check",
 		width: 342,
 		props: [
-			I("label", "Asks", { hint: "Pay with" }),
-			z("count", "How many", tg(4, 2)),
-			z("at", "Starts on", [["0", "Nothing"], ...tg(4)]),
+			P("label", "Asks", { hint: "Pay with" }),
+			L("count", "How many", od(4, 2)),
+			L("at", "Starts on", [["0", "Nothing"], ...od(4)]),
 			...[
 				1,
 				2,
@@ -13966,15 +11592,15 @@ var fg = {
 			].flatMap((e) => {
 				let t = (t) => Number(t.count) >= e;
 				return [
-					I(`t${e}`, "Name", {
+					P(`t${e}`, "Name", {
 						under: `Way ${e}`,
 						when: t
 					}),
-					I(`d${e}`, "More", {
+					P(`d${e}`, "More", {
 						hint: "•••• 4821",
 						when: t
 					}),
-					z(`k${e}`, "Kind", [
+					L(`k${e}`, "Kind", [
 						["card", "Card"],
 						["bank", "Bank"],
 						["wallet", "Wallet"],
@@ -14017,10 +11643,10 @@ var fg = {
 			}
 		],
 		build(e, t) {
-			let n = _h(Math.round(gh(t, "count", 3)), 2, 4), r = P(t, "label"), i = e.num("space-4"), a = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`) || `Way ${n + 1}`), o = Array.from({ length: n }, (e, n) => P(t, `d${n + 1}`));
+			let n = id(Math.round(rd(t, "count", 3)), 2, 4), r = M(t, "label"), i = e.num("space-4"), a = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`) || `Way ${n + 1}`), o = Array.from({ length: n }, (e, n) => M(t, `d${n + 1}`));
 			e.reads(r, ...a);
-			let s = e.input("value", _h(Math.round(gh(t, "at", 1)), 0, n)), c = "card-fill", l = e.soft ? "soft" : c, u = ig(e, [c, l], 4.5, "quiet", "text", "ink"), d = ig(e, [c, l], 4.5, "ink", "text"), f = 0;
-			r && (f = Q(e, e.words("label", "", r, 0, 0, e.w, "words-label", e.on("paper", 4.5, "ink", "text"))).look.height + 8);
+			let s = e.input("value", id(Math.round(rd(t, "at", 1)), 0, n)), c = "card-fill", l = e.soft ? "soft" : c, u = ld(e, [c, l], 4.5, "quiet", "text", "ink"), d = ld(e, [c, l], 4.5, "ink", "text"), f = 0;
+			r && (f = X(e, e.words("label", "", r, 0, 0, e.w, "words-label", e.on("paper", 4.5, "ink", "text"))).look.height + 8);
 			let p = i + 40 + 12, m = Math.max(40, e.w - p - i - 24 - 12);
 			a.forEach((n, r) => {
 				let a = r + 1, h = o[r], g = e.tall(n, "words-button", m), _ = h ? e.tall(h, "words-body-small", m) + 2 : 0, v = Math.max(40 + i * 2, g + _ + i * 2), y = e.box(`row${a}`, "", 0, f, e.w, v, {
@@ -14045,18 +11671,18 @@ var fg = {
 					fill: l,
 					duration: .15
 				});
-				let b = fg[P(t, `k${a}`)] ?? "card";
-				Q(e, e.box(`tile${a}`, `row${a}`, i, f + (v - 40) / 2, 40, 40, {
+				let b = _d[M(t, `k${a}`)] ?? "card";
+				X(e, e.box(`tile${a}`, `row${a}`, i, f + (v - 40) / 2, 40, 40, {
 					fill: e.soft ? "paper" : "soft",
 					corners: "corner-1"
-				})), Q(e, e.icon(`sign${a}`, `tile${a}`, b, i + 20, f + v / 2, 22, e.on(e.soft ? "paper" : "soft", 3, "main", "link", "ink"))), Q(e, e.words(`name${a}`, `row${a}`, n, p, f + (v - g - _) / 2, m, "words-button", d)), h && Q(e, e.words(`more${a}`, `row${a}`, h, p, f + (v + g - _) / 2 + 2, m, "words-body-small", u));
+				})), X(e, e.icon(`sign${a}`, `tile${a}`, b, i + 20, f + v / 2, 22, e.on(e.soft ? "paper" : "soft", 3, "main", "link", "ink"))), X(e, e.words(`name${a}`, `row${a}`, n, p, f + (v - g - _) / 2, m, "words-button", d)), h && X(e, e.words(`more${a}`, `row${a}`, h, p, f + (v + g - _) / 2 + 2, m, "words-body-small", u));
 				let x = e.w - i - 12, S = f + v / 2;
-				Q(e, e.oval(`ring${a}`, `row${a}`, x, S, 24, 24, {
+				X(e, e.oval(`ring${a}`, `row${a}`, x, S, 24, 24, {
 					fill: "field-fill",
 					stroke: e.fun ? "ink" : "edge-strong",
 					line: 2
 				}));
-				let C = Q(e, e.oval(`dot${a}`, `ring${a}`, x, S, 24, 24, { fill: e.fun ? "ink" : "main" })), w = Q(e, e.icon(`tick${a}`, `dot${a}`, "check", x, S, 16, e.fun ? "paper" : "onMain", e.fun ? "paper" : "onMain", "line"));
+				let C = X(e, e.oval(`dot${a}`, `ring${a}`, x, S, 24, 24, { fill: e.fun ? "ink" : "main" })), w = X(e, e.icon(`tick${a}`, `dot${a}`, "check", x, S, 16, e.fun ? "paper" : "onMain", e.fun ? "paper" : "onMain", "line"));
 				for (let t of [C, w]) e.rest(t, {
 					opacity: 0,
 					scale: .4,
@@ -14077,11 +11703,11 @@ var fg = {
 		about: "Big keys for typing an amount. Each key tells your app which one was pressed.",
 		icon: "all",
 		width: 320,
-		props: [z("left", "Bottom left key", [
+		props: [L("left", "Bottom left key", [
 			["dot", "A dot"],
 			["00", "00"],
 			["none", "Nothing"]
-		]), R("boxed", "Keys have a shape")],
+		]), I("boxed", "Keys have a shape")],
 		start: {
 			left: "dot",
 			boxed: !0
@@ -14098,9 +11724,9 @@ var fg = {
 			}
 		],
 		build(e, t) {
-			let n = F(t, "boxed"), r = P(t, "left") || "dot", i = "words-h4";
+			let n = N(t, "boxed"), r = M(t, "left") || "dot", i = "words-h4";
 			e.w = Math.max(e.w, 148);
-			let a = (e.w - 16) / 3, o = Math.max(56, eg(e, i) + 16), s = n ? e.soft ? "soft" : "card-fill" : hh, c = n ? s : "paper", l = n && e.soft ? "card-fill" : "soft", u = ig(e, [c, l], 4.5, "ink", "text"), d = n ? e.fun ? {
+			let a = (e.w - 16) / 3, o = Math.max(56, ad(e, i) + 16), s = n ? e.soft ? "soft" : "card-fill" : nd, c = n ? s : "paper", l = n && e.soft ? "card-fill" : "soft", u = ld(e, [c, l], 4.5, "ink", "text"), d = n ? e.fun ? {
 				stroke: "ink",
 				line: 2
 			} : e.clean ? {
@@ -14136,7 +11762,7 @@ var fg = {
 				e.say(m, {
 					role: "button",
 					label: t === "back" ? "Delete" : t === "." ? "Point" : t
-				}), e.hover(m, { fill: l }), e.press(m, { emit: t === "back" ? "delete" : t === "." ? "keydot" : `key${t}` }, { feel: "tap" }), t === "back" ? Q(e, e.icon("delete-icon", p, "backspace", c + a / 2, f + o / 2, 26, u)) : Q(e, e.words(`${p}-text`, p, t, c, f + (o - eg(e, i)) / 2, a, i, u, "center"));
+				}), e.hover(m, { fill: l }), e.press(m, { emit: t === "back" ? "delete" : t === "." ? "keydot" : `key${t}` }, { feel: "tap" }), t === "back" ? X(e, e.icon("delete-icon", p, "backspace", c + a / 2, f + o / 2, 26, u)) : X(e, e.words(`${p}-text`, p, t, c, f + (o - ad(e, i)) / 2, a, i, u, "center"));
 			}), e.finish(o * 4 + 24);
 		}
 	},
@@ -14149,9 +11775,9 @@ var fg = {
 		icon: "file",
 		width: 320,
 		props: [
-			I("title", "From", { hint: "Kora Market" }),
-			I("text", "When"),
-			z("count", "How many things", tg(5)),
+			P("title", "From", { hint: "Kora Market" }),
+			P("text", "When"),
+			L("count", "How many things", od(5)),
 			...[
 				1,
 				2,
@@ -14160,13 +11786,13 @@ var fg = {
 				5
 			].flatMap((e) => {
 				let t = (t) => Number(t.count) >= e;
-				return [I(`t${e}`, "Thing", {
+				return [P(`t${e}`, "Thing", {
 					under: `Line ${e}`,
 					when: t
-				}), I(`a${e}`, "Costs", { when: t })];
+				}), P(`a${e}`, "Costs", { when: t })];
 			}),
-			I("label", "Total says", { hint: "Total" }),
-			I("total", "Total")
+			P("label", "Total says", { hint: "Total" }),
+			P("total", "Total")
 		],
 		start: {
 			title: "Kora Market",
@@ -14193,29 +11819,29 @@ var fg = {
 			}
 		}],
 		build(e, t) {
-			let n = _h(Math.round(gh(t, "count", 3)), 1, 5), r = P(t, "title"), i = P(t, "text"), a = P(t, "label"), o = P(t, "total"), s = e.num("space-5") + 4, c = e.w - s * 2, l = Array.from({ length: n }, (e, n) => [P(t, `t${n + 1}`), P(t, `a${n + 1}`)]).filter(([e, t]) => e || t);
+			let n = id(Math.round(rd(t, "count", 3)), 1, 5), r = M(t, "title"), i = M(t, "text"), a = M(t, "label"), o = M(t, "total"), s = e.num("space-5") + 4, c = e.w - s * 2, l = Array.from({ length: n }, (e, n) => [M(t, `t${n + 1}`), M(t, `a${n + 1}`)]).filter(([e, t]) => e || t);
 			e.reads(r, i, ...l.map(([e]) => e));
 			let u = "card-fill", d = e.on(u, 4.5, "quiet", "text", "ink"), f = Math.min(16, e.num("card-corners")), p = e.path("body", "", e.w / 2, 50, e.w, 100, "M0 0Z", {
 				fill: u,
 				shadow: e.shadow("low"),
-				...og(e)
+				...dd(e)
 			});
 			e.say(p, { role: "none" });
 			let m = s;
-			Q(e, e.oval("tile", "body", e.w / 2, m + 22, 44, 44, {
+			X(e, e.oval("tile", "body", e.w / 2, m + 22, 44, 44, {
 				fill: "soft",
 				...e.fun && {
 					stroke: "ink",
 					line: 1.5
 				}
-			})), Q(e, e.icon("sign", "tile", "receipt", e.w / 2, m + 22, 22, e.on("soft", 3, "main", "link", "ink"))), m += 54, r && (m += e.words("title", "body", r, s, m, c, "words-h5", "ink", "center").look.height + 2), i && (m += e.words("text", "body", i, s, m, c, "words-body-small", d, "center").look.height), m += 16, dg(e, "line1", "body", s, m, c, "edge-strong"), m += 16;
+			})), X(e, e.icon("sign", "tile", "receipt", e.w / 2, m + 22, 22, e.on("soft", 3, "main", "link", "ink"))), m += 54, r && (m += e.words("title", "body", r, s, m, c, "words-h5", "ink", "center").look.height + 2), i && (m += e.words("text", "body", i, s, m, c, "words-body-small", d, "center").look.height), m += 16, gd(e, "line1", "body", s, m, c, "edge-strong"), m += 16;
 			let h = Math.min(c * .45, Math.max(0, ...l.map(([, t]) => t ? e.wide(t, "words-label") : 0), o ? e.wide(o, "words-h5") : 0)), g = Math.max(40, c - h - 12);
 			l.forEach(([t, n], r) => {
 				let i = t ? e.tall(t, "words-body-small", g) : 0, a = n ? e.tall(n, "words-label", h) : 0, o = Math.max(i, a);
 				t && e.words(`thing${r + 1}`, "body", t, s, m + (o - i) / 2, g, "words-body-small", "text"), n && e.words(`cost${r + 1}`, "body", n, e.w - s - h, m + (o - a) / 2, h, "words-label", "ink", "right"), m += o + 10;
-			}), m += 4, Q(e, e.box("line2", "body", s, m, c, e.fun ? 2 : 1, { fill: e.fun ? "ink" : "edge" })), m += 14;
+			}), m += 4, X(e, e.box("line2", "body", s, m, c, e.fun ? 2 : 1, { fill: e.fun ? "ink" : "edge" })), m += 14;
 			let _ = a ? e.tall(a, "words-h6", g) : 0, v = o ? e.tall(o, "words-h5", h) : 0, y = Math.max(_, v);
-			a && e.words("label", "body", a, s, m + (y - _) / 2, g, "words-h6", "ink"), o && e.words("total", "body", o, e.w - s - h, m + (y - v) / 2, h, "words-h5", "ink", "right"), m += y + s + 8, p.look.path = ug(e.w, m, f, 8), p.look.height = m, p.look.y = m / 2, e.finish(m);
+			a && e.words("label", "body", a, s, m + (y - _) / 2, g, "words-h6", "ink"), o && e.words("total", "body", o, e.w - s - h, m + (y - v) / 2, h, "words-h5", "ink", "right"), m += y + s + 8, p.look.path = hd(e.w, m, f, 8), p.look.height = m, p.look.y = m / 2, e.finish(m);
 		}
 	},
 	{
@@ -14232,14 +11858,14 @@ var fg = {
 				name: "Picture",
 				type: "picture"
 			},
-			L({ when: (e) => !e.picture }),
-			I("title", "Name"),
-			I("note", "Price", { hint: "₦18,500" }),
-			I("stars", "Stars", { hint: "4.8" }),
-			I("reviews", "Reviews", { hint: "126" }),
-			I("button", "Button", { hint: "Add to cart" }),
-			I("done", "When added", { hint: "Added" }),
-			R("save", "Can be saved")
+			F({ when: (e) => !e.picture }),
+			P("title", "Name"),
+			P("note", "Price", { hint: "₦18,500" }),
+			P("stars", "Stars", { hint: "4.8" }),
+			P("reviews", "Reviews", { hint: "126" }),
+			P("button", "Button", { hint: "Add to cart" }),
+			P("done", "When added", { hint: "Added" }),
+			I("save", "Can be saved")
 		],
 		start: {
 			picture: "",
@@ -14265,19 +11891,19 @@ var fg = {
 			}
 		],
 		build(e, t) {
-			let n = P(t, "title"), r = P(t, "note"), i = P(t, "stars"), a = P(t, "reviews").replace(/[()]/g, ""), o = P(t, "button") || "Add to cart", s = P(t, "done") || "Added", c = e.num("space-4"), l = e.w - c * 2;
+			let n = M(t, "title"), r = M(t, "note"), i = M(t, "stars"), a = M(t, "reviews").replace(/[()]/g, ""), o = M(t, "button") || "Add to cart", s = M(t, "done") || "Added", c = e.num("space-4"), l = e.w - c * 2;
 			e.reads(n);
 			let u = e.sheet("body", "", 0, 0, e.w, 100, "low"), d = Math.max(0, e.num("card-corners") - (e.fun ? 6 : c / 2)), f = Math.round(l * .85), p = e.on("card-fill", 4.5, "quiet", "text", "ink");
-			if (sg(e, "picture", "body", c, c, l, f, P(t, "picture"), P(t, "icon") || "bag", d), F(t, "save")) {
+			if (fd(e, "picture", "body", c, c, l, f, M(t, "picture"), M(t, "icon") || "bag", d), N(t, "save")) {
 				let t = e.w - c - 44, r = e.input("saved", !1), i = e.box("save", "body", t, c, 44, 44, {
-					fill: hh,
+					fill: nd,
 					corners: "corner-round"
 				});
 				e.say(i, {
 					role: "button",
 					label: n ? `Save ${n}` : "Save",
 					checked: r
-				}), e.press(i, e.set("saved", "flip"), { emit: "changed" }, { feel: "tick" }), Q(e, e.oval("save-back", "save", t + 22, c + 22, 32, 32, {
+				}), e.press(i, e.set("saved", "flip"), { emit: "changed" }, { feel: "tick" }), X(e, e.oval("save-back", "save", t + 22, c + 22, 32, 32, {
 					fill: "card-fill",
 					...e.fun && {
 						stroke: "ink",
@@ -14285,7 +11911,7 @@ var fg = {
 					},
 					shadow: e.clean ? void 0 : e.shadow("low")
 				}));
-				let a = Q(e, e.icon("heart", "save", "heart", t + 22, c + 22, 18, e.on("card-fill", 3, "quiet", "ink"))), o = ig(e, ["card-fill"], 3, "error-500", "error-600", "bad-text"), s = Q(e, e.icon("heart-full", "save", "heart", t + 22, c + 22, 18, o, o, "solid"));
+				let a = X(e, e.icon("heart", "save", "heart", t + 22, c + 22, 18, e.on("card-fill", 3, "quiet", "ink"))), o = ld(e, ["card-fill"], 3, "error-500", "error-600", "bad-text"), s = X(e, e.icon("heart-full", "save", "heart", t + 22, c + 22, 18, o, o, "solid"));
 				e.rest(s, {
 					opacity: 0,
 					scale: .3,
@@ -14300,11 +11926,11 @@ var fg = {
 			}
 			let m = c + f + 12;
 			if (n && (m += e.words("title", "body", n, c, m, l, "words-label", "ink").look.height + 4), r && (m += e.words("price", "body", r, c, m, l, "words-h5", "ink").look.height + 4), i || a) {
-				let t = ig(e, ["card-fill"], 3, "secondary-600", "warning-600", "warning-700", "ink"), n = [i, a && `(${a})`].filter(Boolean).join(" "), r = e.tall(n, "words-caption", l - 20), o = Math.max(16, r);
-				Q(e, e.icon("star", "body", "star", c + 8, m + Math.min(o, eg(e, "words-caption")) / 2, 16, "accent", t, "solid")), Q(e, e.words("rating", "body", n, c + 20, m + (o - r) / 2, l - 20, "words-caption", p)), m += o;
+				let t = ld(e, ["card-fill"], 3, "secondary-600", "warning-600", "warning-700", "ink"), n = [i, a && `(${a})`].filter(Boolean).join(" "), r = e.tall(n, "words-caption", l - 20), o = Math.max(16, r);
+				X(e, e.icon("star", "body", "star", c + 8, m + Math.min(o, ad(e, "words-caption")) / 2, 16, "accent", t, "solid")), X(e, e.words("rating", "body", n, c + 20, m + (o - r) / 2, l - 20, "words-caption", p)), m += o;
 			}
 			m += 12;
-			let h = e.input("added", !1), g = cg(e, "add", "body", c, m, l, {
+			let h = e.input("added", !1), g = pd(e, "add", "body", c, m, l, {
 				text: o,
 				icon: "cart-add",
 				done: s,
@@ -14351,12 +11977,12 @@ var fg = {
 				name: "Picture",
 				type: "picture"
 			},
-			L({ when: (e) => !e.picture }),
-			I("title", "Name"),
-			I("text", "Details"),
-			I("note", "Price", { hint: "₦18,500" }),
-			I("at", "How many", { hint: "1" }),
-			I("most", "At most", { hint: "10" })
+			F({ when: (e) => !e.picture }),
+			P("title", "Name"),
+			P("text", "Details"),
+			P("note", "Price", { hint: "₦18,500" }),
+			P("at", "How many", { hint: "1" }),
+			P("most", "At most", { hint: "10" })
 		],
 		start: {
 			picture: "",
@@ -14380,22 +12006,22 @@ var fg = {
 			}
 		],
 		build(e, t) {
-			let n = P(t, "title"), r = P(t, "text"), i = P(t, "note"), a = Math.max(2, Math.round(gh(t, "most", 10))), o = _h(Math.round(gh(t, "at", 1)), 1, a);
+			let n = M(t, "title"), r = M(t, "text"), i = M(t, "note"), a = Math.max(2, Math.round(rd(t, "most", 10))), o = id(Math.round(rd(t, "at", 1)), 1, a);
 			e.reads(n, r);
 			let s = e.num("space-4"), c = s + 72 + 12, l = Math.max(40, e.w - c - s - 44), u = e.on("card-fill", 4.5, "quiet", "text", "ink"), d = Math.max(32, e.wide(String(a), "words-button") + 8), f = 88 + d, p = e.w - c - s, m = n ? e.tall(n, "words-label", l) : 0, h = r ? e.tall(r, "words-caption", l) + 2 : 0, g = i ? e.tall(i, "words-h6", p) : 0, _ = !i || e.wide(i, "words-h6") + 12 + f <= p, v = Math.max(44, m + h), y = Math.max(72 + s * 2, s + v + 8 + (_ ? Math.max(44, g) : g + 8 + 44) + s), b = e.sheet("body", "", 0, 0, e.w, y, "low", { corners: "corner-2" });
-			Q(e, b), sg(e, "picture", "body", s, s, 72, 72, P(t, "picture"), P(t, "icon") || "bag", "corner-1"), n && Q(e, e.words("title", "body", n, c, s + (v - m - h) / 2, l, "words-label", "ink")), r && Q(e, e.words("text", "body", r, c, s + (v + m - h) / 2 + 2, l, "words-caption", u));
+			X(e, b), fd(e, "picture", "body", s, s, 72, 72, M(t, "picture"), M(t, "icon") || "bag", "corner-1"), n && X(e, e.words("title", "body", n, c, s + (v - m - h) / 2, l, "words-label", "ink")), r && X(e, e.words("text", "body", r, c, s + (v + m - h) / 2 + 2, l, "words-caption", u));
 			let x = e.box("remove", "body", e.w - s - 44 + 8, s - 6, 44, 44, {
-				fill: hh,
+				fill: nd,
 				corners: "corner-round"
 			});
 			e.say(x, {
 				role: "button",
 				label: n ? `Take ${n} out` : "Take it out"
-			}), e.hover(x, { fill: "soft" }), e.press(x, e.set("gone", !0), { emit: "removed" }, { feel: "tick" }), Q(e, e.icon("remove-icon", "remove", "trash", e.w - s + 8 - 22, s - 6 + 22, 20, u));
+			}), e.hover(x, { fill: "soft" }), e.press(x, e.set("gone", !0), { emit: "removed" }, { feel: "tick" }), X(e, e.icon("remove-icon", "remove", "trash", e.w - s + 8 - 22, s - 6 + 22, 20, u));
 			let S = s + v + 8;
-			i && Q(e, e.words("price", "body", i, c, S + (_ ? (Math.max(44, g) - g) / 2 : 0), _ ? p - f - 12 : p, "words-h6", "ink"));
+			i && X(e, e.words("price", "body", i, c, S + (_ ? (Math.max(44, g) - g) / 2 : 0), _ ? p - f - 12 : p, "words-h6", "ink"));
 			let C = _ ? S + (Math.max(44, g) - 44) / 2 : S + g + 8, w = _ ? e.w - s - f : c, T = e.input("value", o), E = e.soft ? "soft" : "card-fill";
-			Q(e, e.box("count-back", "body", w, C, f, 44, {
+			X(e, e.box("count-back", "body", w, C, f, 44, {
 				fill: E,
 				corners: e.clean ? "corner-1" : "corner-round",
 				...e.fun ? {
@@ -14421,7 +12047,7 @@ var fg = {
 				"One more"
 			]]) {
 				let a = t === "less" ? w : w + f - 44, s = e.box(t, "count-back", a, C, 44, 44, {
-					fill: hh,
+					fill: nd,
 					corners: "corner-round"
 				});
 				e.say(s, {
@@ -14430,12 +12056,12 @@ var fg = {
 				}), e.hover(s, { fill: e.soft ? "card-fill" : "soft" }), e.press(s, {
 					set: T,
 					by: r
-				}, { emit: "changed" }, { feel: "tick" }), Q(e, e.icon(`${t}-icon`, t, n, a + 22, C + 22, 18, D)), e.when(s, "value", i, "end", {
+				}, { emit: "changed" }, { feel: "tick" }), X(e, e.icon(`${t}-icon`, t, n, a + 22, C + 22, 18, D)), e.when(s, "value", i, "end", {
 					opacity: .4,
 					duration: .12
 				});
 			}
-			let O = eg(e, "words-button"), k = Q(e, e.words("count", "count-back", String(o), w + 44, C + (44 - O) / 2, d, "words-button", D, "center"));
+			let O = ad(e, "words-button"), k = X(e, e.words("count", "count-back", String(o), w + 44, C + (44 - O) / 2, d, "words-button", D, "center"));
 			k.counts = {
 				input: T,
 				times: 1,
@@ -14480,13 +12106,13 @@ var fg = {
 		icon: "cut",
 		width: 342,
 		props: [
-			L(),
-			I("title", "Offer"),
-			I("text", "Words"),
-			I("note", "Ends", { hint: "None" }),
-			I("code", "Code", { hint: "WELCOME20" }),
-			I("button", "Button", { hint: "Copy" }),
-			I("done", "When copied", { hint: "Copied" })
+			F(),
+			P("title", "Offer"),
+			P("text", "Words"),
+			P("note", "Ends", { hint: "None" }),
+			P("code", "Code", { hint: "WELCOME20" }),
+			P("button", "Button", { hint: "Copy" }),
+			P("done", "When copied", { hint: "Copied" })
 		],
 		start: {
 			icon: "discount-badge",
@@ -14503,7 +12129,7 @@ var fg = {
 			set: { copied: !0 }
 		}],
 		build(e, t) {
-			let n = P(t, "title"), r = P(t, "text"), i = P(t, "note"), a = P(t, "code"), o = P(t, "button") || "Copy", s = P(t, "done") || "Copied", c = P(t, "icon") || "discount-badge";
+			let n = M(t, "title"), r = M(t, "text"), i = M(t, "note"), a = M(t, "code"), o = M(t, "button") || "Copy", s = M(t, "done") || "Copied", c = M(t, "icon") || "discount-badge";
 			e.reads(n, r);
 			let l = e.num("space-5") + 4, u = e.w - l * 2, d = e.soft ? "soft" : "card-fill", f = Math.min(20, e.num("card-corners")), p = e.on(d, 4.5, "ink", "text"), m = e.on(d, 4.5, "quiet", "text", "ink"), h = e.path("body", "", e.w / 2, 50, e.w, 100, "M0 0Z", {
 				fill: d,
@@ -14516,22 +12142,22 @@ var fg = {
 					line: 1
 				} : {}
 			});
-			Q(e, h);
+			X(e, h);
 			let g = Math.max(40, u - 48 - 14), _ = n ? e.tall(n, "words-h4", g) : 0, v = r ? e.tall(r, "words-body-small", g) + 2 : 0, y = i ? e.tall(i, "words-caption", g) + 4 : 0, b = Math.max(48, _ + v + y), x = e.soft ? "card-fill" : "soft";
-			Q(e, e.box("tile", "body", l, l + (b - 48) / 2, 48, 48, {
+			X(e, e.box("tile", "body", l, l + (b - 48) / 2, 48, 48, {
 				fill: x,
 				corners: "corner-2",
 				...e.fun && {
 					stroke: "ink",
 					line: 1.5
 				}
-			})), Q(e, e.icon("sign", "tile", c, l + 24, l + b / 2, 26, e.on(x, 3, "main", "link", "ink"), "accent"));
+			})), X(e, e.icon("sign", "tile", c, l + 24, l + b / 2, 26, e.on(x, 3, "main", "link", "ink"), "accent"));
 			let S = l + (b - _ - v - y) / 2;
-			n && (e.words("title", "body", n, l + 48 + 14, S, g, "words-h4", ig(e, [d], 4.5, "main", "link", "ink")), S += _), r && (e.words("text", "body", r, l + 48 + 14, S + 2, g, "words-body-small", p), S += v), i && e.words("note", "body", i, l + 48 + 14, S + 4, g, "words-caption", m);
+			n && (e.words("title", "body", n, l + 48 + 14, S, g, "words-h4", ld(e, [d], 4.5, "main", "link", "ink")), S += _), r && (e.words("text", "body", r, l + 48 + 14, S + 2, g, "words-body-small", p), S += v), i && e.words("note", "body", i, l + 48 + 14, S + 4, g, "words-caption", m);
 			let C = l + b + l;
-			dg(e, "cut", "body", 18, C, e.w - 36, e.fun ? "ink" : "edge-strong"), S = C + l;
+			gd(e, "cut", "body", 18, C, e.w - 36, e.fun ? "ink" : "edge-strong"), S = C + l;
 			let w = Math.min(u, Math.max(96, 56 + Math.max(e.wide(o, "words-label"), e.wide(s, "words-label")))), T = !a || e.wide(a, "words-h6") + 24 + 12 + w <= u, E = T ? u - (a ? w + 12 : 0) : u, D = a ? e.tall(a, "words-h6", E - 24) : 0, O = Math.max(44, D + 16);
-			a && (Q(e, e.box("code-box", "body", l, S, E, O, {
+			a && (X(e, e.box("code-box", "body", l, S, E, O, {
 				fill: e.soft ? "card-fill" : "paper",
 				stroke: e.fun ? "ink" : "edge-strong",
 				line: 1.5,
@@ -14539,7 +12165,7 @@ var fg = {
 			}, { look: { dash: [5, 4] } })), e.words("code", "code-box", a, l + 12, S + (O - D) / 2, E - 24, "words-h6", e.on(e.soft ? "card-fill" : "paper", 4.5, "ink", "text"), T ? "left" : "center"));
 			let k = T ? S : S + (a ? O + 10 : 0);
 			e.input("copied", !1);
-			let A = cg(e, "copy", "body", T && a ? e.w - l - w : l, k, T && a ? w : u, {
+			let A = pd(e, "copy", "body", T && a ? e.w - l - w : l, k, T && a ? w : u, {
 				text: o,
 				icon: "copy",
 				done: s,
@@ -14549,24 +12175,24 @@ var fg = {
 			});
 			e.press(A.body, e.set("copied", !0), e.set("copied", !1, 2), { emit: "copied" }, { feel: "done" });
 			let j = Math.max(T ? S + Math.max(O, A.h) : k + A.h, S) + l;
-			h.look.path = lg(e.w, j, f, C, 10), h.look.height = j, h.look.y = j / 2, e.say(h, { role: "none" }), e.finish(j);
+			h.look.path = md(e.w, j, f, C, 10), h.look.height = j, h.look.y = j / 2, e.say(h, { role: "none" }), e.finish(j);
 		}
 	}
-], mg = (e, t, n) => Math.min(n, Math.max(t, Math.round(e))), hg = (e, t) => Array.from({ length: t - e + 1 }, (t, n) => [String(e + n), String(e + n)]), gg = "#FFFFFF00";
-function _g(e, t, n, ...r) {
+], tf = (e, t, n) => Math.min(n, Math.max(t, Math.round(e))), nf = (e, t) => Array.from({ length: t - e + 1 }, (t, n) => [String(e + n), String(e + n)]), rf = "#FFFFFF00";
+function Z(e, t, n, ...r) {
 	let i = (n) => Math.min(...t.map((t) => e.apart(n, t)));
 	return r.find((e) => i(e) >= n) ?? r.reduce((e, t) => i(t) > i(e) ? t : e);
 }
-var e_ = (e, t) => t === e.flip ? "chevron-left" : "chevron-right", t_ = (e, t) => Array.from({ length: e }, (e, n) => t(n + 1, (e) => Number(e.count) >= n + 1)).flat(), n_ = (e, t) => ({
+var af = (e, t) => t === e.flip ? "chevron-left" : "chevron-right", of = (e, t) => Array.from({ length: e }, (e, n) => t(n + 1, (e) => Number(e.count) >= n + 1)).flat(), sf = (e, t) => ({
 	id: e,
 	name: "Opens",
 	type: "screen",
 	...t && { when: t }
-}), r_ = (e) => e ? { link: {
+}), cf = (e) => e ? { link: {
 	to: e,
 	how: "none"
 } } : {};
-function i_(e, t, n) {
+function lf(e, t, n) {
 	let { width: r, height: i } = e.doc.board, a = e.box("dim", "", 0, 0, r, i, { fill: "overlay" }, { stops: !0 });
 	return e.say(a, {
 		role: "dialog",
@@ -14579,7 +12205,7 @@ function i_(e, t, n) {
 		a.look.x = (e.flip ? -1 : 1) * (r / 2 - s) + e.w / 2, a.look.y = i / 2 - c + n / 2;
 	};
 }
-function a_(e, t, n) {
+function uf(e, t, n) {
 	t.stops = !0, e.rest(t, {
 		y: n,
 		opacity: 0,
@@ -14590,13 +12216,13 @@ function a_(e, t, n) {
 		ease: e.style.moves.way === "bouncy" ? "back" : "out"
 	});
 }
-function o_(e, t, n, r, i, a, o, s, c = {}) {
-	let l = _g(e, [s, "soft"], 4.5, "text", "ink"), u = _g(e, ["soft"], 4.5, "link", "ink"), d = _g(e, [s], 4.5, "bad-text", "ink"), f = e.on(s, 3, "bad-text", "error-500", "error-600"), p = e.on(s, 3, "quiet", "text", "ink");
+function df(e, t, n, r, i, a, o, s, c = {}) {
+	let l = Z(e, [s, "soft"], 4.5, "text", "ink"), u = Z(e, ["soft"], 4.5, "link", "ink"), d = Z(e, [s], 4.5, "bad-text", "ink"), f = e.on(s, 3, "bad-text", "error-500", "error-600"), p = e.on(s, 3, "quiet", "text", "ink");
 	for (let s = 1; s <= n; s++) {
-		let m = P(t, `t${s}`), h = P(t, `i${s}`), g = P(t, `to${s}`), _ = c.careful && s === n, v = 12 + (h ? 36 : 0), y = Math.max(40, o - v - 12), b = m ? e.tall(m, "words-button", y) : 0, x = Math.max(48, b + 20), S = e.box(`row${s}`, r, i, a, o, x, {
-			fill: gg,
+		let m = M(t, `t${s}`), h = M(t, `i${s}`), g = M(t, `to${s}`), _ = c.careful && s === n, v = 12 + (h ? 36 : 0), y = Math.max(40, o - v - 12), b = m ? e.tall(m, "words-button", y) : 0, x = Math.max(48, b + 20), S = e.box(`row${s}`, r, i, a, o, x, {
+			fill: rf,
 			corners: "corner-2"
-		}, r_(g));
+		}, cf(g));
 		e.say(S, {
 			role: c.pick ? "tab" : "button",
 			label: m || h.replace(/-/g, " ") || `${c.label ?? "Item"} ${s}`,
@@ -14628,9 +12254,9 @@ function o_(e, t, n, r, i, a, o, s, c = {}) {
 	}
 	return a - 2;
 }
-function s_(e, t, n, r, i, a, o, s, c, l = {}) {
+function ff(e, t, n, r, i, a, o, s, c, l = {}) {
 	let u = e.box(t, n, r, i, 44, 44, {
-		fill: gg,
+		fill: rf,
 		corners: "corner-round"
 	}, l);
 	return e.say(u, {
@@ -14638,7 +12264,7 @@ function s_(e, t, n, r, i, a, o, s, c, l = {}) {
 		label: o
 	}), e.hover(u, { fill: "soft" }), e.press(u, ...c), e.icon(`${t}-icon`, t, a, r + 22, i + 22, 24, s), u;
 }
-var c_ = [
+var pf = [
 	{
 		id: "top-bar",
 		kin: "Navigation",
@@ -14648,23 +12274,23 @@ var c_ = [
 		group: "Elements",
 		width: 358,
 		props: [
-			I("title", "Title"),
-			R("back", "Has a back button"),
-			R("large", "Large title"),
-			R("center", "Title in the middle", { when: (e) => !F(e, "large") }),
+			P("title", "Title"),
+			I("back", "Has a back button"),
+			I("large", "Large title"),
+			I("center", "Title in the middle", { when: (e) => !N(e, "large") }),
 			...[1, 2].flatMap((e) => {
-				let t = (t) => !!P(t, `i${e}`);
+				let t = (t) => !!M(t, `i${e}`);
 				return [
-					L({
+					F({
 						id: `i${e}`,
 						name: "Icon",
 						under: `Button ${e}`
 					}),
-					I(`r${e}`, "Read as", {
+					P(`r${e}`, "Read as", {
 						hint: "What it does",
 						when: t
 					}),
-					n_(`to${e}`, t)
+					sf(`to${e}`, t)
 				];
 			})
 		],
@@ -14684,17 +12310,17 @@ var c_ = [
 			set: { dot: !0 }
 		}],
 		build(e, t) {
-			let n = P(t, "title"), r = F(t, "back"), i = F(t, "large"), a = F(t, "center") && !i, o = e.clean ? 4 : 8, s = [1, 2].map((e) => ({
+			let n = M(t, "title"), r = N(t, "back"), i = N(t, "large"), a = N(t, "center") && !i, o = e.clean ? 4 : 8, s = [1, 2].map((e) => ({
 				i: e,
-				art: P(t, `i${e}`),
-				say: P(t, `r${e}`),
-				to: P(t, `to${e}`)
+				art: M(t, `i${e}`),
+				say: M(t, `r${e}`),
+				to: M(t, `to${e}`)
 			})).filter((e) => e.art);
 			e.reads(n), e.input("dot", !1);
-			let c = r ? 44 : 0, l = s.length ? s.length * 44 + (s.length - 1) * 4 : 0, u = Math.max(c, l), d = e.clean ? "card-fill" : "paper", f = _g(e, [d], 4.5, "ink", "text"), p = e.on(d, 3, "ink", "text"), m = a ? o + u + 8 : o + (r ? 48 : 8), h = Math.max(40, a ? e.w - 2 * (o + u + 8) : e.w - m - o - (l ? l + 8 : 8)), g = i && !r && !s.length ? 8 : 56, _ = o + 8, v = e.w - 2 * _, y = n ? i ? e.tall(n, "words-h3", v) : e.tall(n, "words-h5", h) : 0, b = i ? g + y + (n ? 12 : 0) : Math.max(56, y + 20), x = i ? g / 2 : b / 2;
-			if (e.box("body", "", 0, 0, e.w, b, { fill: d }), e.soft || e.box("line", "body", 0, b - (e.fun ? 2 : 1), e.w, e.fun ? 2 : 1, { fill: e.fun ? "ink" : "edge" }), r && s_(e, "back", "body", o, x - 22, e_(e, !1), "Back", p, [{ emit: "back" }], { link: { back: !0 } }), s.forEach((t, n) => {
+			let c = r ? 44 : 0, l = s.length ? s.length * 44 + (s.length - 1) * 4 : 0, u = Math.max(c, l), d = e.clean ? "card-fill" : "paper", f = Z(e, [d], 4.5, "ink", "text"), p = e.on(d, 3, "ink", "text"), m = a ? o + u + 8 : o + (r ? 48 : 8), h = Math.max(40, a ? e.w - 2 * (o + u + 8) : e.w - m - o - (l ? l + 8 : 8)), g = i && !r && !s.length ? 8 : 56, _ = o + 8, v = e.w - 2 * _, y = n ? i ? e.tall(n, "words-h3", v) : e.tall(n, "words-h5", h) : 0, b = i ? g + y + (n ? 12 : 0) : Math.max(56, y + 20), x = i ? g / 2 : b / 2;
+			if (e.box("body", "", 0, 0, e.w, b, { fill: d }), e.soft || e.box("line", "body", 0, b - (e.fun ? 2 : 1), e.w, e.fun ? 2 : 1, { fill: e.fun ? "ink" : "edge" }), r && ff(e, "back", "body", o, x - 22, af(e, !1), "Back", p, [{ emit: "back" }], { link: { back: !0 } }), s.forEach((t, n) => {
 				let r = e.w - o - (s.length - n) * 44 - (s.length - n - 1) * 4, i = `button${t.i}`;
-				if (s_(e, i, "body", r, x - 22, t.art, t.say || t.art.replace(/-/g, " "), p, [{ emit: `pressed${t.i}` }], r_(t.to)), n === s.length - 1) {
+				if (ff(e, i, "body", r, x - 22, t.art, t.say || t.art.replace(/-/g, " "), p, [{ emit: `pressed${t.i}` }], cf(t.to)), n === s.length - 1) {
 					let t = e.oval("dot", i, r + 44 - 12, x - 22 + 12, 9, 9, {
 						fill: e.on(d, 3, "bad-text", "error-600", "main"),
 						stroke: d,
@@ -14725,12 +12351,12 @@ var c_ = [
 		group: "Elements",
 		width: 358,
 		props: [
-			z("count", "How many", hg(2, 5)),
-			z("at", "Starts on", hg(1, 5)),
-			...t_(5, (e, t) => [I(`t${e}`, "Says", {
+			L("count", "How many", nf(2, 5)),
+			L("at", "Starts on", nf(1, 5)),
+			...of(5, (e, t) => [P(`t${e}`, "Says", {
 				under: `Tab ${e}`,
 				when: t
-			}), n_(`to${e}`, t)])
+			}), sf(`to${e}`, t)])
 		],
 		start: {
 			count: "3",
@@ -14750,14 +12376,14 @@ var c_ = [
 			set: { value: 2 }
 		}],
 		build(e, t) {
-			let n = mg(Number(t.count) || 3, 2, 5), r = e.w / n, i = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`));
-			e.reads(...i), e.input("value", mg(Number(t.at) || 1, 1, n));
-			let a = Math.max(0, ...i.map((t) => e.tall(t, "words-label", r - 16))), o = Math.max(48, a + 24), s = e.clean ? "card-fill" : "paper", c = _g(e, [s, "soft"], 4.5, "quiet", "text", "ink"), l = _g(e, [s, "soft"], 4.5, "link", "ink");
+			let n = tf(Number(t.count) || 3, 2, 5), r = e.w / n, i = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`));
+			e.reads(...i), e.input("value", tf(Number(t.at) || 1, 1, n));
+			let a = Math.max(0, ...i.map((t) => e.tall(t, "words-label", r - 16))), o = Math.max(48, a + 24), s = e.clean ? "card-fill" : "paper", c = Z(e, [s, "soft"], 4.5, "quiet", "text", "ink"), l = Z(e, [s, "soft"], 4.5, "link", "ink");
 			e.box("body", "", 0, 0, e.w, o, { fill: s }), e.soft || e.box("line", "body", 0, o - (e.fun ? 2 : 1), e.w, e.fun ? 2 : 1, { fill: e.fun ? "ink" : "edge" }), i.forEach((n, i) => {
 				let a = i + 1, s = r * i, u = e.box(`tab${a}`, "body", s, 0, r, o, {
-					fill: gg,
+					fill: rf,
 					corners: e.soft ? "corner-2" : 0
-				}, r_(P(t, `to${a}`)));
+				}, cf(M(t, `to${a}`)));
 				e.say(u, {
 					role: "tab",
 					label: n || `Tab ${a}`,
@@ -14797,12 +12423,12 @@ var c_ = [
 		group: "Elements",
 		width: 320,
 		props: [
-			z("count", "How many", hg(2, 4)),
-			z("at", "Starts on", hg(1, 4)),
-			...t_(4, (e, t) => [I(`t${e}`, "Says", {
+			L("count", "How many", nf(2, 4)),
+			L("at", "Starts on", nf(1, 4)),
+			...of(4, (e, t) => [P(`t${e}`, "Says", {
 				under: `Choice ${e}`,
 				when: t
-			}), n_(`to${e}`, t)])
+			}), sf(`to${e}`, t)])
 		],
 		start: {
 			count: "3",
@@ -14821,9 +12447,9 @@ var c_ = [
 			set: { value: 2 }
 		}],
 		build(e, t) {
-			let n = mg(Number(t.count) || 3, 2, 4), r = (e.w - 8) / n, i = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`));
-			e.reads(...i), e.input("value", mg(Number(t.at) || 1, 1, n));
-			let a = Math.max(0, ...i.map((t) => e.tall(t, "words-label", r - 16))), o = Math.max(44, a + 16) + 8, s = e.clean ? "edge" : "soft", c = "raised", l = _g(e, [s], 4.5, "quiet", "text", "ink"), u = _g(e, [s, c], 4.5, "ink", "text");
+			let n = tf(Number(t.count) || 3, 2, 4), r = (e.w - 8) / n, i = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`));
+			e.reads(...i), e.input("value", tf(Number(t.at) || 1, 1, n));
+			let a = Math.max(0, ...i.map((t) => e.tall(t, "words-label", r - 16))), o = Math.max(44, a + 16) + 8, s = e.clean ? "edge" : "soft", c = "raised", l = Z(e, [s], 4.5, "quiet", "text", "ink"), u = Z(e, [s, c], 4.5, "ink", "text");
 			e.box("track", "", 0, 0, e.w, o, {
 				fill: s,
 				corners: e.clean ? "corner-2" : "corner-round",
@@ -14852,7 +12478,7 @@ var c_ = [
 				}
 			});
 			e.say(d, { role: "none" }), i.forEach((n, i) => {
-				let a = i + 1, s = 4 + r * i, c = e.box(`choice${a}`, "track", s, 0, r, o, { fill: gg }, r_(P(t, `to${a}`)));
+				let a = i + 1, s = 4 + r * i, c = e.box(`choice${a}`, "track", s, 0, r, o, { fill: rf }, cf(M(t, `to${a}`)));
 				if (e.when(d, "value", a, `at${a}`, {
 					x: r * i,
 					duration: .25,
@@ -14881,19 +12507,19 @@ var c_ = [
 		group: "Elements",
 		width: 280,
 		props: [
-			I("title", "Title", { hint: "None" }),
-			z("count", "How many", hg(2, 5)),
-			z("at", "Starts on", hg(1, 5)),
-			...t_(5, (e, t) => [
-				I(`t${e}`, "Says", {
+			P("title", "Title", { hint: "None" }),
+			L("count", "How many", nf(2, 5)),
+			L("at", "Starts on", nf(1, 5)),
+			...of(5, (e, t) => [
+				P(`t${e}`, "Says", {
 					under: `Place ${e}`,
 					when: t
 				}),
-				L({
+				F({
 					id: `i${e}`,
 					when: t
 				}),
-				n_(`to${e}`, t)
+				sf(`to${e}`, t)
 			])
 		],
 		start: {
@@ -14920,10 +12546,10 @@ var c_ = [
 			set: { value: 3 }
 		}],
 		build(e, t) {
-			let n = mg(Number(t.count) || 4, 2, 5), r = P(t, "title"), i = e.num("space-4"), a = "card-fill";
-			e.reads(r, ...Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`))), e.input("value", mg(Number(t.at) || 1, 1, n));
+			let n = tf(Number(t.count) || 4, 2, 5), r = M(t, "title"), i = e.num("space-4"), a = "card-fill";
+			e.reads(r, ...Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`))), e.input("value", tf(Number(t.at) || 1, 1, n));
 			let o = e.clean ? e.box("body", "", 0, 0, e.w, 100, { fill: a }) : e.sheet("body", "", 0, 0, e.w, 100, "low"), s = i;
-			r && (s += e.say(e.words("title", "body", r, i + 4, s + 4, e.w - i * 2 - 8, "words-h5", _g(e, [a], 4.5, "ink", "text")), { role: "none" }).look.height + 16), s = o_(e, t, n, "body", i / 2, s, e.w - i, a, {
+			r && (s += e.say(e.words("title", "body", r, i + 4, s + 4, e.w - i * 2 - 8, "words-h5", Z(e, [a], 4.5, "ink", "text")), { role: "none" }).look.height + 16), s = df(e, t, n, "body", i / 2, s, e.w - i, a, {
 				pick: !0,
 				label: "Place"
 			}) + i, o.look.height = s, o.look.y = s / 2, e.clean && e.box("line", "body", e.w - 1, 0, 1, s, { fill: "edge" }), e.finish(s);
@@ -14940,19 +12566,19 @@ var c_ = [
 		keeps: "bottom",
 		over: "bottom",
 		props: [
-			I("title", "Title", { hint: "None" }),
-			z("count", "How many", hg(2, 5)),
-			z("at", "Starts on", hg(1, 5)),
-			...t_(5, (e, t) => [
-				I(`t${e}`, "Says", {
+			P("title", "Title", { hint: "None" }),
+			L("count", "How many", nf(2, 5)),
+			L("at", "Starts on", nf(1, 5)),
+			...of(5, (e, t) => [
+				P(`t${e}`, "Says", {
 					under: `Place ${e}`,
 					when: t
 				}),
-				L({
+				F({
 					id: `i${e}`,
 					when: t
 				}),
-				n_(`to${e}`, t)
+				sf(`to${e}`, t)
 			])
 		],
 		start: {
@@ -14982,18 +12608,18 @@ var c_ = [
 			}
 		}],
 		build(e, t) {
-			let n = mg(Number(t.count) || 4, 2, 5), r = P(t, "title"), i = e.num("space-5"), a = "card-fill";
-			e.reads(r, ...Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`)));
-			let o = i_(e, "bottom", r || "Places");
-			e.input("value", mg(Number(t.at) || 1, 1, n));
+			let n = tf(Number(t.count) || 4, 2, 5), r = M(t, "title"), i = e.num("space-5"), a = "card-fill";
+			e.reads(r, ...Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`)));
+			let o = lf(e, "bottom", r || "Places");
+			e.input("value", tf(Number(t.at) || 1, 1, n));
 			let s = e.sheet("body", "dim", 0, 0, e.w, 100, "high");
-			a_(e, s, 48), e.say(e.box("handle", "body", e.w / 2 - 18, 8, 36, 4, {
+			uf(e, s, 48), e.say(e.box("handle", "body", e.w / 2 - 18, 8, 36, 4, {
 				fill: "edge-strong",
 				corners: "corner-round"
 			}), { role: "none" });
 			let c = e.w - i - 56, l = r ? e.tall(r, "words-h5", c) : 0, u = Math.max(44, l);
-			r && e.say(e.words("title", "body", r, i, 20 + (u - l) / 2, c, "words-h5", _g(e, [a], 4.5, "ink", "text")), { role: "none" }), s_(e, "close", "body", e.w - 52, 20 + (u - 44) / 2, "close", "Close", e.on(a, 3, "quiet", "text", "ink"), [e.set("open", !1)]);
-			let d = o_(e, t, n, "body", 8, 20 + u + 8, e.w - 16, a, {
+			r && e.say(e.words("title", "body", r, i, 20 + (u - l) / 2, c, "words-h5", Z(e, [a], 4.5, "ink", "text")), { role: "none" }), ff(e, "close", "body", e.w - 52, 20 + (u - 44) / 2, "close", "Close", e.on(a, 3, "quiet", "text", "ink"), [e.set("open", !1)]);
+			let d = df(e, t, n, "body", 8, 20 + u + 8, e.w - 16, a, {
 				pick: !0,
 				label: "Place",
 				then: [e.set("open", !1, .15)]
@@ -15009,10 +12635,10 @@ var c_ = [
 		icon: "next",
 		group: "Elements",
 		width: 342,
-		props: [z("count", "How many", hg(2, 4)), ...t_(4, (e, t) => [I(`t${e}`, "Says", {
+		props: [L("count", "How many", nf(2, 4)), ...of(4, (e, t) => [P(`t${e}`, "Says", {
 			under: `Place ${e}`,
 			when: t
-		}), ...e < 4 ? [n_(`to${e}`, (n) => t(n) && Number(n.count) > e)] : []])],
+		}), ...e < 4 ? [sf(`to${e}`, (n) => t(n) && Number(n.count) > e)] : []])],
 		start: {
 			count: "3",
 			t1: "Home",
@@ -15023,9 +12649,9 @@ var c_ = [
 		sets: [["value", "The place pressed last, from 1"]],
 		states: [{ name: "Normal" }],
 		build(e, t) {
-			let n = mg(Number(t.count) || 3, 2, 4), r = "words-label", i = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`));
+			let n = tf(Number(t.count) || 3, 2, 4), r = "words-label", i = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`));
 			e.reads(...i), e.input("value", 0);
-			let a = "paper", o = _g(e, [a, "soft"], 4.5, "link", "ink"), s = _g(e, [a], 4.5, "ink", "text"), c = e.on(a, 3, "quiet", "text", "ink"), l = [[]], u = 0;
+			let a = "paper", o = Z(e, [a, "soft"], 4.5, "link", "ink"), s = Z(e, [a], 4.5, "ink", "text"), c = e.on(a, 3, "quiet", "text", "ink"), l = [[]], u = 0;
 			i.forEach((t, n) => {
 				if (!t) return;
 				let i = Math.min(e.w, Math.max(44, e.wide(t, r) + 16)), a = e.tall(t, r, i - 16), o = l.at(-1), s = (o.length ? 20 : 0) + i;
@@ -15044,14 +12670,14 @@ var c_ = [
 				let a = Math.max(44, ...n.map((e) => e.h));
 				n.forEach((n, l) => {
 					let u = n.i === Math.max(...i.flatMap((e, t) => e ? [t + 1] : [])), f = i[n.i - 1];
-					if (l && e.icon(`sep${n.i}`, "", e_(e, !0), n.x - 10, d + a / 2, 16, c), u) {
+					if (l && e.icon(`sep${n.i}`, "", af(e, !0), n.x - 10, d + a / 2, 16, c), u) {
 						e.say(e.words(`text${n.i}`, "", f, n.x + 8, d + (a - n.tall) / 2, n.w - 16, r, s, "center"), { role: "none" });
 						return;
 					}
 					let p = e.box(`place${n.i}`, "", n.x, d, n.w, a, {
-						fill: gg,
+						fill: rf,
 						corners: "corner-1"
-					}, r_(P(t, `to${n.i}`)));
+					}, cf(M(t, `to${n.i}`)));
 					e.say(p, {
 						role: "link",
 						label: f
@@ -15070,13 +12696,13 @@ var c_ = [
 		group: "Elements",
 		width: 342,
 		props: [
-			I("count", "How many pages", { hint: "5" }),
-			I("at", "Starts on", { hint: "1" }),
-			I("page", "Page", {
+			P("count", "How many pages", { hint: "5" }),
+			P("at", "Starts on", { hint: "1" }),
+			P("page", "Page", {
 				hint: "Page",
 				under: "Words"
 			}),
-			I("of", "Between the numbers", { hint: "of" })
+			P("of", "Between the numbers", { hint: "of" })
 		],
 		start: {
 			count: "5",
@@ -15093,11 +12719,11 @@ var c_ = [
 			set: { value: 3 }
 		}],
 		build(e, t) {
-			let n = mg(Number(P(t, "count")) || 5, 2, 99), r = P(t, "page") || "Page", i = P(t, "of") || "of", a = "words-label";
+			let n = tf(Number(M(t, "count")) || 5, 2, 99), r = M(t, "page") || "Page", i = M(t, "of") || "of", a = "words-label";
 			e.reads(r);
-			let o = e.input("value", mg(Number(P(t, "at")) || 1, 1, n)), s = Math.max(44, e.wide(String(n), a) + 16), c = e.w - 96, l = n * s + (n - 1) * 4 <= c, u = `${r} ${n} ${i} ${n}`, d = l ? e.tall("8", a, s - 8) : e.tall(u, a, c), f = Math.max(44, d + 16), p = "paper", m = _g(e, [p, "soft"], 4.5, "ink", "text"), h = e.clean || e.fun ? "main" : "soft", g = _g(e, [h], 4.5, "onMain", "button-text", "link", "ink", "paper"), _ = (t, r, i) => {
+			let o = e.input("value", tf(Number(M(t, "at")) || 1, 1, n)), s = Math.max(44, e.wide(String(n), a) + 16), c = e.w - 96, l = n * s + (n - 1) * 4 <= c, u = `${r} ${n} ${i} ${n}`, d = l ? e.tall("8", a, s - 8) : e.tall(u, a, c), f = Math.max(44, d + 16), p = "paper", m = Z(e, [p, "soft"], 4.5, "ink", "text"), h = e.clean || e.fun ? "main" : "soft", g = Z(e, [h], 4.5, "onMain", "button-text", "link", "ink", "paper"), _ = (t, r, i) => {
 				let a = e.box(t, "", r, 0, 44, f, {
-					fill: e.soft ? "soft" : gg,
+					fill: e.soft ? "soft" : rf,
 					corners: e.clean ? "corner-1" : "corner-round",
 					...!e.soft && {
 						stroke: e.fun ? "ink" : "edge",
@@ -15107,7 +12733,7 @@ var c_ = [
 				e.say(a, {
 					role: "button",
 					label: i ? "Next page" : "Previous page"
-				}), e.hover(a, { fill: e.soft ? "edge" : "soft" }), e.icon(`${t}-icon`, t, e_(e, i), r + 22, f / 2, 20, e.on(e.soft ? "soft" : p, 3, "ink", "text"));
+				}), e.hover(a, { fill: e.soft ? "edge" : "soft" }), e.icon(`${t}-icon`, t, af(e, i), r + 22, f / 2, 20, e.on(e.soft ? "soft" : p, 3, "ink", "text"));
 				for (let t = i ? 1 : 2; t <= (i ? n - 1 : n); t++) e.rule(a, {
 					when: { press: !0 },
 					if: [{
@@ -15129,7 +12755,7 @@ var c_ = [
 				let t = (e.w - (n * s + (n - 1) * 4)) / 2;
 				for (let i = 1; i <= n; i++) {
 					let n = t + (i - 1) * (s + 4), c = e.box(`page${i}`, "", n, 0, s, f, {
-						fill: gg,
+						fill: rf,
 						corners: e.clean ? "corner-1" : "corner-round"
 					});
 					e.say(c, {
@@ -15168,10 +12794,10 @@ var c_ = [
 		group: "Elements",
 		width: 342,
 		props: [
-			z("count", "How many", hg(2, 5)),
-			z("at", "Starts on", hg(1, 5)),
-			R("free", "Any step can be pressed", { hint: "Otherwise only the steps done" }),
-			...t_(5, (e, t) => [I(`t${e}`, "Says", {
+			L("count", "How many", nf(2, 5)),
+			L("at", "Starts on", nf(1, 5)),
+			I("free", "Any step can be pressed", { hint: "Otherwise only the steps done" }),
+			...of(5, (e, t) => [P(`t${e}`, "Says", {
 				under: `Step ${e}`,
 				when: t
 			})])
@@ -15202,9 +12828,9 @@ var c_ = [
 			}
 		],
 		build(e, t) {
-			let n = mg(Number(t.count) || 4, 2, 5), r = e.w / n, i = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`)), a = F(t, "free");
+			let n = tf(Number(t.count) || 4, 2, 5), r = e.w / n, i = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`)), a = N(t, "free");
 			e.reads(...i);
-			let o = e.input("value", mg(Number(t.at) || 1, 1, n + 1)), s = e.tall("8", "words-label", 60), c = Math.max(32, s + 8), l = Math.max(0, ...i.map((t) => e.tall(t, "words-caption", r - 8))), u = Math.max(44, c + (l ? 8 + l : 0)), d = l ? c / 2 : u / 2, f = "field-fill", p = "main", m = _g(e, [f], 4.5, "quiet", "text", "ink"), h = _g(e, [p], 4.5, "onMain", "button-text", "paper", "ink"), g = _g(e, ["paper"], 4.5, "quiet", "text", "ink"), _ = _g(e, ["paper"], 4.5, "ink", "text");
+			let o = e.input("value", tf(Number(t.at) || 1, 1, n + 1)), s = e.tall("8", "words-label", 60), c = Math.max(32, s + 8), l = Math.max(0, ...i.map((t) => e.tall(t, "words-caption", r - 8))), u = Math.max(44, c + (l ? 8 + l : 0)), d = l ? c / 2 : u / 2, f = "field-fill", p = "main", m = Z(e, [f], 4.5, "quiet", "text", "ink"), h = Z(e, [p], 4.5, "onMain", "button-text", "paper", "ink"), g = Z(e, ["paper"], 4.5, "quiet", "text", "ink"), _ = Z(e, ["paper"], 4.5, "ink", "text");
 			for (let t = 1; t < n; t++) {
 				let i = e.box(`line${t}`, "", r * (t - .5) + c / 2 + 4, d - (e.fun ? 1.5 : 1), r - c - 8, e.fun ? 3 : 2, {
 					fill: "edge-strong",
@@ -15218,7 +12844,7 @@ var c_ = [
 			}
 			i.forEach((t, i) => {
 				let l = i + 1, v = r * i, y = v + r / 2, b = e.box(`step${l}`, "", v, 0, r, u, {
-					fill: gg,
+					fill: rf,
 					corners: "corner-2"
 				});
 				if (e.say(b, {
@@ -15284,19 +12910,19 @@ var c_ = [
 		keeps: "middle",
 		over: "middle",
 		props: [
-			I("title", "Title", { hint: "None" }),
-			z("count", "How many", hg(2, 5)),
-			R("careful", "The last one can't be undone"),
-			...t_(5, (e, t) => [
-				I(`t${e}`, "Says", {
+			P("title", "Title", { hint: "None" }),
+			L("count", "How many", nf(2, 5)),
+			I("careful", "The last one can't be undone"),
+			...of(5, (e, t) => [
+				P(`t${e}`, "Says", {
 					under: `Item ${e}`,
 					when: t
 				}),
-				L({
+				F({
 					id: `i${e}`,
 					when: t
 				}),
-				n_(`to${e}`, t)
+				sf(`to${e}`, t)
 			])
 		],
 		start: {
@@ -15320,15 +12946,15 @@ var c_ = [
 			set: { open: !0 }
 		}],
 		build(e, t) {
-			let n = mg(Number(t.count) || 4, 2, 5), r = P(t, "title"), i = "card-fill";
-			e.reads(r, ...Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`)));
-			let a = i_(e, "middle", r || "Menu");
+			let n = tf(Number(t.count) || 4, 2, 5), r = M(t, "title"), i = "card-fill";
+			e.reads(r, ...Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`)));
+			let a = lf(e, "middle", r || "Menu");
 			e.input("value", 0);
 			let o = e.sheet("body", "dim", 0, 0, e.w, 100, "high", { corners: "corner-2" });
-			a_(e, o, 0);
+			uf(e, o, 0);
 			let s = 6;
-			r && (s += e.say(e.words("title", "body", r, 18, s + 8, e.w - 36, "words-label", _g(e, [i], 4.5, "quiet", "text", "ink")), { role: "none" }).look.height + 12), s = o_(e, t, n, "body", 6, s, e.w - 12, i, {
-				careful: F(t, "careful"),
+			r && (s += e.say(e.words("title", "body", r, 18, s + 8, e.w - 36, "words-label", Z(e, [i], 4.5, "quiet", "text", "ink")), { role: "none" }).look.height + 12), s = df(e, t, n, "body", 6, s, e.w - 12, i, {
+				careful: N(t, "careful"),
 				then: [e.set("open", !1)]
 			}) + 6, o.look.height = s, o.look.y = s / 2, a(s), e.finish(s);
 		}
@@ -15342,20 +12968,20 @@ var c_ = [
 		group: "Elements",
 		width: 342,
 		props: [
-			I("hint", "Hint", { hint: "Find a page or plant" }),
-			B,
-			I("title", "Heading", { hint: "None" }),
-			z("count", "Results shown", hg(0, 5)),
-			...t_(5, (e, t) => [
-				I(`t${e}`, "Says", {
+			P("hint", "Hint", { hint: "Find a page or plant" }),
+			R,
+			P("title", "Heading", { hint: "None" }),
+			L("count", "Results shown", nf(0, 5)),
+			...of(5, (e, t) => [
+				P(`t${e}`, "Says", {
 					under: `Result ${e}`,
 					when: t
 				}),
-				L({
+				F({
 					id: `i${e}`,
 					when: t
 				}),
-				n_(`to${e}`, t)
+				sf(`to${e}`, t)
 			])
 		],
 		start: {
@@ -15388,21 +13014,21 @@ var c_ = [
 			}
 		],
 		build(e, t) {
-			let n = mg(Number(t.count ?? 3), 0, 5), r = P(t, "title"), i = "card-fill";
-			e.reads(P(t, "hint"), r, ...Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`))), e.input("value", 0);
-			let a = ha(e, {
+			let n = tf(Number(t.count ?? 3), 0, 5), r = M(t, "title"), i = "card-fill";
+			e.reads(M(t, "hint"), r, ...Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`))), e.input("value", 0);
+			let a = tt(e, {
 				...t,
 				kind: "search",
-				label: P(t, "aloud") || P(t, "hint") || "Search"
+				label: M(t, "aloud") || M(t, "hint") || "Search"
 			}, 0, "search", !0).bottom;
 			if (n || r) {
 				let o = a + 8, s = e.sheet("list", "", 0, o, e.w, 100, "middle", { corners: "corner-2" });
-				a = o + 6, r && (a += e.say(e.words("title", "list", r, 18, a + 6, e.w - 36, "words-caption", _g(e, [i], 4.5, "quiet", "text", "ink")), { role: "none" }).look.height + 10), a = (n ? o_(e, t, n, "list", 6, a, e.w - 12, i, { label: "Result" }) : a) + 6, s.look.height = a - o, s.look.y = o + (a - o) / 2;
+				a = o + 6, r && (a += e.say(e.words("title", "list", r, 18, a + 6, e.w - 36, "words-caption", Z(e, [i], 4.5, "quiet", "text", "ink")), { role: "none" }).look.height + 10), a = (n ? df(e, t, n, "list", 6, a, e.w - 12, i, { label: "Result" }) : a) + 6, s.look.height = a - o, s.look.y = o + (a - o) / 2;
 			}
 			e.finish(a);
 		}
 	}
-], l_ = [
+], mf = [
 	{
 		id: "button",
 		kin: "Actions",
@@ -15413,18 +13039,18 @@ var c_ = [
 		width: 160,
 		says: !0,
 		props: [
-			I("text", "Says", { hint: "Continue" }),
-			L(),
-			z("kind", "Kind", [
+			P("text", "Says", { hint: "Continue" }),
+			F(),
+			L("kind", "Kind", [
 				["main", "Main"],
 				["second", "Second"],
 				["plain", "Plain"],
 				["danger", "Careful"]
 			]),
-			R("small", "Smaller"),
-			R("hug", "As wide as its words"),
-			R("waits", "Shows when it is busy"),
-			B
+			I("small", "Smaller"),
+			I("hug", "As wide as its words"),
+			I("waits", "Shows when it is busy"),
+			R
 		],
 		start: {
 			text: "Continue",
@@ -15434,7 +13060,7 @@ var c_ = [
 			hug: !0,
 			waits: !1
 		},
-		sets: [ua, ["stage", "Busy is 1, done is 2, failed is 3"]],
+		sets: [z, ["stage", "Busy is 1, done is 2, failed is 3"]],
 		states: [
 			{ name: "Normal" },
 			{
@@ -15457,16 +13083,16 @@ var c_ = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "text"), r = F(t, "small"), i = P(t, "kind");
-			ma(e, t, fa(e, n, P(t, "icon"), r)), e.reads(n);
-			let { h: a, body: o, under: s, inner: c, color: l } = da(e, "body", "", 0, 0, e.w, {
+			let n = M(t, "text"), r = N(t, "small"), i = M(t, "kind");
+			et(e, t, ge(e, n, M(t, "icon"), r)), e.reads(n);
+			let { h: a, body: o, under: s, inner: c, color: l } = he(e, "body", "", 0, 0, e.w, {
 				text: n,
 				kind: i,
-				icon: P(t, "icon"),
+				icon: M(t, "icon"),
 				small: r,
-				aloud: P(t, "aloud")
+				aloud: M(t, "aloud")
 			});
-			if (o.access.off = e.id("off"), F(t, "waits")) {
+			if (o.access.off = e.id("off"), N(t, "waits")) {
 				let t = [
 					-1,
 					0,
@@ -15562,15 +13188,15 @@ var c_ = [
 		width: 48,
 		says: !0,
 		props: [
-			L(),
-			z("kind", "Kind", [
+			F(),
+			L("kind", "Kind", [
 				["main", "Main"],
 				["second", "Second"],
 				["plain", "Plain"]
 			]),
-			R("keeps", "Stays on when pressed"),
-			R("on", "Starts on", { when: (e) => F(e, "keeps") }),
-			B
+			I("keeps", "Stays on when pressed"),
+			I("on", "Starts on", { when: (e) => N(e, "keeps") }),
+			R
 		],
 		start: {
 			icon: "heart",
@@ -15579,7 +13205,7 @@ var c_ = [
 			on: !1,
 			aloud: "Like"
 		},
-		sets: [["on", "It is on"], ua],
+		sets: [["on", "It is on"], z],
 		states: [
 			{ name: "Normal" },
 			{
@@ -15596,17 +13222,17 @@ var c_ = [
 			}
 		],
 		build(e, t) {
-			let n = e.w = Math.max(44, e.w), r = e.button(P(t, "kind")), i = Math.round(n * .46), a = F(t, "keeps"), o = P(t, "icon") || "plus", s = e.box("body", "", 0, 0, n, n, {
+			let n = e.w = Math.max(44, e.w), r = e.button(M(t, "kind")), i = Math.round(n * .46), a = N(t, "keeps"), o = M(t, "icon") || "plus", s = e.box("body", "", 0, 0, n, n, {
 				corners: e.clean ? "button-corners" : "corner-round",
 				...r.body
 			}), c = e.icon("icon", "body", o, n / 2, n / 2, i, r.text);
 			if (e.say(s, {
 				role: "button",
-				label: P(t, "aloud") || o.replace(/-/g, " "),
+				label: M(t, "aloud") || o.replace(/-/g, " "),
 				off: e.id("off"),
-				...a && { checked: e.input("on", F(t, "on")) }
+				...a && { checked: e.input("on", N(t, "on")) }
 			}), e.hover(s, { fill: r.over }), a) {
-				let a = e.icon("full", "body", o, n / 2, n / 2, i, P(t, "kind") === "main" ? r.text : e.on(r.body.fill.startsWith("#FFFFFF0") ? "paper" : r.body.fill, 3, "main", "link", "ink"), void 0, "solid");
+				let a = e.icon("full", "body", o, n / 2, n / 2, i, M(t, "kind") === "main" ? r.text : e.on(r.body.fill.startsWith("#FFFFFF0") ? "paper" : r.body.fill, 3, "main", "link", "ink"), void 0, "solid");
 				e.rest(a, {
 					opacity: 0,
 					scale: .3,
@@ -15631,18 +13257,18 @@ var c_ = [
 		group: "Elements",
 		width: 320,
 		props: [
-			z("kind", "What it asks for", tr.filter(([e]) => e !== "search").map(([e, t]) => [e, t])),
-			I("currency", "Sign", {
+			L("kind", "What it asks for", d.filter(([e]) => e !== "search").map(([e, t]) => [e, t])),
+			P("currency", "Sign", {
 				hint: "₦",
 				when: (e) => e.kind === "amount"
 			}),
-			R("autofill", "Offer what the phone knows"),
-			R("required", "Must be filled"),
-			I("label", "Label", { under: "What it says" }),
-			I("hint", "Hint", { hint: "ada@me.com" }),
-			I("help", "Help"),
-			I("wrong", "If wrong"),
-			I("max", "How many letters", {
+			I("autofill", "Offer what the phone knows"),
+			I("required", "Must be filled"),
+			P("label", "Label", { under: "What it says" }),
+			P("hint", "Hint", { hint: "ada@me.com" }),
+			P("help", "Help"),
+			P("wrong", "If wrong"),
+			P("max", "How many letters", {
 				hint: "Any",
 				when: (e) => e.kind === "code" || e.kind === "text" || e.kind === "long"
 			})
@@ -15680,15 +13306,15 @@ var c_ = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "label"), r = P(t, "help"), i = P(t, "wrong");
-			e.reads(n, P(t, "hint"));
+			let n = M(t, "label"), r = M(t, "help"), i = M(t, "wrong");
+			e.reads(n, M(t, "hint"));
 			let a = 0;
 			n && (a = e.say(e.words("label", "", n, 0, 0, e.w, "words-label", "ink"), { role: "none" }).look.height + 6);
-			let { bottom: o } = ha(e, t, a, {
+			let { bottom: o } = tt(e, t, a, {
 				password: "lock",
 				phone: "mobile",
 				date: "calendar"
-			}[P(t, "kind")] ?? "");
+			}[M(t, "kind")] ?? "");
 			a = o;
 			let s = r ? e.words("help", "", r, 0, a + 6, e.w, "words-body-small", "quiet") : null, c = i ? e.words("wrong", "", i, 0, a + 6, e.w, "words-body-small", e.on("paper", 4.5, "bad-text", "error-700", "error-300")) : null;
 			s && (e.say(s, { role: "none" }), c && e.when(s, "text.wrong", !0, "wrong", {
@@ -15709,7 +13335,7 @@ var c_ = [
 		icon: "search",
 		group: "Elements",
 		width: 320,
-		props: [I("hint", "Hint", { hint: "Find a plant" }), B],
+		props: [P("hint", "Hint", { hint: "Find a plant" }), R],
 		start: {
 			hint: "Find a plant",
 			aloud: "Search"
@@ -15732,10 +13358,10 @@ var c_ = [
 			}
 		],
 		build(e, t) {
-			e.reads(P(t, "hint")), e.finish(ha(e, {
+			e.reads(M(t, "hint")), e.finish(tt(e, {
 				...t,
 				kind: "search",
-				label: P(t, "aloud")
+				label: M(t, "aloud")
 			}, 0, "search", !0).bottom);
 		}
 	},
@@ -15748,17 +13374,17 @@ var c_ = [
 		group: "Elements",
 		width: 260,
 		props: [
-			I("text", "Says"),
-			I("help", "Help"),
-			R("on", "Starts ticked"),
-			B
+			P("text", "Says"),
+			P("help", "Help"),
+			I("on", "Starts ticked"),
+			R
 		],
 		start: {
 			text: "Needs sun",
 			help: "",
 			on: !0
 		},
-		sets: [["on", "It is ticked"], ua],
+		sets: [["on", "It is ticked"], z],
 		states: [
 			{
 				name: "Empty",
@@ -15774,7 +13400,7 @@ var c_ = [
 			}
 		],
 		build(e, t) {
-			ga(e, t, [24, 24], (t, n) => {
+			nt(e, t, [24, 24], (t, n) => {
 				let r = e.box("box", "row", t, n, 24, 24, {
 					fill: "field-fill",
 					stroke: e.fun ? "ink" : "edge-strong",
@@ -15805,17 +13431,17 @@ var c_ = [
 		group: "Elements",
 		width: 320,
 		props: [
-			I("text", "Says"),
-			I("help", "Help"),
-			R("on", "Starts on"),
-			B
+			P("text", "Says"),
+			P("help", "Help"),
+			I("on", "Starts on"),
+			R
 		],
 		start: {
 			text: "Remind me",
 			help: "",
 			on: !0
 		},
-		sets: [["on", "It is on"], ua],
+		sets: [["on", "It is on"], z],
 		states: [
 			{
 				name: "Off",
@@ -15831,7 +13457,7 @@ var c_ = [
 			}
 		],
 		build(e, t) {
-			ga(e, t, [52, 32], (t, n) => {
+			nt(e, t, [52, 32], (t, n) => {
 				let r = e.box("track", "row", t, n, 52, 32, {
 					fill: e.fun ? "field-fill" : "edge-strong",
 					corners: "corner-round",
@@ -15870,7 +13496,7 @@ var c_ = [
 		width: 320,
 		says: !0,
 		props: [
-			I("title", "Title"),
+			P("title", "Title"),
 			{
 				id: "text",
 				name: "Words",
@@ -15881,8 +13507,8 @@ var c_ = [
 				name: "Picture",
 				type: "picture"
 			},
-			L({ when: (e) => !e.picture }),
-			I("button", "Button", { hint: "None" })
+			F({ when: (e) => !e.picture }),
+			P("button", "Button", { hint: "None" })
 		],
 		start: {
 			title: "Fern",
@@ -15893,7 +13519,7 @@ var c_ = [
 		},
 		states: [{ name: "Whole" }],
 		build(e, t) {
-			let n = e.num("space-4"), r = e.w - n * 2, i = P(t, "title"), a = P(t, "text"), o = P(t, "button"), s = P(t, "picture"), c = P(t, "icon");
+			let n = e.num("space-4"), r = e.w - n * 2, i = M(t, "title"), a = M(t, "text"), o = M(t, "button"), s = M(t, "picture"), c = M(t, "icon");
 			e.reads(i, a);
 			let l = e.sheet("body", "", 0, 0, e.w, 100), u = Math.max(0, e.num("card-corners") - (e.fun ? 6 : n / 2)), d = n;
 			if (s && e.doc.assets?.[s]) e.part("image", "picture", "body", n, d, r, Math.round(r * .5), { corners: u }, {
@@ -15912,7 +13538,7 @@ var c_ = [
 			}
 			if (i && (d += e.words("title", "body", i, n, d, r, "words-h5", "ink").look.height + 4), a && (d += e.words("text", "body", a, n, d, r, "words-body-small", "quiet").look.height), o) {
 				(i || a) && (d += n);
-				let t = da(e, "button", "body", n, d, r, {
+				let t = he(e, "button", "body", n, d, r, {
 					text: o,
 					kind: "main",
 					small: !0
@@ -15932,11 +13558,11 @@ var c_ = [
 		width: 342,
 		says: !0,
 		props: [
-			I("title", "Title"),
-			I("text", "Words"),
-			L(),
-			I("note", "At the end"),
-			R("arrow", "Shows it leads somewhere")
+			P("title", "Title"),
+			P("text", "Words"),
+			F(),
+			P("note", "At the end"),
+			I("arrow", "Shows it leads somewhere")
 		],
 		start: {
 			title: "Basil",
@@ -15950,7 +13576,7 @@ var c_ = [
 			set: { "~hover": !0 }
 		}],
 		build(e, t) {
-			let n = e.clean ? e.num("space-3") : e.num("space-4"), r = P(t, "title"), i = P(t, "text"), a = P(t, "icon"), o = P(t, "note"), s = F(t, "arrow");
+			let n = e.clean ? e.num("space-3") : e.num("space-4"), r = M(t, "title"), i = M(t, "text"), a = M(t, "icon"), o = M(t, "note"), s = N(t, "arrow");
 			e.reads(r, i);
 			let c = n + (a ? 56 : 0), l = o ? Math.min(e.w * .34, e.wide(o, "words-label")) : 0, u = n + (s ? 24 : 0), d = Math.max(40, e.w - c - u - (l ? l + 12 : 0)), f = e.tall(r, "words-button", d), p = i ? e.tall(i, "words-body-small", d) + (r ? 2 : 0) : 0, m = Math.max(a ? 68 : 52, f + p + 24), h = e.clean ? e.box("body", "", 0, 0, e.w, m, { fill: "card-fill" }) : e.sheet("body", "", 0, 0, e.w, m, "low", { corners: "corner-2" });
 			e.clean && e.box("line", "body", 0, m - 1, e.w, 1, { fill: "edge" }), e.say(h, {
@@ -15985,13 +13611,13 @@ var c_ = [
 		keeps: "bottom",
 		over: "bottom",
 		props: [
-			z("count", "How many", [
+			L("count", "How many", [
 				["2", "2"],
 				["3", "3"],
 				["4", "4"],
 				["5", "5"]
 			]),
-			z("at", "Starts on", [
+			L("at", "Starts on", [
 				["1", "1"],
 				["2", "2"],
 				["3", "3"],
@@ -16007,11 +13633,11 @@ var c_ = [
 			].flatMap((e) => {
 				let t = (t) => Number(t.count) >= e;
 				return [
-					I(`t${e}`, "Says", {
+					P(`t${e}`, "Says", {
 						under: `Tab ${e}`,
 						when: t
 					}),
-					L({
+					F({
 						id: `i${e}`,
 						when: t
 					}),
@@ -16047,11 +13673,11 @@ var c_ = [
 			set: { value: 3 }
 		}],
 		build(e, t) {
-			let n = Math.min(5, Math.max(2, Number(t.count) || 4)), r = e.clean ? 0 : 8, i = (e.w - r * 2) / n, a = Array.from({ length: n }, (e, n) => P(t, `t${n + 1}`));
+			let n = Math.min(5, Math.max(2, Number(t.count) || 4)), r = e.clean ? 0 : 8, i = (e.w - r * 2) / n, a = Array.from({ length: n }, (e, n) => M(t, `t${n + 1}`));
 			e.reads(...a), e.input("value", Math.min(n, Number(t.at) || 1));
 			let o = Math.max(...a.map((t) => e.tall(t, "words-caption", i - 4))), s = Math.max(60, 42 + o + (o ? 10 : 6));
 			e.clean ? e.box("body", "", 0, 0, e.w, s, { fill: "card-fill" }) : e.sheet("body", "", 0, 0, e.w, s), e.clean && e.box("line", "body", 0, 0, e.w, 1, { fill: "edge" }), a.forEach((n, a) => {
-				let o = a + 1, c = r + i * a, l = c + i / 2, u = P(t, `to${o}`), d = e.clean ? e.on("card-fill", 4.5, "link", "ink") : e.on("soft", 3, "link", "ink"), f = e.box(`tab${o}`, "body", c, 0, i, s, {
+				let o = a + 1, c = r + i * a, l = c + i / 2, u = M(t, `to${o}`), d = e.clean ? e.on("card-fill", 4.5, "link", "ink") : e.on("soft", 3, "link", "ink"), f = e.box(`tab${o}`, "body", c, 0, i, s, {
 					fill: "#FFFFFF00",
 					corners: "corner-2"
 				}, u ? { link: {
@@ -16060,7 +13686,7 @@ var c_ = [
 				} } : {});
 				e.say(f, {
 					role: "tab",
-					label: n || P(t, `i${o}`).replace(/-/g, " ") || `Tab ${o}`,
+					label: n || M(t, `i${o}`).replace(/-/g, " ") || `Tab ${o}`,
 					checked: e.id("value"),
 					is: o
 				}), e.press(f, e.set("value", o), { emit: "pressed" }, { feel: "tick" });
@@ -16079,7 +13705,7 @@ var c_ = [
 				}), e.when(p, "value", o, "here", {
 					duration: .28,
 					ease: e.clean ? "out" : "back"
-				}), e.when(e.icon(`icon${o}`, `tab${o}`, P(t, `i${o}`) || "circle", l, 23, 24, "quiet"), "value", o, "here", {
+				}), e.when(e.icon(`icon${o}`, `tab${o}`, M(t, `i${o}`) || "circle", l, 23, 24, "quiet"), "value", o, "here", {
 					fill: d,
 					stroke: d,
 					duration: .15
@@ -16104,10 +13730,10 @@ var c_ = [
 		keeps: "bottom",
 		over: "bottom",
 		props: [
-			I("text", "Says"),
-			I("button", "Button", { hint: "None" }),
-			L(),
-			z("stays", "Stays for", [
+			P("text", "Says"),
+			P("button", "Button", { hint: "None" }),
+			F(),
+			L("stays", "Stays for", [
 				["4", "4 s"],
 				["8", "8 s"],
 				["0", "Until closed"]
@@ -16125,7 +13751,7 @@ var c_ = [
 			set: { open: !0 }
 		}],
 		build(e, t) {
-			let n = P(t, "text"), r = P(t, "button") || (t.stays === "0" ? "Close" : ""), i = P(t, "icon"), a = e.num("space-4"), o = a + (i ? 42 : 0), s = r ? Math.min(e.w - 12, Math.max(44, e.wide(r, "words-label") + 24)) : 0, c = s > e.w * .4, l = Math.max(60, e.w - o - (r && !c ? s + 12 : a));
+			let n = M(t, "text"), r = M(t, "button") || (t.stays === "0" ? "Close" : ""), i = M(t, "icon"), a = e.num("space-4"), o = a + (i ? 42 : 0), s = r ? Math.min(e.w - 12, Math.max(44, e.wide(r, "words-label") + 24)) : 0, c = s > e.w * .4, l = Math.max(60, e.w - o - (r && !c ? s + 12 : a));
 			e.reads(n);
 			let u = e.tall(n, "words-label", l), d = Math.max(56, u + 28), f = r ? Math.max(44, e.tall(r, "words-label", s - 16) + 20) : 0, p = c ? d + f : Math.max(d, f + 12), m = c ? d / 2 : p / 2, h = e.sheet("body", "", 0, 0, e.w, p, e.clean ? "high" : "middle", { corners: "corner-2" }), g = Number(t.stays);
 			if (e.say(h, {
@@ -16166,15 +13792,15 @@ var c_ = [
 		keeps: "middle",
 		over: "middle",
 		props: [
-			I("title", "Asks"),
+			P("title", "Asks"),
 			{
 				id: "text",
 				name: "Words",
 				type: "long"
 			},
-			I("yes", "Yes button"),
-			I("no", "No button", { hint: "None" }),
-			R("careful", "It can't be undone")
+			P("yes", "Yes button"),
+			P("no", "No button", { hint: "None" }),
+			I("careful", "It can't be undone")
 		],
 		start: {
 			title: "Remove Basil?",
@@ -16189,7 +13815,7 @@ var c_ = [
 			set: { open: !0 }
 		}],
 		build(e, t) {
-			let n = e.num("space-5"), r = e.w - n * 2, i = P(t, "title"), a = P(t, "text"), o = P(t, "yes") || "OK", s = P(t, "no"), { width: c, height: l } = e.doc.board, { x: u, y: d } = e.top.look;
+			let n = e.num("space-5"), r = e.w - n * 2, i = M(t, "title"), a = M(t, "text"), o = M(t, "yes") || "OK", s = M(t, "no"), { width: c, height: l } = e.doc.board, { x: u, y: d } = e.top.look;
 			e.reads(i, a);
 			let f = e.box("dim", "", 0, 0, c, l, { fill: "overlay" }, { stops: !0 });
 			e.say(f, {
@@ -16210,8 +13836,8 @@ var c_ = [
 			});
 			let m = n;
 			i && (m += e.say(e.words("title", "body", i, n, m, r, "words-h5", "ink"), { role: "none" }).look.height + 6), a && (m += e.say(e.words("text", "body", a, n, m, r, "words-body", "text"), { role: "none" }).look.height), (i || a) && (m += n);
-			let h = (r - 10) / 2, g = !s || Math.max(e.wide(o, "words-label"), e.wide(s, "words-label")) + e.num("space-5") * 2 <= h, _ = F(t, "careful") ? "danger" : "main", v = (t, n, r, i, a) => {
-				let o = da(e, t, "body", i, m, a, {
+			let h = (r - 10) / 2, g = !s || Math.max(e.wide(o, "words-label"), e.wide(s, "words-label")) + e.num("space-5") * 2 <= h, _ = N(t, "careful") ? "danger" : "main", v = (t, n, r, i, a) => {
+				let o = he(e, t, "body", i, m, a, {
 					text: n,
 					kind: r,
 					small: !0
@@ -16230,8 +13856,8 @@ var c_ = [
 		group: "Elements",
 		width: 320,
 		props: [
-			I("label", "Says"),
-			R("count", "Shows the number"),
+			P("label", "Says"),
+			I("count", "Shows the number"),
 			{
 				id: "value",
 				name: "Starts at",
@@ -16259,7 +13885,7 @@ var c_ = [
 			}
 		],
 		build(e, t) {
-			let n = P(t, "label"), r = F(t, "count"), i = r ? e.wide("100%", "words-label") + 4 : 0, a = e.input("value", Math.min(1, Math.max(0, Number(t.value) || 0))), o = e.fun ? 16 : e.clean ? 8 : 10;
+			let n = M(t, "label"), r = N(t, "count"), i = r ? e.wide("100%", "words-label") + 4 : 0, a = e.input("value", Math.min(1, Math.max(0, Number(t.value) || 0))), o = e.fun ? 16 : e.clean ? 8 : 10;
 			e.reads(n);
 			let s = 0;
 			if (n && (s = e.say(e.words("label", "", n, 0, 0, e.w - i - 8, "words-label", "ink"), { role: "none" }).look.height + 8), r) {
@@ -16292,19 +13918,19 @@ var c_ = [
 			}), { role: "none" }), e.finish(s + o);
 		}
 	},
-	...fc,
-	...rm,
-	...c_,
-	...ap,
-	...tf,
-	..._l,
-	...ed,
-	...pg,
-	...mh,
-	...hf,
-	...ic
-], u_ = new Map(l_.map((e) => [e.id, e])), d_ = (e) => u_.get(e ?? ""), f_ = (e) => Math.round(Math.min(255, Math.max(0, e))).toString(16).padStart(2, "0");
-function p_(e) {
+	...gr,
+	...sl,
+	...pf,
+	...lc,
+	...os,
+	...ra,
+	...io,
+	...ef,
+	...td,
+	...tc,
+	...cr
+], hf = new Map(mf.map((e) => [e.id, e])), gf = (e) => hf.get(e ?? ""), _f = (e) => Math.round(Math.min(255, Math.max(0, e))).toString(16).padStart(2, "0");
+function ep(e) {
 	let [t, n, r] = [
 		1,
 		3,
@@ -16317,82 +13943,22 @@ function p_(e) {
 		i
 	];
 }
-function m_(e, t, n, r = 1) {
+function tp(e, t, n, r = 1) {
 	let i = (r) => {
 		let i = (r + e / 60) % 6;
 		return (n - n * t * Math.max(0, Math.min(i, 4 - i, 1))) * 255;
 	};
-	return `#${f_(i(5))}${f_(i(3))}${f_(i(1))}${r < .998 ? f_(r * 255) : ""}`.toUpperCase();
+	return `#${_f(i(5))}${_f(i(3))}${_f(i(1))}${r < .998 ? _f(r * 255) : ""}`.toUpperCase();
 }
-function h_(e) {
+function np(e) {
 	if (!/^#[0-9a-f]{6}/i.test(e)) return "a colour";
-	let [t, n, r, i] = p_(e);
+	let [t, n, r, i] = ep(e);
 	if (i < .02) return "see-through";
 	let a = r * (1 - n / 2);
 	return a > .97 ? "white" : r < .1 ? "black" : n < .09 ? a > .8 ? "pale grey" : a < .35 ? "dark grey" : "grey" : `${a > .86 ? "pale " : a > .72 ? "light " : r < .45 ? "dark " : ""}${t < 12 || t >= 345 ? "red" : t < 38 ? r < .6 ? "brown" : "orange" : t < 68 ? "yellow" : t < 165 ? "green" : t < 195 ? "teal" : t < 255 ? "blue" : t < 290 ? "purple" : "pink"}`;
 }
-var g_ = [
-	"board",
-	"nodes",
-	"inputs",
-	"timelines",
-	"madeFrom"
-];
-function __(e) {
-	let t = {};
-	for (let n of g_) e[n] !== void 0 && (t[n] = e[n]);
-	return t;
-}
-function e1(e, t) {
-	let n = e.length + 1;
-	for (; e.includes(`${t} ${n}`);) n++;
-	return `${t} ${n}`;
-}
-function t1(e) {
-	let t = M(e), n = {}, r = [];
-	for (let e of [t, ...Array.isArray(t.screens) ? t.screens : []]) {
-		if (!e?.board) continue;
-		let t = __(e), i = t.board.id;
-		(!i || n[i]) && (t.board.id = ur("b")), t.nodes ??= [], t.inputs ??= [], n[t.board.id] = t, r.push(t.board.id);
-	}
-	let i = r[0], a = /* @__PURE__ */ new Set(), o = [], s = /* @__PURE__ */ new Set();
-	for (let e of Array.isArray(t.pages) ? t.pages : []) {
-		let t = (Array.isArray(e?.screens) ? e.screens : []).filter((e) => n[e] && !a.has(e) && a.add(e));
-		if (!t.length) continue;
-		let r = e.id && !s.has(e.id) ? e.id : ur("p");
-		s.add(r), o.push({
-			id: r,
-			name: e.name || e1(o.map((e) => e.name), "Page"),
-			screens: t
-		});
-	}
-	let c = r.filter((e) => !a.has(e));
-	if (c.length && (o[0] ? o[0] = {
-		...o[0],
-		screens: [...o[0].screens, ...c]
-	} : o.push({
-		id: "p_1",
-		name: "Page 1",
-		screens: c
-	})), r.length > 1) for (let e of o) {
-		let t = Math.max(-80, ...e.screens.map((e) => n[e]).filter((e) => Number.isFinite(e.board.x)).map((e) => e.board.x + e.board.width)) + 80, r = e.screens.map((e) => n[e].board.name ?? "");
-		for (let i of e.screens) {
-			let e = n[i].board;
-			e.name || r.push(e.name = e1(r.filter(Boolean), "Screen")), Number.isFinite(e.x) || (e.x = t, t += e.width + 80), Number.isFinite(e.y) || (e.y = 0);
-		}
-	}
-	return {
-		shared: function(e) {
-			let { board: t, nodes: n, inputs: r, timelines: i, madeFrom: a, pages: o, screens: s, ...c } = e;
-			return c;
-		}(t),
-		pages: o,
-		parts: n,
-		home: i
-	};
-}
 // src/lib/style.ts
-var n1 = [
+var rp = [
 	50,
 	100,
 	200,
@@ -16403,7 +13969,7 @@ var n1 = [
 	700,
 	800,
 	900
-], r1 = {
+], ip = {
 	name: "Teqli's own",
 	primary: "#2457F5",
 	secondary: "#FFB020",
@@ -16425,35 +13991,35 @@ var n1 = [
 	},
 	moves: { way: "bouncy" }
 };
-({ ...r1 }), { ...r1 }, { ...r1 };
-var i1 = (e) => e <= .04045 ? e / 12.92 : ((e + .055) / 1.055) ** 2.4, a1 = (e) => e <= .0031308 ? e * 12.92 : 1.055 * e ** (1 / 2.4) - .055;
-function o1(e) {
+({ ...ip }), { ...ip }, { ...ip };
+var ap = (e) => e <= .04045 ? e / 12.92 : ((e + .055) / 1.055) ** 2.4, op = (e) => e <= .0031308 ? e * 12.92 : 1.055 * e ** (1 / 2.4) - .055;
+function sp(e) {
 	let [t, n, r] = [
 		1,
 		3,
 		5
-	].map((t) => i1(parseInt(e.slice(t, t + 2), 16) / 255)), i = Math.cbrt(.4122214708 * t + .5363325363 * n + .0514459929 * r), a = Math.cbrt(.2119034982 * t + .6806995451 * n + .1073969566 * r), o = Math.cbrt(.0883024619 * t + .2817188376 * n + .6299787005 * r);
+	].map((t) => ap(parseInt(e.slice(t, t + 2), 16) / 255)), i = Math.cbrt(.4122214708 * t + .5363325363 * n + .0514459929 * r), a = Math.cbrt(.2119034982 * t + .6806995451 * n + .1073969566 * r), o = Math.cbrt(.0883024619 * t + .2817188376 * n + .6299787005 * r);
 	return [
 		.2104542553 * i + .793617785 * a - .0040720468 * o,
 		1.9779984951 * i - 2.428592205 * a + .4505937099 * o,
 		.0259040371 * i + .7824317 * a - .808675766 * o
 	];
 }
-function s1([e, t, n]) {
+function cp([e, t, n]) {
 	let r = (e + .3963377774 * t + .2158037573 * n) ** 3, i = (e - .1055613458 * t - .0638541728 * n) ** 3, a = (e - .0894841775 * t - 1.291485548 * n) ** 3;
 	return `#${[
 		4.0767416621 * r - 3.3077115913 * i + .2309699292 * a,
 		-1.2684380046 * r + 2.6097574011 * i - .3413193965 * a,
 		-.0041960863 * r - .7034186147 * i + 1.707614701 * a
-	].map((e) => f_(a1(Math.max(0, e)) * 255)).join("")}`.toUpperCase();
+	].map((e) => _f(op(Math.max(0, e)) * 255)).join("")}`.toUpperCase();
 }
-function c1(e, t, n) {
+function lp(e, t, n) {
 	if (n <= 0) return e.toUpperCase().slice(0, 7);
 	if (n >= 1) return t.toUpperCase().slice(0, 7);
-	let r = o1(e), i = o1(t);
-	return s1(r.map((e, t) => e + (i[t] - e) * n));
+	let r = sp(e), i = sp(t);
+	return cp(r.map((e, t) => e + (i[t] - e) * n));
 }
-function l1(e) {
+function up(e) {
 	let t = [
 		.94,
 		.86,
@@ -16467,12 +14033,12 @@ function l1(e) {
 		.63
 	];
 	return [
-		...t.map((t) => c1(e, "#FFFFFF", t)),
+		...t.map((t) => lp(e, "#FFFFFF", t)),
 		e.toUpperCase().slice(0, 7),
-		...n.map((t) => c1(e, "#05030A", t))
+		...n.map((t) => lp(e, "#05030A", t))
 	];
 }
-var u1 = [
+var dp = [
 	0,
 	.045,
 	.11,
@@ -16483,7 +14049,7 @@ var u1 = [
 	.78,
 	.89,
 	1
-], d1 = (e) => la(e, "#FFFFFF") > la(e, "#000000"), f1 = (e) => la(e.text, e.background) >= 4.5 ? e.text : ni(e.background), p1 = [
+], fp = (e) => me(e, "#FFFFFF") > me(e, "#000000"), pp = (e) => me(e.text, e.background) >= 4.5 ? e.text : ee(e.background), mp = [
 	"Primary",
 	"Secondary",
 	"Accent",
@@ -16492,7 +14058,7 @@ var u1 = [
 	"Warning",
 	"Error",
 	"Info"
-], m1 = (e, t) => e === "Secondary" && t === 500 ? "accent" : `${e.toLowerCase()}-${t}`, h1 = [
+], hp = (e, t) => e === "Secondary" && t === 500 ? "accent" : `${e.toLowerCase()}-${t}`, gp = [
 	[
 		"display",
 		"Display",
@@ -16591,11 +14157,11 @@ var u1 = [
 		22,
 		400
 	]
-], g1 = {
+], _p = {
 	small: .85,
 	normal: 1,
 	large: 1.2
-}, _1 = {
+}, em = {
 	tight: [
 		2,
 		4,
@@ -16629,7 +14195,7 @@ var u1 = [
 		60,
 		80
 	]
-}, e0 = {
+}, tm = {
 	sharp: [
 		0,
 		2,
@@ -16648,7 +14214,7 @@ var u1 = [
 		18,
 		28
 	]
-}, t0 = {
+}, nm = {
 	still: [
 		0,
 		0,
@@ -16665,8 +14231,8 @@ var u1 = [
 		600
 	]
 };
-function n0(e) {
-	let t = [], n = /* @__PURE__ */ new Map(), r = f1(e), i = d1(e.background), a = !i && e.dark !== !1, o = (e, r, i) => {
+function rm(e) {
+	let t = [], n = /* @__PURE__ */ new Map(), r = pp(e), i = fp(e.background), a = !i && e.dark !== !1, o = (e, r, i) => {
 		n.set(e, i), t.push({
 			id: e,
 			name: r,
@@ -16674,24 +14240,24 @@ function n0(e) {
 			value: i
 		});
 	}, s = {
-		Primary: l1(e.primary),
-		Secondary: l1(e.secondary),
-		Accent: l1(e.accent ?? function(e) {
-			let [t, n] = p_(e);
-			return m_((t + 306) % 360, Math.max(.55, n * .95), .65);
+		Primary: up(e.primary),
+		Secondary: up(e.secondary),
+		Accent: up(e.accent ?? function(e) {
+			let [t, n] = ep(e);
+			return tp((t + 306) % 360, Math.max(.55, n * .95), .65);
 		}(e.primary)),
-		Neutral: u1.map((t) => i ? c1(r, e.background, t) : c1(e.background, r, t)),
-		Success: l1("#1E8E5A"),
-		Warning: l1("#D98A00"),
-		Error: l1("#D6304A"),
-		Info: l1("#1C86C4")
+		Neutral: dp.map((t) => i ? lp(r, e.background, t) : lp(e.background, r, t)),
+		Success: up("#1E8E5A"),
+		Warning: up("#D98A00"),
+		Error: up("#D6304A"),
+		Info: up("#1C86C4")
 	};
-	for (let e of p1) n1.forEach((t, n) => o(m1(e, t), `Palette/${e}/${t}`, s[e][n]));
+	for (let e of mp) rp.forEach((t, n) => o(hp(e, t), `Palette/${e}/${t}`, s[e][n]));
 	o("white", "Palette/White", "#FFFFFF"), o("black", "Palette/Black", "#11101A");
-	let c = (e) => m1("Neutral", e), l = (e) => m1("Primary", e), u = (e, t, ...r) => {
-		let i = (t) => la(n.get(t), n.get(e));
+	let c = (e) => hp("Neutral", e), l = (e) => hp("Primary", e), u = (e, t, ...r) => {
+		let i = (t) => me(n.get(t), n.get(e));
 		return r.find((e) => i(e) >= t) ?? r.reduce((e, t) => i(t) > i(e) ? t : e);
-	}, d = (e) => m1("Secondary", e), f = a ? u(c(800), 2.4, d(500), d(400), d(300), d(200)) : d(500);
+	}, d = (e) => hp("Secondary", e), f = a ? u(c(800), 2.4, d(500), d(400), d(300), d(200)) : d(500);
 	n.set("accent/dark", n.get(f)), f !== d(500) && (t.find((e) => e.id === d(500)).ofDark = f);
 	let p = (e, r, o, s) => {
 		let c = i ? s() : o(), l = a ? s() : void 0;
@@ -16704,20 +14270,20 @@ function n0(e) {
 			...l && l !== c && { ofDark: l }
 		});
 	}, m = (e) => () => u(e, 4.5, "white", "black");
-	p("paper", "Background/Page", () => c(50), () => c(900)), p("card", "Background/Card", () => la(e.background, "#FFFFFF") < 1.02 ? c(50) : "white", () => c(800)), p("raised", "Background/Raised", () => "white", () => c(700)), t.push({
+	p("paper", "Background/Page", () => c(50), () => c(900)), p("card", "Background/Card", () => me(e.background, "#FFFFFF") < 1.02 ? c(50) : "white", () => c(800)), p("raised", "Background/Raised", () => "white", () => c(700)), t.push({
 		id: "overlay",
 		name: "Background/Overlay",
 		type: "color",
 		value: "#0A0812A0"
 	}), p("soft", "Background/Tint", () => l(50), () => l(900)), p("ink", "Text/Strong", () => c(900), () => c(50)), p("text", "Text/Normal", () => c(800), () => c(100)), p("quiet", "Text/Quiet", () => u(c(100), 4.5, c(500), c(600), c(700), c(900)), () => u(c(800), 4.5, c(400), c(300), c(200), c(50)));
 	let h = () => u(c(50), 3, l(500), l(600), l(700));
-	p("link", "Text/Link", () => u(c(100), 4.5, l(500), l(600), l(700), l(800), c(900)), () => u(c(800), 4.5, l(400), l(300), l(200), l(100))), p("text-off", "Text/Disabled", () => c(400), () => c(500)), p("main", "Action/Normal", () => la(e.primary, n.get(c(50))) >= 1.15 ? l(500) : h(), () => u(c(900), 3.4, l(500), l(400), l(300), l(200)));
+	p("link", "Text/Link", () => u(c(100), 4.5, l(500), l(600), l(700), l(800), c(900)), () => u(c(800), 4.5, l(400), l(300), l(200), l(100))), p("text-off", "Text/Disabled", () => c(400), () => c(500)), p("main", "Action/Normal", () => me(e.primary, n.get(c(50))) >= 1.15 ? l(500) : h(), () => u(c(900), 3.4, l(500), l(400), l(300), l(200)));
 	let g = (e) => (t) => {
-		let r = n.get(`main${t}`), i = n1.findIndex((e) => n.get(l(e)) === r);
-		return l(n1[Math.min(9, Math.max(0, i + e))]);
+		let r = n.get(`main${t}`), i = rp.findIndex((e) => n.get(l(e)) === r);
+		return l(rp[Math.min(9, Math.max(0, i + e))]);
 	}, _ = (e, ...t) => {
 		let r = u(`main${e}`, 4.5, "white", "black"), i = t.map((t) => g(t)(e));
-		return i.find((e) => la(n.get(e), n.get(r)) >= 4.5) ?? i[0];
+		return i.find((e) => me(n.get(e), n.get(r)) >= 4.5) ?? i[0];
 	};
 	p("main-hover", "Action/Hover", () => _("", 1, -1), () => _(a ? "/dark" : "", -1, 1)), p("main-press", "Action/Pressed", () => _("", 2, -2, 1, -1), () => _(a ? "/dark" : "", 1, 2, -1, -2)), p("main-off", "Action/Disabled", () => c(200), () => c(700)), p("onMain", "Text/On primary", m("main"), m(a ? "main/dark" : "main")), p("onAccent", "Text/On second", m("accent"), m(a ? "accent/dark" : "accent")), p("edge", "Border/Normal", () => c(200), () => c(700)), p("edge-strong", "Border/Strong", () => u(c(50), 3, c(400), c(500), c(600)), () => u(c(900), 3, c(600), c(500), c(400))), p("focus", "Border/Focus", () => u(c(50), 3, l(500), l(600), l(700), l(800), c(900)), () => u(c(900), 3, l(400), l(300), l(200), c(50)));
 	for (let [e, t] of [
@@ -16725,9 +14291,9 @@ function n0(e) {
 		["warn", "Warning"],
 		["bad", "Error"],
 		["info", "Info"]
-	]) p(e, `Status/${t}/Fill`, () => m1(t, 100), () => m1(t, 900)), p(`${e}-text`, `Status/${t}/Text`, () => u(m1(t, 100), 4.5, m1(t, 600), m1(t, 700), m1(t, 800), m1(t, 900)), () => u(m1(t, 900), 4.5, m1(t, 400), m1(t, 300), m1(t, 200), m1(t, 100)));
-	for (let [n, r, i, a, o] of h1) {
-		let s = /^(display|h\d)$/.test(n), c = s ? g1[e.heads] : 1, l = Math.round(i * c), u = n === "code" ? "" : s ? e.fonts.head : e.fonts.body;
+	]) p(e, `Status/${t}/Fill`, () => hp(t, 100), () => hp(t, 900)), p(`${e}-text`, `Status/${t}/Text`, () => u(hp(t, 100), 4.5, hp(t, 600), hp(t, 700), hp(t, 800), hp(t, 900)), () => u(hp(t, 900), 4.5, hp(t, 400), hp(t, 300), hp(t, 200), hp(t, 100)));
+	for (let [n, r, i, a, o] of gp) {
+		let s = /^(display|h\d)$/.test(n), c = s ? _p[e.heads] : 1, l = Math.round(i * c), u = n === "code" ? "" : s ? e.fonts.head : e.fonts.body;
 		t.push({
 			id: `words-${n}`,
 			name: `Words/${r}`,
@@ -16747,19 +14313,19 @@ function n0(e) {
 		type: "number",
 		value: r
 	});
-	_1[e.space].forEach((e, t) => v(`space-${t + 1}`, `Space/${e}`, e));
+	em[e.space].forEach((e, t) => v(`space-${t + 1}`, `Space/${e}`, e));
 	let y = e.look === "round" ? "round" : e.look === "paper" && e.corners === "round" ? "medium" : e.corners;
 	[
 		"None",
 		"Small",
 		"Medium",
 		"Large"
-	].forEach((e, t) => v(`corner-${t}`, `Corners/${e}`, e0[y][t])), v("corner-round", "Corners/Round", 999), [
+	].forEach((e, t) => v(`corner-${t}`, `Corners/${e}`, tm[y][t])), v("corner-round", "Corners/Round", 999), [
 		["thin", 1],
 		["normal", 2],
 		["thick", 4]
 	].forEach(([e, t]) => v(`line-${e}`, `Lines/${String(e)[0].toUpperCase()}${String(e).slice(1)}`, t));
-	let b = (e) => `${i ? "#000000" : r.slice(0, 7)}${f_(e * 255)}`, x = (e) => `#000000${f_(e * 255)}`, S = (e, n, r, i, o, s, c = s) => t.push({
+	let b = (e) => `${i ? "#000000" : r.slice(0, 7)}${_f(e * 255)}`, x = (e) => `#000000${_f(e * 255)}`, S = (e, n, r, i, o, s, c = s) => t.push({
 		id: e,
 		name: n,
 		type: "shadow",
@@ -16928,7 +14494,7 @@ function n0(e) {
 			10,
 			28
 		]
-	], E = e.look === "playful", D = e.look === "bold", O = e.look === "glow", k = e.look === "raised" ? 1.5 : e.look === "paper" ? 1.3 : 1, A = (e, t) => `${(n.get(`main${t}`) ?? n.get("main")).slice(0, 7)}${f_(e * 2.4 * 255)}`;
+	], E = e.look === "playful", D = e.look === "bold", O = e.look === "glow", k = e.look === "raised" ? 1.5 : e.look === "paper" ? 1.3 : 1, A = (e, t) => `${(n.get(`main${t}`) ?? n.get("main")).slice(0, 7)}${_f(e * 2.4 * 255)}`;
 	for (let [e, t, [r, i, o], s] of [
 		[
 			"low",
@@ -16956,7 +14522,7 @@ function n0(e) {
 		"Quick",
 		"Normal",
 		"Slow"
-	].forEach((t, n) => v(`time-${n + 1}`, `Movement/${t}, in milliseconds`, t0[e.moves.way][n]));
+	].forEach((t, n) => v(`time-${n + 1}`, `Movement/${t}, in milliseconds`, nm[e.moves.way][n]));
 	let j = (e, n, r) => t.push({
 		id: e,
 		name: `Elements/${n}`,
@@ -16972,15 +14538,15 @@ function n0(e) {
 		...a && { dark: `${n.get("card/dark").slice(0, 7)}C7` }
 	}) : j("card-fill", "Card/Fill", "card"), j("card-edge", "Card/Edge", "edge"), j("card-corners", "Card/Corners", "corner-3"), j("on-fill", "Switch/On", "main"), j("bar-fill", "Bar/Fill", "main"), j("bar-track", "Bar/Track", "edge"), e.without?.length ? t.filter((t) => !e.without.includes(t.id)) : t;
 }
-var r0 = null, i0 = (e) => {
+var im = null, am = (e) => {
 	let t = JSON.stringify(e);
-	return r0?.key !== t && (r0 = {
+	return im?.key !== t && (im = {
 		key: t,
-		out: n0(e)
-	}), r0.out;
-}, a0 = (e, t) => !!e && i0(e).some((e) => e.id === t);
-function o0(e, t = []) {
-	let n = new Map(t.map((e) => [e.id, e])), r = e ? i0(e) : [], i = new Set(r.map((e) => e.id)), a = [...r.map((e) => {
+		out: rm(e)
+	}), im.out;
+}, om = (e, t) => !!e && am(e).some((e) => e.id === t);
+function sm(e, t = []) {
+	let n = new Map(t.map((e) => [e.id, e])), r = e ? am(e) : [], i = new Set(r.map((e) => e.id)), a = [...r.map((e) => {
 		let t = n.get(e.id);
 		return n.delete(e.id), t?.own ? {
 			...t,
@@ -17004,29 +14570,29 @@ function o0(e, t = []) {
 	}
 	return a;
 }
-function s0(e) {
+function cm(e) {
 	if (!e.style && !e.tokens?.some((e) => e.of || e.ofDark)) return;
-	let t = o0(e.style, e.tokens);
+	let t = sm(e.style, e.tokens);
 	JSON.stringify(t) !== JSON.stringify(e.tokens) && (e.tokens = t);
 }
-var c0 = (e) => [e, ...e.screens ?? []];
-function l0(e, t = r1) {
+var lm = (e) => [e, ...e.screens ?? []];
+function um(e, t = ip) {
 	let n = (t) => {
 		let n = e.tokens?.find((e) => e.id === t && e.type === "color")?.value;
 		return typeof n == "string" ? n.slice(0, 7).toUpperCase() : void 0;
 	}, r = /* @__PURE__ */ new Map();
-	for (let t of c0(e)) for (let e of t.nodes ?? []) for (let t of [e.look.fill, e.look.textColor]) if (t && /^#[0-9a-f]{6}/i.test(t)) {
-		let [, e, n] = p_(t);
+	for (let t of lm(e)) for (let e of t.nodes ?? []) for (let t of [e.look.fill, e.look.textColor]) if (t && /^#[0-9a-f]{6}/i.test(t)) {
+		let [, e, n] = ep(t);
 		e > .35 && n > .3 && r.set(t.slice(0, 7).toUpperCase(), (r.get(t.slice(0, 7).toUpperCase()) ?? 0) + 1);
 	}
-	let i = [...r].sort((e, t) => t[1] - e[1]).map(([e]) => e), a = n("paper") ?? e.board.background?.slice(0, 7).toUpperCase() ?? t.background, o = n("main") ?? i[0] ?? t.primary, s = n("accent") ?? i.find((e) => e !== o && la(e, o) > 1.3) ?? t.secondary, c = n("ink") ?? t.text, l = c0(e).flatMap((e) => e.nodes ?? []).find((e) => e.look.font)?.look.font;
+	let i = [...r].sort((e, t) => t[1] - e[1]).map(([e]) => e), a = n("paper") ?? e.board.background?.slice(0, 7).toUpperCase() ?? t.background, o = n("main") ?? i[0] ?? t.primary, s = n("accent") ?? i.find((e) => e !== o && me(e, o) > 1.3) ?? t.secondary, c = n("ink") ?? t.text, l = lm(e).flatMap((e) => e.nodes ?? []).find((e) => e.look.font)?.look.font;
 	return {
-		...M(t),
+		...S(t),
 		name: e.name || "My style",
 		primary: o,
 		secondary: s,
 		background: a,
-		text: la(c, a) >= 4.5 ? c : ni(a),
+		text: me(c, a) >= 4.5 ? c : ee(a),
 		...l && { fonts: {
 			head: l,
 			body: l
@@ -17035,31 +14601,31 @@ function l0(e, t = r1) {
 		from: void 0
 	};
 }
-var u0 = (e) => e.name.includes("/") ? e : {
+var dm = (e) => e.name.includes("/") ? e : {
 	...e,
 	name: `From before/${e.name}`
 };
-function d0(e, t) {
+function fm(e, t) {
 	if (e.style) return;
 	let n = {
-		...l0(e, t),
+		...um(e, t),
 		dark: !1
-	}, r = new Set(n0(n).map((e) => e.id));
+	}, r = new Set(rm(n).map((e) => e.id));
 	e.tokens = (e.tokens ?? []).map((e) => r.has(e.id) ? {
 		...e,
 		own: !0
-	} : u0(e)), e.style = n, s0(e);
+	} : dm(e)), e.style = n, cm(e);
 }
-var f0 = (e) => ({
+var pm = (e) => ({
 	style: {
-		...M(e.style),
+		...S(e.style),
 		from: {
 			id: e.id,
 			made: e.made
 		}
 	},
-	tokens: o0(e.style, M(e.tokens))
-}), p0 = {}, m0 = (e) => e.replace(/\s*\/\s*/g, " / "), h0 = /* @__PURE__ */ s(((e, t) => {
+	tokens: sm(e.style, S(e.tokens))
+}), mm = {}, hm = (e) => e.replace(/\s*\/\s*/g, " / "), gm = /* @__PURE__ */ s(((e, t) => {
 	var n = {
 		a: 7,
 		c: 6,
@@ -17191,7 +14757,7 @@ var f0 = (e) => ({
 			segments: t.result
 		};
 	};
-})), g0 = /* @__PURE__ */ s(((e, t) => {
+})), _m = /* @__PURE__ */ s(((e, t) => {
 	function n(e, t) {
 		return [
 			e[0] * t[0] + e[2] * t[1],
@@ -17271,8 +14837,8 @@ var f0 = (e) => ({
 		var r;
 		return this.queue.length ? (this.cache ||= this.toArray(), r = this.cache, [e * r[0] + t * r[2] + (n ? 0 : r[4]), e * r[1] + t * r[3] + (n ? 0 : r[5])]) : [e, t];
 	}, t.exports = r;
-})), _0 = /* @__PURE__ */ s(((e, t) => {
-	var n = g0(), r = {
+})), eh = /* @__PURE__ */ s(((e, t) => {
+	var n = _m(), r = {
 		matrix: !0,
 		scale: !0,
 		rotate: !0,
@@ -17308,7 +14874,7 @@ var f0 = (e) => ({
 			}
 		}), t;
 	};
-})), ev = /* @__PURE__ */ s(((e, t) => {
+})), th = /* @__PURE__ */ s(((e, t) => {
 	var n = Math.PI * 2, r = Math.sin(Math.PI / 2e6) ** 2;
 	function i(e, t, n, r) {
 		var i = e * r - t * n < 0 ? -1 : 1, a = e * n + t * r;
@@ -17358,7 +14924,7 @@ var f0 = (e) => ({
 			return e === w && (e[6] = i, e[7] = s), e;
 		});
 	};
-})), tv = /* @__PURE__ */ s(((e, t) => {
+})), nh = /* @__PURE__ */ s(((e, t) => {
 	var n = 1e-10, r = Math.PI / 180;
 	function i(e, t, n) {
 		if (!(this instanceof i)) return new i(e, t, n);
@@ -17379,8 +14945,8 @@ var f0 = (e) => ({
 	}, i.prototype.isDegenerate = function() {
 		return this.rx < n * this.ry || this.ry < n * this.rx;
 	}, t.exports = i;
-})), nv = /* @__PURE__ */ s(((e, t) => {
-	var n = h0(), r = _0(), i = g0(), a = ev(), o = tv();
+})), rh = /* @__PURE__ */ s(((e, t) => {
+	var n = gm(), r = eh(), i = _m(), a = th(), o = nh();
 	function s(e) {
 		if (!(this instanceof s)) return new s(e);
 		var t = n(e);
@@ -17647,30 +15213,30 @@ var f0 = (e) => ({
 			]));
 		}), this;
 	}, t.exports = s;
-})), rv = /* @__PURE__ */ u((/* @__PURE__ */ s(((e, t) => {
-	t.exports = nv();
-})))(), 1), iv = (e) => +e.toFixed(2);
-function av(e, t = "") {
-	let n = (0, rv.default)(e);
+})), ih = /* @__PURE__ */ u((/* @__PURE__ */ s(((e, t) => {
+	t.exports = rh();
+})))(), 1), ah = (e) => +e.toFixed(2);
+function oh(e, t = "") {
+	let n = (0, ih.default)(e);
 	t && n.transform(t);
 	let r = [];
 	return n.abs().unarc().unshort().iterate((e, t, n, i) => {
 		let a = e.slice(1);
 		switch (e[0]) {
 			case "M":
-				r.push(`M${iv(a[0])} ${iv(a[1])}`);
+				r.push(`M${ah(a[0])} ${ah(a[1])}`);
 				break;
 			case "L":
-				r.push(`L${iv(a[0])} ${iv(a[1])}`);
+				r.push(`L${ah(a[0])} ${ah(a[1])}`);
 				break;
 			case "H":
-				r.push(`L${iv(a[0])} ${iv(i)}`);
+				r.push(`L${ah(a[0])} ${ah(i)}`);
 				break;
 			case "V":
-				r.push(`L${iv(n)} ${iv(a[0])}`);
+				r.push(`L${ah(n)} ${ah(a[0])}`);
 				break;
 			case "C":
-				r.push(`C${a.map(iv).join(" ")}`);
+				r.push(`C${a.map(ah).join(" ")}`);
 				break;
 			case "Q":
 				r.push(`C${[
@@ -17680,14 +15246,14 @@ function av(e, t = "") {
 					a[3] + 2 / 3 * (a[1] - a[3]),
 					a[2],
 					a[3]
-				].map(iv).join(" ")}`);
+				].map(ah).join(" ")}`);
 				break;
 			case "Z":
 			case "z": r.push("Z");
 		}
 	}), r.join("");
 }
-function ov(e) {
+function sh(e) {
 	let t = [], n = null;
 	for (let [, r, i] of e.matchAll(/([MLCZ])([^MLCZ]*)/g)) {
 		let e = (i.match(/-?[\d.]+(?:e[-+]?\d+)?/gi) ?? []).map(Number), a = n?.points.at(-1);
@@ -17724,7 +15290,7 @@ function ov(e) {
 	}
 	return t;
 }
-function sv(e) {
+function ch(e) {
 	let t = 1e400, n = 1e400, r = -1e400, i = -1e400, a = (e, a) => {
 		t = Math.min(t, e), n = Math.min(n, a), r = Math.max(r, e), i = Math.max(i, a);
 	}, o = (e, t) => {
@@ -17736,7 +15302,7 @@ function sv(e) {
 		let i = n * n - 4 * t * r;
 		return i < 0 ? [] : [(-n + Math.sqrt(i)) / (2 * t), (-n - Math.sqrt(i)) / (2 * t)];
 	};
-	for (let { points: t, closed: n } of ov(e)) for (let e = 0; e < t.length; e++) {
+	for (let { points: t, closed: n } of sh(e)) for (let e = 0; e < t.length; e++) {
 		a(t[e].x, t[e].y);
 		let r = t[e], i = t[e + 1] ?? (n ? t[0] : null);
 		if (!i || !r.out && !i.in) continue;
@@ -17765,28 +15331,28 @@ function sv(e) {
 		height: i - n
 	};
 }
-var cv = (e, t) => e.replace(/([MLC])([^MLCZ]*)/g, (e, n, r) => {
+var lh = (e, t) => e.replace(/([MLC])([^MLCZ]*)/g, (e, n, r) => {
 	let i = (r.match(/-?[\d.]+(?:e[-+]?\d+)?/gi) ?? []).map(Number), a = [];
 	for (let e = 0; e + 1 < i.length; e += 2) a.push(...t(i[e], i[e + 1]));
-	return n + a.map(iv).join(" ");
-}), lv = (e, t, n) => cv(e, (e, r) => [e * t, r * n]), uv = (e, t, n) => cv(e, (e, r) => [e + t, r + n]);
-function dv(e) {
-	let t = sv(e), n = t.x + t.width / 2, r = t.y + t.height / 2;
+	return n + a.map(ah).join(" ");
+}), uh = (e, t, n) => lh(e, (e, r) => [e * t, r * n]), dh = (e, t, n) => lh(e, (e, r) => [e + t, r + n]);
+function fh(e) {
+	let t = ch(e), n = t.x + t.width / 2, r = t.y + t.height / 2;
 	return {
-		x: iv(n),
-		y: iv(r),
-		width: Math.max(1, iv(t.width)),
-		height: Math.max(1, iv(t.height)),
-		path: uv(e, -iv(n), -iv(r))
+		x: ah(n),
+		y: ah(r),
+		width: Math.max(1, ah(t.width)),
+		height: Math.max(1, ah(t.height)),
+		path: dh(e, -ah(n), -ah(r))
 	};
 }
 // vendor/teqons/icons.js
-var fv = /* @__PURE__ */ c({
-	categories: () => hv,
-	icons: () => pv,
-	names: () => mv
-}), pv, mv, hv, gv = o((() => {
-	pv = {
+var ph = /* @__PURE__ */ c({
+	categories: () => gh,
+	icons: () => mh,
+	names: () => hh
+}), mh, hh, gh, _h = o((() => {
+	mh = {
 		abacus: {
 			b: "M6.6 2.8L17.4 2.8C20.28 2.8 21.4 3.92 21.4 6.8L21.4 17.2C21.4 20.08 20.28 21.2 17.4 21.2L6.6 21.2C3.72 21.2 2.6 20.08 2.6 17.2L2.6 6.8C2.6 3.92 3.72 2.8 6.6 2.8Z",
 			i: "<path stroke-width=\"1.3\" d=\"M3.5 8.8h17M3.5 15.2h17\"/><path stroke-width=\"2.4\" d=\"M8 7.6000000000000005v2.4\"/><path stroke-width=\"2.4\" d=\"M11.6 7.6000000000000005v2.4\"/><path stroke-width=\"2.4\" d=\"M16.4 14v2.4\"/><path stroke-width=\"2.4\" d=\"M7.6 14v2.4\"/>",
@@ -27253,7 +24819,7 @@ var fv = /* @__PURE__ */ c({
 			t: 1,
 			x: "vyhv"
 		}
-	}, mv = Object.keys(pv), hv = {
+	}, hh = Object.keys(mh), gh = {
 		Media: /* @__PURE__ */ "mic.mic-off.mic-podcast.mic-podcast-off.volume-mute.volume-off.volume-up.volume-down.volume-low.volume-high.speaker-cone.video.video-off.video-add.video-remove.video-tick.video-time.video-play.video-square.video-octagon.film-strip.clapperboard.camera.cam-plus.cam-switch.camera-off.camera-flash.photo.images.image-broken.image-add.image-remove.image-edit.image-tick.image-heart.image-off.image-import.image-export.landscape.crop.aspect-ratio.picture-in-picture.play.play-circle.pause.pause-circle.stop.stop-circle.record.record-square.rewind.fast-forward.skip-back.skip-forward.back-5.back-10.back-15.forward-5.forward-10.forward-15.repeat-one.shuffle.playlist.music-note.music-notes.music-square.music-circle.music-album.music-add.music-remove.music-search.music-library.music-dashboard.music-filter.vinyl.cassette.radio.signal.videos.podcast.broadcast.live.equalizer.audio-wave.voice-square.voice-circle.headphones.closed-captions.subtitles.hd.fullscreen.fullscreen-exit.screen-cast.slideshow.playback-speed.brightness.contrast".split("."),
 		Text: /* @__PURE__ */ "align-left.align-center.align-right.align-justify.align-bottom-lines.text-indent.text-outdent.list-bullet.list-number.text-block.paragraph.text.text-square.text-italic.text-bold.text-underline.text-strike.text-size.text-height.text-width.letter-case.font.highlighter.eraser-text.quote-open.quote-close.quote-square.quote-circle.link.link-break.link-2.link-circle.link-square.translate.language-square.spell-check.attach.backspace".split("."),
 		Arrows: /* @__PURE__ */ "arrow-up.arrow-down.arrow-left.arrow-right.arrow-ne.arrow-sw.arrow-nw.arrow-se.up.chevron-down.chevron-left.chevron-right.chevron-up.chevrons-up.chevrons-down.chevrons-left.chevrons-right.chevron-up-square.chevron-down-square.chevron-left-square.chevron-right-square.chevron-up-circle.chevron-down-circle.chevron-left-circle.chevron-right-circle.arrow-up-circle.arrow-down-circle.arrow-left-circle.arrow-right-circle.arrow-up-square.arrow-down-square.arrow-left-square.arrow-right-square.arrow-ne-square.arrow-se-square.arrow-ne-circle.arrow-sw-circle.caret-up.caret-down.caret-left.caret-right.swap.swap-vertical.swap-square.transfer.open.repeat.refresh.refresh-circle.rotate-left.rotate-right.rotate-left-circle.rotate-right-circle.undo.redo.undo-square.redo-square.back.forward.return-down.corner-up-right.corner-down-right.arrow-into-box.arrow-out-box.download.upload.download-square.upload-square.download-in.logout.login.expand-arrows.collapse-arrows.move.arrow-loop.sort.sort-asc.sort-desc".split("."),
@@ -27471,25 +25037,25 @@ var fv = /* @__PURE__ */ c({
 		],
 		Messages: /* @__PURE__ */ "mail.chat.send-message.inbox.inbox-in.inbox-out.inbox-tick.inbox-empty.mail-open.mail-add.mail-remove.mail-tick.mail-star.mail-search.mail-edit.mail-unread.message.message-dots.message-text.message-add.message-remove.message-tick.message-edit.message-time.message-x.message-notification.messages.messages-dots.chat-circle.reply.reply-all.forward-message.voice-message".split(".")
 	};
-})), _v = /* @__PURE__ */ c({
-	DEFAULTS: () => sy,
-	STYLES: () => cy,
-	STYLE_SHORT: () => ly,
-	WEIGHTS: () => uy,
-	mix: () => ny,
-	normalise: () => ey,
-	renderTeqon: () => oy
+})), eg = /* @__PURE__ */ c({
+	DEFAULTS: () => cg,
+	STYLES: () => lg,
+	STYLE_SHORT: () => ug,
+	WEIGHTS: () => dg,
+	mix: () => rg,
+	normalise: () => tg,
+	renderTeqon: () => sg
 });
-function ey(e = {}) {
-	let t = {}, n = Object.entries(e).sort(([e], [t]) => +!my(fy, e) - !my(fy, t));
+function tg(e = {}) {
+	let t = {}, n = Object.entries(e).sort(([e], [t]) => +!hg(pg, e) - !hg(pg, t));
 	for (let [e, r] of n) {
 		if (r == null) continue;
-		let n = my(fy, e) ? fy[e] : e;
-		t[n] = py[n] && my(py[n], r) ? py[n][r] : r;
+		let n = hg(pg, e) ? pg[e] : e;
+		t[n] = mg[n] && hg(mg[n], r) ? mg[n][r] : r;
 	}
 	return t;
 }
-function ty(e) {
+function ng(e) {
 	let t = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(e).trim());
 	if (!t) return null;
 	let n = parseInt(t[1].length === 3 ? [...t[1]].map((e) => e + e).join("") : t[1], 16);
@@ -27499,11 +25065,11 @@ function ty(e) {
 		n & 255
 	];
 }
-function ny(e, t, n) {
-	let r = ty(e), i = ty(t);
-	return !r || !i ? `color-mix(in srgb, ${e}, ${t} ${Math.round(n * 100)}%)` : hy(r.map((e, t) => e + (i[t] - e) * n));
+function rg(e, t, n) {
+	let r = ng(e), i = ng(t);
+	return !r || !i ? `color-mix(in srgb, ${e}, ${t} ${Math.round(n * 100)}%)` : gg(r.map((e, t) => e + (i[t] - e) * n));
 }
-function ry([e, t, n]) {
+function ig([e, t, n]) {
 	e /= 255, t /= 255, n /= 255;
 	let r = Math.max(e, t, n), i = Math.min(e, t, n), a = r - i, o = (r + i) / 2;
 	return a ? [
@@ -27516,64 +25082,64 @@ function ry([e, t, n]) {
 		o
 	];
 }
-function iy([e, t, n]) {
+function ag([e, t, n]) {
 	let r = (r) => {
 		let i = (r + (e % 360 + 360) % 360 / 30) % 12;
 		return 255 * (n - t * Math.min(n, 1 - n) * Math.max(-1, Math.min(i - 3, 9 - i, 1)));
 	};
-	return hy([
+	return gg([
 		r(0),
 		r(8),
 		r(4)
 	]);
 }
-function ay(e, t, n) {
-	let r = ty(e), i = ry(ty(t)), a = ry(ty(n));
-	if (!r) return a[2] >= i[2] ? ny(e, "#ffffff", (a[2] - i[2]) / (1 - i[2])) : ny(e, "#000000", 1 - a[2] / i[2]);
-	let o = ry(r);
-	return iy([
+function og(e, t, n) {
+	let r = ng(e), i = ig(ng(t)), a = ig(ng(n));
+	if (!r) return a[2] >= i[2] ? rg(e, "#ffffff", (a[2] - i[2]) / (1 - i[2])) : rg(e, "#000000", 1 - a[2] / i[2]);
+	let o = ig(r);
+	return ag([
 		o[0] + a[0] - i[0],
-		gy(o[1] * (a[1] / i[1])),
-		gy(a[2] + (o[2] - i[2]) * .4)
+		_g(o[1] * (a[1] / i[1])),
+		_g(a[2] + (o[2] - i[2]) * .4)
 	]);
 }
-function oy(e, t = {}) {
+function sg(e, t = {}) {
 	let n = {
-		...sy,
-		...ey(t)
+		...cg,
+		...tg(t)
 	}, { style: r, tile: i } = n;
-	r === "badge" && (r = "line", i = !0), cy.includes(r) || (r = sy.style), i = i === !0 || i === "" || i === "true";
-	let a = typeof n.weight == "number" ? n.weight : uy[n.weight] ?? Number(n.weight), o = (a > 0 ? a : 2) / 2, s = n.corners === "sharp" ? "stroke-linecap=\"square\" stroke-linejoin=\"miter\"" : "stroke-linecap=\"round\" stroke-linejoin=\"round\"", c = a2(n.primary), l = a2(n.secondary), u = n.id ? a2(n.id) : `tq${++d2}`, d = (e) => ay(c, sy.primary, e), f = (e) => ay(l, sy.secondary, e), p = (e) => o === 1 ? e : e.replace(/stroke-width="([\d.]+)"/g, (e, t) => `stroke-width="${i2(t * o)}"`), m = (e, t, n = dy) => e ? `<g fill="none" stroke="${t}" stroke-width="${i2(n * o)}" ${s}>${p(e).replace(/data-solid="\d"/g, `fill="${t}"`)}</g>` : "", h = e.a || (e.t ? e.w || 2.1 : dy), g = (t, r) => e.w ? `<path d="${e.l}" fill="none" stroke="${t}" stroke-width="${i2(e.w * o + r - dy)}" ${s}/>` : `<path d="${e.b}" fill="${t}" stroke="${t}" stroke-width="${r}" stroke-linejoin="${n.corners === "sharp" ? "miter" : "round"}"/>`, _ = e.c || "", v = (e = "") => s2(u, g("#fff", dy) + _ + e), y = (t) => m(e.o, t, h), b = (t = "#fff") => e.m && e.i ? `<g mask="url(#${u})">${m(e.i, t)}</g>` : m(e.i, t), x = (t, n, r) => e.k ? n + t + r : t + r + n, S = "", C = "";
+	r === "badge" && (r = "line", i = !0), lg.includes(r) || (r = cg.style), i = i === !0 || i === "" || i === "true";
+	let a = typeof n.weight == "number" ? n.weight : dg[n.weight] ?? Number(n.weight), o = (a > 0 ? a : 2) / 2, s = n.corners === "sharp" ? "stroke-linecap=\"square\" stroke-linejoin=\"miter\"" : "stroke-linecap=\"round\" stroke-linejoin=\"round\"", c = o_(n.primary), l = o_(n.secondary), u = n.id ? o_(n.id) : `tq${++f_}`, d = (e) => og(c, cg.primary, e), f = (e) => og(l, cg.secondary, e), p = (e) => o === 1 ? e : e.replace(/stroke-width="([\d.]+)"/g, (e, t) => `stroke-width="${a_(t * o)}"`), m = (e, t, n = fg) => e ? `<g fill="none" stroke="${t}" stroke-width="${a_(n * o)}" ${s}>${p(e).replace(/data-solid="\d"/g, `fill="${t}"`)}</g>` : "", h = e.a || (e.t ? e.w || 2.1 : fg), g = (t, r) => e.w ? `<path d="${e.l}" fill="none" stroke="${t}" stroke-width="${a_(e.w * o + r - fg)}" ${s}/>` : `<path d="${e.b}" fill="${t}" stroke="${t}" stroke-width="${r}" stroke-linejoin="${n.corners === "sharp" ? "miter" : "round"}"/>`, _ = e.c || "", v = (e = "") => c_(u, g("#fff", fg) + _ + e), y = (t) => m(e.o, t, h), b = (t = "#fff") => e.m && e.i ? `<g mask="url(#${u})">${m(e.i, t)}</g>` : m(e.i, t), x = (t, n, r) => e.k ? n + t + r : t + r + n, S = "", C = "";
 	if (r === "line" || r === "mono") {
-		let t = r === "mono" ? c : l, n = e.m && _, i = `<path d="${e.l || e.b}" fill="none" stroke="${c}" stroke-width="${i2(dy * o)}" ${s}${n ? ` mask="url(#${u})"` : ""}/>`, a = m((e.lo ?? e.o).replaceAll("data-solid=\"1\"", ""), t), d = m(e.li ?? e.i, t);
-		n && (S = s2(u, `<rect ${n2} fill="#fff"/>${e.lc || _}`)), C = e.k ? a + i + d : i + (n && d ? `<g mask="url(#${u})">${d}</g>` : d) + a;
-	} else if (r === "solid") S = v(), C = x(u2(c, u), y(l), b());
-	else if (r === "duo") S = v(), C = x(u2(d("#C9D3E0"), u), y(l), b(l));
+		let t = r === "mono" ? c : l, n = e.m && _, i = `<path d="${e.l || e.b}" fill="none" stroke="${c}" stroke-width="${a_(fg * o)}" ${s}${n ? ` mask="url(#${u})"` : ""}/>`, a = m((e.lo ?? e.o).replaceAll("data-solid=\"1\"", ""), t), d = m(e.li ?? e.i, t);
+		n && (S = c_(u, `<rect ${r_} fill="#fff"/>${e.lc || _}`)), C = e.k ? a + i + d : i + (n && d ? `<g mask="url(#${u})">${d}</g>` : d) + a;
+	} else if (r === "solid") S = v(), C = x(d_(c, u), y(l), b());
+	else if (r === "duo") S = v(), C = x(d_(d("#C9D3E0"), u), y(l), b(l));
 	else if (r === "duo-outline" || r === "sticker" || r === "sticker-duo") {
-		let [t, n, a, p, g] = e.x || "tohk", v = (e) => _y[e] || c, y = r === "sticker", b = (e, t, n) => m(e.replace(/ ?opacity="[^"]*"/g, "").replace(/stroke-width="([\d.]+)"/g, (e, t) => `stroke-width="${i2(+t + n / o)}"`), t, h + n / o), w = (t, n) => e.w ? `<path d="${e.l}" fill="none" stroke="${t}" stroke-width="${i2(e.w * o + n)}" ${s}/>` : `<path d="${e.b}" fill="${t}" stroke="${t}" stroke-width="${i2(dy + n)}" ${s}/>`;
+		let [t, n, a, p, g] = e.x || "tohk", v = (e) => e_[e] || c, y = r === "sticker", b = (e, t, n) => m(e.replace(/ ?opacity="[^"]*"/g, "").replace(/stroke-width="([\d.]+)"/g, (e, t) => `stroke-width="${a_(+t + n / o)}"`), t, h + n / o), w = (t, n) => e.w ? `<path d="${e.l}" fill="none" stroke="${t}" stroke-width="${a_(e.w * o + n)}" ${s}/>` : `<path d="${e.b}" fill="${t}" stroke="${t}" stroke-width="${a_(fg + n)}" ${s}/>`;
 		if (r === "duo-outline") {
-			let t = e2[p], n = e.m && _, r = e.o.replace(/<(path|circle)(?![^>]*data-solid)[^>]*\/>/g, "");
-			n && (S = s2(u, `<rect ${n2} fill="#fff"/>${e.lc || _}`));
-			let a = `<g${n ? ` mask="url(#${u})"` : ""}>${e.b && !e.w ? `<path d="${e.b}" fill="${t}"/>` : ""}<path d="${e.l || e.b}" fill="none" stroke="${c}" stroke-width="${i2(1.55 * o)}" ${s}/></g>`, d = (/data-solid/.test(r) ? b(r, c, 0) : "") + b(e.o, l, -.3).replaceAll(` fill="${l}"`, ` fill="${l}" stroke="none"`), f = m(e.li ?? e.i, c, 1.5);
-			C = `${i ? "" : `<path d="${t2}" fill="${t}"/>`}<g transform="translate(12 12) scale(${i ? 1 : .8}) translate(-12 -12)">${x(a, d, n && f ? `<g mask="url(#${u})">${f}</g>` : f)}</g>`;
+			let t = t_[p], n = e.m && _, r = e.o.replace(/<(path|circle)(?![^>]*data-solid)[^>]*\/>/g, "");
+			n && (S = c_(u, `<rect ${r_} fill="#fff"/>${e.lc || _}`));
+			let a = `<g${n ? ` mask="url(#${u})"` : ""}>${e.b && !e.w ? `<path d="${e.b}" fill="${t}"/>` : ""}<path d="${e.l || e.b}" fill="none" stroke="${c}" stroke-width="${a_(1.55 * o)}" ${s}/></g>`, d = (/data-solid/.test(r) ? b(r, c, 0) : "") + b(e.o, l, -.3).replaceAll(` fill="${l}"`, ` fill="${l}" stroke="none"`), f = m(e.li ?? e.i, c, 1.5);
+			C = `${i ? "" : `<path d="${n_}" fill="${t}"/>`}<g transform="translate(12 12) scale(${i ? 1 : .8}) translate(-12 -12)">${x(a, d, n && f ? `<g mask="url(#${u})">${f}</g>` : f)}</g>`;
 		} else {
 			let r = 1.5 * o, s = r + 2.5, l = (t) => w(t, s) + b(e.o, t, s), p = (e, t) => b(e, c, r) + b(e, t, -.1), h = g && e.y ? e.y : 0, T = y ? (h ? p(e.o.slice(0, h), v(n)) : "") + p(e.o.slice(h), v(g || n)) : p(e.o, f("#E23A41"));
-			S = s2(u, w("#fff", -.1) + `<g transform="translate(-1.1 -1.3)">${w("#000", -.1)}</g>`);
-			let E = w(c, r) + w(y ? v(t) : d("#DCE6F1"), -.1) + `<g opacity=".16">${u2(c, u)}</g>`, D = _ && !e.o ? `<g mask="url(#${u}c)">${_.replaceAll("#000", c)}</g>` : "";
-			D && (S += s2(`${u}c`, w("#fff", 0)));
+			S = c_(u, w("#fff", -.1) + `<g transform="translate(-1.1 -1.3)">${w("#000", -.1)}</g>`);
+			let E = w(c, r) + w(y ? v(t) : d("#DCE6F1"), -.1) + `<g opacity=".16">${d_(c, u)}</g>`, D = _ && !e.o ? `<g mask="url(#${u}c)">${_.replaceAll("#000", c)}</g>` : "";
+			D && (S += c_(`${u}c`, w("#fff", 0)));
 			let O = m(e.i, y ? v(a) : c) + D;
 			C = `<g transform="translate(12 12) scale(${i ? .98 : .81}) rotate(-5) translate(-12 -12)"><g transform="translate(.7 1.1)"><g opacity=".18">${l(c)}</g></g>${l("#fff")}${x(E, T, O)}</g>`;
 		}
 	} else if (r === "aurora") {
 		let t = i ? "#fff" : `url(#${u}g)`;
-		S = v(e.t && !e.g ? m(e.o, "#000", h + (e.w ? 1.5 : .8)) : ""), i || (S += o2(`${u}g`, [
+		S = v(e.t && !e.g ? m(e.o, "#000", h + (e.w ? 1.5 : .8)) : ""), i || (S += s_(`${u}g`, [
 			[0, f("#FF4D5E")],
 			[.5, f("#8B5CF6")],
 			[1, f("#22B8FF")]
-		])), C = x(u2(t, u), y(t), b(i ? f("#8B5CF6") : "#fff"));
+		])), C = x(d_(t, u), y(t), b(i ? f("#8B5CF6") : "#fff"));
 	} else if (r === "frost") {
-		let t = d("#2E5C92"), n = o2(`${u}b`, [[0, f("#FF6B74")], [1, l]]);
-		if (e.t) S = v() + s2(`${u}r`, `<rect ${n2} fill="#fff"/>${g("#000", 1.2)}`) + n + o2(`${u}g`, [[
+		let t = d("#2E5C92"), n = s_(`${u}b`, [[0, f("#FF6B74")], [1, l]]);
+		if (e.t) S = v() + c_(`${u}r`, `<rect ${r_} fill="#fff"/>${g("#000", 1.2)}`) + n + s_(`${u}g`, [[
 			0,
 			d("#A9C8EA"),
 			.8
@@ -27581,7 +25147,7 @@ function oy(e, t = {}) {
 			1,
 			t,
 			.88
-		]]) + o2(`${u}h`, [[
+		]]) + s_(`${u}h`, [[
 			0,
 			"#fff",
 			.85
@@ -27589,14 +25155,14 @@ function oy(e, t = {}) {
 			1,
 			"#fff",
 			.1
-		]]), C = `<g mask="url(#${u})"><rect ${n2} fill="url(#${u}g)"/>${u2(`url(#${u}h)`, `${u}r`)}</g><g opacity=".88">${y(`url(#${u}b)`)}</g>`;
+		]]), C = `<g mask="url(#${u})"><rect ${r_} fill="url(#${u}g)"/>${d_(`url(#${u}h)`, `${u}r`)}</g><g opacity=".88">${y(`url(#${u}b)`)}</g>`;
 		else {
 			let [r, i, a] = e.f || [
 				17.2,
 				7,
 				5.9
 			], o = `<circle cx="${r}" cy="${i}" r="${a}" fill="url(#${u}b)"/>`, s = y(t);
-			S = v() + s2(`${u}e`, g("#fff", dy) + _ + g("#000", .6499999999999999)) + n + o2(`${u}g`, [[
+			S = v() + c_(`${u}e`, g("#fff", fg) + _ + g("#000", .6499999999999999)) + n + s_(`${u}g`, [[
 				0,
 				d("#8FB4DC"),
 				.62
@@ -27604,7 +25170,7 @@ function oy(e, t = {}) {
 				1,
 				t,
 				.78
-			]]) + o2(`${u}w`, [[
+			]]) + s_(`${u}w`, [[
 				0,
 				"#fff",
 				.9
@@ -27612,22 +25178,22 @@ function oy(e, t = {}) {
 				1,
 				"#fff",
 				.15
-			]]) + c2(`${u}s`, 1.5), C = `${o}${e.k ? s : ""}<g mask="url(#${u})"><rect ${n2} fill="${d("#EAF1F9")}"/><g filter="url(#${u}s)">${o}</g><rect ${n2} fill="url(#${u}g)"/></g>${u2(`url(#${u}w)`, `${u}e`)}${b()}${e.k ? "" : s}`;
+			]]) + l_(`${u}s`, 1.5), C = `${o}${e.k ? s : ""}<g mask="url(#${u})"><rect ${r_} fill="${d("#EAF1F9")}"/><g filter="url(#${u}s)">${o}</g><rect ${r_} fill="url(#${u}g)"/></g>${d_(`url(#${u}w)`, `${u}e`)}${b()}${e.k ? "" : s}`;
 		}
 	} else if (e.t) {
-		let t = e.w ? 1.25 : 1, n = i2(.7 * t * o);
-		S = v() + o2(`${u}g`, [
+		let t = e.w ? 1.25 : 1, n = a_(.7 * t * o);
+		S = v() + s_(`${u}g`, [
 			[0, f("#FF6570")],
 			[.5, f("#E5303B")],
 			[1, f("#B3141F")]
-		]) + o2(`${u}n`, i ? [[0, d("#E3EEFA")], [1, d("#8FB4DC")]] : [[0, d("#3F74AE")], [1, d("#0B2C50")]]) + l2(`${u}s`, .7, .6, d("#0B1526"), .35) + c2(`${u}b`, .28), C = `<g filter="url(#${u}s)">${u2(`url(#${u}g)`, u)}</g><g mask="url(#${u})"><g filter="url(#${u}b)"><path d="${e.l}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${n}" ${s} transform="translate(${i2(-.45 * t)} ${i2(-.45 * t)})"/></g></g><g filter="url(#${u}s)">${m(e.o, `url(#${u}n)`, e.w ? h : 2.3)}</g><g opacity=".5" transform="translate(${e.w ? -.4 : 0} -.5)" filter="url(#${u}b)">${m(e.o, "#fff", .5 * t)}</g>`;
+		]) + s_(`${u}n`, i ? [[0, d("#E3EEFA")], [1, d("#8FB4DC")]] : [[0, d("#3F74AE")], [1, d("#0B2C50")]]) + u_(`${u}s`, .7, .6, d("#0B1526"), .35) + l_(`${u}b`, .28), C = `<g filter="url(#${u}s)">${d_(`url(#${u}g)`, u)}</g><g mask="url(#${u})"><g filter="url(#${u}b)"><path d="${e.l}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${n}" ${s} transform="translate(${a_(-.45 * t)} ${a_(-.45 * t)})"/></g></g><g filter="url(#${u}s)">${m(e.o, `url(#${u}n)`, e.w ? h : 2.3)}</g><g opacity=".5" transform="translate(${e.w ? -.4 : 0} -.5)" filter="url(#${u}b)">${m(e.o, "#fff", .5 * t)}</g>`;
 	} else {
 		let t = (t, n, r) => `<path d="${e.b}" fill="none" stroke="${t}" stroke-width="${n}" stroke-linejoin="round" transform="translate(${r})" filter="url(#${u}b)"/>`, n = y(`url(#${u}n)`), r = f("#7A0B14");
-		S = v() + o2(`${u}g`, [
+		S = v() + s_(`${u}g`, [
 			[0, f("#FF9297")],
 			[.45, f("#E5303B")],
 			[1, f("#A3121D")]
-		]) + o2(`${u}n`, i ? [[0, d("#E3EEFA")], [1, d("#8FB4DC")]] : [[0, d("#5E8FC4")], [1, d("#0B2C50")]]) + o2(`${u}h`, [[
+		]) + s_(`${u}n`, i ? [[0, d("#E3EEFA")], [1, d("#8FB4DC")]] : [[0, d("#5E8FC4")], [1, d("#0B2C50")]]) + s_(`${u}h`, [[
 			0,
 			"#fff",
 			.8
@@ -27635,19 +25201,19 @@ function oy(e, t = {}) {
 			1,
 			"#fff",
 			0
-		]], "x1=\"12\" y1=\"3\" x2=\"12\" y2=\"14\"") + c2(`${u}b`, .65) + l2(`${u}s`, 1.2, 1, f("#A3121D"), .38) + l2(`${u}d`, .5, .35, r, .55) + (_ ? s2(`${u}k`, `<rect ${n2} fill="#fff"/>${_}`) : ""), C = `${e.k ? n : ""}<g${_ ? ` mask="url(#${u}k)"` : ""}><g filter="url(#${u}s)">${u2(`url(#${u}g)`, u)}</g></g><g mask="url(#${u})">${t(`${r}" stroke-opacity=".533`, 2.6, "-.3 -.8")}${t(`url(#${u}h)`, 2.4, ".3 .7")}</g>${e.i ? `<g filter="url(#${u}d)">${b()}</g>` : ""}${e.k ? "" : n}`;
+		]], "x1=\"12\" y1=\"3\" x2=\"12\" y2=\"14\"") + l_(`${u}b`, .65) + u_(`${u}s`, 1.2, 1, f("#A3121D"), .38) + u_(`${u}d`, .5, .35, r, .55) + (_ ? c_(`${u}k`, `<rect ${r_} fill="#fff"/>${_}`) : ""), C = `${e.k ? n : ""}<g${_ ? ` mask="url(#${u}k)"` : ""}><g filter="url(#${u}s)">${d_(`url(#${u}g)`, u)}</g></g><g mask="url(#${u})">${t(`${r}" stroke-opacity=".533`, 2.6, "-.3 -.8")}${t(`url(#${u}h)`, 2.4, ".3 .7")}</g>${e.i ? `<g filter="url(#${u}d)">${b()}</g>` : ""}${e.k ? "" : n}`;
 	}
-	let w = n.title ? "role=\"img\"" : "aria-hidden=\"true\"", T = (e, t, r) => `<svg xmlns="http://www.w3.org/2000/svg" width="${a2(n.size)}" height="${a2(n.size)}" viewBox="${e}" ${w}>${n.title ? `<title>${a2(n.title)}</title>` : ""}${t ? `<defs>${t}</defs>` : ""}${r}</svg>`;
+	let w = n.title ? "role=\"img\"" : "aria-hidden=\"true\"", T = (e, t, r) => `<svg xmlns="http://www.w3.org/2000/svg" width="${o_(n.size)}" height="${o_(n.size)}" viewBox="${e}" ${w}>${n.title ? `<title>${o_(n.title)}</title>` : ""}${t ? `<defs>${t}</defs>` : ""}${r}</svg>`;
 	if (!i) return T("-1 -1 26 26", S, C);
 	let E = n.corners === "sharp" ? 7 : 10, D = `<rect width="32" height="32" rx="${E}" fill="`, O = `url(#${u}t)`, k = "x1=\"2\" y1=\"0\" x2=\"30\" y2=\"32\"", A = `<rect x=".75" y=".75" width="30.5" height="14" rx="${E - 1}" fill="#fff" fill-opacity=".1"/>`, j;
-	return r === "aurora" ? (S += o2(`${u}t`, [
+	return r === "aurora" ? (S += s_(`${u}t`, [
 		[0, f("#FF4D5E")],
 		[.5, f("#8B5CF6")],
 		[1, f("#22B8FF")]
-	], k), j = `${D}${O}"/>${A}`) : r === "gel" ? (S += o2(`${u}t`, [[0, ny(c, "#ffffff", .18)], [1, ny(c, "#000000", .25)]], k), j = `${D}${O}"/>${A}`) : j = r === "duo-outline" || r === "sticker" ? `${D}${e2[(e.x || "tohk")[3]]}"/>` : `${D}${ny(l, "#ffffff", .86)}"/>`, T("0 0 32 32", S, `${j}<g transform="translate(5 5) scale(.9167)">${C}</g>`);
+	], k), j = `${D}${O}"/>${A}`) : r === "gel" ? (S += s_(`${u}t`, [[0, rg(c, "#ffffff", .18)], [1, rg(c, "#000000", .25)]], k), j = `${D}${O}"/>${A}`) : j = r === "duo-outline" || r === "sticker" ? `${D}${t_[(e.x || "tohk")[3]]}"/>` : `${D}${rg(l, "#ffffff", .86)}"/>`, T("0 0 32 32", S, `${j}<g transform="translate(5 5) scale(.9167)">${C}</g>`);
 }
-var sy, cy, ly, uy, dy, fy, py, my, hy, gy, _y, e2, t2, n2, r2, i2, a2, o2, s2, c2, l2, u2, d2, f2 = o((() => {
-	sy = Object.freeze({
+var cg, lg, ug, dg, fg, pg, mg, hg, gg, _g, e_, t_, n_, r_, i_, a_, o_, s_, c_, l_, u_, d_, f_, p_ = o((() => {
+	cg = Object.freeze({
 		size: 24,
 		primary: "#011B33",
 		secondary: "#BC2229",
@@ -27657,7 +25223,7 @@ var sy, cy, ly, uy, dy, fy, py, my, hy, gy, _y, e2, t2, n2, r2, i2, a2, o2, s2, 
 		corners: "round",
 		title: void 0,
 		id: void 0
-	}), cy = [
+	}), lg = [
 		"line",
 		"mono",
 		"solid",
@@ -27668,7 +25234,7 @@ var sy, cy, ly, uy, dy, fy, py, my, hy, gy, _y, e2, t2, n2, r2, i2, a2, o2, s2, 
 		"aurora",
 		"frost",
 		"gel"
-	], ly = {
+	], ug = {
 		line: "l",
 		mono: "m",
 		solid: "s",
@@ -27679,11 +25245,11 @@ var sy, cy, ly, uy, dy, fy, py, my, hy, gy, _y, e2, t2, n2, r2, i2, a2, o2, s2, 
 		aurora: "a",
 		frost: "f",
 		gel: "g"
-	}, uy = {
+	}, dg = {
 		thin: 1.5,
 		regular: 2,
 		bold: 2.5
-	}, dy = 1.75, fy = {
+	}, fg = 1.75, pg = {
 		v: "style",
 		variant: "style",
 		t: "tile",
@@ -27694,9 +25260,9 @@ var sy, cy, ly, uy, dy, fy, py, my, hy, gy, _y, e2, t2, n2, r2, i2, a2, o2, s2, 
 		c: "corners",
 		l: "title",
 		label: "title"
-	}, py = {
+	}, mg = {
 		style: {
-			...Object.fromEntries(Object.entries(ly).map(([e, t]) => [t, e])),
+			...Object.fromEntries(Object.entries(ug).map(([e, t]) => [t, e])),
 			"3d": "gel",
 			soft3d: "gel",
 			duotone: "line",
@@ -27711,7 +25277,7 @@ var sy, cy, ly, uy, dy, fy, py, my, hy, gy, _y, e2, t2, n2, r2, i2, a2, o2, s2, 
 			r: "round",
 			s: "sharp"
 		}
-	}, my = (e, t) => Object.prototype.hasOwnProperty.call(e, t), hy = (e) => "#" + e.map((e) => Math.max(0, Math.min(255, Math.round(e))).toString(16).padStart(2, "0")).join(""), gy = (e) => Math.max(0, Math.min(1, e)), _y = {
+	}, hg = (e, t) => Object.prototype.hasOwnProperty.call(e, t), gg = (e) => "#" + e.map((e) => Math.max(0, Math.min(255, Math.round(e))).toString(16).padStart(2, "0")).join(""), _g = (e) => Math.max(0, Math.min(1, e)), e_ = {
 		r: "#E23A41",
 		o: "#FF8A1F",
 		y: "#FFB81C",
@@ -27726,20 +25292,20 @@ var sy, cy, ly, uy, dy, fy, py, my, hy, gy, _y, e2, t2, n2, r2, i2, a2, o2, s2, 
 		s: "#B4C3D3",
 		h: "#ffffff",
 		d: "#4A5F78"
-	}, e2 = {
+	}, t_ = {
 		p: "#FCE1EA",
 		o: "#FFE8D1",
 		y: "#FFF3C4",
 		g: "#DDF3E6",
 		k: "#DCEEF6",
 		v: "#EDE6F7"
-	}, t2 = "M12 -.9C18.500 -1.300 24.300 3.900 24.900 11.500C25.300 18.800 19.500 24.500 12 24.900C4.800 25.200 -.6 19.500 -.9 12.300C-1.100 4.800 4.800 -.6 12 -.9Z", n2 = "x=\"-1\" y=\"-1\" width=\"26\" height=\"26\"", r2 = "x1=\"4\" y1=\"2\" x2=\"20\" y2=\"22\"", i2 = (e) => +e.toFixed(3), a2 = (e) => String(e).replace(/[&<>"]/g, (e) => ({
+	}, n_ = "M12 -.9C18.500 -1.300 24.300 3.900 24.900 11.500C25.300 18.800 19.500 24.500 12 24.900C4.800 25.200 -.6 19.500 -.9 12.300C-1.100 4.800 4.800 -.6 12 -.9Z", r_ = "x=\"-1\" y=\"-1\" width=\"26\" height=\"26\"", i_ = "x1=\"4\" y1=\"2\" x2=\"20\" y2=\"22\"", a_ = (e) => +e.toFixed(3), o_ = (e) => String(e).replace(/[&<>"]/g, (e) => ({
 		"&": "&amp;",
 		"<": "&lt;",
 		">": "&gt;",
 		"\"": "&quot;"
-	})[e]), o2 = (e, t, n = r2) => `<linearGradient id="${e}" gradientUnits="userSpaceOnUse" ${n}>${t.map(([e, t, n]) => `<stop offset="${e}" stop-color="${t}"${n === void 0 ? "" : ` stop-opacity="${n}"`}/>`).join("")}</linearGradient>`, s2 = (e, t) => `<mask id="${e}" maskUnits="userSpaceOnUse" ${n2}>${t}</mask>`, c2 = (e, t) => `<filter id="${e}" filterUnits="userSpaceOnUse" ${n2}><feGaussianBlur stdDeviation="${t}"/></filter>`, l2 = (e, t, n, r, i) => `<filter id="${e}" filterUnits="userSpaceOnUse" ${n2}><feDropShadow dx="0" dy="${t}" stdDeviation="${n}" flood-color="${r}" flood-opacity="${i}"/></filter>`, u2 = (e, t) => `<rect ${n2} fill="${e}" mask="url(#${t})"/>`, d2 = 0;
-})), p2 = [
+	})[e]), s_ = (e, t, n = i_) => `<linearGradient id="${e}" gradientUnits="userSpaceOnUse" ${n}>${t.map(([e, t, n]) => `<stop offset="${e}" stop-color="${t}"${n === void 0 ? "" : ` stop-opacity="${n}"`}/>`).join("")}</linearGradient>`, c_ = (e, t) => `<mask id="${e}" maskUnits="userSpaceOnUse" ${r_}>${t}</mask>`, l_ = (e, t) => `<filter id="${e}" filterUnits="userSpaceOnUse" ${r_}><feGaussianBlur stdDeviation="${t}"/></filter>`, u_ = (e, t, n, r, i) => `<filter id="${e}" filterUnits="userSpaceOnUse" ${r_}><feDropShadow dx="0" dy="${t}" stdDeviation="${n}" flood-color="${r}" flood-opacity="${i}"/></filter>`, d_ = (e, t) => `<rect ${r_} fill="${e}" mask="url(#${t})"/>`, f_ = 0;
+})), m_ = [
 	["line", "Line"],
 	["mono", "Mono"],
 	["solid", "Solid"],
@@ -27747,26 +25313,26 @@ var sy, cy, ly, uy, dy, fy, py, my, hy, gy, _y, e2, t2, n2, r2, i2, a2, o2, s2, 
 	["aurora", "Aurora"],
 	["frost", "Frost"],
 	["gel", "Gel"]
-], m2 = (e) => e === "aurora" || e === "frost" || e === "gel", h2 = null, g2 = () => h2 ??= Promise.all([Promise.resolve().then(() => (gv(), fv)), Promise.resolve().then(() => (f2(), _v))]).then(([e, t]) => _2 = {
+], h_ = (e) => e === "aurora" || e === "frost" || e === "gel", g_ = null, __ = () => g_ ??= Promise.all([Promise.resolve().then(() => (_h(), ph)), Promise.resolve().then(() => (p_(), eg))]).then(([e, t]) => e1 = {
 	...e,
 	...t
-}), _2 = null;
-function e4(e, t) {
-	let n = _2?.icons[e];
-	return !_2 || !n || m2(t.style) ? null : {
+}), e1 = null;
+function t1(e, t) {
+	let n = e1?.icons[e];
+	return !e1 || !n || h_(t.style) ? null : {
 		name: e,
 		style: t.style,
 		...t.weight && t.weight !== "regular" ? { weight: t.weight } : {},
 		...t.corners === "sharp" ? { corners: t.corners } : {},
-		...r4(n, {
+		...i1(n, {
 			...t,
 			tile: !1,
 			fill: "#000000",
 			stroke: "#000000"
-		}, _2.mix)
+		}, e1.mix)
 	};
 }
-function t4(e = "") {
+function n1(e = "") {
 	let t = [], n = [];
 	for (let [, r, i, a] of e.matchAll(/<(\/?)([a-z]+)([^>]*)>/g)) {
 		if (r) {
@@ -27788,7 +25354,7 @@ function t4(e = "") {
 			o = `M${t - r} ${n}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 		}
 		o && t.push({
-			path: av(o, n.filter(Boolean).join(" ")),
+			path: oh(o, n.filter(Boolean).join(" ")),
 			solid: "data-solid" in e,
 			evenOdd: e["fill-rule"] === "evenodd",
 			attrs: e,
@@ -27798,16 +25364,16 @@ function t4(e = "") {
 	}
 	return t;
 }
-var n4 = 1.75;
-function r4(e, t, n) {
+var r1 = 1.75;
+function i1(e, t, n) {
 	let r = {
 		thin: .75,
 		bold: 1.25
-	}[t.weight ?? ""] ?? 1, i = t.corners === "sharp" || void 0, a = (e) => +e.toFixed(3), o = (e) => t4(e).map((e) => ({
+	}[t.weight ?? ""] ?? 1, i = t.corners === "sharp" || void 0, a = (e) => +e.toFixed(3), o = (e) => n1(e).map((e) => ({
 		path: e.path,
 		...e.attrs.stroke && e.attrs.stroke !== "none" ? { width: +(e.attrs["stroke-width"] ?? 1) } : {},
 		...e.attrs.fill === "none" ? { fill: !1 } : {}
-	})), s = (e, t, n = n4, o = !1, s) => t4(e).map((e) => ({
+	})), s = (e, t, n = r1, o = !1, s) => n1(e).map((e) => ({
 		path: e.path,
 		stroke: t,
 		strokeWidth: a((e.width ?? n) * r),
@@ -27816,15 +25382,15 @@ function r4(e, t, n) {
 		...e.opacity === void 0 ? {} : { opacity: e.opacity },
 		...e.evenOdd ? { evenOdd: !0 } : {},
 		...s?.length ? { cut: s } : {}
-	})), c = e.a || (e.t ? e.w || 2.1 : n4), l;
+	})), c = e.a || (e.t ? e.w || 2.1 : r1), l;
 	if (t.style === "line" || t.style === "mono") {
 		let n = t.style === "mono" ? "primary" : "secondary", c = e.m ? o(e.lc || e.c) : [], u = {
-			path: av(e.l || e.b),
+			path: oh(e.l || e.b),
 			stroke: "primary",
-			strokeWidth: a(n4 * r),
+			strokeWidth: a(r1 * r),
 			sharp: i,
 			...c.length ? { cut: c } : {}
-		}, d = t4(e.lo ?? e.o).length ? s((e.lo ?? e.o).replaceAll("data-solid=\"1\"", ""), n) : [], f = s(e.li ?? e.i, n, n4, !1, c);
+		}, d = n1(e.lo ?? e.o).length ? s((e.lo ?? e.o).replaceAll("data-solid=\"1\"", ""), n) : [], f = s(e.li ?? e.i, n, r1, !1, c);
 		l = e.k ? [
 			...d,
 			u,
@@ -27837,18 +25403,18 @@ function r4(e, t, n) {
 	} else {
 		let n = o(e.c), u = t.style === "duo", d = {
 			...e.w ? {
-				path: av(e.l ?? e.b),
+				path: oh(e.l ?? e.b),
 				strokeWidth: a(e.w * r)
 			} : {
-				path: av(e.b),
+				path: oh(e.b),
 				fill: "primary",
-				strokeWidth: n4
+				strokeWidth: r1
 			},
 			stroke: "primary",
 			sharp: i,
 			...n.length ? { cut: n } : {},
 			...u ? { opacity: .22 } : {}
-		}, f = s(e.o, "secondary", c), p = s(e.i, u ? "secondary" : "#FFFFFF", n4, !1, e.m ? n : void 0);
+		}, f = s(e.o, "secondary", c), p = s(e.i, u ? "secondary" : "#FFFFFF", r1, !1, e.m ? n : void 0);
 		l = e.k ? [
 			...f,
 			d,
@@ -27877,13 +25443,13 @@ function r4(e, t, n) {
 			34.9091
 		],
 		layers: [{
-			path: av(`M${u} 0H${32 - u}C${32 - d} 0 32 ${d} 32 ${u}V${32 - u}C32 ${32 - d} ${32 - d} 32 ${32 - u} 32H${u}C${d} 32 0 ${32 - d} 0 ${32 - u}V${u}C0 ${d} ${d} 0 ${u} 0Z`, "scale(1.0909) translate(-5 -5)"),
+			path: oh(`M${u} 0H${32 - u}C${32 - d} 0 32 ${d} 32 ${u}V${32 - u}C32 ${32 - d} ${32 - d} 32 ${32 - u} 32H${u}C${d} 32 0 ${32 - d} 0 ${32 - u}V${u}C0 ${d} ${d} 0 ${u} 0Z`, "scale(1.0909) translate(-5 -5)"),
 			fill: n(t.stroke, "#ffffff", .86).toUpperCase()
 		}, ...l]
 	};
 }
-async function i4(e, t) {
-	let n = await g2(), r = n.icons[e];
+async function a1(e, t) {
+	let n = await __(), r = n.icons[e];
 	if (!r) throw Error(`There is no icon called "${e}".`);
 	let { style: i, weight: a, corners: o, tile: s } = t, c = {
 		name: e,
@@ -27892,7 +25458,7 @@ async function i4(e, t) {
 		...o === "sharp" ? { corners: o } : {},
 		...s ? { tile: s } : {}
 	};
-	return m2(i) ? {
+	return h_(i) ? {
 		...c,
 		box: [
 			0,
@@ -27903,11 +25469,11 @@ async function i4(e, t) {
 		layers: []
 	} : {
 		...c,
-		...r4(r, t, n.mix)
+		...i1(r, t, n.mix)
 	};
 }
 // src/lib/element-kit.ts
-var a4 = (e) => /^[^A-Za-z\u00c0-\u024f\u0590-\u08ff]*[\u0590-\u08ff]/.test(e), o4 = (e) => +e.toFixed(2), s4 = null, c4 = class {
+var o1 = (e) => /^[^A-Za-z\u00c0-\u024f\u0590-\u08ff]*[\u0590-\u08ff]/.test(e), s1 = (e) => +e.toFixed(2), c1 = null, l1 = class {
 	doc;
 	top;
 	values;
@@ -27927,7 +25493,7 @@ var a4 = (e) => /^[^A-Za-z\u00c0-\u024f\u0590-\u08ff]*[\u0590-\u08ff]/.test(e), 
 		for (let n of e.nodes ?? []) n.part === t.id && this.#e.set(n.id, n);
 	}
 	get family() {
-		return sr[this.look] ?? "soft";
+		return _[this.look] ?? "soft";
 	}
 	get clean() {
 		return this.family === "clean";
@@ -27948,10 +25514,10 @@ var a4 = (e) => /^[^A-Za-z\u00c0-\u024f\u0590-\u08ff]*[\u0590-\u08ff]/.test(e), 
 		let t = this.values.get(e);
 		if (t !== void 0) return t;
 		let { without: n, ...r } = this.style, i = JSON.stringify(r);
-		return s4?.style !== i && (s4 = {
+		return c1?.style !== i && (c1 = {
 			style: i,
-			all: new Map(o0(r).map((e) => [e.id, e.value]))
-		}), s4.all.get(e) ?? "#888888";
+			all: new Map(sm(r).map((e) => [e.id, e.value]))
+		}), c1.all.get(e) ?? "#888888";
 	}
 	num(e) {
 		return Number(this.v(e));
@@ -27968,10 +25534,10 @@ var a4 = (e) => /^[^A-Za-z\u00c0-\u024f\u0590-\u08ff]*[\u0590-\u08ff]/.test(e), 
 		return String(t).slice(0, 7);
 	}
 	apart(e, t) {
-		return Math.min(la(this.color(e).slice(0, 7), this.color(t).slice(0, 7)), la(this.#t(e), this.#t(t)));
+		return Math.min(me(this.color(e).slice(0, 7), this.color(t).slice(0, 7)), me(this.#t(e), this.#t(t)));
 	}
 	mix(e, t, n) {
-		return c1(this.color(e).slice(0, 7), this.color(t).slice(0, 7), n);
+		return lp(this.color(e).slice(0, 7), this.color(t).slice(0, 7), n);
 	}
 	#n(e, t, n, r = e.look) {
 		if (n === void 0) return;
@@ -28013,14 +25579,14 @@ var a4 = (e) => /^[^A-Za-z\u00c0-\u024f\u0590-\u08ff]*[\u0590-\u08ff]/.test(e), 
 	}
 	wide(e, t) {
 		let n = this.letters(t);
-		return Math.ceil(Math.max(0, ...e.split("\n").map((e) => e3(e, n) + e.length * (n.letterSpacing ?? 0)))) + 1;
+		return Math.ceil(Math.max(0, ...e.split("\n").map((e) => r4(e, n) + e.length * (n.letterSpacing ?? 0)))) + 1;
 	}
 	tall(e, t, n) {
 		let r = {
 			...this.letters(t),
 			width: n
 		};
-		return e ? Math.ceil(r3(e, r, !0).length * t3(r)) : 0;
+		return e ? Math.ceil(o4(e, r, !0).length * i4(r)) : 0;
 	}
 	words(e, t, n, r, i, a, o, s, c = "left") {
 		let l = this.part("text", e, t, r, i, a, 10, { text: s }, { look: {
@@ -28029,10 +25595,10 @@ var a4 = (e) => /^[^A-Za-z\u00c0-\u024f\u0590-\u08ff]*[\u0590-\u08ff]/.test(e), 
 			align: c,
 			...this.letters(o)
 		} });
-		return (l.tokens ??= {}).words = o, this.values.has(o) || delete l.tokens.words, l.look.y = i, i3(l), l.look.y = i + l.look.height / 2, l;
+		return (l.tokens ??= {}).words = o, this.values.has(o) || delete l.tokens.words, l.look.y = i, s4(l), l.look.y = i + l.look.height / 2, l;
 	}
 	icon(e, t, n, r, i, a, o, s = o, c) {
-		let l = this.style.icons, u = c ?? (/^(aurora|frost|gel)$/.test(l.style) ? "line" : l.style), d = this.#e.get(this.id(e))?.look.icon, f = e4(n, {
+		let l = this.style.icons, u = c ?? (/^(aurora|frost|gel)$/.test(l.style) ? "line" : l.style), d = this.#e.get(this.id(e))?.look.icon, f = t1(n, {
 			style: u,
 			weight: l.weight,
 			corners: l.corners
@@ -28137,13 +25703,13 @@ var a4 = (e) => /^[^A-Za-z\u00c0-\u024f\u0590-\u08ff]*[\u0590-\u08ff]/.test(e), 
 		return e.access = t, e;
 	}
 	reads(...e) {
-		this.flip = a4(e.find((e) => e.trim()) ?? "");
+		this.flip = o1(e.find((e) => e.trim()) ?? "");
 	}
 	shadow(e) {
 		if (this.look !== "outline") return this.look === "clean" ? e === "high" ? this.#r("high") : void 0 : this.look === this.style.look ? `shadow-${e}` : this.#r(e);
 	}
 	#r(e) {
-		return this.look === this.style.look ? `shadow-${e}` : o0({
+		return this.look === this.style.look ? `shadow-${e}` : sm({
 			...this.style,
 			look: this.look,
 			without: void 0
@@ -28266,25 +25832,25 @@ var a4 = (e) => /^[^A-Za-z\u00c0-\u024f\u0590-\u08ff]*[\u0590-\u08ff]/.test(e), 
 				for (let e of r.tracks ?? []) if (e.property === "x" || e.property === "rotation") for (let t of e.keys) t.v = -Number(t.v);
 				for (let e of r.bind ?? []) e.property === "x" && (e.to = [-e.to[0] || 0, -e.to[1] || 0]);
 			}
-			s.x = o4(e + c * i - l * a), s.y = o4(t + c * a + l * i), s.width = o4(s.width), s.height = o4(s.height), n && (s.rotation = n), e6(r, this.values), i3(r);
+			s.x = s1(e + c * i - l * a), s.y = s1(t + c * a + l * i), s.width = s1(s.width), s.height = s1(s.height), n && (s.rotation = n), r3(r, this.values), s4(r);
 		}
 		return this.parts;
 	}
 };
-function l4(e, t, n, r = "") {
-	let i = d_(t.element.kind);
+function u1(e, t, n, r = "") {
+	let i = gf(t.element.kind);
 	if (!i) return null;
-	let a = new c4(e, t, n, r), o = t.look, s = {
+	let a = new l1(e, t, n, r), o = t.look, s = {
 		...i.start,
 		...t.element.props
 	};
 	i.build(a, s);
 	let c = (o.rotation ?? 0) * Math.PI / 180, l = Math.abs(o.x - e.board.width / 2) < 2 ? 0 : (a.w - o.width) / 2, u = i.keeps === "middle" ? 0 : (a.h - o.height) / 2 * (i.keeps === "bottom" ? -1 : 1), d = {
 		...o,
-		x: o4(o.x + l * Math.cos(c) - u * Math.sin(c)),
-		y: o4(o.y + l * Math.sin(c) + u * Math.cos(c)),
-		width: o4(a.w),
-		height: o4(a.h)
+		x: s1(o.x + l * Math.cos(c) - u * Math.sin(c)),
+		y: s1(o.y + l * Math.sin(c) + u * Math.cos(c)),
+		width: s1(a.w),
+		height: s1(a.h)
 	};
 	return a.top = {
 		...t,
@@ -28297,15 +25863,15 @@ function l4(e, t, n, r = "") {
 		access: { role: "none" }
 	};
 }
-function u4(e) {
-	e.nodes?.some((t) => t.part && !N(e, t.part)) && (e.nodes = e.nodes.filter((t) => !t.part || N(e, t.part)));
+function d1(e) {
+	e.nodes?.some((t) => t.part && !w(e, t.part)) && (e.nodes = e.nodes.filter((t) => !t.part || w(e, t.part)));
 	let t = e.nodes ?? [];
 	for (let e of t) e.part && !t.some((t) => t.id === e.part && t.element) && delete e.part;
-	let n = t.filter((e) => e.element && d_(e.element.kind));
-	if (!n.length) return d4(e), [];
-	e.style || d0(e);
+	let n = t.filter((e) => e.element && gf(e.element.kind));
+	if (!n.length) return f1(e), [];
+	e.style || fm(e);
 	let r = new Map((e.tokens ?? []).map((e) => [e.id, e.value])), i = [], a = (t) => {
-		let n = i6(e, t);
+		let n = s3(e, t);
 		return n && n !== t ? n : void 0;
 	};
 	for (let t of n) {
@@ -28318,11 +25884,11 @@ function u4(e) {
 			}]);
 			continue;
 		}
-		let o = l4(e, t, r);
-		dr(t.look, o.look) || (t.look = o.look), dr(t.access, o.access) || (t.access = o.access), i.push([t.id, o.look.width]);
+		let o = u1(e, t, r);
+		x(t.look, o.look) || (t.look = o.look), x(t.access, o.access) || (t.access = o.access), i.push([t.id, o.look.width]);
 		let s = e.nodes, c = new Map(s.filter((e) => e.part === t.id).map((e) => [e.id, e])), l = new Set(o.parts.map((e) => e.id)), u = o.parts.map((e) => {
 			let t = c.get(e.id);
-			return t && dr(t, e) ? t : e;
+			return t && x(t, e) ? t : e;
 		});
 		for (let e of s) e.rig && !e.part && c.has(e.rig.parent) && !l.has(e.rig.parent) && (e.rig = {
 			...e.rig,
@@ -28335,7 +25901,7 @@ function u4(e) {
 		];
 		(p.length !== s.length || p.some((e, t) => e !== s[t])) && (e.nodes = p);
 		let m = (e.timelines ?? []).filter((e) => !e.id.startsWith(`${t.id}.`));
-		dr((e.timelines ?? []).filter((e) => e.id.startsWith(`${t.id}.`)), o.timelines) || (e.timelines = [...m, ...o.timelines]);
+		x((e.timelines ?? []).filter((e) => e.id.startsWith(`${t.id}.`)), o.timelines) || (e.timelines = [...m, ...o.timelines]);
 		for (let [n, r] of o.inputs) {
 			let i = `${t.id}.${n}`, a = typeof r == "number" ? "number" : "boolean", o = e.inputs?.find((e) => e.id === i);
 			o ? (o.type !== a || (o.default ?? (a === "number" && 0)) !== r) && Object.assign(o, {
@@ -28348,46 +25914,1354 @@ function u4(e) {
 			}];
 		}
 	}
-	return d4(e), i;
+	return f1(e), i;
 }
-function d4(e) {
+function f1(e) {
 	let t = (e.timelines ?? []).filter((t) => /^[^.]+\.\w+$/.test(t.id) && !e.nodes?.some((e) => e.tracks?.some((e) => e.timeline === t.id)));
 	t.length && (e.timelines = e.timelines.filter((e) => !t.includes(e)));
 }
-function f4(e, t) {
+function p1(e, t) {
 	for (let n = 1;; n++) {
 		let r = n > 1 ? `${e}${n}` : e;
 		if (!t(r)) return r;
 	}
 }
+// \0none:./teqli.js
+var m1 = () => {
+	throw Error("no engine here");
+}, h1 = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", g1 = "Inter, Roboto, 'Segoe UI', Arial, 'Noto Sans', sans-serif", _1 = (e, t) => `${t ? `'${t}', ` : ""}${/\p{M}/u.test(String(e ?? "").normalize("NFC")) ? g1 : h1}`, e0 = "#1d1b29", Q = (e, t = 0) => Number.isFinite(+e) ? +(+e).toFixed(4) : t, t0 = (e, t) => typeof e == "string" && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(e) ? e : t, n0 = (e) => typeof e == "string" && /^[MLCZ0-9eE ,.+-]*$/.test(e) ? e : "", r0 = (e, t) => t.includes(e) ? e : t[0], i0 = (e) => typeof e == "string" && /^[\p{L}\p{N} _-]{1,80}$/u.test(e) ? e : "", a0 = (e) => String(e).replace(/[&<>"']/g, (e) => ({
+	"&": "&amp;",
+	"<": "&lt;",
+	">": "&gt;",
+	"\"": "&quot;",
+	"'": "&#39;"
+})[e]), o0 = (e) => typeof e == "string" && /^[A-Za-z0-9+/=]*$/.test(e) ? e : "", s0 = 0, c0 = () => `tq${++s0}`;
+function l0(e, t, n = 0, r = 0) {
+	let i = e.look, a = Math.max(0, Q(i.width)), o = Math.max(0, Q(i.height));
+	if (e.type === "ellipse") return `<ellipse cx="${n}" cy="${r}" rx="${a / 2}" ry="${o / 2}" ${t}/>`;
+	if (e.type === "path") return `<path d="${n || r ? u0(n0(i.path), n, r) : n0(i.path)}"${i.evenOdd ? " fill-rule=\"evenodd\" clip-rule=\"evenodd\"" : ""} ${t}/>`;
+	if (e.type === "text") return dv(i, "#000", t);
+	let s = Math.min(Math.max(0, Q(i.cornerRadius)), a / 2, o / 2);
+	return `<rect x="${n - a / 2}" y="${r - o / 2}" width="${a}" height="${o}" rx="${s}" ${t}/>`;
+}
+var u0 = (e, t, n) => e.replace(/([MLC])([^MLCZ]*)/g, (e, r, i) => {
+	let a = 0;
+	return r + (i.match(/-?[\d.]+(?:[eE][-+]?\d+)?/g) ?? []).map((e) => Q(+e + (a++ % 2 ? n : t))).join(" ");
+});
+function d0(e, t) {
+	let n = Q(e.width), r = Q(e.height), i = r0(e.fit, [
+		"cover",
+		"contain",
+		"fill"
+	]), a = Q(t?.width), o = Q(t?.height);
+	if (!(a > 0 && o > 0) || i === "fill") return {
+		x: -n / 2,
+		y: -r / 2,
+		width: n,
+		height: r,
+		how: {
+			cover: "xMidYMid slice",
+			contain: "xMidYMid meet",
+			fill: "none"
+		}[i]
+	};
+	let s = i === "cover" ? Math.max(n / a, r / o) * Math.max(1, Q(e.imageZoom, 1)) : Math.min(n / a, r / o), [c, l] = i === "cover" && Array.isArray(e.focus) ? e.focus.map((e) => Math.min(1, Math.max(0, Q(e, .5)))) : [.5, .5], u = a * s, d = o * s;
+	return {
+		x: -n / 2 + (n - u) * c,
+		y: -r / 2 + (r - d) * l,
+		width: u,
+		height: d,
+		how: "none"
+	};
+}
+function f0(e) {
+	let { gradient: t, width: n, height: r } = e.look, i = (Array.isArray(t.stops) ? t.stops : []).map((e) => ({
+		at: Math.min(1, Math.max(0, Q(e?.at))),
+		color: t0(e?.color, "#00000000")
+	})).sort((e, t) => e.at - t.at);
+	if (i.length < 2) return null;
+	let a = Q(n), o = Q(r), s = c0(), c = Q(t.angle) * Math.PI / 180;
+	if (t.type !== "angular") {
+		let n = i.map((e) => `<stop offset="${e.at}" stop-color="${e.color.slice(0, 7)}" stop-opacity="${m0(e.color)}"/>`).join(""), r = (Math.abs(a * Math.cos(c)) + Math.abs(o * Math.sin(c))) / 2, l = Q(Math.cos(c) * r), u = Q(Math.sin(c) * r), [d, f] = i.some((e) => m0(e.color) < 1) ? [a, o] : [0, 0], p = t.type === "radial" ? `<radialGradient id="${s}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${d} ${f}) scale(${a / 2 || 1} ${o / 2 || 1})">${n}</radialGradient>` : `<linearGradient id="${s}" gradientUnits="userSpaceOnUse" x1="${d - l}" y1="${f - u}" x2="${d + l}" y2="${f + u}">${n}</linearGradient>`;
+		return d || f ? {
+			defs: p,
+			paint: "none",
+			body: `<g transform="translate(${-d} ${-f})">${l0(e, `fill="url(#${s})"`, d, f)}</g>`
+		} : {
+			defs: p,
+			paint: `url(#${s})`,
+			body: ""
+		};
+	}
+	let l = Math.hypot(a, o) / 2 + 1, u = 2 * Math.PI / 120, d = i.every((e) => m0(e.color) === 1) ? `<circle r="${Q(Math.min(a, o) / 30)}" fill="${g0(i, .5)}"/>` : "";
+	for (let e = 0; e < 120; e++) {
+		let t = c + e * u, n = t + u * (e < 119 ? 1.6 : 1);
+		d += `<path d="M0 0L${Q(Math.cos(t) * l)} ${Q(Math.sin(t) * l)}L${Q(Math.cos(n) * l)} ${Q(Math.sin(n) * l)}Z" fill="${g0(i, (e + .5) / 120)}"/>`;
+	}
+	return {
+		defs: `<clipPath id="${s}">${l0(e, "")}</clipPath>`,
+		paint: "none",
+		body: `<g clip-path="url(#${s})">${d}</g>`
+	};
+}
+var p0 = (e) => Array.isArray(e.dash) && e.dash.some((e) => Q(e) > 0) ? ` stroke-dasharray="${e.dash.slice(0, 8).map((e) => Math.max(0, Q(e))).join(" ")}"` : "", m0 = (e) => e.length === 9 ? Q(parseInt(e.slice(7), 16) / 255) : 1, h0 = (e) => Math.round(Math.min(255, Math.max(0, e))).toString(16).padStart(2, "0");
+function g0(e, t) {
+	let n = e.findIndex((e) => e.at >= t);
+	if (n === 0) return e[0].color;
+	if (n < 0) return e.at(-1).color;
+	let r = e[n - 1], i = e[n], a = (t - r.at) / (i.at - r.at || 1), o = (e, t) => t === 3 ? m0(e) * 255 : parseInt(e.slice(1 + t * 2, 3 + t * 2), 16);
+	return "#" + [
+		0,
+		1,
+		2,
+		3
+	].map((e) => h0(o(r.color, e) + (o(i.color, e) - o(r.color, e)) * a)).join("");
+}
+var _0 = [
+	"normal",
+	"multiply",
+	"screen",
+	"overlay",
+	"darken",
+	"lighten",
+	"color-dodge",
+	"color-burn",
+	"hard-light",
+	"soft-light",
+	"difference",
+	"exclusion",
+	"hue",
+	"saturation",
+	"color",
+	"luminosity"
+], ev = (e) => _0.includes(e.blend) && e.blend !== "normal" ? ` style="mix-blend-mode:${e.blend}"` : "";
+function tv(e) {
+	if (!e || typeof e != "object") return null;
+	let t = (t, n = -1, r = 1) => Math.min(r, Math.max(n, Q(e[t]))), n = [
+		1,
+		0,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0
+	], r = (e) => {
+		let t = [];
+		for (let r = 0; r < 4; r++) for (let i = 0; i < 5; i++) {
+			let a = i === 4 ? e[r * 5 + 4] : 0;
+			for (let t = 0; t < 4; t++) a += e[r * 5 + t] * n[t * 5 + i];
+			t.push(a);
+		}
+		n = t;
+	}, i = (e, t, n, i = 0) => r([
+		e,
+		0,
+		0,
+		0,
+		i,
+		0,
+		t,
+		0,
+		0,
+		i,
+		0,
+		0,
+		n,
+		0,
+		i,
+		0,
+		0,
+		0,
+		1,
+		0
+	]);
+	if (t("exposure")) {
+		let e = 2 ** t("exposure");
+		i(e, e, e);
+	}
+	if (t("brightness") && i(1, 1, 1, t("brightness") * .5), t("contrast")) {
+		let e = t("contrast") < 0 ? 1 + t("contrast") : 1 + t("contrast") * 2;
+		i(e, e, e, (1 - e) / 2);
+	}
+	t("warmth") && i(1 + t("warmth") * .2, 1, 1 - t("warmth") * .2);
+	let a = (e, t, n) => r([
+		.213 + e * .787 * n - t * .213,
+		.715 - e * .715 * n - t * .715,
+		.072 - e * .072 * n + t * .928,
+		0,
+		0,
+		.213 - e * .213 * n + t * .143,
+		.715 + e * .285 * n + t * .14,
+		.072 - e * .072 * n - t * .283,
+		0,
+		0,
+		.213 - e * .213 * n - t * .787,
+		.715 - e * .715 * n + t * .715,
+		.072 + e * .928 * n + t * .072,
+		0,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0
+	]);
+	if (t("saturation") && a(1, 0, 1 + t("saturation")), t("hue", -180, 180)) {
+		let e = t("hue", -180, 180) * Math.PI / 180;
+		a(Math.cos(e), Math.sin(e), 1);
+	}
+	if (Array.isArray(e.duotone)) {
+		let [t, n] = e.duotone.map((e, t) => nv(t0(e, t ? "#FFFFFF" : "#000000")));
+		t && n && r([
+			0,
+			1,
+			2
+		].flatMap((e) => [
+			...[
+				.213,
+				.715,
+				.072
+			].map((r) => r * (n[e] - t[e])),
+			0,
+			t[e]
+		]).concat([
+			0,
+			0,
+			0,
+			1,
+			0
+		]));
+	}
+	return n.every((e, t) => Math.abs(e - +(t % 6 == 0)) < 1e-6) ? null : n.map((e) => Q(e));
+}
+var nv = (e) => [
+	1,
+	3,
+	5
+].map((t) => parseInt(e.slice(t, t + 2), 16) / 255);
+function rv(e, t) {
+	let n = Math.min(200, Math.max(0, Q(e.blur))), r = e.shadow && typeof e.shadow == "object" ? e.shadow : null, i = tv(e.adjust);
+	if (!t || !n && !r && !i) return t;
+	let a = Math.min(200, Math.max(0, Q(r?.blur))), o = Q(r?.x), s = Q(r?.y), c = t0(r?.color, "#00000066"), l = n * 3 + a * 3 + Math.abs(o) + Math.abs(s) + Q(e.strokeWidth) * 2 + Q(e.textStrokeWidth) * 2 + (e.text ? Q(e.fontSize, 16) * 2 : 0) + 8, u = Q(e.width) + l * 2, d = Q(e.height) + l * 2, f = c0(), p = "", m = "SourceGraphic";
+	return i && (p += `<feColorMatrix in="${m}" type="matrix" values="${i.join(" ")}" result="a"/>`, m = "a"), n && (p += `<feGaussianBlur in="${m}" stdDeviation="${n}" result="b"/>`, m = "b"), r && (p += `<feGaussianBlur in="${m}" stdDeviation="${a}"/><feOffset dx="${o}" dy="${s}" result="o"/><feFlood flood-color="${c.slice(0, 7)}" flood-opacity="${m0(c)}"/><feComposite in2="o" operator="in" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="${m}"/></feMerge>`), `<filter id="${f}" filterUnits="userSpaceOnUse" x="${Q(-u / 2)}" y="${Q(-d / 2)}" width="${Q(u)}" height="${Q(d)}" color-interpolation-filters="sRGB">${p}</filter><g filter="url(#${f})">${t}</g>`;
+}
+var iv = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E900}-\u{1E95F}]/u, av = (e) => {
+	let t = String(e).match(/\p{L}/u)?.[0];
+	return !!t && iv.test(t);
+}, ov = (e) => av(e) ? `⁧${a0(e)}⁩` : a0(e), sv = (e, t) => {
+	if (t >= e.length) return ov(e);
+	let n = a0(e.slice(0, t)), r = `<tspan fill-opacity="0" stroke-opacity="0">${a0(e.slice(t))}</tspan>`;
+	return av(e) ? `⁧${n}${r}⁩` : `${n}${r}`;
+}, cv = (e, t) => t === "words" ? String(e ?? "").match(/\S+/g)?.length ?? 0 : Array.from(String(e ?? "").replace(/\s+/g, "")).length;
+function lv(e, t, n) {
+	let r = n === "words" ? Math.floor(t * cv(e.join(" "), "words") + 1e-6) : Math.round(t * cv(e.join(""), "letters"));
+	return e.map((e) => {
+		let t = 0;
+		if (n === "words") for (let n of e.matchAll(/\S+/g)) {
+			if (r <= 0) break;
+			r--, t = n.index + n[0].length;
+		}
+		else for (let n of e) {
+			if (!/\s/.test(n)) {
+				if (r <= 0) break;
+				r--;
+			}
+			t += n.length;
+		}
+		return t;
+	});
+}
+function uv(e) {
+	let t = Math.min(360, Math.max(-360, Q(e.curve)));
+	if (!t) return null;
+	let n = Math.max(1, Q(e.width)), r = Math.max(1, Q(e.fontSize, 16)), i = Math.abs(t) * Math.PI / 180, a = n / i, o = t > 0 ? 1 : -1, s = a * (1 - Math.cos(Math.min(i, Math.PI * 2) / 2)), c = r * .35 - o * s / 2 + o * a, l = Math.min(Math.PI, i / 2 + r * 2 / a), u = Math.max(2, Math.ceil(l * 2 / (Math.PI / 4))), d = (e) => [Math.sin(e) * a, c - o * Math.cos(e) * a], f = (e) => [Math.cos(e) * a, o * Math.sin(e) * a], p = l * 2 / u, m = 4 / 3 * Math.tan(p / 4), h = `M${d(-l).map((e) => Q(e)).join(" ")}`;
+	for (let e = 0; e < u; e++) {
+		let t = -l + e * p, n = t + p, [r, i] = d(t), [a, o] = d(n), [s, c] = f(t), [u, g] = f(n);
+		h += `C${[
+			r + s * m,
+			i + c * m,
+			a - u * m,
+			o - g * m,
+			a,
+			o
+		].map((e) => Q(e)).join(" ")}`;
+	}
+	return {
+		d: h,
+		bend: s
+	};
+}
+function dv(e, t, n = "") {
+	let r = Q(e.width), i = Math.max(1, Q(e.fontSize, 16)), a = i * Q(e.lineHeight, 1.25), o = Array.isArray(e.lines) && e.lines.length ? e.lines : String(e.text ?? "").split("\n"), s = r0(e.align, [
+		"center",
+		"left",
+		"right"
+	]), c = s === "left" ? -r / 2 : s === "right" ? r / 2 : 0, l = {
+		left: "start",
+		center: "middle",
+		right: "end"
+	}[s], u = t0(e.textStroke, ""), d = Q(e.textStrokeWidth, 1), f = Math.min(1, Math.max(0, Q(e.written, 1))), p = `font-family="${_1(e.text, i0(e.font))}" font-size="${i}" font-weight="${Q(e.fontWeight, 400)}" fill="${t}"${Q(e.letterSpacing) ? ` letter-spacing="${Q(e.letterSpacing)}"` : ""}${u && d > 0 ? ` stroke="${u}" stroke-width="${Q(d * 2)}" stroke-linejoin="round" paint-order="stroke"` : ""} ${n}`, m = n0(e.textPath) || uv(e)?.d;
+	if (m) {
+		let t = c0(), n = {
+			left: "0%",
+			center: "50%",
+			right: "100%"
+		}[n0(e.textPath) ? s : "center"], r = o.join(" ");
+		return `<defs><path id="${t}" d="${m}"/></defs><text text-anchor="${n0(e.textPath) ? l : "middle"}" ${p}><textPath href="#${t}" startOffset="${n}">${f < 1 ? sv(r, lv([r], f, e.writeBy)[0]) : ov(r)}</textPath></text>`;
+	}
+	let h = f < 1 ? lv(o, f, e.writeBy) : null;
+	return `<text text-anchor="${l}" ${p}>${o.map((e, t) => `<tspan x="${c}" y="${Q((t - (o.length - 1) / 2) * a + i * .35)}">${h ? sv(e, h[t]) : ov(e)}</tspan>`).join("")}</text>`;
+}
+function fv(e, t, n) {
+	let r = e.look, i = Math.max(0, Q(r.width)), a = Math.max(0, Q(r.height)), o = n?.fill ?? t0(r.fill, "none"), s = n?.stroke ?? t0(r.stroke, "none"), c = ` stroke-linecap="${r0(r.cap, [
+		"butt",
+		"round",
+		"square"
+	])}" stroke-linejoin="${r0(r.join, [
+		"miter",
+		"round",
+		"bevel"
+	])}"`, l = s !== "none" && Q(r.strokeWidth) > 0 ? ` stroke="${s}" stroke-width="${Q(r.strokeWidth)}"${c}${p0(r)}` : "", u = "";
+	if ([
+		"rect",
+		"ellipse",
+		"path",
+		"frame"
+	].includes(e.type)) {
+		let t = r.gradient && typeof r.gradient == "object" ? f0(e) : null;
+		t && (u += `<defs>${t.defs}</defs>${t.body}`), u += l0(e, `fill="${t ? t.paint : o}"${l}`);
+	} else if (e.type === "image") {
+		let n = function(e, t) {
+			let n = typeof t == "string" && Object.hasOwn(e?.assets ?? {}, t) ? e.assets[t] : null;
+			return n && /^image\/(png|jpeg|webp|gif)$/.test(n.type) && o0(n.data) ? `data:${n.type};base64,${n.data}` : "";
+		}(t, r.image), i = c0(), a = d0(r, t?.assets?.[r.image]);
+		u += `<defs><clipPath id="${i}">${l0(e, "")}</clipPath></defs>`, u += n ? `<g clip-path="url(#${i})"><image href="${n}" x="${Q(a.x)}" y="${Q(a.y)}" width="${Q(a.width)}" height="${Q(a.height)}" preserveAspectRatio="${a.how}"${r.flipX || r.flipY ? ` transform="scale(${r.flipX ? -1 : 1} ${r.flipY ? -1 : 1})"` : ""}/></g>` : l0(e, "fill=\"#dfe4ea\""), l && (u += l0(e, `fill="none"${l}`));
+	} else if (e.type === "teqon" && r.icon && Array.isArray(r.icon.box)) {
+		let [e, t, n, c] = r.icon.box.map((e) => Q(e)), l = (e) => e === "primary" ? o : e === "secondary" ? s : t0(e, "none");
+		u += `<g transform="scale(${Q(i / (n || 1))} ${Q(a / (c || 1))}) translate(${-(e + n / 2)} ${-(t + c / 2)})" stroke-linecap="round" stroke-linejoin="round">`;
+		for (let i of Array.isArray(r.icon.layers) ? r.icon.layers : []) {
+			let r = "";
+			if (Array.isArray(i.cut) && i.cut.length) {
+				let a = c0(), o = `x="${e - 2}" y="${t - 2}" width="${n + 4}" height="${c + 4}"`;
+				u += `<mask id="${a}" maskUnits="userSpaceOnUse" ${o}><rect ${o} fill="#fff"/>${i.cut.map((e) => `<path d="${n0(e.path)}" fill="${e.fill === !1 ? "none" : "#000"}" stroke="${Q(e.width) ? "#000" : "none"}" stroke-width="${Q(e.width)}"/>`).join("")}</mask>`, r = ` mask="url(#${a})"`;
+			}
+			u += `<path${r}${i.sharp ? " stroke-linecap=\"square\" stroke-linejoin=\"miter\"" : ""} d="${n0(i.path)}" fill="${l(i.fill)}" stroke="${l(i.stroke)}" stroke-width="${Q(i.strokeWidth)}" opacity="${Q(i.opacity, 1)}"${i.evenOdd ? " fill-rule=\"evenodd\"" : ""}/>`;
+		}
+		u += "</g>";
+	}
+	return r.text && (u += dv(r, n?.text ?? t0(r.textColor, e0))), rv(r, u);
+}
+var pv = (e, t = 0) => Number.isFinite(+e) ? +e : t, mv = (e) => e.replace(/\B(?=(\d{3})+$)/g, ",");
+function hv(e, t) {
+	if (e.as === "time") {
+		let n = pv(t) * pv(e.times ?? 100, 100), r = Math.min(1e12, Math.floor(Math.abs(n) + 1e-9)), i = Math.floor(r / 3600), a = Math.floor(r / 60) % 60, o = String(r % 60).padStart(2, "0");
+		return `${e.before ?? ""}${n < 0 && r ? "-" : ""}${i ? `${i}:${String(a).padStart(2, "0")}` : a}:${o}${e.after ?? ""}`;
+	}
+	let n = Math.min(6, Math.max(0, Math.round(pv(e.places)))), r = pv(t) * pv(e.times ?? 100, 100), i = String(Math.min(1e15, Math.floor(Math.abs(r) * 10 ** n + .5))).padStart(n + 1, "0"), a = i.slice(0, i.length - n), o = n ? `.${i.slice(-n)}` : "";
+	return `${e.before ?? ""}${r < 0 && +i ? "-" : ""}${mv(a)}${o}${e.after ?? "%"}`;
+}
+var gv = (e) => /^\d{4}-\d\d-\d\d$/.test(e) && (/* @__PURE__ */ new Date(`${e}T00:00:00Z`)).toJSON()?.slice(0, 10) === e;
+function _v(e, t) {
+	let n = String(t ?? ""), r = Q(e.max) > 0 ? Math.floor(Q(e.max)) : 1e400;
+	if (e.kind === "date") return gv(n) ? n : "";
+	if ([
+		"amount",
+		"number",
+		"code",
+		"phone"
+	].includes(e.kind) && (n = n.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (e) => e.charCodeAt(0) & 15)), e.kind === "code" && (n = n.replace(/\s/g, "")), e.kind !== "amount" && e.kind !== "number") return n.slice(0, r);
+	let i = e.kind === "number" && /^\s*-/.test(n) ? "-" : "", [a, ...o] = [...n.replace(/[^\d.]/g, "")].filter((e) => e === "." || r-- > 0).join("").split("."), s = a.replace(/^0+(?=\d)/, "");
+	return i + (o.length ? `${s || "0"}.${o.join("")}` : s);
+}
+function ey(e, t) {
+	if (e.kind !== "amount" || !t) return t;
+	let [n, r] = t.split(".");
+	return `${e.currency ?? ""}${mv(n)}${r === void 0 ? "" : `.${r}`}`;
+}
+function ty(e, t) {
+	if (!t.trim()) return !e.required;
+	if (e.kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(t) || (e.kind === "number" || e.kind === "amount") && !/^-?\d+(\.\d+)?$/.test(t) || e.kind === "phone" && !(/^\+?[\d\s().-]+$/.test(t) && /^\d{5,15}$/.test(t.replace(/\D/g, ""))) || e.kind === "code" && Q(e.max) > 0 && t.length !== Math.floor(Q(e.max))) return !1;
+	if (typeof e.pattern != "string" || !e.pattern) return !0;
+	try {
+		return RegExp(`^(?:${e.pattern})$`, "u").test(t);
+	} catch {
+		return !0;
+	}
+}
+function ny(e) {
+	return `translate(${Q(e.x)} ${Q(e.y)}) rotate(${Q(e.rotation * 180 / Math.PI)}) scale(${Q(e.scaleX)} ${Q(e.scaleY)})`;
+}
+function ry(e, t) {
+	let n = new Map(e.map((e, t) => [e.id, t])), r = [];
+	for (let i = t, a = 0; i !== void 0 && a <= e.length; i = n.get(e[i].rig?.parent), a++) {
+		i !== t && e[i].clip && r.unshift(i);
+		let a = n.get(e[i].mask);
+		a !== void 0 && a !== t && r.unshift(a);
+	}
+	return [...new Set(r)];
+}
+var iy = (e) => new Set(e.map((e) => e.mask).filter((e) => typeof e == "string"));
+function ay(e, t, n = () => "") {
+	let r = e.nodes ?? [], i = iy(r), a = r.some((e) => oy(e.look) > 0), o = r.map(() => a ? c0() : "");
+	return r.map((s, c) => {
+		let l = t(c), u = ev(s.look), d = l.text === void 0 ? s : cy(s, l.text), f = l.written < 1 ? {
+			...d,
+			look: {
+				...d.look,
+				written: l.written
+			}
+		} : d, p = `<g data-n="${c}" transform="${l.transform}" opacity="${l.opacity}"${n(s)}>${i.has(s.id) ? "" : fv(f, e, l.paint)}</g>`, m = i.has(s.id) ? 0 : oy(s.look);
+		m && (p = sy(e, c, m, o, l) + p);
+		for (let e of ry(r, c).reverse()) {
+			let n = c0();
+			p = `<clipPath id="${n}">${l0(r[e], `data-c="${e}" transform="${t(e).transform}"`)}</clipPath><g clip-path="url(#${n})">${p}</g>`;
+		}
+		return u && (p = `<g${u}>${p}</g>`), a ? `<g id="${o[c]}">${p}</g>` : p;
+	}).join("");
+}
+var oy = (e) => Math.min(100, Math.max(0, Q(e?.backBlur)));
+function sy(e, t, n, r, i) {
+	let { width: a, height: o, background: s } = e.board, c = c0(), l = c0(), u = n * 3, d = r.slice(0, t).map((e) => `<use href="#${e}"/>`).join("");
+	return `<clipPath id="${c}">${l0(e.nodes[t], `data-c="${t}" transform="${i.transform}"`)}</clipPath><filter id="${l}" filterUnits="userSpaceOnUse" x="${Q(-u)}" y="${Q(-u)}" width="${Q(a + u * 2)}" height="${Q(o + u * 2)}" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${Q(n)}" edgeMode="duplicate"/></filter><g data-o="${t}" opacity="${i.opacity}" clip-path="url(#${c})"><g filter="url(#${l})">${s ? `<rect x="${Q(-u)}" y="${Q(-u)}" width="${Q(a + u * 2)}" height="${Q(o + u * 2)}" fill="${t0(s, "#FFFFFF")}"/>` : ""}${d}</g></g>`;
+}
+var cy = (e, t, n) => ({
+	...e,
+	look: {
+		...e.look,
+		...n,
+		text: t,
+		lines: void 0
+	}
+}), ly = (e, t) => t0(e.hintColor, t0(t.textColor, e0).slice(0, 7) + f2), uy = ([e, t, n, r]) => "#" + [
+	e,
+	t,
+	n,
+	r
+].map((e) => h0(e * 255)).join(""), dy = (e) => ({
+	fill: uy(e.fill),
+	stroke: uy(e.stroke),
+	text: uy(e.textColor)
+}), fy = [
+	"words",
+	"sides",
+	"ends",
+	"gap"
+];
+function py(e, t) {
+	if (!Array.isArray(e?.tokens) || t !== "dark") return e;
+	let n = new Map(e.tokens.map((e) => [e.id, e.dark ?? e.value])), r = (e, t) => {
+		for (let [r, i] of Object.entries(e ?? {})) {
+			let e = n.get(i);
+			e === void 0 || fy.includes(r) || typeof e == "object" && r !== "shadow" || t(r, e);
+		}
+	}, i = e.board && { ...e.board };
+	r(e.board?.tokens, (e, t) => {
+		i[e] = t;
+	});
+	let a = (e.nodes ?? []).map((e) => {
+		if (!e.tokens) return e;
+		let t = { ...e.look }, n = { ...e.states }, i = e.field && { ...e.field };
+		return r(e.tokens, (e, r) => {
+			let a = e.lastIndexOf("."), o = e.slice(7, a);
+			e === "hintColor" ? i && (i.hintColor = r) : e.startsWith("states.") ? a > 7 && Object.hasOwn(n, o) && (n[o] = {
+				...n[o],
+				[e.slice(a + 1)]: r
+			}) : t[e] = r;
+		}), {
+			...e,
+			look: t,
+			...e.states && { states: n },
+			...i && { field: i }
+		};
+	});
+	return {
+		...e,
+		board: i,
+		nodes: a
+	};
+}
+var my = /* @__PURE__ */ new Map();
+async function hy(e) {
+	typeof FontFace < "u" && await Promise.all((e.fonts ?? []).map((e) => {
+		let t = i0(e.family), n = o0(e.data);
+		if (!t || !n) return;
+		let r = `${t} ${Q(e.weight, 400)} ${n.length} ${n.slice(-40)}`;
+		if (!my.has(r)) {
+			let i = new FontFace(t, `url(data:font/ttf;base64,${n})`, { weight: String(Q(e.weight, 400)) });
+			my.set(r, i.load().then((e) => {
+				document.fonts.add(e);
+			}, () => {}));
+		}
+		return my.get(r);
+	}));
+}
+var gy = [
+	"fill",
+	"stroke",
+	"textColor"
+], _y = (e) => Object.values(e.states ?? {}).some((e) => gy.some((t) => e?.[t])) || (e.tracks ?? []).some((e) => gy.includes(e.property)), e2 = "teqli-link", t2 = {
+	tap: [8],
+	tick: [5],
+	done: [
+		10,
+		60,
+		14
+	],
+	oops: [
+		30,
+		50,
+		30
+	],
+	firm: [24]
+}, n2 = {
+	tap: [[
+		1100,
+		0,
+		.03
+	]],
+	tick: [[
+		1900,
+		0,
+		.018
+	]],
+	done: [[
+		660,
+		0,
+		.07
+	], [
+		990,
+		.07,
+		.11
+	]],
+	oops: [[
+		330,
+		0,
+		.09
+	], [
+		247,
+		.1,
+		.13
+	]],
+	firm: [[
+		140,
+		0,
+		.07
+	]]
+}, r2 = null;
+function i2(e) {
+	let t = n2[e];
+	if (!t || typeof AudioContext > "u") return;
+	r2 ??= new AudioContext();
+	let n = r2.currentTime;
+	for (let [r, i, a] of t) {
+		let t = r2.createOscillator(), o = r2.createGain();
+		t.type = e === "firm" ? "triangle" : "sine", t.frequency.value = r, o.gain.setValueAtTime(1e-4, n + i), o.gain.exponentialRampToValueAtTime(.06, n + i + .005), o.gain.exponentialRampToValueAtTime(1e-4, n + i + a), t.connect(o).connect(r2.destination), t.start(n + i), t.stop(n + i + a + .02);
+	}
+}
+var a2 = (e, t) => e.link?.back || e.link?.check || t?.has(e.link?.to), o2 = (e, t) => e?.nodes?.some((e) => a2(e, t)) ? {
+	...e,
+	nodes: e.nodes.map((e) => a2(e, t) ? {
+		...e,
+		behavior: {
+			...e.behavior,
+			rules: [...e.behavior?.rules ?? [], {
+				when: { press: !0 },
+				then: [{ emit: e2 }]
+			}]
+		}
+	} : e)
+} : e, s2 = {
+	button: "button",
+	checkbox: "checkbox",
+	switch: "switch",
+	tab: "tab",
+	progress: "progressbar",
+	status: "status",
+	alert: "alert",
+	dialog: "dialog",
+	image: "img",
+	heading: "heading",
+	slider: "slider"
+};
+function c2(e) {
+	let t = e.access && typeof e.access == "object" ? e.access : {}, n = !!e.behavior?.rules?.some((e) => e.when?.press), r = !!e.drag?.input;
+	if (t.role === "none") return {
+		role: "",
+		press: n,
+		slides: r,
+		focus: !1,
+		label: "",
+		a: t
+	};
+	let i = Object.hasOwn(s2, t.role) && s2[t.role] || (n ? "button" : r ? "slider" : t.value ? "progressbar" : t.label ? "group" : "");
+	return i ? {
+		role: i,
+		press: n,
+		slides: r,
+		focus: n || r,
+		label: String(t.label || e.look.text || e.name || e.id),
+		a: t
+	} : null;
+}
+var l2 = (e) => e ? e.role ? `${e.focus ? " tabindex=\"0\"" : ""} role="${e.role}" aria-label="${a0(e.label)}"${e.role === "dialog" ? " aria-modal=\"true\"" : ""}${/^(progressbar|slider)$/.test(e.role) ? " aria-valuemin=\"0\" aria-valuemax=\"100\"" : ""}` : " aria-hidden=\"true\"" : "", u2 = {
+	checkbox: "aria-checked",
+	switch: "aria-checked",
+	tab: "aria-selected",
+	button: "aria-pressed"
+}, d2 = .02, f2 = "8c", p2, m2 = typeof HTMLElement > "u" ? class {} : HTMLElement, h2 = class extends m2 {
+	static observedAttributes = ["src", "theme"];
+	#e = null;
+	#t = [];
+	#n = [];
+	#r = [];
+	#i = [];
+	#a = 0;
+	#o = 0;
+	#s = !0;
+	#c = /* @__PURE__ */ new Map();
+	#l = 0;
+	#u;
+	#d;
+	#f;
+	#p = null;
+	#m;
+	speed = 1;
+	#h = null;
+	#g = null;
+	#_ = null;
+	#v;
+	#y;
+	#b = /* @__PURE__ */ new Map();
+	#x = /* @__PURE__ */ new Map();
+	#S = [];
+	#C = [];
+	#w = [];
+	#T = null;
+	#E = null;
+	#D = -1e9;
+	#O = -1e9;
+	#k;
+	constructor() {
+		super();
+		let e = this.attachShadow({ mode: "open" });
+		e.innerHTML = "<style>:host{display:block;position:relative;overflow:hidden;overflow:clip}.stage{position:relative;width:100%;height:100%}svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}.grabs svg{touch-action:auto}.tall *{touch-action:none}[tabindex]{cursor:pointer;outline:none}[tabindex]:focus-visible{outline:3px solid #7c5cff;outline-offset:3px}[data-grab]{cursor:grab}\nform{position:absolute;left:0;top:0;width:0;height:0;margin:0;transform-origin:0 0}\ninput,textarea{position:absolute;left:0;top:0;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-appearance:none;appearance:none;resize:none;cursor:text;color:var(--t);caret-color:var(--t);transform-origin:0 0}\ninput:focus,textarea:focus{outline:none!important}input:disabled,textarea:disabled{opacity:1;-webkit-text-fill-color:currentColor;cursor:default}\n::placeholder{color:var(--h);opacity:1}::-webkit-search-decoration,::-webkit-search-cancel-button{display:none}\ninput:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-color 1e6s}\n[type=date]::-webkit-date-and-time-value{text-align:inherit}[type=date].empty:not(:focus)::-webkit-datetime-edit{opacity:0}\n.say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style><div class=\"stage\"><svg></svg><form novalidate></form></div><div class=\"say\" aria-live=\"polite\"></div><div class=\"say\" aria-live=\"assertive\"></div>", this.#m = e.querySelector("svg"), this.#v = e.querySelector(".stage"), this.#y = e.querySelector("form");
+		let t = this.#v;
+		t.addEventListener("pointermove", (e) => {
+			this.#fe(e) || this.#he(e, !0);
+		}), t.addEventListener("pointerleave", (e) => {
+			this.#fe(e) || this.#he(e, !1);
+		}), t.addEventListener("pointercancel", (e) => {
+			this.#fe(e) || this.#he(e, !1);
+		}), t.addEventListener("pointerup", (e) => {
+			this.#fe(e) || (this.#_e(...this.#me(e)), this.#de = null, e.pointerType !== "mouse" && this.#he(e, !1));
+		}), t.addEventListener("pointerdown", (e) => {
+			if (!this.#e || this.#fe(e)) return;
+			let t = this.#me(e), n = this.#y.contains(e.target), r = this.#e.draggableAt(...t) >= 0;
+			if (r && (n || e.button > 0)) return;
+			let i = () => {
+				try {
+					n || this.#m.setPointerCapture(e.pointerId);
+				} catch {}
+			};
+			this.#ge(...t), (this.#e.dragged >= 0 || r) && (this.#de = e.pointerId, i());
+		}), t.addEventListener("mousedown", (e) => {
+			performance.now() - this.#O < 1e3 && !this.#y.contains(e.target) && e.preventDefault();
+		}), t.addEventListener("wheel", (e) => {
+			let t = (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.#m.clientHeight : 1) * this.#le();
+			this.#e?.scrollBy(...this.#me(e), e.deltaX * t, e.deltaY * t) && (e.preventDefault(), this.#ve(), this.#he(e, !0));
+		}, { passive: !1 }), t.addEventListener("keydown", (e) => this.#J(e)), t.addEventListener("click", (e) => {
+			let t = this.#t.indexOf(e.target.closest?.("[data-n]"));
+			e.detail === 0 && this.#C[t]?.press && this.#Y(t);
+		}), t.addEventListener("focusin", (e) => this.#ue(this.#q(e.target))), this.#y.addEventListener("submit", (e) => e.preventDefault());
+		for (let e of [
+			"keydown",
+			"keyup",
+			"keypress",
+			"cut",
+			"copy",
+			"paste"
+		]) this.#y.addEventListener(e, (e) => {
+			e.key !== "Escape" && e.key !== "Tab" && e.stopPropagation();
+		});
+	}
+	connectedCallback() {
+		this.#d = matchMedia("(prefers-reduced-motion: reduce)"), this.#d.addEventListener("change", this.#P), this.#f = matchMedia("(prefers-color-scheme: dark)"), this.#f.addEventListener("change", this.#N), this.#u = new IntersectionObserver(([e]) => {
+			this.#s = e.isIntersecting, this.wake();
+		}), this.#u.observe(this), this.#k = new ResizeObserver(() => this.#se()), this.#k.observe(this.#v), this.#P();
+	}
+	disconnectedCallback() {
+		this.#d.removeEventListener("change", this.#P), this.#f.removeEventListener("change", this.#N), this.#u.disconnect(), this.#k.disconnect(), cancelAnimationFrame(this.#a), this.#a = 0;
+	}
+	async attributeChangedCallback(e, t, n) {
+		if (e === "theme" && t !== n) return this.#N();
+		if (e === "src" && n) try {
+			let e = await fetch(n);
+			if (!e.ok) throw Error(`${n}: ${e.status}`);
+			let t = await e.text();
+			this.getAttribute("src") === n && await this.load(t);
+		} catch (e) {
+			this.dispatchEvent(new CustomEvent("error", { detail: e })), console.error("teqli-player:", e);
+		}
+	}
+	get scene() {
+		return this.#e;
+	}
+	async load(e, t) {
+		if (typeof e == "string" && /"(tokens|screens|check)"/.test(e)) try {
+			e = JSON.parse(e);
+		} catch {}
+		if (this.#g?.remove(), this.#h = null, this.#x.clear(), !Array.isArray(e?.screens) || !e.screens.length) return this.#M(typeof e == "string" ? e : o2(e));
+		let { screens: n, pages: r, ...i } = e, { board: a, nodes: o, inputs: s, timelines: c, madeFrom: l, ...u } = i, d = new Map([i, ...n.map((e) => ({
+			...u,
+			...e
+		}))].map((e) => [e.board?.id, e])), f = d.has(t) ? t : i.board.id, p = {
+			all: d,
+			at: f,
+			trail: []
+		};
+		this.#h = p, await this.#M(o2(d.get(f), d)), this.#h === p && this.#j();
+	}
+	get screen() {
+		return this.#h?.at ?? null;
+	}
+	get trail() {
+		return this.#h?.trail.map((e) => e.id) ?? [];
+	}
+	get size() {
+		let e = this.#e?.doc.board;
+		return e ? {
+			width: e.width,
+			height: this.#_?.height ?? e.height,
+			top: this.#ce
+		} : null;
+	}
+	async open(e, t = {}) {
+		let n = this.#h;
+		return !n?.all.has(e) || e === n.at ? !1 : (n.trail.push({
+			id: n.at,
+			link: t
+		}), this.#A(e, t, !1));
+	}
+	async back() {
+		let e = this.#h?.trail.pop();
+		return e ? this.#A(e.id, e.link.reverse === !1 ? { how: "none" } : e.link, !0) : !1;
+	}
+	async #A(e, t, n) {
+		let r = this.#h, i = this.#v, a = t.origin ?? [50, 50], o = this.#c.has("reduceMotion") ? !!this.#c.get("reduceMotion") : !!this.#d?.matches;
+		this.#g?.remove();
+		let s = this.#g = i.cloneNode(!0), c = [
+			"slide",
+			"rise",
+			"fade",
+			"grow"
+		].includes(t.how ?? "slide") ? t.how ?? "slide" : "none";
+		r.at = e, Object.assign(s.style, {
+			position: "absolute",
+			inset: 0,
+			pointerEvents: "none"
+		}), s.setAttribute("aria-hidden", "true"), s.inert = !0;
+		let l = this.#y.querySelectorAll("input,textarea");
+		s.querySelectorAll("input,textarea").forEach((e, t) => {
+			e.value = l[t].value, e.removeAttribute("name");
+		}), i.after(s);
+		try {
+			await this.#M(o2(r.all.get(e), r.all));
+		} catch (e) {
+			throw s.remove(), e;
+		}
+		if (this.#h !== r) return s.remove(), !1;
+		if (c === "none" || o && c !== "fade" || !i.animate) s.remove();
+		else {
+			let e = n ? s : i, r = n ? i : s;
+			e.style.zIndex = 1, r.style.zIndex = 0;
+			let o = {
+				slide: { transform: "translateX(100%)" },
+				rise: { transform: "translateY(100%)" },
+				fade: { opacity: 0 },
+				grow: {
+					transform: "scale(0.25)",
+					opacity: 0
+				}
+			}[c], l = c === "fade" ? { opacity: 1 } : c === "grow" ? {
+				transform: "none",
+				opacity: 1
+			} : { transform: "translate(0)" }, u = {
+				duration: Math.min(3, Math.max(.05, Q(t.time, .3))) * (1e3 / this.speed),
+				easing: "cubic-bezier(0.22, 0.8, 0.2, 1)",
+				fill: "both"
+			};
+			c === "grow" && (e.style.transformOrigin = `${Q(a[0], 50)}% ${Q(a[1], 50)}%`);
+			let d = [e.animate(n ? [l, o] : [o, l], u)];
+			c === "slide" && d.push(r.animate(n ? [{ transform: "translateX(-30%)" }, { transform: "translate(0)" }] : [{ transform: "translate(0)" }, { transform: "translateX(-30%)" }], u)), d[0].finished.catch(() => {}).then(() => {
+				if (s.remove(), this.#g === s) {
+					d.forEach((e) => e.cancel());
+					for (let e of ["zIndex", "transformOrigin"]) i.style[e] = "";
+				}
+			});
+		}
+		return this.#j(), !0;
+	}
+	#j() {
+		let e = this.#h, t = e.all.get(e.at).board;
+		this.dispatchEvent(new CustomEvent("screen", {
+			detail: {
+				id: e.at,
+				name: t.name ?? "",
+				...this.size,
+				first: !e.trail.length
+			},
+			bubbles: !0,
+			composed: !0
+		}));
+	}
+	async #M(e) {
+		let t = ++this.#l;
+		this.#p = e?.tokens ? e : null, this.#p && (e = py(e, this.theme));
+		let n = typeof e == "string" ? e : JSON.stringify(e), r = await (p2 ??= m1());
+		if (t !== this.#l) return;
+		let i = r.load(n);
+		this.#e?.free(), this.#e = i;
+		let { board: a, nodes: o = [], name: s } = i.doc;
+		hy(i.doc);
+		let c = this.#m, l = Q(a.scroll);
+		this.#_ = l > 0 && l < a.height ? { height: l } : null, this.#de = null, c.setAttribute("viewBox", `0 0 ${Q(a.width)} ${Q(this.#_?.height ?? a.height)}`), c.setAttribute("aria-label", s || "Teqli design"), c.style.background = t0(a.background, ""), this.#i = o.map(_y), this.#C = o.map(c2);
+		let u = [...this.#b.values()].find((e) => e.el === this.shadowRoot.activeElement)?.node.id;
+		c.innerHTML = ay(i.doc, (e) => ({
+			transform: ny(i.node(e)),
+			opacity: Q(i.node(e).opacity),
+			paint: this.#B(e)
+		}), (e) => `${l2(this.#C[o.indexOf(e)])}${e.drag ? " data-grab=\"\"" : ""}`), this.#t = [...c.querySelectorAll("[data-n]")], this.#n = [...c.querySelectorAll("[data-c]")], this.#r = [...c.querySelectorAll("[data-o]")];
+		for (let [e, t] of this.#c) i.setInput(e, t);
+		this.#P();
+		let d = o.some((e) => e.drag || e.scroll) && !this.#_;
+		this.#v.className = `stage${this.#_ ? " tall" : d ? " grabs" : ""}`, this.#v[d ? "addEventListener" : "removeEventListener"]("touchstart", this.#pe, { passive: !1 }), this.#S = o.flatMap((e, t) => e.counts && typeof e.counts == "object" ? [{
+			i: t,
+			text: null
+		}] : []);
+		let f = (e) => [...e.tracks ?? [], ...e.bind ?? []].some((e) => e.property === "write");
+		this.#R = o.flatMap((e, t) => e.look.text && f(e) ? [{
+			i: t,
+			units: cv(e.look.text, e.look.writeBy),
+			shown: -1
+		}] : []), this.#w = this.#C.flatMap((e, t) => e?.role === "dialog" ? [{
+			i: t,
+			parts: this.#H(t)
+		}] : []), this.#T = this.#E = null, this.#Z(), this.#se(), this.#I(!0);
+		for (let e of this.#b.values()) e.node.id === u && e.el.focus({ preventScroll: !0 });
+		this.wake(), this.dispatchEvent(new CustomEvent("load"));
+	}
+	get theme() {
+		let e = this.getAttribute("theme");
+		return e === "light" || e === "dark" ? e : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+	}
+	#N = () => {
+		this.#p && this.#M(this.#p).catch((e) => console.error("teqli-player:", e));
+	};
+	setInput(e, t) {
+		this.#c.set(e, t);
+		let n = this.#e?.setInput(e, t) ?? !0;
+		return this.wake(), n;
+	}
+	input(e) {
+		return this.#e?.input(e);
+	}
+	play(e) {
+		let t = this.#e?.play(e) ?? !1;
+		return this.wake(), t;
+	}
+	stop(e) {
+		let t = this.#e?.stop(e) ?? !1;
+		return this.wake(), t;
+	}
+	wake() {
+		this.#a || !this.#e || !this.#s || !this.isConnected || (this.#o = 0, this.#a = requestAnimationFrame(this.#F));
+	}
+	#P = () => {
+		this.#c.has("reduceMotion") || this.#e?.setInput("reduceMotion", !!this.#d?.matches), this.wake();
+	};
+	#F = (e) => {
+		let t = this.#o ? Math.min((e - this.#o) / 1e3, .1) : 1 / 60;
+		this.#o = e;
+		let n = this.#e.step(t * this.speed);
+		this.#I(), this.#ve(), this.#a = n && this.#s ? requestAnimationFrame(this.#F) : 0;
+	};
+	#I(e = !1) {
+		let t = [], n = this.#L = this.#t.map((e, t) => this.#e.node(t));
+		this.#t.forEach((e, r) => {
+			let i = n[r];
+			if (e.setAttribute("transform", t[r] = ny(i)), e.setAttribute("opacity", Q(i.opacity)), this.#i[r]) {
+				let t = dy(i);
+				e.style.setProperty("--f", t.fill), e.style.setProperty("--s", t.stroke), e.style.setProperty("--t", t.text);
+			}
+		});
+		for (let e of this.#n) e.setAttribute("transform", t[+e.dataset.c]);
+		for (let e of this.#r) e.setAttribute("opacity", Q(n[+e.dataset.o].opacity));
+		for (let e of this.#S) {
+			let { counts: t } = this.#z(e.i), n = hv(t, this.#e.input(t.input));
+			n !== e.text && (this.#V(e.i, e.text = n), this.#C[e.i]?.role && !this.#C[e.i].a.label && this.#t[e.i].setAttribute("aria-label", n));
+		}
+		for (let e of this.#R) {
+			let t = this.#z(e.i), r = Math.min(1, Math.max(0, Q(n[e.i].write, 1))), i = t.look.writeBy === "words" ? Math.floor(r * e.units + 1e-6) : Math.round(r * e.units);
+			i !== e.shown && (e.shown = i, this.#t[e.i].innerHTML = fv(r < 1 ? {
+				...t,
+				look: {
+					...t.look,
+					written: r
+				}
+			} : t, this.#e.doc, this.#B(e.i)));
+		}
+		this.#U(e);
+		for (let e of this.#b.values()) this.#ie(e);
+	}
+	#L = [];
+	#R = [];
+	#z(e) {
+		return this.#e.doc.nodes[e];
+	}
+	#B(e) {
+		return this.#i[e] ? {
+			fill: "var(--f)",
+			stroke: "var(--s)",
+			text: "var(--t)"
+		} : void 0;
+	}
+	#V(e, t, n, r) {
+		let i = this.#B(e);
+		this.#t[e].innerHTML = fv(cy(this.#z(e), t, {
+			...n,
+			...r && { textColor: r }
+		}), this.#e.doc, i && r ? {
+			...i,
+			text: r
+		} : i);
+	}
+	#H(e) {
+		let { nodes: t } = this.#e.doc, n = new Map(t.map((e, t) => [e.id, t]));
+		return new Set(t.flatMap((r, i) => {
+			for (let r = i, a = 0; r !== void 0 && a <= t.length; r = n.get(t[r].rig?.parent), a++) if (r === e) return [i];
+			return [];
+		}));
+	}
+	#U(e) {
+		let t = this.#L, n = (e) => t[e].opacity >= d2, r = this.#w.findLast((e) => n(e.i)) ?? null, i = this.#w.filter((e) => !n(e.i)), a = (e, t, n) => {
+			let r = this.#t[e];
+			n === null ? r.hasAttribute(t) && r.removeAttribute(t) : r.getAttribute(t) !== String(n) && r.setAttribute(t, n);
+		}, o = (e) => this.#b.size ? e + 1 : 0, s = (e) => this.#e.hidden(e) || i.some((t) => t.parts.has(e));
+		this.#C.forEach((t, i) => {
+			if (!t) return a(i, "aria-hidden", n(i) ? null : "true");
+			if (!t.role) return;
+			let c = s(i) || t.role === "dialog" && !n(i);
+			a(i, "aria-hidden", c ? "true" : null), t.off = !!t.a.off && !!this.#e.input(t.a.off), t.a.off && a(i, "aria-disabled", t.off ? "true" : null), t.focus && a(i, "tabindex", (t.can = !c && !t.off && (!r || r.parts.has(i))) ? o(i) : -1), t.a.checked && u2[t.role] && a(i, u2[t.role], t.a.is === void 0 ? !!this.#e.input(t.a.checked) : this.#e.input(t.a.checked) === +t.a.is);
+			let l = t.a.value ?? (t.slides ? this.#z(i).drag.input : null);
+			if (l) {
+				let n = this.#e.input(l) ?? 0, r = Object.hasOwn(t.a.says ?? {}, n) ? String(t.a.says[n]) : null;
+				/^(progressbar|slider)$/.test(t.role) && (a(i, "aria-valuenow", Math.round(Math.min(1, Math.max(0, n)) * 100)), a(i, "aria-valuetext", r)), !e && n !== t.was && r && !c && this.#W(r), t.was = n;
+			}
+			e || c || !n(i) || t.shown || t.role !== "alert" && t.role !== "status" || this.#W(this.#t[i].getAttribute("aria-label"), t.role === "alert"), t.shown = !c && n(i);
+		});
+		for (let e of this.#b.values()) {
+			e.can = !s(e.i) && n(e.i) && (!r || r.parts.has(e.i));
+			let t = e.can ? o(e.i) : -1;
+			e.el.tabIndex !== t && (e.el.tabIndex = t);
+		}
+		r?.i !== this.#T?.i && this.#G(r);
+	}
+	#W(e, t = !1) {
+		let n = this.shadowRoot.querySelectorAll(".say")[+!!t];
+		n.textContent = n.textContent === e ? `${e} ` : e;
+	}
+	#G(e) {
+		let t = this.shadowRoot.activeElement, n = t || performance.now() - this.#D < 1e3;
+		if (e && !this.#T && (this.#E = t), this.#T = e, !n) return;
+		let r = e ? this.#K()[0] ?? this.#t[e.i] : this.#E;
+		e || (this.#E = null), r?.isConnected && (e && !r.hasAttribute("tabindex") && r.setAttribute("tabindex", "-1"), this.#O = performance.now(), r.focus({ preventScroll: !0 }));
+	}
+	#K() {
+		return [...this.#C.flatMap((e, t) => e?.focus && e.can ? [[t, this.#t[t]]] : []), ...[...this.#b.values()].flatMap((e) => e.can && !e.el.disabled ? [[e.i, e.el]] : [])].sort((e, t) => e[0] - t[0]).map((e) => e[1]);
+	}
+	#q(e) {
+		for (let t of this.#b.values()) if (t.el === e) return t.i;
+		return this.#t.indexOf(e);
+	}
+	#J(e) {
+		if (e.key === "Tab" && this.#T) {
+			let t = this.#K(), n = t.indexOf(this.shadowRoot.activeElement), r = n < 0 ? e.shiftKey ? t.length - 1 : 0 : n + (e.shiftKey ? -1 : 1);
+			return e.preventDefault(), t.at(r % (t.length || 1))?.focus();
+		}
+		let t = this.#t.indexOf(e.target), n = this.#C[t];
+		n && !n.off && (n.press && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), this.#Y(t)), n.slides && this.#X(t, e));
+	}
+	#Y(e) {
+		let t = this.#e.node(e);
+		this.#ge(t.x, t.y), this.#_e(t.x, t.y), this.#e?.setPointer(t.x, t.y, !1);
+	}
+	#X(e, t) {
+		let { drag: n, id: r } = this.#z(e), i = this.#e.input(n.input), a = n.axis === "y" ? 1 : -1, o = {
+			ArrowRight: 1,
+			ArrowLeft: -1,
+			ArrowUp: -a,
+			ArrowDown: a,
+			Home: -1e400,
+			End: 1e400
+		}[t.key];
+		if (!o || i === void 0) return;
+		t.preventDefault();
+		let s = Q(n.steps) >= 2 ? Math.floor(Q(n.steps)) - 1 : 20, c = (e) => Math.min(1, Math.max(0, e)), l = Q(n.steps) >= 2 ? c((Math.round(i * s) + o) / s) : c(Math.round((i + o / s) * 1e6) / 1e6);
+		l !== i && (this.#e.setInput(n.input, l), this.#ye(r, "dropped"), this.wake());
+	}
+	#Z() {
+		let { nodes: e = [], inputs: t = [] } = this.#e.doc, n = new Set(t.map((e) => e.id)), r = this.#h?.at ?? "", i = iy(e);
+		this.#b = /* @__PURE__ */ new Map(), this.#y.replaceChildren(), e.forEach((t, a) => {
+			if (!t.field || typeof t.field != "object" || i.has(t.id)) return;
+			let o = `${r}
+${t.id}`, s = this.#H(a), c = {
+				i: a,
+				node: t,
+				def: t.field,
+				key: o,
+				value: this.#x.get(o) ?? _v(t.field, t.field.value),
+				wrong: !1,
+				focused: !1,
+				drawn: null,
+				off: n.has(`${t.id}.off`),
+				shows: t.field.kind === "password" && n.has(`${t.id}.shown`),
+				shown: !1
+			};
+			c.over = e.flatMap((e, t) => t > a && !s.has(t) && !i.has(e.id) && (e.stops || e.type !== "group" && e.type !== "text" && (e.look.gradient || e.look.image || t0(e.look.fill))) ? [t] : []), c.cut = ry(e, a), this.#b.set(t.id, c);
+		});
+		let a = [...this.#b.values()];
+		a.forEach((e, t) => this.#Q(e, a[t + 1]));
+	}
+	#Q(e, t) {
+		let { def: n, node: r } = e, i = r.look, a = n.kind, o = a === "long", s = e.el = document.createElement(o ? "textarea" : "input"), c = Math.max(1, Q(i.fontSize, 16)), l = e.zoom = Math.max(1, 16 / c);
+		e.hint = String(n.hint ?? i.text ?? ""), e.hintColor = ly(n, i), o || (s.type = {
+			email: "email",
+			password: "password",
+			phone: "tel",
+			search: "search",
+			date: "date"
+		}[a] ?? "text");
+		let u = n.autofill === !1, d = {
+			email: "email",
+			password: u ? "new-password" : "current-password",
+			phone: "tel",
+			code: "one-time-code",
+			text: "on"
+		}[a ?? "text"], f = {
+			name: r.id,
+			placeholder: e.hint,
+			autocomplete: u && a !== "password" || !d ? "off" : d,
+			inputmode: {
+				number: "decimal",
+				amount: "decimal",
+				code: "numeric"
+			}[a],
+			enterkeyhint: o ? null : a === "search" ? "search" : t ? "next" : "done",
+			autocapitalize: [
+				"email",
+				"password",
+				"code"
+			].includes(a) ? "none" : null,
+			spellcheck: [
+				"text",
+				"long",
+				void 0
+			].includes(a) ? null : "false",
+			maxlength: Q(n.max) > 0 && ![
+				"number",
+				"amount",
+				"date"
+			].includes(a) ? Math.floor(Q(n.max)) : null,
+			"aria-label": String(n.label || e.hint || r.name || r.id),
+			"aria-required": n.required ? "true" : null
+		};
+		for (let [e, t] of Object.entries(f)) t != null && s.setAttribute(e, t);
+		if (Object.assign(s.style, {
+			width: `${Q(i.width) * l}px`,
+			height: `${Q(i.height) * l}px`,
+			fontFamily: _1(e.hint, i0(i.font)),
+			fontSize: `${c * l}px`,
+			fontWeight: Q(i.fontWeight, 400),
+			letterSpacing: Q(i.letterSpacing) ? `${Q(i.letterSpacing) * l}px` : "normal",
+			textAlign: r0(i.align, [
+				"center",
+				"left",
+				"right"
+			]),
+			lineHeight: o ? Q(i.lineHeight, 1.25) : "normal"
+		}), s.style.setProperty("--h", e.hintColor), s.style.colorScheme = nv(t0(i.textColor, e0)).reduce((e, t) => e + t) > 1.5 ? "dark" : "light", s.style.setProperty("--t", t0(i.textColor, e0)), this.#y.append(s), n.wrong) {
+			let t = Object.assign(document.createElement("span"), {
+				id: `why${e.i}`,
+				hidden: !0,
+				textContent: String(n.wrong)
+			});
+			this.#y.append(t);
+		}
+		this.#te(e, e.value), this.#re(e);
+		let p = (t) => (n) => {
+			this.#b.get(r.id) === e && t(n);
+		};
+		s.addEventListener("input", p((t) => this.#$(e, t))), s.addEventListener("focus", p(() => this.#ne(e, { focused: !0 }))), s.addEventListener("blur", p(() => {
+			this.shadowRoot.activeElement !== s && this.#ne(e, {
+				focused: !1,
+				wrong: !ty(n, e.value)
+			});
+		})), s.addEventListener("keydown", p((n) => {
+			n.key !== "Enter" || o || n.isComposing || (n.preventDefault(), this.#ye(r.id, "done", e.value), this.shadowRoot.activeElement === s && (t?.can ? t.el.focus() : a !== "search" && s.blur()));
+		}));
+	}
+	#$(e, t) {
+		let { el: n, def: r } = e, i = r.kind === "amount" || r.kind === "number", a = n.value, o = i ? n.selectionStart ?? a.length : 0;
+		i && t.data === "," && !e.value.includes(".") && (a = `${a.slice(0, o - 1)}.${a.slice(o)}`);
+		let s = _v(r, a), c = ey(r, s);
+		if (c !== n.value && r.kind !== "date") {
+			let e = a.slice(0, o).replace(/[^\d.-]/g, "").length;
+			for (n.value = c, o = r.kind === "amount" && c ? String(r.currency ?? "").length : 0; e > 0 && o < c.length;) /[\d.-]/.test(c[o++]) && e--;
+			i && n.setSelectionRange(o, o);
+		}
+		if (s === e.value) return this.#te(e, s, !1);
+		this.#ee(e, s), this.#ye(e.node.id, "changed", s);
+	}
+	#ee(e, t) {
+		e.value = t, this.#x.set(e.key, t), this.#te(e, t, !1), this.#ne(e, { wrong: e.wrong && !ty(e.def, t) });
+	}
+	#te(e, t, n = !0) {
+		n && (e.el.value = ey(e.def, t)), e.el.dir = [
+			"email",
+			"number",
+			"amount",
+			"phone",
+			"code",
+			"date"
+		].includes(e.def.kind) ? "ltr" : av(t || e.hint) ? "rtl" : "ltr", e.el.classList.toggle("empty", !t);
+	}
+	#ne(e, { focused: t = e.focused, wrong: n = e.wrong }) {
+		e.focused = t, e.wrong = n, e.el.toggleAttribute("aria-invalid", !1), n && e.el.setAttribute("aria-invalid", "true"), n && e.def.wrong ? e.el.setAttribute("aria-describedby", `why${e.i}`) : e.el.removeAttribute("aria-describedby"), this.#re(e), this.wake();
+	}
+	#re(e) {
+		for (let [t, n] of [
+			["focused", e.focused],
+			["filled", e.value !== ""],
+			["wrong", e.wrong]
+		]) this.#e.setInput(`${e.node.id}.${t}`, n);
+	}
+	#ie(e) {
+		let { el: t, node: n, zoom: r } = e, i = this.#L[e.i], a = n.look, o = Q(a.width), s = Q(a.height), c = e.off && this.#e.input(`${n.id}.off`) === 1;
+		t.disabled !== c && (c && t.blur(), t.disabled = c);
+		let l = e.shows && this.#e.input(`${n.id}.shown`) === 1;
+		l !== e.shown && (e.shown = l, t.type = l ? "text" : "password", e.drawn = null);
+		let u = (e) => {
+			let t = this.#L[e], n = this.#z(e).look, r = Math.abs(Math.cos(t.rotation)), i = Math.abs(Math.sin(t.rotation)), a = Math.abs(t.scaleX) * Q(n.width) / 2, o = Math.abs(t.scaleY) * Q(n.height) / 2;
+			return [
+				t.x - a * r - o * i,
+				t.y - a * i - o * r,
+				t.x + a * r + o * i,
+				t.y + a * i + o * r
+			];
+		}, d = i.opacity < d2 || !e.can && this.#e.hidden(e.i), f = e.over.length && !d ? u(e.i) : null, p = !!f && e.over.some((e) => {
+			let t = this.#L[e], n = this.#z(e);
+			if (t.opacity < d2) return !1;
+			let r = u(e);
+			return n.stops ? r[0] < f[2] && r[2] > f[0] && r[1] < f[3] && r[3] > f[1] : t.opacity * (n.look.gradient || n.look.image ? 1 : t.fill[3]) > .9 && r[0] <= f[0] && r[1] <= f[1] && r[2] >= f[2] && r[3] >= f[3];
+		}), m = !e.value && e.def.kind === "date" && !e.focused, h = p || m ? `${p}
+${e.value}` : "";
+		h !== e.drawn && (e.drawn = h, h ? this.#ae(e) : this.#V(e.i, ""));
+		let g = (n, r) => {
+			e[`_${n}`] !== r && (t.style[n] = e[`_${n}`] = r);
+		};
+		if (g("visibility", d || p ? "hidden" : "visible"), d || p) return;
+		if (g("opacity", String(Q(i.opacity))), g("transform", `translate(${Q(i.x)}px,${Q(i.y)}px) rotate(${Q(i.rotation)}rad) scale(${Q(i.scaleX / r)},${Q(i.scaleY / r)}) translate(-50%,-50%)`), this.#i[e.i]) {
+			let n = uy(i.textColor);
+			n !== e.color && t.style.setProperty("--t", e.color = n);
+		}
+		let _ = [
+			-o / 2,
+			-s / 2,
+			o / 2,
+			s / 2
+		];
+		for (let t of e.cut) {
+			let e = u(t), n = Math.cos(-i.rotation), r = Math.sin(-i.rotation), a = [], o = [];
+			for (let [t, s] of [
+				[e[0], e[1]],
+				[e[2], e[1]],
+				[e[0], e[3]],
+				[e[2], e[3]]
+			]) a.push(((t - i.x) * n - (s - i.y) * r) / (i.scaleX || 1)), o.push(((t - i.x) * r + (s - i.y) * n) / (i.scaleY || 1));
+			_ = [
+				Math.max(_[0], Math.min(...a)),
+				Math.max(_[1], Math.min(...o)),
+				Math.min(_[2], Math.max(...a)),
+				Math.min(_[3], Math.max(...o))
+			];
+		}
+		let v = [
+			_[1] + s / 2,
+			o / 2 - _[2],
+			s / 2 - _[3],
+			_[0] + o / 2
+		].map((e) => Q(e * r));
+		g("clipPath", v.some((e) => e > .01) ? `inset(${v.map((e) => `${e}px`).join(" ")})` : "none");
+	}
+	#ae(e) {
+		let { node: t, def: n, value: r } = e, i = t.look, a = Q(i.fontSize, 16), o = r ? void 0 : e.hintColor;
+		if (!r) return this.#V(e.i, e.hint, e.hint === i.text ? { lines: i.lines } : {}, o);
+		let s = this.#oe ??= document.createElement("canvas").getContext("2d");
+		s.font = `${Q(i.fontWeight, 400)} ${a}px ${_1(r, i0(i.font))}`;
+		let c = (e) => s.measureText(e).width <= Q(i.width), l = n.kind === "password" && !e.shown ? "•".repeat(r.length) : ey(n, r), u = (e) => {
+			let t = [...e];
+			for (; t.length > 1 && !c(t.join(""));) t.pop();
+			return t.join("");
+		};
+		if (n.kind !== "long") return this.#V(e.i, u(l));
+		let d = [];
+		for (let e of l.split("\n")) {
+			let t = "";
+			for (let n of e.split(/(?<=\s)/)) t && !c((t + n).trimEnd()) && (d.push(t), t = ""), t += n;
+			d.push(t);
+		}
+		let f = a * Q(i.lineHeight, 1.25), p = d.slice(0, Math.max(1, Math.floor(Q(i.height) / f))).map(u);
+		this.#V(e.i, p.join("\n")), this.#t[e.i].innerHTML = `<g transform="translate(0 ${Q((p.length * f - Q(i.height)) / 2)})">${this.#t[e.i].innerHTML}</g>`;
+	}
+	#oe;
+	value(e) {
+		return this.values()[e];
+	}
+	setValue(e, t) {
+		let n = this.#b.get(e);
+		if (!n) return !1;
+		let r = _v(n.def, t);
+		return this.#te(n, r), this.#ee(n, r), !0;
+	}
+	values() {
+		let e = {};
+		for (let [t, n] of this.#x) e[t.slice(t.indexOf("\n") + 1)] = n;
+		for (let [t, n] of this.#b) e[t] = n.value;
+		return e;
+	}
+	check() {
+		let e = null;
+		for (let t of this.#b.values()) {
+			let n = !(t.el.disabled || this.#e.node(t.i).opacity < d2) && !ty(t.def, t.value);
+			this.#ne(t, { wrong: n }), n && (e ??= t);
+		}
+		return e && (this.#O = performance.now(), e.el.focus()), !e;
+	}
+	#se() {
+		let e = this.#e?.doc.board, t = this.#v.clientWidth, n = this.#v.clientHeight;
+		if (!e || !this.#b.size) return;
+		let r = this.#_?.height ?? e.height, i = Math.min(t / e.width, n / r);
+		this.#y.style.transform = `translate(${Q((t - e.width * i) / 2)}px,${Q((n - r * i) / 2)}px) scale(${+i.toFixed(6)})`;
+	}
+	get #ce() {
+		return this.#e?.scrolled() ?? 0;
+	}
+	#le() {
+		return (this.#_?.height ?? this.#e?.doc.board.height ?? 1) / (this.#m.clientHeight || 1);
+	}
+	#ue(e) {
+		if (!this.#_ || e < 0 || !this.#e) return;
+		let { y: t } = this.#e.node(e), n = Q(this.#z(e).look.height) / 2 + 16, r = this.#_.height, i = this.#ce, a = t - n < 0 ? t - n : t + n > r ? t + n - r : 0;
+		a && (this.#e.setInput("screen.scroll", i + a), this.wake());
+	}
+	#de = null;
+	#fe(e) {
+		return this.#de !== null && (this.#e?.dragged ?? -1) >= 0 && e.pointerId !== this.#de;
+	}
+	#pe = (e) => {
+		((this.#e?.dragged ?? -1) >= 0 || this.#de !== null) && e.preventDefault();
+	};
+	#me(e) {
+		let t = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.#m.getScreenCTM().inverse());
+		return [t.x, t.y];
+	}
+	#he(e, t) {
+		this.#e?.setPointer(...this.#me(e), t), this.wake();
+	}
+	#ge(e, t) {
+		this.#g?.isConnected || this.#e && (this.#D = performance.now(), this.#ve(this.#e.pointerDown(e, t)), this.wake());
+	}
+	#_e(e, t) {
+		this.#e && (this.#ve(this.#e.pointerUp(e, t)), this.wake());
+	}
+	#ve(e = this.#e.events()) {
+		let t = !1;
+		for (let n of e) {
+			let e = n.lastIndexOf(":"), r = n.slice(0, e);
+			if (r === "teqli-buzz" || r === "teqli-sound") {
+				let t = n.slice(e + 1);
+				r === "teqli-buzz" && this.hasAttribute("buzz-out") ? this.dispatchEvent(new CustomEvent("teqli-buzz", {
+					detail: {
+						kind: t,
+						pattern: t2[t] ?? []
+					},
+					bubbles: !0,
+					composed: !0
+				})) : this.hasAttribute("quiet") || (r === "teqli-buzz" ? navigator.vibrate?.(t2[t] ?? 0) : i2(t));
+			} else n.slice(e + 1) === e2 ? (t || this.#be(n.slice(0, e)), t = !0) : this.#ye(n.slice(0, e), n.slice(e + 1));
+		}
+	}
+	#ye(e, t, n) {
+		this.dispatchEvent(new CustomEvent("teqli", {
+			detail: {
+				node: e,
+				event: t,
+				...n !== void 0 && { value: n }
+			},
+			bubbles: !0,
+			composed: !0
+		}));
+	}
+	#be(e) {
+		let { board: t, nodes: n } = this.#e.doc, r = n.find((t) => t.id === e), i = r?.link, a = (e) => console.error("teqli-player:", e);
+		(!i?.check || this.check()) && (i?.back ? this.back().catch(a) : i?.to && this.open(i.to, {
+			...i,
+			origin: [r.look.x / t.width * 100, (r.look.y - this.#ce) / (this.#_?.height ?? t.height) * 100]
+		}).catch(a));
+	}
+};
+typeof customElements < "u" && !customElements.get("teqli-player") && customElements.define("teqli-player", h2);
 // src/lib/compose.ts
-var p4 = (e = 0) => e * Math.PI / 180, m4 = (e, t) => Math.abs(e - t) < .005, h4 = (e) => +e.toFixed(2), g4 = (e, t) => e.length * (t.fontSize ?? 16) * .55, _4 = (e) => {
-	g4 = e;
-}, e3 = (e, t) => g4(e, t), t3 = (e) => (e.fontSize ?? 16) * (e.lineHeight ?? 1.25);
-function n3(e, t) {
-	let n = (e) => g4(e, t) <= t.width + .01;
+var g2 = (e = 0) => e * Math.PI / 180, _2 = (e, t) => Math.abs(e - t) < .005, e4 = (e) => +e.toFixed(2), t4 = (e, t) => e.length * (t.fontSize ?? 16) * .55, n4 = (e) => {
+	t4 = e;
+}, r4 = (e, t) => t4(e, t), i4 = (e) => (e.fontSize ?? 16) * (e.lineHeight ?? 1.25);
+function a4(e, t) {
+	let n = (e) => t4(e, t) <= t.width + .01;
 	return e.split(/(?<=[-/@._])/).flatMap((e) => {
 		let t = [], r = "";
 		for (let { segment: i } of new Intl.Segmenter().segment(e)) r && !n(r + i) && (t.push(r), r = ""), r += i;
 		return [...t, r];
 	});
 }
-function r3(e, t, n = !1) {
+function o4(e, t, n = !1) {
 	let r = [];
 	for (let i of e.split("\n")) {
 		let e = "";
 		for (let a of i.split(/ +/)) {
-			let i = e ? `${e} ${a}` : a, o = g4(i, t) > t.width + .01;
-			if (o && n && g4(a, t) > t.width + .01) {
+			let i = e ? `${e} ${a}` : a, o = t4(i, t) > t.width + .01;
+			if (o && n && t4(a, t) > t.width + .01) {
 				e &&= (r.push(e), "");
-				for (let n of n3(a, t)) e && g4(e + n, t) > t.width + .01 ? (r.push(e), e = n) : e += n;
+				for (let n of a4(a, t)) e && t4(e + n, t) > t.width + .01 ? (r.push(e), e = n) : e += n;
 			} else e && o ? (r.push(e), e = a) : e = i;
 		}
 		r.push(e);
 	}
 	return r;
 }
-function i3(e) {
+function s4(e) {
 	let t = e.look;
 	if (!t.text) {
 		delete t.lines;
@@ -28395,78 +27269,78 @@ function i3(e) {
 	}
 	if (t.textPath && e.type === "text") {
 		delete t.lines;
-		let n = sv(t.textPath);
-		return a3(e, Math.max(1, n.width), Math.max(1, n.height), 0, 0);
+		let n = ch(t.textPath);
+		return c4(e, Math.max(1, n.width), Math.max(1, n.height), 0, 0);
 	}
 	if (!t.wrap) {
 		if (delete t.lines, e.type !== "text") return;
 		let n = t.text.split("\n");
-		a3(e, Math.max(1, Math.ceil(Math.max(...n.map((e) => g4(e, t))))), Math.ceil(n.length * t3(t)) + Math.ceil(fe({
+		c4(e, Math.max(1, Math.ceil(Math.max(...n.map((e) => t4(e, t))))), Math.ceil(n.length * i4(t)) + Math.ceil(uv({
 			...t,
-			width: Math.max(...n.map((e) => g4(e, t)))
+			width: Math.max(...n.map((e) => t4(e, t)))
 		})?.bend ?? 0), t.align === "left" ? -1 : +(t.align === "right"), -1);
 		return;
 	}
-	let n = r3(t.text, t, !!e.part);
-	JSON.stringify(n) !== JSON.stringify(t.lines) && (t.lines = n), e.type === "text" && a3(e, t.width, Math.ceil(n.length * t3(t)), 0, -1);
+	let n = o4(t.text, t, !!e.part);
+	JSON.stringify(n) !== JSON.stringify(t.lines) && (t.lines = n), e.type === "text" && c4(e, t.width, Math.ceil(n.length * i4(t)), 0, -1);
 }
-function a3(e, t, n, r, i) {
+function c4(e, t, n, r, i) {
 	let a = e.look;
-	if (m4(t, a.width) && m4(n, a.height)) return;
-	let [o, s] = o3(-r * (t - a.width) / 2, -i * (n - a.height) / 2, a.rotation);
-	a.x = h4(a.x + o), a.y = h4(a.y + s), a.width = h4(t), a.height = h4(n);
+	if (_2(t, a.width) && _2(n, a.height)) return;
+	let [o, s] = l4(-r * (t - a.width) / 2, -i * (n - a.height) / 2, a.rotation);
+	a.x = e4(a.x + o), a.y = e4(a.y + s), a.width = e4(t), a.height = e4(n);
 }
-function o3(e, t, n = 0) {
-	let r = Math.cos(p4(n)), i = Math.sin(p4(n));
+function l4(e, t, n = 0) {
+	let r = Math.cos(g2(n)), i = Math.sin(g2(n));
 	return [e * r - t * i, e * i + t * r];
 }
-var s3 = (e, t, n) => o3(t - e.x, n - e.y, -(e.rotation ?? 0)), c3 = (e, t, n) => {
-	let [r, i] = o3(t, n, e.rotation);
+var u4 = (e, t, n) => l4(t - e.x, n - e.y, -(e.rotation ?? 0)), d4 = (e, t, n) => {
+	let [r, i] = l4(t, n, e.rotation);
 	return [e.x + r, e.y + i];
-}, l3 = (e, t) => {
-	let n = pr(e, [t]);
-	return M([n.find((e) => e.id === t), ...n.filter((e) => e.id !== t)]);
+}, f4 = (e, t) => {
+	let n = T(e, [t]);
+	return S([n.find((e) => e.id === t), ...n.filter((e) => e.id !== t)]);
 };
-function u3(e, t, n) {
-	let r = N(e, t), i = n - (r.look.rotation ?? 0);
-	if (i) for (let n of pr(e, [t])) {
+function p4(e, t, n) {
+	let r = w(e, t), i = n - (r.look.rotation ?? 0);
+	if (i) for (let n of T(e, [t])) {
 		if (n !== r) {
-			let [e, t] = o3(n.look.x - r.look.x, n.look.y - r.look.y, i);
-			n.look.x = h4(r.look.x + e), n.look.y = h4(r.look.y + t);
+			let [e, t] = l4(n.look.x - r.look.x, n.look.y - r.look.y, i);
+			n.look.x = e4(r.look.x + e), n.look.y = e4(r.look.y + t);
 		}
-		let e = h4((((n.look.rotation ?? 0) + i + 180) % 360 + 360) % 360 - 180);
+		let e = e4((((n.look.rotation ?? 0) + i + 180) % 360 + 360) % 360 - 180);
 		e ? n.look.rotation = e : delete n.look.rotation;
 	}
 }
-function d3(e, t, n) {
-	let r = t[0], i = N(e, r.id);
+function m4(e, t, n) {
+	let r = t[0], i = w(e, r.id);
 	if (!i) return;
 	let a = {
 		...r.look,
 		...n
 	}, o = a.width / (r.look.width || 1), s = a.height / (r.look.height || 1);
 	Object.assign(i.look, {
-		x: h4(a.x),
-		y: h4(a.y),
+		x: e4(a.x),
+		y: e4(a.y),
 		width: a.width,
 		height: a.height
-	}), r.look.path && (i.look.path = lv(r.look.path, o, s)), r.look.textPath && (i.look.textPath = lv(r.look.textPath, o, s));
+	}), r.look.path && (i.look.path = uh(r.look.path, o, s)), r.look.textPath && (i.look.textPath = uh(r.look.textPath, o, s));
 	for (let n of t.filter((e) => e.rig?.parent === r.id)) {
-		let i = [n, ...pr({ nodes: t }, [n.id]).filter((e) => e !== n)], [c, l] = s3(r.look, n.look.x, n.look.y), { width: u, height: d } = n.look, f = c, p = l;
+		let i = [n, ...T({ nodes: t }, [n.id]).filter((e) => e !== n)], [c, l] = u4(r.look, n.look.x, n.look.y), { width: u, height: d } = n.look, f = c, p = l;
 		if (r.type === "group") {
 			let e = Math.round(((n.look.rotation ?? 0) - (r.look.rotation ?? 0)) / 90) % 2 != 0;
 			f *= o, p *= s, u *= e ? s : o, d *= e ? o : s;
-		} else r.type === "frame" && !r.layout && ([f, u] = f3(n.pin?.x, c, u, r.look.width, a.width), [p, d] = f3(n.pin?.y, l, d, r.look.height, a.height));
-		let [m, h] = c3(a, f, p);
-		d3(e, i, {
+		} else r.type === "frame" && !r.layout && ([f, u] = h4(n.pin?.x, c, u, r.look.width, a.width), [p, d] = h4(n.pin?.y, l, d, r.look.height, a.height));
+		let [m, h] = d4(a, f, p);
+		m4(e, i, {
 			x: m,
 			y: h,
-			width: Math.max(1, h4(u)),
-			height: Math.max(1, h4(d))
+			width: Math.max(1, e4(u)),
+			height: Math.max(1, e4(d))
 		});
 	}
 }
-function f3(e, t, n, r, i) {
+function h4(e, t, n, r, i) {
 	let a = i - r;
 	switch (e) {
 		case "end": return [t + a / 2, n];
@@ -28476,26 +27350,26 @@ function f3(e, t, n, r, i) {
 		default: return [t - a / 2, n];
 	}
 }
-function p3(e, t, n, r, i, a, o) {
-	let [s, c] = c3(n.look, r, i), l = (n.look.rotation ?? 0) - (t.look.rotation ?? 0);
-	Math.abs(l) > .01 && u3(e, t.id, n.look.rotation ?? 0), !m4(a, t.look.width) || !m4(o, t.look.height) ? d3(e, l3(e, t.id), {
+function g4(e, t, n, r, i, a, o) {
+	let [s, c] = d4(n.look, r, i), l = (n.look.rotation ?? 0) - (t.look.rotation ?? 0);
+	Math.abs(l) > .01 && p4(e, t.id, n.look.rotation ?? 0), !_2(a, t.look.width) || !_2(o, t.look.height) ? m4(e, f4(e, t.id), {
 		x: s,
 		y: c,
-		width: h4(a),
-		height: h4(o)
-	}) : m4(s, t.look.x) && m4(c, t.look.y) || function(e, t, n, r) {
-		for (let i of pr(e, t)) i.look.x += n, i.look.y += r;
-	}(e, [t.id], h4(s) - t.look.x, h4(c) - t.look.y);
+		width: e4(a),
+		height: e4(o)
+	}) : _2(s, t.look.x) && _2(c, t.look.y) || function(e, t, n, r) {
+		for (let i of T(e, t)) i.look.x += n, i.look.y += r;
+	}(e, [t.id], e4(s) - t.look.x, e4(c) - t.look.y);
 }
-function m3(e, t) {
-	let n = t.layout, r = ti(e, t.id);
+function _4(e, t) {
+	let n = t.layout, r = j(e, t.id);
 	if (!r.length) return;
 	let i = n.direction === "row", [a, o] = n.padding, s = i ? a : o, c = i ? o : a, l = (e) => i ? e.look.width : e.look.height, u = (e) => i ? e.look.height : e.look.width, d = (i ? t.look.width : t.look.height) - s * 2, f = [[]], p = 0;
 	for (let e of r) n.wrap && !n.hug && f.at(-1).length && p + l(e) > d + .01 && (f.push([]), p = 0), f.at(-1).push(e), p += l(e) + n.gap;
 	let m = f.map((e) => Math.max(...e.map(u))), h = Math.max(...f.map((e) => e.reduce((e, t) => e + l(t), 0) + n.gap * (e.length - 1))), g = m.reduce((e, t) => e + t, 0) + n.gap * (f.length - 1);
 	if (n.hug) {
 		let e = h + s * 2, n = g + c * 2;
-		a3(t, i ? e : n, i ? n : e, -1, -1);
+		c4(t, i ? e : n, i ? n : e, -1, -1);
 	}
 	let _ = (i ? t.look.width : t.look.height) - s * 2, v = (i ? t.look.height : t.look.width) - c * 2, y = f.length > 1 ? -v / 2 : 0;
 	f.forEach((r, a) => {
@@ -28504,16 +27378,16 @@ function m3(e, t) {
 		let c = r.filter((e) => e.pin?.grow).length, d = _ - r.reduce((e, t) => e + l(t), 0) - n.gap * (r.length - 1), p = c && !n.hug ? d / c : 0, h = p ? 0 : d, g = n.justify === "between" && r.length > 1 && h > 0 ? n.gap + h / (r.length - 1) : n.gap, b = -_ / 2 + (n.justify === "center" ? h / 2 : n.justify === "end" ? h : 0);
 		for (let a of r) {
 			let r = Math.max(1, l(a) + (a.pin?.grow ? p : 0)), c = a.pin?.stretch ? Math.max(1, o) : u(a), d = n.align === "start" ? s - o / 2 + c / 2 : n.align === "end" ? s + o / 2 - c / 2 : s;
-			i ? p3(e, a, t, b + r / 2, d, r, c) : p3(e, a, t, d, b + r / 2, c, r), b += r + g;
+			i ? g4(e, a, t, b + r / 2, d, r, c) : g4(e, a, t, d, b + r / 2, c, r), b += r + g;
 		}
 	});
 }
-function h3(e, t) {
-	let n = ti(e, t.id);
+function e3(e, t) {
+	let n = j(e, t.id);
 	if (!n.length) return;
-	let r = ai(n.map((e) => {
-		let [n, r] = s3(t.look, e.look.x, e.look.y);
-		return ii({
+	let r = re(n.map((e) => {
+		let [n, r] = u4(t.look, e.look.x, e.look.y);
+		return ne({
 			...e,
 			look: {
 				...e.look,
@@ -28522,30 +27396,30 @@ function h3(e, t) {
 				rotation: (e.look.rotation ?? 0) - (t.look.rotation ?? 0)
 			}
 		});
-	})), [i, a] = c3(t.look, r.x + r.width / 2, r.y + r.height / 2), o = {
-		x: h4(i),
-		y: h4(a),
-		width: Math.max(1, h4(r.width)),
-		height: Math.max(1, h4(r.height))
+	})), [i, a] = d4(t.look, r.x + r.width / 2, r.y + r.height / 2), o = {
+		x: e4(i),
+		y: e4(a),
+		width: Math.max(1, e4(r.width)),
+		height: Math.max(1, e4(r.height))
 	};
-	for (let [e, n] of Object.entries(o)) m4(t.look[e], n) || (t.look[e] = n);
+	for (let [e, n] of Object.entries(o)) _2(t.look[e], n) || (t.look[e] = n);
 }
-var g3 = [
+var t3 = [
 	"font",
 	"fontSize",
 	"lineHeight",
 	"fontWeight",
 	"letterSpacing"
 ];
-function _3(e) {
+function n3(e) {
 	if (!e.tokens) return;
 	let t = new Map(e.tokens.map((e) => [e.id, e.value]));
-	for (let n of [e.board, ...e.nodes ?? []]) e6(n, t);
+	for (let n of [e.board, ...e.nodes ?? []]) r3(n, t);
 }
-function e6(e, t) {
+function r3(e, t) {
 	if (!e.tokens) return;
 	let n = (e, t, n) => {
-		(typeof n == "object" ? JSON.stringify(e[t]) !== JSON.stringify(n) : e[t] !== n) && (e[t] = typeof n == "object" ? M(n) : n);
+		(typeof n == "object" ? JSON.stringify(e[t]) !== JSON.stringify(n) : e[t] !== n) && (e[t] = typeof n == "object" ? S(n) : n);
 	};
 	{
 		let r = "look" in e ? e : null, i = r ? r.look : e;
@@ -28556,7 +27430,7 @@ function e6(e, t) {
 				delete e.tokens[a];
 			} else if (c) r?.layout && (a === "gap" ? n(r.layout, "gap", Number(s)) : n(r.layout.padding, a === "sides" ? "0" : "1", Number(s)));
 			else if (a === "words") {
-				if (typeof s == "object") for (let e of g3) {
+				if (typeof s == "object") for (let e of t3) {
 					let t = s[e];
 					t === void 0 ? i[e] !== void 0 && delete i[e] : n(i, e, t);
 				}
@@ -28569,33 +27443,33 @@ function e6(e, t) {
 		Object.keys(e.tokens).length || delete e.tokens;
 	}
 }
-function t6(e, t = !0) {
-	s0(e);
-	let n = u4(e);
-	_3(e), o6(e), ar(e);
-	for (let t of e.nodes ?? []) i3(t);
+function i3(e, t = !0) {
+	cm(e);
+	let n = d1(e);
+	n3(e), l3(e), h(e);
+	for (let t of e.nodes ?? []) s4(t);
 	let r = (t) => {
 		let n = 0;
-		for (let r = ei(e, t); r && n < 99; r = ei(e, r)) n++;
+		for (let r = A(e, t); r && n < 99; r = A(e, r)) n++;
 		return n;
-	}, i = (e.nodes ?? []).filter(_r).sort((e, t) => r(t) - r(e));
-	for (let t of [0, 1]) for (let n of i) if (n.type === "group" ? h3(e, n) : n.layout && m3(e, n), t === 0 && n.layout) for (let t of ti(e, n.id)) t.look.wrap && i3(t);
+	}, i = (e.nodes ?? []).filter(k).sort((e, t) => r(t) - r(e));
+	for (let t of [0, 1]) for (let n of i) if (n.type === "group" ? e3(e, n) : n.layout && _4(e, n), t === 0 && n.layout) for (let t of j(e, n.id)) t.look.wrap && s4(t);
 	t && n.some(([t, n]) => {
-		let r = N(e, t);
-		return r && !m4(r.look.width, n);
-	}) && t6(e, !1);
+		let r = w(e, t);
+		return r && !_2(r.look.width, n);
+	}) && i3(e, !1);
 }
-function n6(e, t) {
+function a3(e, t) {
 	return (e.nodes ?? []).filter((n) => {
 		if (!t.includes(n.id)) return !1;
-		for (let r = N(e, n.rig?.parent), i = 0; r && i < 99; r = N(e, r.rig?.parent), i++) if (t.includes(r.id)) return !1;
+		for (let r = w(e, n.rig?.parent), i = 0; r && i < 99; r = w(e, r.rig?.parent), i++) if (t.includes(r.id)) return !1;
 		return !0;
 	});
 }
-function r6(e, t, n) {
-	let r = n6(e, t).filter((t) => t.id !== n && !(n && pr(e, [t.id]).some((e) => e.id === n))), i = pr(e, r.map((e) => e.id));
-	for (let t of r) ei(e, t)?.id !== n && delete t.pin, n ? t.rig = { parent: n } : delete t.rig;
-	let a = e.nodes.filter((e) => !i.includes(e)), o = n ? new Set(pr({
+function o3(e, t, n) {
+	let r = a3(e, t).filter((t) => t.id !== n && !(n && T(e, [t.id]).some((e) => e.id === n))), i = T(e, r.map((e) => e.id));
+	for (let t of r) A(e, t)?.id !== n && delete t.pin, n ? t.rig = { parent: n } : delete t.rig;
+	let a = e.nodes.filter((e) => !i.includes(e)), o = n ? new Set(T({
 		...e,
 		nodes: a
 	}, [n]).map((e) => e.id)) : null, s = o ? a.findLastIndex((e) => o.has(e.id)) + 1 : a.length;
@@ -28605,36 +27479,36 @@ function r6(e, t, n) {
 		...a.slice(s)
 	];
 }
-function i6(e, t) {
+function s3(e, t) {
 	let n;
-	for (let r = t, i = 0; r && i < 99; r = N(e, r.rig?.parent), i++) r.instance && (n = r);
+	for (let r = t, i = 0; r && i < 99; r = w(e, r.rig?.parent), i++) r.instance && (n = r);
 	return n;
 }
-function a6(e, t) {
-	let n = N(e, t);
+function c3(e, t) {
+	let n = w(e, t);
 	if (!n?.instance) return;
-	let r = new Map(pr(e, [t]).filter((e) => e.id !== t).map((e) => [e.id, ur()]));
+	let r = new Map(T(e, [t]).filter((e) => e.id !== t).map((e) => [e.id, b()]));
 	for (let t of e.nodes) t.rig && (t.rig.parent = r.get(t.rig.parent) ?? t.rig.parent), t.mask &&= r.get(t.mask) ?? t.mask, t.id = r.get(t.id) ?? t.id;
 	delete n.instance;
 }
-function o6(e) {
+function l3(e) {
 	let t = (e.nodes ?? []).filter((e) => e.instance);
 	if (!t.length) return;
 	let n = /* @__PURE__ */ new Set(), r = (t, i) => {
 		if (n.has(t.id)) return;
 		n.add(t.id);
-		let a = N(e, t.instance.of);
+		let a = w(e, t.instance.of);
 		if (!a?.component || i.includes(a.id)) {
-			i.length !== 0 && a || a6(e, t.id);
+			i.length !== 0 && a || c3(e, t.id);
 			return;
 		}
-		let o = pr(e, [a.id]);
+		let o = T(e, [a.id]);
 		for (let e of o) e.instance && r(e, [...i, a.id]);
-		c6(e, t, a);
+		d3(e, t, a);
 	};
-	for (let n of t) N(e, n.id) === n && r(n, []);
+	for (let n of t) w(e, n.id) === n && r(n, []);
 }
-var s6 = [
+var u3 = [
 	"type",
 	"behavior",
 	"states",
@@ -28644,1051 +27518,46 @@ var s6 = [
 	"tokens",
 	"mask"
 ];
-function c6(e, t, n) {
-	let r = pr(e, [n.id]).filter((e) => e !== n), i = t.instance.overrides ?? {}, a = (e, t) => {
-		for (let [n, r] of Object.entries(i[t] ?? {})) r === null ? delete e[n] : e[n] = M(r);
+function d3(e, t, n) {
+	let r = T(e, [n.id]).filter((e) => e !== n), i = t.instance.overrides ?? {}, a = (e, t) => {
+		for (let [n, r] of Object.entries(i[t] ?? {})) r === null ? delete e[n] : e[n] = S(r);
 		return e;
 	}, o = (e, t) => {
 		for (let n of Object.keys(i[t] ?? {})) e.tokens?.[n] && delete e.tokens[n];
-	}, s = (e) => e === n.id ? t.id : `${t.id}.${e}`, { x: c, y: l, rotation: u } = t.look, d = new Set(r.map((e) => e.id)), f = M(r).map((e) => (e.look.x += c - n.look.x, e.look.y += l - n.look.y, e.rig && (e.rig.parent = s(e.rig.parent)), a(e.look, e.id), o(e, e.id), e.mask && r.some((t) => t.id === e.mask) && (e.mask = s(e.mask)), e.part &&= s(e.part), or(e, (e) => {
-		let t = e.replace(nr, "");
+	}, s = (e) => e === n.id ? t.id : `${t.id}.${e}`, { x: c, y: l, rotation: u } = t.look, d = new Set(r.map((e) => e.id)), p = S(r).map((e) => (e.look.x += c - n.look.x, e.look.y += l - n.look.y, e.rig && (e.rig.parent = s(e.rig.parent)), a(e.look, e.id), o(e, e.id), e.mask && r.some((t) => t.id === e.mask) && (e.mask = s(e.mask)), e.part &&= s(e.part), g(e, (e) => {
+		let t = e.replace(f, "");
 		return t !== e && d.has(t) ? s(e) : e;
-	}), e.id = s(e.id), delete e.instance, delete e.component, e)), p = {
+	}), e.id = s(e.id), delete e.instance, delete e.component, e)), m = {
 		...t,
 		look: {
-			...M(n.look),
+			...S(n.look),
 			x: c,
 			y: l
 		}
 	};
-	for (let e of s6) delete p[e], n[e] !== void 0 && (p[e] = M(n[e]));
-	o(p, n.id);
-	let m = new Set(pr(e, [t.id]).map((e) => e.id)), h = e.nodes.filter((e) => e.id === t.id || !m.has(e.id));
-	h.splice(h.findIndex((e) => e.id === t.id), 1, p, ...f);
-	let g = a(M(p.look), n.id), _ = {
+	for (let e of u3) delete m[e], n[e] !== void 0 && (m[e] = S(n[e]));
+	o(m, n.id);
+	let h = new Set(T(e, [t.id]).map((e) => e.id)), _ = e.nodes.filter((e) => e.id === t.id || !h.has(e.id));
+	_.splice(_.findIndex((e) => e.id === t.id), 1, m, ...p);
+	let v = a(S(m.look), n.id), y = {
 		...e,
-		nodes: h
+		nodes: _
 	};
-	(g.width !== p.look.width || g.height !== p.look.height) && d3(_, M([p, ...f]), {
-		width: g.width,
-		height: g.height
-	}), Object.assign(p.look, {
-		...g,
+	(v.width !== m.look.width || v.height !== m.look.height) && m4(y, S([m, ...p]), {
+		width: v.width,
+		height: v.height
+	}), Object.assign(m.look, {
+		...v,
 		x: c,
 		y: l,
-		width: p.look.width,
-		height: p.look.height
+		width: m.look.width,
+		height: m.look.height
 	});
-	for (let e of Object.keys(p.look)) e in g || delete p.look[e];
-	n.look.rotation !== u && u3(_, t.id, u ?? 0), JSON.stringify(pr(e, [t.id])) !== JSON.stringify(pr(_, [t.id])) && (e.nodes = h);
+	for (let e of Object.keys(m.look)) e in v || delete m.look[e];
+	n.look.rotation !== u && p4(y, t.id, u ?? 0), JSON.stringify(T(e, [t.id])) !== JSON.stringify(T(y, [t.id])) && (e.nodes = _);
 }
-// src/lib/element-samples.ts
-var l6 = (e, t, n, r, i = e.width, a = {}) => ({
-	id: t,
-	type: "frame",
-	name: e.name,
-	look: {
-		x: n,
-		y: r,
-		width: i,
-		height: 48
-	},
-	element: {
-		kind: e.id,
-		props: {
-			...M(e.start),
-			...a
-		}
-	},
-	...e.says ? { behavior: {
-		personality: { preset: "playful" },
-		behaviors: [{ type: "squash" }],
-		rules: [{
-			when: { press: !0 },
-			then: [{ pop: .6 }, { emit: "pressed" }]
-		}]
-	} } : {}
-});
-// src/lib/resize.ts
-function u6(e, t) {
-	let n = e.look, r = (e, ...n) => {
-		let r = e;
-		for (let e of n) typeof r[e] == "number" && (r[e] = +(r[e] * t).toFixed(2));
-	};
-	r(n, "width", "height", "cornerRadius", "strokeWidth", "fontSize", "letterSpacing", "textStrokeWidth", "blur"), n.path &&= lv(n.path, t, t), n.textPath &&= lv(n.textPath, t, t), n.shadow && (n.shadow = { ...n.shadow }, r(n.shadow, "x", "y", "blur")), n.dash &&= n.dash.map((e) => +(e * t).toFixed(2)), e.layout && (r(e.layout, "gap"), e.layout.padding = e.layout.padding.map((e) => +(e * t).toFixed(2))), e.rig && r(e.rig, "look");
-	for (let t of e.behavior?.behaviors ?? []) r(t, "wander", "radius", "gap");
-	for (let t of Object.values(e.states ?? {})) r(t, "x", "y");
-	for (let n of e.tracks ?? []) if (n.property === "x" || n.property === "y") for (let e of n.keys) e.v = +(Number(e.v) * t).toFixed(2);
-	for (let t of Object.values(e.instance?.overrides ?? {})) r(t, "width", "height", "cornerRadius", "strokeWidth", "fontSize");
-}
-var d6 = (e, t) => e.x < t.x + t.width && t.x < e.x + e.width && e.y < t.y + t.height && t.y < e.y + e.height;
-function f6(e) {
-	let t = ii(e), n = e.look;
-	if (e.type !== "text" || !n.lines?.length || n.rotation) return t;
-	let r = Math.min(t.width, Math.max(...n.lines.map((e) => e3(e, n) + e.length * (n.letterSpacing ?? 0))));
-	return {
-		...t,
-		width: r,
-		x: n.align === "left" ? t.x : n.align === "right" ? t.x + t.width - r : t.x + (t.width - r) / 2
-	};
-}
-function p6(e, t, n) {
-	if (e.board.width === t && e.board.height === n) return;
-	let r = M(e);
-	for (let i of [
-		1.35,
-		1.15,
-		1
-	]) {
-		let a = M(r);
-		if (m6(a, t, n, i) || i === 1) {
-			e.board = a.board, e.nodes = a.nodes;
-			break;
-		}
-	}
-	t6(e);
-}
-function m6(e, t, n, r) {
-	let i = e.board.width, a = e.board.height, o = e.nodes ?? [];
-	e.board.width = t, e.board.height = n;
-	let s = Math.min(t / i, n / a), c = Math.min(i, a) * .02, l = Math.min(i, a) * .035, u = Math.min(r, Math.sqrt(Math.max(t / i, n / a) / s)), d = o.filter((e) => !e.rig).map((t) => {
-		let n = pr(e, [t.id]), r = t.type === "group" ? ii(t) : ai(n.map(f6)), o = r.x <= c, s = r.x + r.width >= i - c, l = r.y <= c, u = r.y + r.height >= a - c;
-		return {
-			n: t,
-			all: n,
-			box: r,
-			left: o,
-			right: s,
-			top: l,
-			bottom: u,
-			fillsX: o && s,
-			fillsY: l && u
-		};
-	}), f = (e, t, n, r) => {
-		let { box: i } = e, a = i.x + i.width / 2, o = i.y + i.height / 2;
-		for (let i of e.all) i.look.x = +(n + (i.look.x - a) * t).toFixed(2), i.look.y = +(r + (i.look.y - o) * t).toFixed(2), u6(i, t);
-	}, p = (e) => {
-		let { box: r, n: o } = e, c = o.look, l = r.x * s, d = e.fillsX ? t / i : s, f = e.fillsY ? n / a : e.top || e.bottom ? Math.min(n / a, s * u) : s, p = r.width * d, m = r.height * f, h = e.fillsX ? r.x * d + p / 2 : e.left ? l + p / 2 : e.right ? t - (i - r.x - r.width) * s - p / 2 : (r.x + r.width / 2) / i * t, g = e.fillsY ? r.y * f + m / 2 : e.top ? r.y * s + m / 2 : e.bottom ? n - (a - r.y - r.height) * s - m / 2 : (r.y + r.height / 2) / a * n;
-		return Object.assign(c, {
-			x: +h.toFixed(2),
-			y: +g.toFixed(2),
-			width: +p.toFixed(2),
-			height: +m.toFixed(2)
-		}), c.path &&= lv(c.path, d, f), c.cornerRadius &&= +(c.cornerRadius * s).toFixed(2), c.strokeWidth &&= +(c.strokeWidth * s).toFixed(2), {
-			from: r,
-			to: {
-				x: h - p / 2,
-				y: g - m / 2,
-				width: p,
-				height: m
-			}
-		};
-	}, m = (e) => e.all.length === 1 && !e.n.look.rotation && [
-		"rect",
-		"path",
-		"image"
-	].includes(e.n.type) && !e.n.look.text, h = d.filter((e) => (e.fillsX || e.fillsY) && m(e)), g = h.map(p), _ = [];
-	for (let e of d.filter((e) => !h.includes(e))) {
-		let t = _.filter((t) => t.some((t) => d6({
-			x: e.box.x - l,
-			y: e.box.y - l,
-			width: e.box.width + l * 2,
-			height: e.box.height + l * 2
-		}, t.box))), n = [...t.flat(), e];
-		for (let e of t) _.splice(_.indexOf(e), 1);
-		_.push(n);
-	}
-	let v = [];
-	for (let e of _) {
-		let r = ai(e.map((e) => e.box)), o = r.x + r.width / 2, c = r.y + r.height / 2, l = g.map((e) => e).reverse().find((e) => e.from.width * e.from.height < i * a * .95 && o > e.from.x && o < e.from.x + e.from.width && c > e.from.y && c < e.from.y + e.from.height), d = l?.from ?? {
-			x: 0,
-			y: 0,
-			width: i,
-			height: a
-		}, p = l?.to ?? {
-			x: 0,
-			y: 0,
-			width: t,
-			height: n
-		}, m = Math.min(p.width / d.width, p.height / d.height), h = Math.min(m * u, p.width * .98 / r.width, p.height * .98 / r.height, s * u * 1.6), _ = (e, t, n, r, i) => i ? Math.min(n + r - t / 2, Math.max(n + t / 2, e)) : e, y = (e, t, n, r, i, a, o, s) => {
-			let c = e - t / 2 - n, l = n + r - e - t / 2;
-			if (o && !s) return i + c * h + t * h / 2;
-			if (s && !o) return i + a - l * h - t * h / 2;
-			if (c > 0 && c < l * .45) return i + c * h + t * h / 2;
-			if (l > 0 && l < c * .45) return i + a - l * h - t * h / 2;
-			let u = c + l;
-			return i + (u > 0 ? c / u * (a - t * h) : (a - t * h) / 2) + t * h / 2;
-		}, b = r.x >= d.x && r.x + r.width <= d.x + d.width, x = r.y >= d.y && r.y + r.height <= d.y + d.height, S = _(y(o, r.width, d.x, d.width, p.x, p.width, e.some((e) => e.left), e.some((e) => e.right)), r.width * h, p.x, p.width, b), C = _(y(c, r.height, d.y, d.height, p.y, p.height, e.some((e) => e.top), e.some((e) => e.bottom)), r.height * h, p.y, p.height, x);
-		v.push({
-			was: r,
-			is: {
-				x: S - r.width * h / 2,
-				y: C - r.height * h / 2,
-				width: r.width * h,
-				height: r.height * h
-			}
-		});
-		for (let t of e) {
-			let e = t.box.x + t.box.width / 2, n = t.box.y + t.box.height / 2;
-			f(t, h, S + (e - o) * h, C + (n - c) * h);
-		}
-	}
-	return v.every((e, t) => v.slice(t + 1).every((t) => !d6(e.is, t.is)));
-}
-// src/lib/starters.ts
-function h6(e = "Untitled", t = 390, n = 844, r = "app", i) {
-	let a = fr(t, n, r);
-	return a.name = e, i && (a.board.print = { width: i }), a.style = p0.now ? f0(p0.now).style : M(r1), (r === "print" || r === "graphic") && (a.style.dark = !1), p0.now && (a.tokens = M(p0.now.tokens), p0.now.fonts?.length && (a.fonts = M(p0.now.fonts))), a;
-}
-// src/lib/template-list.ts
-var g6 = (e) => (t, n, r, i, a) => ({
-	id: `${e}-${t}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-	name: t,
-	category: e,
-	size: n,
-	layout: r,
-	palette: i,
-	words: a
-}), _6 = "0800 000 0000", eb = "yourwebsite.com", $ = (e, t) => [["calendar", e], ["location", t]], tb = g6("Church"), nb = g6("Business"), rb = g6("Events"), ib = g6("Birthdays"), ab = g6("Social"), ob = g6("Food"), sb = g6("School"), cb = g6("Health"), lb = g6("Property"), ub = g6("Jobs"), db = g6("Shop"), fb = g6("Print"), pb = [
-	tb("Sunday service", "square", "bold", "navy", {
-		over: "This Sunday",
-		title: "Come as you are",
-		sub: "Worship, the word and good company. Children are welcome.",
-		icon: "church",
-		rows: $("Sundays, 8 am and 10 am", "12 Unity Road")
-	}),
-	tb("Night of worship", "story", "arch", "royal", {
-		over: "One evening only",
-		title: "Night of worship",
-		sub: "Bring your voice, and bring a friend.",
-		icon: "music-notes",
-		rows: $("Friday, 7 pm", "The main hall")
-	}),
-	tb("Bible study", "square", "split", "forest", {
-		over: "Every Wednesday",
-		title: "Bible study",
-		sub: "We read one chapter together, slowly.",
-		icon: "book-open",
-		rows: $("6 pm to 7.30 pm", "The upper room")
-	}),
-	tb("Verse of the day", "square", "quote", "clay", {
-		title: "The Lord is my shepherd; I shall not want.",
-		by: "Psalm 23:1"
-	}),
-	tb("Harvest thanksgiving", "flyer", "arch", "sun", {
-		over: "You are invited",
-		title: "Harvest thanksgiving",
-		sub: "A day of food, song and giving thanks.",
-		icon: "leaf",
-		rows: [
-			["calendar", "Sunday 15 November, 9 am"],
-			["location", "12 Unity Road"],
-			["gift", "Bring a gift to share"]
-		]
-	}),
-	tb("Youth camp", "portrait", "points", "ocean", {
-		over: "Ages 13 to 19",
-		title: "Youth camp",
-		sub: "Five days away, with people who will know your name.",
-		icon: "tent",
-		rows: [
-			["calendar", "10 to 14 August"],
-			["location", "Hilltop Camp"],
-			["bus", "Buses leave at 7 am"],
-			["wallet", "Ask us if money is a worry"]
-		],
-		foot: _6
-	}),
-	tb("Prayer meeting", "story", "bold", "night", {
-		over: "All week",
-		title: "Pray with us",
-		sub: "Thirty quiet minutes before the day starts.",
-		icon: "sun-rise",
-		rows: $("Monday to Friday, 5.30 am", "Online and in church")
-	}),
-	tb("Choir practice", "square", "date", "berry", {
-		unit: "Saturday",
-		big: "4 pm",
-		over: "Choir",
-		title: "Practice day",
-		sub: "New voices are always welcome.",
-		rows: [["location", "The choir room"]]
-	}),
-	tb("Child dedication", "portrait", "formal", "gold", {
-		icon: "heart",
-		over: "With joy we invite you to",
-		title: "The dedication of our child",
-		sub: "Please join our family as we give thanks.",
-		rows: $("Sunday 6 September, 10 am", "12 Unity Road")
-	}),
-	tb("Giving details", "square", "points", "teqpace", {
-		over: "Thank you",
-		title: "Ways to give",
-		icon: "refund",
-		rows: [
-			["bank", "Bank name, account name"],
-			["card", "Card, at the desk"],
-			["phone", "Transfer by phone"]
-		],
-		foot: "Every gift is put to work."
-	}),
-	nb("We are open", "square", "bold", "teqpace", {
-		over: "Good news",
-		title: "We are open",
-		sub: "Come in and say hello. The first coffee is on us.",
-		icon: "store",
-		rows: $("Monday to Saturday, 8 am to 6 pm", "5 Market Street")
-	}),
-	nb("Our services", "portrait", "points", "sky", {
-		over: "What we do",
-		title: "One team for all of it",
-		icon: "briefcase",
-		rows: [
-			["chart-line", "Plans that fit your numbers"],
-			["pen-tool", "Design people remember"],
-			["code", "Websites and apps that work"],
-			["support", "Help when you need it"]
-		],
-		foot: eb
-	}),
-	nb("Meet the team", "square", "photo", "forest", {
-		over: "Meet the team",
-		title: "Ada, who keeps us on time",
-		sub: "Ada runs every project from the first call to the last."
-	}),
-	nb("Customer words", "square", "quote", "mint", {
-		title: "They finished early, and it was better than we asked for.",
-		by: "A happy customer"
-	}),
-	nb("New office", "wide", "split", "navy", {
-		over: "We have moved",
-		title: "Same people, more space",
-		icon: "office",
-		rows: $("From 1 March", "22 Harbour Road, second floor")
-	}),
-	nb("Webinar", "wide", "date", "royal", {
-		unit: "March",
-		big: "18",
-		over: "Free webinar",
-		title: "Pricing without guessing",
-		sub: "Forty minutes, then your questions.",
-		rows: [["clock", "2 pm to 3 pm"], ["video", "Online. The link comes by email"]]
-	}),
-	nb("Holiday hours", "square", "points", "gold", {
-		over: "Please note",
-		title: "Holiday hours",
-		icon: "clock",
-		rows: [
-			["calendar", "24 December, 8 am to 2 pm"],
-			["close", "25 and 26 December, closed"],
-			["check", "27 December, open as usual"]
-		],
-		foot: "Happy holidays."
-	}),
-	nb("Ask us anything", "story", "bold", "ocean", {
-		over: "Today only",
-		title: "Ask us anything",
-		sub: "Send a question and we will answer it here.",
-		icon: "message-question"
-	}),
-	nb("Three facts", "square", "points", "berry", {
-		over: "Did you know",
-		title: "Three facts about us",
-		icon: "bulb",
-		rows: [
-			["calendar", "Started in one small room"],
-			["people", "Now a team of fourteen"],
-			["heart", "Still answer every call"]
-		]
-	}),
-	nb("Thank you", "square", "party", "clay", {
-		icon: "handshake",
-		over: "To our customers",
-		title: "Thank you",
-		sub: "You are the reason we get to do this work."
-	}),
-	nb("Partnership", "wide", "bold", "sky", {
-		over: "Announcement",
-		title: "Better together",
-		sub: "We are joining hands with people we admire.",
-		icon: "handshake"
-	}),
-	nb("Price list", "portrait", "prices", "teqpace", {
-		over: "From today",
-		title: "Our prices",
-		icon: "tag",
-		rows: [
-			["Starter", "₦25,000"],
-			["Standard", "₦60,000"],
-			["Full service", "₦140,000"],
-			["Extra day", "₦15,000"],
-			["Rush order", "₦20,000"]
-		],
-		foot: `Call ${_6}`
-	}),
-	rb("Conference", "wide", "split", "royal", {
-		over: "Two days, twenty speakers",
-		title: "Makers conference",
-		icon: "mic",
-		rows: $("14 and 15 May", "City Hall, Lagos"),
-		button: "Get a ticket"
-	}),
-	rb("Wedding invitation", "portrait", "formal", "gold", {
-		icon: "flower",
-		over: "Together with their families",
-		title: "Tobi and Ife",
-		sub: "ask for the joy of your company at their wedding",
-		rows: $("Saturday 12 December, 1 pm", "The Garden, Ibadan"),
-		foot: "Kindly reply by 20 November"
-	}),
-	rb("Save the date", "story", "date", "berry", {
-		unit: "December",
-		big: "12",
-		over: "Save the date",
-		title: "We are getting married",
-		sub: "The invitation will follow.",
-		rows: [["location", "Ibadan"]]
-	}),
-	rb("Thank you for coming", "square", "formal", "clay", {
-		icon: "heart",
-		over: "To our family and friends",
-		title: "Thank you",
-		sub: "You made the day what it was. We will not forget it.",
-		foot: "Tobi and Ife"
-	}),
-	rb("Music night", "story", "bold", "sun", {
-		over: "Live",
-		title: "Music after dark",
-		sub: "Four bands. One small room. Come early.",
-		icon: "headphones",
-		rows: $("Saturday, 8 pm", "The Yard")
-	}),
-	rb("Comedy show", "square", "bold", "mint", {
-		over: "Friday night",
-		title: "Laugh out loud",
-		icon: "emoji-happy",
-		rows: $("Doors open at 7 pm", "Theatre 2")
-	}),
-	rb("Art show", "portrait", "photo", "night", {
-		over: "Opening night",
-		title: "Seen from here",
-		sub: "New paintings by six young artists.",
-		rows: $("Thursday 9 July, 6 pm", "The Old Post Office")
-	}),
-	rb("Football match", "square", "bold", "forest", {
-		over: "Final",
-		title: "Reds against Blues",
-		icon: "trophy",
-		rows: $("Saturday, 4 pm", "Town stadium")
-	}),
-	rb("Community clean-up", "flyer", "points", "mint", {
-		over: "Saturday morning",
-		title: "Clean our street",
-		sub: "Two hours, many hands.",
-		icon: "recycle",
-		rows: [
-			["clock", "Meet at 7 am"],
-			["location", "At the corner shop"],
-			["hand", "Gloves and bags are ready"],
-			["drink", "Cold drinks after"]
-		]
-	}),
-	rb("Workshop", "square", "split", "sun", {
-		over: "Hands-on",
-		title: "Learn to sew in a day",
-		icon: "scissors",
-		rows: $("Saturday, 10 am to 4 pm", "Studio 3"),
-		button: "Book a place"
-	}),
-	rb("Reunion", "square", "party", "navy", {
-		icon: "people",
-		over: "Ten years on",
-		title: "Class reunion",
-		rows: $("Saturday 5 December, 5 pm", "The school hall"),
-		foot: "Bring your old photos"
-	}),
-	rb("Memorial", "portrait", "formal", "night", {
-		icon: "flower",
-		over: "In loving memory",
-		title: "A life well lived",
-		sub: "Join us to remember, to sing and to give thanks.",
-		rows: $("Friday 3 July, 11 am", "12 Unity Road")
-	}),
-	rb("Naming ceremony", "portrait", "arch", "sky", {
-		over: "Our family has grown",
-		title: "Naming ceremony",
-		sub: "Come and meet the newest of us.",
-		icon: "sun",
-		rows: $("Saturday 8 August, 9 am", "At our home")
-	}),
-	rb("Housewarming", "square", "arch", "clay", {
-		over: "New keys",
-		title: "Come and see the house",
-		icon: "house",
-		rows: $("Sunday, from 3 pm", "8 Palm Close")
-	}),
-	ib("Happy birthday", "square", "party", "sun", {
-		icon: "cake",
-		over: "Today we celebrate",
-		title: "Happy birthday, Zainab",
-		sub: "May the year ahead be kind to you."
-	}),
-	ib("Birthday party", "portrait", "party", "royal", {
-		icon: "gift",
-		over: "You are invited",
-		title: "Kemi turns thirty",
-		rows: $("Saturday 16 May, 7 pm", "The Rooftop"),
-		foot: "Wear something bright"
-	}),
-	ib("First birthday", "square", "arch", "sky", {
-		over: "One whole year",
-		title: "Dami is one",
-		icon: "cake",
-		rows: $("Sunday 2 pm", "Grandma's house")
-	}),
-	ib("Birthday status", "story", "party", "berry", {
-		icon: "cake",
-		over: "It is my",
-		title: "Birthday",
-		sub: "Thank you for every call and message."
-	}),
-	ib("Golden jubilee", "portrait", "formal", "gold", {
-		icon: "crown",
-		over: "With thanks for",
-		title: "Fifty years",
-		sub: "The children of Mrs Bello invite you to celebrate their mother.",
-		rows: $("Saturday 21 March, 12 noon", "The Pavilion")
-	}),
-	ib("Staff birthday", "square", "photo", "teqpace", {
-		over: "Happy birthday",
-		title: "Today is Chidi's day",
-		sub: "From all of us at the office. Cake at noon."
-	}),
-	ib("Children's party", "flyer", "party", "ocean", {
-		icon: "puzzle",
-		over: "Games, cake and music",
-		title: "Party time",
-		rows: $("Saturday, 1 pm to 4 pm", "The play park"),
-		foot: _6
-	}),
-	ab("Good morning", "story", "arch", "sun", {
-		title: "Good morning",
-		sub: "Start small. Start now.",
-		icon: "sun-rise"
-	}),
-	ab("Monday words", "square", "quote", "navy", {
-		title: "Done today beats perfect next month.",
-		by: "Monday words"
-	}),
-	ab("New month", "square", "bold", "forest", {
-		over: "Hello",
-		title: "A fresh new month",
-		sub: "What will you finish first?",
-		icon: "calendar"
-	}),
-	ab("Weekend mood", "story", "bold", "ocean", {
-		over: "At last",
-		title: "Weekend",
-		icon: "umbrella",
-		sub: "Phone down. Feet up."
-	}),
-	ab("Big number", "square", "sale", "mint", {
-		over: "We reached",
-		big: "10k",
-		unit: "friends",
-		title: "Thank you",
-		sub: "Every single one of you counts."
-	}),
-	ab("Tip of the week", "square", "split", "berry", {
-		over: "Tip of the week",
-		title: "Back up your phone",
-		sub: "Ten minutes today can save ten years of pictures.",
-		icon: "bulb"
-	}),
-	ab("This or that", "story", "split", "royal", {
-		over: "Vote in the comments",
-		title: "Tea or coffee?",
-		sub: "There is only one right answer.",
-		icon: "drink"
-	}),
-	ab("Independence day", "square", "bold", "forest", {
-		over: "1 October",
-		title: "Happy independence day",
-		icon: "flag"
-	}),
-	ab("Eid greeting", "square", "arch", "night", {
-		title: "Eid Mubarak",
-		sub: "Peace and plenty to you and your family.",
-		icon: "moon-star"
-	}),
-	ab("Christmas greeting", "square", "party", "forest", {
-		icon: "gift",
-		title: "Merry Christmas",
-		sub: "From our family to yours."
-	}),
-	ab("New year", "story", "party", "night", {
-		icon: "sparkle",
-		over: "Welcome",
-		title: "Happy new year",
-		sub: "Here is to what comes next."
-	}),
-	ab("Easter greeting", "square", "arch", "berry", {
-		title: "Happy Easter",
-		sub: "He is risen.",
-		icon: "sun-rise"
-	}),
-	ab("Mother's day", "portrait", "formal", "berry", {
-		icon: "flower",
-		over: "To the one who started it all",
-		title: "Happy Mother's Day",
-		sub: "Thank you for everything you did and never mentioned."
-	}),
-	ab("Podcast episode", "square", "split", "night", {
-		over: "Episode 12",
-		title: "Starting with nothing",
-		sub: "A talk with a woman who built a factory.",
-		icon: "mic-podcast",
-		button: "Listen now"
-	}),
-	ab("Video cover", "wide", "bold", "teqpace", {
-		over: "New video",
-		title: "I tried it for thirty days",
-		icon: "play-circle"
-	}),
-	ab("Giveaway", "square", "sale", "royal", {
-		over: "Win one of",
-		big: "5",
-		unit: "gifts",
-		title: "Giveaway",
-		sub: "Follow, share and tag two friends.",
-		button: "Ends on Friday"
-	}),
-	ob("Menu", "flyer", "prices", "clay", {
-		over: "Freshly cooked",
-		title: "Today's menu",
-		icon: "kitchen",
-		rows: [
-			["Jollof rice and chicken", "₦3,500"],
-			["Pounded yam and egusi", "₦4,000"],
-			["Grilled fish", "₦5,500"],
-			["Fried plantain", "₦1,200"],
-			["Pepper soup", "₦2,800"],
-			["Fresh juice", "₦1,500"]
-		],
-		foot: `Order on ${_6}`
-	}),
-	ob("Dish of the day", "square", "photo", "sun", {
-		over: "Dish of the day",
-		title: "Smoky jollof",
-		sub: "With fried plantain and a cold drink.",
-		button: "₦3,500"
-	}),
-	ob("Home delivery", "square", "split", "teqpace", {
-		over: "Hungry?",
-		title: "We bring it to you",
-		icon: "delivery-fast",
-		rows: [["phone", _6], ["clock", "11 am to 9 pm"]],
-		button: "Order now"
-	}),
-	ob("Bakery", "portrait", "photo", "gold", {
-		over: "Every morning",
-		title: "Bread, still warm",
-		sub: "Out of the oven at six. Gone by ten.",
-		rows: [["location", "5 Market Street"]]
-	}),
-	ob("Buy one get one", "square", "sale", "sun", {
-		over: "Buy one",
-		big: "+1",
-		unit: "free",
-		title: "Burger Friday",
-		sub: "All day, in the shop and for delivery."
-	}),
-	ob("Catering", "flyer", "points", "forest", {
-		over: "For ten people or a thousand",
-		title: "We cook for your day",
-		icon: "bell-concierge",
-		rows: [
-			["heart", "Weddings and birthdays"],
-			["briefcase", "Offices and meetings"],
-			["drink", "Drinks and small bites"],
-			["people", "Friendly people to serve"]
-		],
-		foot: _6
-	}),
-	ob("Coffee offer", "story", "sale", "clay", {
-		over: "Before 9 am",
-		big: "½",
-		unit: "price",
-		title: "Coffee hour",
-		sub: "Any cup, any size.",
-		button: "Today only"
-	}),
-	ob("Now serving", "square", "bold", "berry", {
-		over: "New on the menu",
-		title: "Cold zobo, all day",
-		icon: "drink"
-	}),
-	ob("Cake orders", "square", "arch", "berry", {
-		over: "Order three days before",
-		title: "Cakes for every reason",
-		icon: "cake",
-		rows: [["phone", _6]]
-	}),
-	sb("Admissions open", "flyer", "points", "sky", {
-		over: "New school year",
-		title: "Admissions are open",
-		sub: "Nursery, primary and secondary.",
-		icon: "school",
-		rows: [
-			["teacher", "Small classes, trained teachers"],
-			["flask", "Science and computer rooms"],
-			["bus", "Safe school buses"],
-			["book", "A library open every day"]
-		],
-		foot: `Call ${_6}`
-	}),
-	sb("Back to school", "square", "bold", "sun", {
-		over: "Term starts on Monday",
-		title: "Back to school",
-		icon: "backpack"
-	}),
-	sb("Certificate of merit", "certificate", "formal", "gold", {
-		icon: "medal-star",
-		over: "This is to certify that",
-		title: "Amaka Obi",
-		sub: "has finished the course in Computer Basics with distinction.",
-		foot: "Given on 30 June",
-		by: "Head teacher|Director"
-	}),
-	sb("Certificate of attendance", "certificate", "formal", "ocean", {
-		icon: "certificate",
-		over: "Certificate of attendance",
-		title: "Name of student",
-		sub: "took part in all five days of the Design Workshop.",
-		by: "Trainer|Organiser"
-	}),
-	sb("Graduation", "portrait", "party", "navy", {
-		icon: "graduation-cap",
-		over: "Well done",
-		title: "Class of 2027",
-		rows: $("Saturday 18 July, 10 am", "The school field")
-	}),
-	sb("Exam timetable", "portrait", "prices", "sky", {
-		over: "Second term",
-		title: "Exam week",
-		icon: "exam",
-		rows: [
-			["Mathematics", "Mon, 9 am"],
-			["English", "Tue, 9 am"],
-			["Basic Science", "Wed, 9 am"],
-			["Social Studies", "Thu, 9 am"],
-			["Yoruba", "Fri, 9 am"]
-		],
-		foot: "Sleep well. Eat first. Come early."
-	}),
-	sb("Home lessons", "square", "split", "mint", {
-		over: "Maths and English",
-		title: "Lessons at home",
-		icon: "pencil-ruler",
-		rows: [["clock", "After school and weekends"], ["phone", _6]]
-	}),
-	sb("Coding class", "square", "split", "royal", {
-		over: "Ages 9 to 15",
-		title: "Make your first game",
-		icon: "gamepad",
-		rows: $("Saturdays, 10 am", "Online"),
-		button: "Join the class"
-	}),
-	sb("Reading club", "square", "arch", "forest", {
-		over: "Every Friday",
-		title: "Reading club",
-		sub: "One book a month. No tests.",
-		icon: "books"
-	}),
-	cb("Free check-up", "square", "split", "ocean", {
-		over: "Free this Saturday",
-		title: "Check your blood pressure",
-		icon: "heart-circle",
-		rows: $("8 am to 1 pm", "Town clinic")
-	}),
-	cb("Drink water", "story", "bold", "ocean", {
-		over: "A small reminder",
-		title: "Drink some water",
-		icon: "drop"
-	}),
-	cb("Opening hours", "portrait", "prices", "mint", {
-		over: "Family clinic",
-		title: "When we are open",
-		icon: "hospital",
-		rows: [
-			["Monday to Friday", "8 am to 8 pm"],
-			["Saturday", "9 am to 4 pm"],
-			["Sunday", "Emergencies"],
-			["Laboratory", "8 am to 5 pm"]
-		],
-		foot: `Emergency line ${_6}`
-	}),
-	cb("Blood drive", "flyer", "bold", "teqpace", {
-		over: "Give blood",
-		title: "One hour. Three lives.",
-		sub: "Eat first, bring an ID card, and come as you are.",
-		icon: "drop",
-		rows: $("Wednesday, 9 am to 3 pm", "Town clinic")
-	}),
-	cb("Fitness class", "square", "bold", "night", {
-		over: "First class free",
-		title: "Move with us",
-		icon: "dumbbell",
-		rows: $("Tuesdays and Thursdays, 6 am", "The park")
-	}),
-	cb("Mental health", "square", "quote", "ocean", {
-		title: "You are allowed to rest before you are tired.",
-		by: "A note to yourself"
-	}),
-	cb("Salon prices", "flyer", "prices", "berry", {
-		over: "Walk in or book",
-		title: "Hair and nails",
-		icon: "scissors",
-		rows: [
-			["Braids", "from ₦8,000"],
-			["Wash and set", "₦4,500"],
-			["Manicure", "₦3,000"],
-			["Pedicure", "₦4,000"],
-			["Bridal", "ask us"]
-		],
-		foot: _6
-	}),
-	lb("House for sale", "square", "photo", "navy", {
-		over: "For sale",
-		title: "Four bedrooms, quiet street",
-		sub: "Two sitting rooms, parking for three, water all day.",
-		button: "Call us today"
-	}),
-	lb("Flat to let", "square", "photo", "ocean", {
-		over: "To let",
-		title: "Two-bedroom flat",
-		sub: "Second floor, close to the bus stop.",
-		button: "See it this week"
-	}),
-	lb("Land for sale", "square", "split", "forest", {
-		over: "Plots from 500 m²",
-		title: "Land with good papers",
-		icon: "map",
-		rows: [["document-signed", "Survey and deed ready"], ["road", "Tarred road to the gate"]],
-		button: "Book a visit"
-	}),
-	lb("Open house", "portrait", "arch", "clay", {
-		over: "Come and look around",
-		title: "Open house",
-		icon: "house-2",
-		rows: $("Saturday, 11 am to 3 pm", "8 Palm Close")
-	}),
-	lb("Short stay", "wide", "photo", "sky", {
-		over: "Short stay",
-		title: "Your room is ready",
-		sub: "Clean, safe, with light and internet.",
-		button: "Book a night"
-	}),
-	lb("Home repairs", "flyer", "points", "sun", {
-		over: "No job too small",
-		title: "Fixed, and fixed well",
-		icon: "toolbox",
-		rows: [
-			["wrench", "Plumbing"],
-			["flash", "Wiring and lights"],
-			["paint-roller", "Painting"],
-			["hammer", "Doors and furniture"]
-		],
-		foot: _6
-	}),
-	ub("We are hiring", "square", "bold", "sky", {
-		over: "Join us",
-		title: "We are hiring",
-		sub: "Two designers and one very patient engineer.",
-		icon: "briefcase",
-		rows: [["mail", "jobs@yourwebsite.com"]]
-	}),
-	ub("Job opening", "portrait", "points", "teqpace", {
-		over: "Full time, Lagos",
-		title: "Sales manager",
-		icon: "user-star",
-		rows: [
-			["check", "Three years in sales"],
-			["check", "Good with people and numbers"],
-			["check", "Happy to travel"],
-			["calendar", "Apply before 30 April"]
-		],
-		foot: "jobs@yourwebsite.com"
-	}),
-	ub("Internship", "story", "split", "mint", {
-		over: "Three months, paid",
-		title: "Intern with us",
-		sub: "Real work, with people who will teach you.",
-		icon: "graduation-cap",
-		button: "Apply now"
-	}),
-	ub("Welcome aboard", "square", "photo", "royal", {
-		over: "Welcome",
-		title: "Say hello to Bisi",
-		sub: "She joins us to look after our customers."
-	}),
-	ub("Volunteers needed", "flyer", "bold", "berry", {
-		over: "Lend a hand",
-		title: "We need you",
-		sub: "Two Saturdays a month can change a child's year.",
-		icon: "hand",
-		rows: [["phone", _6]]
-	}),
-	db("Big sale", "square", "sale", "teqpace", {
-		over: "Up to",
-		big: "50%",
-		unit: "off",
-		title: "End of season",
-		sub: "Shoes, bags and everything on the red rail.",
-		button: "Shop now"
-	}),
-	db("Sale banner", "wide", "sale", "royal", {
-		over: "Save",
-		big: "30%",
-		unit: "today",
-		title: "Weekend sale",
-		sub: "Online and in the shop, until Sunday night.",
-		button: eb
-	}),
-	db("Black Friday", "story", "sale", "night", {
-		over: "Everything",
-		big: "40%",
-		unit: "off",
-		title: "Black Friday",
-		sub: "Doors open at eight. So does the website.",
-		button: "Set an alarm"
-	}),
-	db("New arrival", "square", "photo", "clay", {
-		over: "Just in",
-		title: "The everyday bag",
-		sub: "Real leather, five colours.",
-		button: "₦45,000"
-	}),
-	db("Free delivery", "square", "split", "sun", {
-		over: "This week",
-		title: "Free delivery",
-		sub: "On every order above ₦20,000.",
-		icon: "truck",
-		button: "Order now"
-	}),
-	db("Product price", "portrait", "photo", "mint", {
-		over: "Back in stock",
-		title: "Wireless earbuds",
-		sub: "Six hours on one charge.",
-		button: "₦18,500"
-	}),
-	db("Loyalty reward", "square", "sale", "gold", {
-		over: "Your 10th visit",
-		big: "₦5k",
-		unit: "back",
-		title: "For our regulars",
-		sub: "Show this picture when you pay."
-	}),
-	db("Market day", "flyer", "bold", "sun", {
-		over: "First Saturday of the month",
-		title: "Market day",
-		sub: "Food, cloth, plants and things made by hand.",
-		icon: "basket",
-		rows: $("8 am to 2 pm", "The town square")
-	}),
-	db("Phone repairs", "square", "points", "night", {
-		over: "While you wait",
-		title: "We fix phones",
-		icon: "phone",
-		rows: [
-			["mobile", "Cracked screens"],
-			["battery-charging", "Tired batteries"],
-			["drop", "Water damage"]
-		],
-		foot: _6
-	}),
-	fb("Business card, red", "card", "contact", "teqpace", {
-		title: "Your Name",
-		sub: "What you do",
-		icon: "briefcase",
-		foot: "Your Business",
-		rows: [
-			["phone", _6],
-			["mail", "you@yourwebsite.com"],
-			["globe", eb]
-		]
-	}),
-	fb("Business card, green", "card", "contact", "forest", {
-		title: "Your Name",
-		sub: "Garden designer",
-		icon: "leaf",
-		foot: "Green Corner",
-		rows: [
-			["phone", _6],
-			["mail", "you@yourwebsite.com"],
-			["location", "8 Palm Close"]
-		]
-	}),
-	fb("Business card, violet", "card", "contact", "royal", {
-		title: "Your Name",
-		sub: "Photographer",
-		icon: "camera",
-		foot: "Good Light",
-		rows: [["phone", _6], ["globe", eb]]
-	}),
-	fb("Name badge", "badge", "pass", "navy", {
-		over: "Makers conference",
-		foot: "14 and 15 May",
-		title: "Your Name",
-		sub: "Your company",
-		icon: "user",
-		button: "Guest"
-	}),
-	fb("Staff badge", "badge", "pass", "sky", {
-		over: "Your Business",
-		title: "Your Name",
-		sub: "Customer care",
-		icon: "id-card",
-		button: "Staff"
-	}),
-	fb("Speaker badge", "badge", "pass", "berry", {
-		over: "Makers conference",
-		foot: "14 and 15 May",
-		title: "Your Name",
-		sub: "Your topic",
-		icon: "mic",
-		button: "Speaker"
-	}),
-	fb("Roll-up, business", "rollup", "points", "teqpace", {
-		over: "Your Business",
-		title: "Small team. Careful work.",
-		sub: "Design, print and websites for growing companies.",
-		icon: "badge-star",
-		rows: [
-			["pen-tool", "Logos and brands"],
-			["print", "Flyers and banners"],
-			["globe", "Websites"],
-			["phone", _6]
-		],
-		foot: eb
-	}),
-	fb("Roll-up, event", "rollup", "bold", "royal", {
-		over: "Welcome to",
-		title: "Makers conference",
-		sub: "Two days of talks, tools and good company.",
-		icon: "mic",
-		rows: $("14 and 15 May", "City Hall, Lagos")
-	}),
-	fb("Roll-up, church", "rollup", "arch", "gold", {
-		over: "You are welcome",
-		title: "Find a seat, make a friend",
-		icon: "church",
-		rows: [["clock", "Sundays, 8 am and 10 am"], ["location", "12 Unity Road"]]
-	})
-];
-[...new Set(pb.map((e) => e.category))];
 // src/lib/templates.ts
-var mb = {
+var f3 = {
 	square: [
 		"Square post",
 		1080,
@@ -29743,13 +27612,13 @@ var mb = {
 		2350,
 		"print"
 	]
-}, hb = {
+}, p3 = {
 	flyer: 148,
 	card: 90,
 	badge: 85,
 	certificate: 297,
 	rollup: 850
-}, gb = [
+}, m3 = [
 	["paper", "Page"],
 	["ink", "Text"],
 	["main", "Main"],
@@ -29757,28 +27626,28 @@ var mb = {
 	["accent", "Accent"],
 	["onAccent", "Text on accent"],
 	["soft", "Soft"]
-], _b = (e, t, n, r, i) => ({
+], h3 = (e, t, n, r, i) => ({
 	paper: e,
 	ink: t,
 	main: n,
 	accent: r,
 	soft: i,
-	onMain: ni(n),
-	onAccent: ni(r)
-}), e8 = {
-	teqpace: _b("#FFFFFF", "#011B33", "#BC2229", "#011B33", "#F3E9E4"),
-	navy: _b("#011B33", "#FFFFFF", "#BC2229", "#FFC857", "#0D2F50"),
-	forest: _b("#F5F1E6", "#12352A", "#1F6B4F", "#E9A23B", "#DDE6D5"),
-	sun: _b("#FFD23F", "#2B1A12", "#E4572E", "#2B1A12", "#FFE38A"),
-	berry: _b("#FFF4F1", "#3D0B2E", "#A3195B", "#FF8A5B", "#FADCE0"),
-	ocean: _b("#EAF6F6", "#06303A", "#0B7A89", "#FF6B4A", "#CBE7E8"),
-	royal: _b("#2A1458", "#FFFFFF", "#7B4DFF", "#FFD36E", "#3C2178"),
-	clay: _b("#F7EDE2", "#4A2419", "#B5532F", "#2F5D50", "#EBD5C1"),
-	night: _b("#0F1115", "#F4F1EA", "#F4F1EA", "#E6B54A", "#20242C"),
-	mint: _b("#DFF5E8", "#0C2B22", "#0C2B22", "#FF5D5D", "#BFE9D0"),
-	sky: _b("#FFFFFF", "#0B2A5B", "#2463EB", "#FFB703", "#E3EDFF"),
-	gold: _b("#FBF6EA", "#33270F", "#8A6A1F", "#33270F", "#EFE3C4")
-}, t8 = class {
+	onMain: ee(n),
+	onAccent: ee(r)
+}), g3 = {
+	teqpace: h3("#FFFFFF", "#011B33", "#BC2229", "#011B33", "#F3E9E4"),
+	navy: h3("#011B33", "#FFFFFF", "#BC2229", "#FFC857", "#0D2F50"),
+	forest: h3("#F5F1E6", "#12352A", "#1F6B4F", "#E9A23B", "#DDE6D5"),
+	sun: h3("#FFD23F", "#2B1A12", "#E4572E", "#2B1A12", "#FFE38A"),
+	berry: h3("#FFF4F1", "#3D0B2E", "#A3195B", "#FF8A5B", "#FADCE0"),
+	ocean: h3("#EAF6F6", "#06303A", "#0B7A89", "#FF6B4A", "#CBE7E8"),
+	royal: h3("#2A1458", "#FFFFFF", "#7B4DFF", "#FFD36E", "#3C2178"),
+	clay: h3("#F7EDE2", "#4A2419", "#B5532F", "#2F5D50", "#EBD5C1"),
+	night: h3("#0F1115", "#F4F1EA", "#F4F1EA", "#E6B54A", "#20242C"),
+	mint: h3("#DFF5E8", "#0C2B22", "#0C2B22", "#FF5D5D", "#BFE9D0"),
+	sky: h3("#FFFFFF", "#0B2A5B", "#2463EB", "#FFB703", "#E3EDFF"),
+	gold: h3("#FBF6EA", "#33270F", "#8A6A1F", "#33270F", "#EFE3C4")
+}, _3 = class {
 	w;
 	h;
 	p;
@@ -29790,7 +27659,7 @@ var mb = {
 	icons = [];
 	constructor(e, t, n, r = 1) {
 		this.w = e, this.h = t, this.p = n, this.u = Math.min(e, t, 1240) / 1080 * Math.min(1.4, Math.max(1, (t / e) ** .6)) * r;
-		let i = (e) => la(n[e], n.paper) >= 3 && la(n[e], n.soft) >= 2.8;
+		let i = (e) => me(n[e], n.paper) >= 3 && me(n[e], n.soft) >= 2.8;
 		this.hi = i("main") ? "main" : i("accent") ? "accent" : "ink";
 	}
 	add(e, t, n, r = {}) {
@@ -29850,7 +27719,7 @@ var mb = {
 	}
 	path(e, t, n, r = {}) {
 		return this.add("path", n, {
-			...dv(e),
+			...fh(e),
 			...r
 		}, { fill: t });
 	}
@@ -29877,7 +27746,7 @@ var mb = {
 			fill: i,
 			stroke: a
 		});
-		return this.icons.push(i4(e, {
+		return this.icons.push(a1(e, {
 			style: o,
 			fill: s.look.fill,
 			stroke: s.look.stroke
@@ -29899,7 +27768,7 @@ var mb = {
 				fontSize: r,
 				fontWeight: n.weight ?? 400,
 				letterSpacing: n.spacing
-			}, o = (e) => e3(e, a) + e.length * (n.spacing ?? 0), s = r3(e, a);
+			}, o = (e) => r4(e, a) + e.length * (n.spacing ?? 0), s = o4(e, a);
 			if (Math.max(...s.map(o)) <= t * 1.001 && s.length <= (n.lines ?? 99)) return {
 				size: r,
 				lines: s,
@@ -29933,7 +27802,7 @@ var mb = {
 		}, { textColor: i.color ?? "ink" }), n + a.height;
 	}
 	pill(e, t, n, r) {
-		let i = e3(e, {
+		let i = r4(e, {
 			fontSize: r.size,
 			fontWeight: 700
 		}) + r.size * 2.6, a = r.size * 2.5, o = r.align === "center" ? t - i / 2 : r.align === "right" ? t - i : t, s = this.rect(o, n, i, a, r.fill, {
@@ -29972,7 +27841,7 @@ var mb = {
 				h: Math.max(a, l.height),
 				gap: c ? 0 : i,
 				draw: (i) => {
-					let c = r.align === "center" ? Math.min(n - o, Math.max(...l.lines.map((e) => e3(e, { fontSize: l.size }))) + 4) : n - o, u = r.align === "center" ? t + (n - c - o) / 2 : t, d = i + Math.max(a, l.height) / 2;
+					let c = r.align === "center" ? Math.min(n - o, Math.max(...l.lines.map((e) => r4(e, { fontSize: l.size }))) + 4) : n - o, u = r.align === "center" ? t + (n - c - o) / 2 : t, d = i + Math.max(a, l.height) / 2;
 					this.icon(e, u + r.size * .65, d, r.size * 1.35, r.color ?? "ink", r.accent ?? "accent", "line"), this.text(s, u + o, d - l.height / 2, c, {
 						size: r.size,
 						color: r.color,
@@ -29983,7 +27852,7 @@ var mb = {
 			};
 		});
 	}
-}, n8 = .5523, r8 = (e, t, n) => `M${e - n} ${t}C${e - n} ${t - n * n8} ${e - n * n8} ${t - n} ${e} ${t - n}C${e + n * n8} ${t - n} ${e + n} ${t - n * n8} ${e + n} ${t}C${e + n} ${t + n * n8} ${e + n * n8} ${t + n} ${e} ${t + n}C${e - n * n8} ${t + n} ${e - n} ${t + n * n8} ${e - n} ${t}Z`, i8 = (e, t, n, r) => {
+}, e6 = .5523, t6 = (e, t, n) => `M${e - n} ${t}C${e - n} ${t - n * e6} ${e - n * e6} ${t - n} ${e} ${t - n}C${e + n * e6} ${t - n} ${e + n} ${t - n * e6} ${e + n} ${t}C${e + n} ${t + n * e6} ${e + n * e6} ${t + n} ${e} ${t + n}C${e - n * e6} ${t + n} ${e - n} ${t + n * e6} ${e - n} ${t}Z`, n6 = (e, t, n, r) => {
 	let i = (r) => {
 		let i = Math.cos(r), a = Math.sin(r), o = Math.min(i > 0 ? (e.w - t) / i : i < 0 ? -t / i : 1e400, a > 0 ? (e.h - n) / a : a < 0 ? -n / a : 1e400);
 		return [t + i * o, n + a * o];
@@ -30002,25 +27871,25 @@ var mb = {
 		o += `M${t} ${n}L${i(s).join(" ")}${l.map((e) => `L${e.x} ${e.y}`).join("")}L${i(c).join(" ")}Z`;
 	}
 	return o;
-}, a8 = (e, t, n, r = 16, i = .09) => {
+}, r6 = (e, t, n, r = 16, i = .09) => {
 	let a = (i, a) => {
 		let o = i / r * Math.PI * 2;
 		return [e + Math.cos(o) * n * a, t + Math.sin(o) * n * a];
 	}, o = `M${a(0, 1 - i).join(" ")}`;
 	for (let e = 0; e < r; e++) o += `C${a(e + .2, 1 + i * .9).join(" ")} ${a(e + .8, 1 + i * .9).join(" ")} ${a(e + 1, 1 - i).join(" ")}`;
 	return `${o}Z`;
-}, o8 = (e, t, n, r, i, a) => {
+}, i6 = (e, t, n, r, i, a) => {
 	let o = "";
-	for (let s = 0; s < n; s++) for (let n = 0; n < r; n++) o += r8(e + s * i, t + n * i, a);
+	for (let s = 0; s < n; s++) for (let n = 0; n < r; n++) o += t6(e + s * i, t + n * i, a);
 	return o;
-}, s8 = (e, t, n, r) => {
+}, a6 = (e, t, n, r) => {
 	let i = n / 2;
-	return `M${e} ${t + r}L${e} ${t + i}C${e} ${t + i - i * n8} ${e + i - i * n8} ${t} ${e + i} ${t}C${e + i + i * n8} ${t} ${e + n} ${t + i - i * n8} ${e + n} ${t + i}L${e + n} ${t + r}Z`;
-}, c8 = (e, t, n, r) => `M0 ${n}C${e * .25} ${n - r} ${e * .4} ${n + r} ${e * .62} ${n}C${e * .8} ${n - r * .8} ${e * .92} ${n - r * .2} ${e} ${n - r * .5}L${e} ${t}L0 ${t}Z`, l8 = (...e) => {
+	return `M${e} ${t + r}L${e} ${t + i}C${e} ${t + i - i * e6} ${e + i - i * e6} ${t} ${e + i} ${t}C${e + i + i * e6} ${t} ${e + n} ${t + i - i * e6} ${e + n} ${t + i}L${e + n} ${t + r}Z`;
+}, o6 = (e, t, n, r) => `M0 ${n}C${e * .25} ${n - r} ${e * .4} ${n + r} ${e * .62} ${n}C${e * .8} ${n - r * .8} ${e * .92} ${n - r * .2} ${e} ${n - r * .5}L${e} ${t}L0 ${t}Z`, s6 = (...e) => {
 	let t = `M${e[0]} ${e[1]}`;
 	for (let n = 2; n < e.length; n += 2) t += `L${e[n]} ${e[n + 1]}`;
 	return `${t}Z`;
-}, u8 = (e) => () => (e = e * 16807 % 0x7fffffff) / 0x7fffffff, d8 = {
+}, c6 = (e) => () => (e = e * 16807 % 0x7fffffff) / 0x7fffffff, l6 = {
 	bold(e, t) {
 		let { w: n, h: r, u: i } = e, a = 84 * i, o = r > n * 1.2;
 		e.rect(0, 0, n, r, "main", {}, "Background");
@@ -30069,7 +27938,7 @@ var mb = {
 		let s = a ? n * .42 : n, c = a ? r : r * .44;
 		e.rect(0, 0, s, c, "main", {}, "Block");
 		let l = Math.min(s, c);
-		e.path(o8(36 * i, 36 * i, 6, 4, 34 * i, 5 * i), "onMain", "Dots", { opacity: .35 }), e.oval(s / 2, c / 2, l * .68, l * .68, "accent", { opacity: .9 }), t.icon && (e.icon(t.icon, s / 2, c / 2, l * .42, "onAccent", "main", "duo").tokens.stroke = "onAccent");
+		e.path(i6(36 * i, 36 * i, 6, 4, 34 * i, 5 * i), "onMain", "Dots", { opacity: .35 }), e.oval(s / 2, c / 2, l * .68, l * .68, "accent", { opacity: .9 }), t.icon && (e.icon(t.icon, s / 2, c / 2, l * .42, "onAccent", "main", "duo").tokens.stroke = "onAccent");
 		let u = a ? s + o : o, d = n - u - o;
 		e.stack(a ? o : c + o * .7, r - o * .9, [
 			...e.words(t.over, u, d, {
@@ -30161,7 +28030,7 @@ var mb = {
 	},
 	sale(e, t) {
 		let { w: n, h: r, u: i } = e, a = n > r * 1.15, o = a ? n * .7 : n / 2, s = a ? r / 2 : r * .44, c = Math.min(a ? r * .8 : n * .72, r * .46 + (a ? r : 0));
-		e.rect(0, 0, n, r, "paper", {}, "Background"), e.path(i8(e, o, s, 18), "soft", "Rays"), e.path(a8(o, s, c / 2, 18), "main", "Seal"), e.ring(o, s, c * .82, "onMain", 3 * i, { dash: [10 * i, 10 * i] });
+		e.rect(0, 0, n, r, "paper", {}, "Background"), e.path(n6(e, o, s, 18), "soft", "Rays"), e.path(r6(o, s, c / 2, 18), "main", "Seal"), e.ring(o, s, c * .82, "onMain", 3 * i, { dash: [10 * i, 10 * i] });
 		let l = c * .7, u = o - l / 2;
 		e.stack(s - c * .36, s + c * .36, [
 			...e.words(t.over ?? "Up to", u, l, {
@@ -30248,7 +28117,7 @@ var mb = {
 			[n - o, o],
 			[o, r - o],
 			[n - o, r - o]
-		]) e.oval(t, a, 58 * i, 58 * i, "paper", {}, "Corner"), e.path(a8(t, a, 19 * i, 8, .2), "main", "Corner flower");
+		]) e.oval(t, a, 58 * i, 58 * i, "paper", {}, "Corner"), e.path(r6(t, a, 19 * i, 8, .2), "main", "Corner flower");
 		e.stack(o + 60 * i, r - o - 60 * i, [
 			...t.icon ? [{
 				h: 130 * i,
@@ -30314,7 +28183,7 @@ var mb = {
 	},
 	quote(e, t) {
 		let { w: n, h: r, u: i } = e, a = 96 * i;
-		e.rect(0, 0, n, r, "paper", {}, "Background"), e.path(l8(0, r, 0, r * .82, n, r * .66, n, r), "soft", "Slope"), e.icon(t.icon ?? "quote-open", a + 78 * i, a + 78 * i, 190 * i, "main", "main", "solid");
+		e.rect(0, 0, n, r, "paper", {}, "Background"), e.path(s6(0, r, 0, r * .82, n, r * .66, n, r), "soft", "Slope"), e.icon(t.icon ?? "quote-open", a + 78 * i, a + 78 * i, 190 * i, "main", "main", "solid");
 		let o = e.stack(a + 190 * i, r - a - 110 * i, [...e.words(t.title, a, n - a * 2, {
 			size: 92 * i,
 			weight: 800,
@@ -30396,7 +28265,7 @@ var mb = {
 		], o ? "middle" : "top");
 	},
 	party(e, t) {
-		let { w: n, h: r, u: i } = e, a = u8(t.title.length * 977 + 13), o = r > n * 1.2;
+		let { w: n, h: r, u: i } = e, a = c6(t.title.length * 977 + 13), o = r > n * 1.2;
 		e.rect(0, 0, n, r, "main", {}, "Background");
 		let s = {
 			accent: "",
@@ -30406,10 +28275,10 @@ var mb = {
 		for (let e = 0; e < 74; e++) {
 			let t = a() * n, l = a() * r, u = c[e % 3], d = (9 + a() * 15) * i, f = a() * Math.PI;
 			if (!(Math.abs(t - n / 2) < n * .39 && Math.abs(l - r / 2) < r * (o ? .36 : .43))) {
-				if (e % 4 == 0) s[u] += r8(t, l, d * .7);
+				if (e % 4 == 0) s[u] += t6(t, l, d * .7);
 				else {
 					let n = Math.cos(f) * d, r = Math.sin(f) * d, i = e % 4 == 1 ? 1 : .4;
-					s[u] += l8(t - n + r * i, l - r - n * i, t + n + r * i, l + r - n * i, t + n - r * i, l + r + n * i, t - n - r * i, l - r + n * i);
+					s[u] += s6(t - n + r * i, l - r - n * i, t + n + r * i, l + r - n * i, t + n - r * i, l + r + n * i, t - n - r * i, l - r + n * i);
 				}
 			}
 		}
@@ -30466,7 +28335,7 @@ var mb = {
 		let { w: n, h: r, u: i } = e, a = 84 * i, o = n > r * 1.15;
 		e.rect(0, 0, n, r, "soft", {}, "Background");
 		let s = o ? r * .66 : n * .56, c = o ? r * .86 : r * .47, l = o ? n - s - a * 1.4 : (n - s) / 2, u = o ? r - c : r * .07;
-		e.path(s8(l - 22 * i, u - 22 * i, s + 44 * i, c + 22 * i), "accent", "Arch edge"), e.path(s8(l, u, s, c), "main", "Arch"), e.oval(l + s / 2, u + s * .5, s * .62, s * .62, "soft", { opacity: .28 }, "Glow"), t.icon && (e.icon(t.icon, l + s / 2, u + s * .5, s * .42, "onMain", "accent", "duo").tokens.stroke = "onMain");
+		e.path(a6(l - 22 * i, u - 22 * i, s + 44 * i, c + 22 * i), "accent", "Arch edge"), e.path(a6(l, u, s, c), "main", "Arch"), e.oval(l + s / 2, u + s * .5, s * .62, s * .62, "soft", { opacity: .28 }, "Glow"), t.icon && (e.icon(t.icon, l + s / 2, u + s * .5, s * .42, "onMain", "accent", "duo").tokens.stroke = "onMain");
 		let d = a, f = o ? l - a * 1.8 : n - a * 2, p = o ? "left" : "center";
 		e.stack(o ? a : u + c + 30 * i, r - a * .8, [
 			...e.words(t.over, d, f, {
@@ -30503,7 +28372,7 @@ var mb = {
 	},
 	prices(e, t) {
 		let { w: n, h: r, u: i } = e, a = 88 * i, o = r * (r > n * 1.2 ? .27 : .3);
-		e.rect(0, 0, n, r, "paper", {}, "Background"), e.path(c8(n, o, 0, 0).replace(/^M0 0.*$/, `M0 0L${n} 0L${n} ${o}C${n * .75} ${o + 60 * i} ${n * .6} ${o - 70 * i} ${n * .4} ${o - 10 * i}C${n * .22} ${o + 40 * i} ${n * .1} ${o + 20 * i} 0 ${o - 20 * i}Z`), "main", "Top");
+		e.rect(0, 0, n, r, "paper", {}, "Background"), e.path(o6(n, o, 0, 0).replace(/^M0 0.*$/, `M0 0L${n} 0L${n} ${o}C${n * .75} ${o + 60 * i} ${n * .6} ${o - 70 * i} ${n * .4} ${o - 10 * i}C${n * .22} ${o + 40 * i} ${n * .1} ${o + 20 * i} 0 ${o - 20 * i}Z`), "main", "Top");
 		let s = 150 * i;
 		t.icon && (e.icon(t.icon, n - a - s / 2, o * .46, s, "onMain", "accent", "duo").tokens.stroke = "onMain"), e.stack(a * .4, o - 60 * i, [...e.words(t.over, a, n - a * 2 - s, {
 			size: 27 * i,
@@ -30597,7 +28466,7 @@ var mb = {
 	},
 	contact(e, t) {
 		let { w: n, h: r } = e, i = r / 591, a = 58 * i;
-		e.rect(0, 0, n, r, "paper", {}, "Background"), e.path(l8(n * .66, 0, n, 0, n, r, n * .54, r), "main", "Side"), e.path(l8(n * .64, 0, n * .66, 0, n * .54, r, n * .52, r), "accent", "Edge"), t.icon && (e.icon(t.icon, n * .81, r * .42, 170 * i, "onMain", "accent", "duo").tokens.stroke = "onMain"), t.foot && e.text(t.foot, n * .64, r * .64, n * .34, {
+		e.rect(0, 0, n, r, "paper", {}, "Background"), e.path(s6(n * .66, 0, n, 0, n, r, n * .54, r), "main", "Side"), e.path(s6(n * .64, 0, n * .66, 0, n * .54, r, n * .52, r), "accent", "Edge"), t.icon && (e.icon(t.icon, n * .81, r * .42, 170 * i, "onMain", "accent", "duo").tokens.stroke = "onMain"), t.foot && e.text(t.foot, n * .64, r * .64, n * .34, {
 			size: 30 * i,
 			weight: 800,
 			color: "onMain",
@@ -30662,12 +28531,12 @@ var mb = {
 		});
 	}
 };
-async function f8(e, t = e.size) {
-	let [, n, r, i] = mb[t], a = e8[e.palette], o = new t8(n, r, a);
-	d8[e.layout](o, e.words);
-	for (let t = .94; o.over > 1 && t > .5; t *= .94) o = new t8(n, r, a, t), d8[e.layout](o, e.words);
+async function u6(e, t = e.size) {
+	let [, n, r, i] = f3[t], a = g3[e.palette], o = new _3(n, r, a);
+	l6[e.layout](o, e.words);
+	for (let t = .94; o.over > 1 && t > .5; t *= .94) o = new _3(n, r, a, t), l6[e.layout](o, e.words);
 	await o.ready();
-	let s = o.nodes.shift().tokens.fill, c = gb.map(([e, t]) => ({
+	let s = o.nodes.shift().tokens.fill, c = m3.map(([e, t]) => ({
 		id: e,
 		name: t,
 		type: "color",
@@ -30676,17 +28545,17 @@ async function f8(e, t = e.size) {
 	for (let e of o.nodes) for (let [t, n] of Object.entries(e.tokens ?? {})) e.look[t] = a[n];
 	let l = {
 		format: "teq",
-		formatVersion: cr,
+		formatVersion: v,
 		name: e.name,
 		tokens: c,
 		board: {
-			id: ur("b"),
+			id: b("b"),
 			type: i,
 			width: n,
 			height: r,
 			background: a[s],
 			tokens: { background: s },
-			...hb[t] && { print: { width: hb[t] } }
+			...p3[t] && { print: { width: p3[t] } }
 		},
 		inputs: [],
 		nodes: o.nodes,
@@ -30695,15 +28564,2410 @@ async function f8(e, t = e.size) {
 			words: e.words
 		}
 	};
-	return t6(l), M(l);
+	return i3(l), S(l);
 }
+// src/lib/agent-project.ts
+var d6 = (e) => !!e.screens?.length, f6 = (e, t) => e.parts[t].board.name ?? t, p6 = (e) => e.pages.flatMap((e) => e.screens);
+function m6(e, t) {
+	if (!t) return e.home;
+	if (e.parts[t]) return t;
+	let n = p6(e).filter((n) => f6(e, n).toLowerCase() === t.toLowerCase());
+	if (n.length === 1) return n[0];
+	throw n.length ? Error(`There are ${n.length} screens called "${t}". Use an id: ${n.join(", ")}`) : Error(`There is no screen "${t}". There are: ${p6(e).map((t) => `${f6(e, t)} (${t})`).join(", ")}`);
+}
+var h6 = (e, t) => ({
+	...e.shared,
+	...e.parts[t]
+});
+function g6(e, t, n) {
+	e.parts[t] = ae(n), e.shared = oe(n);
+}
+function _6(e, t) {
+	if (!d6(e) && !t) return e;
+	let n = le(e);
+	return h6(n, m6(n, t));
+}
+function eb(e) {
+	let t = le(e);
+	return t.pages.map((e) => ({
+		id: e.id,
+		name: e.name,
+		screens: e.screens.map((e) => {
+			let n = t.parts[e].board, r = (t.parts[e].nodes ?? []).filter((e) => e.link?.to && t.parts[e.link.to]).map((e) => `${e.name ?? e.id} → ${f6(t, e.link.to)}`);
+			return {
+				id: e,
+				name: f6(t, e),
+				x: n.x ?? 0,
+				y: n.y ?? 0,
+				width: n.width,
+				height: n.height,
+				...e === t.home && p6(t).length > 1 && { opensFirst: !0 },
+				...r.length && { links: r }
+			};
+		})
+	}));
+}
+function tb(e, t, n = "") {
+	if (e && typeof e == "object") for (let [r, i] of Object.entries(e)) if (typeof i == "string") {
+		let a = t(r, n)?.get(i);
+		a && (e[r] = a);
+	} else tb(i, t, Array.isArray(e) ? n : r);
+}
+var nb = (e, t) => JSON.stringify(e) === JSON.stringify(t), rb = (e, t) => {
+	let n = 2;
+	if (!e.includes(t)) return t;
+	for (; e.includes(`${t} ${n}`);) n++;
+	return `${t} ${n}`;
+}, ib = (e, t, n, r) => {
+	let i = t.screens.includes(n) ? n : t.screens.at(-1);
+	return i ? function(e, t, n) {
+		let r = t.filter((t) => t.y < e.y + Math.max(e.height, n.height) && t.y + t.height > e.y);
+		return {
+			x: Math.round(Math.max(e.x + e.width, ...r.map((e) => e.x + e.width)) + 80),
+			y: Math.round(e.y)
+		};
+	}(se(e[i]), t.screens.filter((e) => e !== i).map((t) => se(e[t])), r) : {
+		x: 0,
+		y: 0
+	};
+}, ab = (e, t) => {
+	let n = 2;
+	for (; t(`${e}_${n}`);) n++;
+	return `${e}_${n}`;
+};
+function ob(e, t) {
+	if (!e.length) throw Error("Give at least one design.");
+	let n = [], r = {}, i = [], a = [], o = e.map((e) => ({
+		...e,
+		p: le(e.doc)
+	})), s = o.find((e) => e.p.shared.style) ?? o[0], c = S(s.p.shared);
+	c.name = t;
+	let l = "";
+	for (let e of o) {
+		let t = e.p.shared, o = /* @__PURE__ */ new Map(), u = /* @__PURE__ */ new Map(), d = /* @__PURE__ */ new Map();
+		if (e !== s) {
+			let r = t.style && !nb(t.style, c.style);
+			r && n.push(`${e.name} had a style of its own and now follows the project's.`);
+			let i = new Map(c.tokens?.map((e) => [e.id, e])), a = S(t.tokens ?? []).filter((e) => {
+				let t = i.get(e.id);
+				return !t || !r && !(nb(t.value, e.value) && nb(t.dark, e.dark));
+			}), o = /* @__PURE__ */ new Set([...i.keys(), ...(t.tokens ?? []).map((e) => e.id)]);
+			for (let t of a) if (i.has(t.id)) {
+				let n = ab(t.id, (e) => o.has(e));
+				o.add(n), u.set(t.id, n), t.id = n, t.name = `${t.name} (${e.name})`;
+			}
+			for (let e of a) e.of &&= u.get(e.of) ?? e.of, e.ofDark &&= u.get(e.ofDark) ?? e.ofDark;
+			a.length && (c.tokens = [...c.tokens ?? [], ...a]);
+			for (let [e, n] of Object.entries(t.assets ?? {})) {
+				let r = c.assets?.[e], i = r && r.data !== n.data ? ab(e, (e) => !!c.assets?.[e] || !!t.assets?.[e]) : e;
+				i !== e && d.set(e, i), r && i === e || (c.assets = {
+					...c.assets,
+					[i]: n
+				});
+			}
+			let s = (t.fonts ?? []).filter((e) => !c.fonts?.some((t) => t.family === e.family && t.weight === e.weight));
+			s.length && (c.fonts = [...c.fonts ?? [], ...s]);
+			let l = (t.inks ?? []).filter((e) => !c.inks?.some((t) => t.color === e.color));
+			l.length && (c.inks = [...c.inks ?? [], ...l]);
+		}
+		for (let t of p6(e.p)) o.set(t, r[t] || !t || t === "b_1" ? b("b") : t);
+		let f = o.size > 1;
+		for (let [t, n] of o) {
+			let i = S(e.p.parts[t]);
+			tb(i.nodes, (e, t) => t === "link" && e === "to" || t === "props" && /^to\d$/.test(e) ? o : t === "tokens" ? u : e === "image" ? d : void 0), tb(i.board, (e, t) => t === "tokens" ? u : void 0), i.board.id = n, f || (i.board.name = e.name, delete i.board.x, delete i.board.y), r[n] = i;
+		}
+		if (l ||= o.get(e.p.home), f && !e.page) {
+			for (let t of e.p.pages) {
+				let n = {
+					id: b("p"),
+					name: i.some((e) => e.name === t.name) ? `${t.name} (${e.name})` : t.name,
+					screens: t.screens.map((e) => o.get(e))
+				};
+				i.push(n), a.push(n);
+			}
+			continue;
+		}
+		let p = e.page ?? "", m = i.find((e) => !p || e.name === p) ?? {
+			id: b("p"),
+			name: p || ce(i.map((e) => e.name), "Page"),
+			screens: []
+		};
+		i.includes(m) || i.push(m);
+		for (let e of o.values()) {
+			let t = r[e].board;
+			t.name = rb(m.screens.map((e) => r[e].board.name), t.name || "Screen"), a.includes(m) && Object.assign(t, ib(r, m, "", t)), m.screens.push(e);
+		}
+	}
+	for (let e of i) a.includes(e) || sb(e.screens.map((e) => r[e]));
+	return {
+		doc: ue({
+			shared: c,
+			pages: i,
+			parts: r,
+			home: l
+		}),
+		notes: n
+	};
+}
+function sb(e) {
+	let t = e.reduce((e, t) => e + (t.board.width + 80) * (t.board.height + 80), 0), n = Math.max(Math.sqrt(t * 1.5), ...e.map((e) => e.board.width)), r = Math.round(Math.max(160, n * .06)), i = 0, a = 0, o = 0;
+	for (let { board: t } of e) i && i + t.width > n && (i = 0, a += o + r, o = 0), t.x = i, t.y = a, i += t.width + 80, o = Math.max(o, t.height);
+}
+var cb = (e) => [
+	"screen_add",
+	"screen_set",
+	"screen_remove",
+	"link"
+].includes(e.op);
+function lb(e, t) {
+	let n = e.pages.find((e) => e.name.toLowerCase() === t.toLowerCase() || e.id === t);
+	return n || e.pages.push(n = {
+		id: b("p"),
+		name: t,
+		screens: []
+	}), n;
+}
+function ub(e, t, n) {
+	let r = (t) => e.pages.find((e) => e.screens.includes(t));
+	switch (n.op) {
+		case "screen_add": {
+			let i = n.copy ? m6(e, n.copy) : t, a = e.parts[i], o = n.size ? f3[n.size] : void 0;
+			if (n.size && !o) throw Error(`There is no size "${n.size}". There are: ${Object.keys(f3).join(", ")}`);
+			if (n.copy && (n.size || n.width || n.height)) throw Error("Copy the screen first, then resize the copy with board.");
+			a.board.name ??= "Screen 1";
+			let s = n.page ? lb(e, n.page) : r(i), c = b("b"), l = s.screens.map((t) => f6(e, t));
+			if (n.name && l.some((e) => e.toLowerCase() === n.name.toLowerCase())) throw Error(`${s.name} already has a screen called "${n.name}".`);
+			let { type: u, width: d, height: f, background: p, tokens: m } = a.board, h = n.copy ? S(a) : {
+				board: {
+					id: c,
+					type: u,
+					width: o?.[1] ?? n.width ?? d,
+					height: o?.[2] ?? n.height ?? f,
+					background: p,
+					...m && { tokens: S(m) }
+				},
+				nodes: [],
+				inputs: []
+			};
+			return n.background && (h.board.background = n.background, delete h.board.tokens?.background), Object.assign(h.board, {
+				id: c,
+				name: n.name || ce(l, "Screen"),
+				...ib(e.parts, s, i, h.board)
+			}), e.parts[c] = h, s.screens.push(c), {
+				at: c,
+				done: `added screen "${h.board.name}" (${c}) on ${s.name}`
+			};
+		}
+		case "screen_set": {
+			let i = n.screen ? m6(e, n.screen) : t, a = e.parts[i].board;
+			if (n.name && (a.name = n.name), n.page) {
+				let t = r(i), o = lb(e, n.page);
+				t !== o && (Object.assign(a, ib(e.parts, o, "", a)), t.screens = t.screens.filter((e) => e !== i), o.screens.push(i), e.pages = e.pages.filter((e) => e.screens.length));
+			}
+			return n.x !== void 0 && (a.x = n.x), n.y !== void 0 && (a.y = n.y), n.opensFirst && (e.home = i), {
+				at: i,
+				done: `changed screen ${f6(e, i)}`
+			};
+		}
+		case "screen_remove": {
+			let r = m6(e, n.screen || "?"), i = f6(e, r), a = /* @__PURE__ */ new Set([r]);
+			if (p6(e).length < 2) throw Error("A project needs at least one screen.");
+			e.pages = e.pages.map((e) => ({
+				...e,
+				screens: e.screens.filter((e) => e !== r)
+			})).filter((e) => e.screens.length), delete e.parts[r];
+			for (let t of Object.keys(e.parts)) {
+				e.parts[t] = de(e.parts[t], a);
+				for (let n of e.parts[t].nodes ?? []) if (n.element) for (let [e, t] of Object.entries(n.element.props)) /^to\d$/.test(e) && t === r && delete n.element.props[e];
+			}
+			return e.home === r && (e.home = e.pages[0].screens[0]), {
+				at: t === r ? e.home : t,
+				done: `removed screen ${i}`
+			};
+		}
+		case "link": {
+			let r = e.parts[t].nodes?.find((e) => e.id === n.id);
+			if (!r) throw Error(`There is no layer "${n.id}" on ${f6(e, t)}. Read the screen to see the ids.`);
+			if (r.part) throw Error(`"${n.id}" is drawn by the element "${r.part}". Link that instead.`);
+			if (n.none) return delete r.link, {
+				at: t,
+				done: `${r.name ?? r.id} leads nowhere now`
+			};
+			if (!n.to && !n.back) throw Error("Say which screen it goes to, or back: true.");
+			let i = n.to ? m6(e, n.to) : void 0;
+			return r.link = {
+				...i ? { to: i } : { back: !0 },
+				...n.how && { how: n.how },
+				...n.time !== void 0 && { time: n.time }
+			}, {
+				at: t,
+				done: `pressing ${r.name ?? r.id} ${i ? `opens ${f6(e, i)}` : "goes back"}`
+			};
+		}
+	}
+}
+// src/lib/alive.ts
+var db = (e, t = .7) => ({
+	name: "arrive",
+	seconds: t,
+	auto: !0,
+	beats: e
+}), fb = (e, t, n) => ({
+	name: e,
+	seconds: t,
+	beats: n
+}), pb = (e, t, n) => ({
+	name: e,
+	seconds: t,
+	loop: !0,
+	auto: !0,
+	beats: n
+}), mb = (e) => ({
+	personality: { preset: "playful" },
+	behaviors: [{
+		type: "breathe",
+		...e ? { amount: e } : {}
+	}, { type: "squash" }]
+}), hb = [
+	{
+		id: "bounce-in",
+		name: "Bounce in",
+		about: "Pops up at the start",
+		group: "Comes in",
+		move: db({
+			scale: [[
+				0,
+				0,
+				"back"
+			], [.6, 1]],
+			opacity: [[
+				0,
+				0,
+				"out"
+			], [.2, 1]]
+		})
+	},
+	{
+		id: "slide-up",
+		name: "Slide up",
+		about: "Rises into its place",
+		group: "Comes in",
+		move: db({
+			y: [[
+				0,
+				90,
+				"out"
+			], [.7, 0]],
+			opacity: [[
+				0,
+				0,
+				"out"
+			], [.5, 1]]
+		})
+	},
+	{
+		id: "slide-in",
+		name: "Slide in",
+		about: "Arrives from the left",
+		group: "Comes in",
+		move: db({
+			x: [[
+				0,
+				-160,
+				"out"
+			], [.7, 0]],
+			opacity: [[
+				0,
+				0,
+				"out"
+			], [.4, 1]]
+		})
+	},
+	{
+		id: "fade-in",
+		name: "Fade in",
+		about: "Appears quietly",
+		group: "Comes in",
+		move: db({ opacity: [[
+			0,
+			0,
+			"inOut"
+		], [.9, 1]] }, .9)
+	},
+	{
+		id: "write-in",
+		name: "Writes itself",
+		about: "A letter at a time, as if typed",
+		group: "Comes in",
+		writes: "letters",
+		move: {
+			name: "write",
+			seconds: 1,
+			auto: !0,
+			beats: { write: [[
+				0,
+				0,
+				"linear"
+			], [1, 1]] }
+		}
+	},
+	{
+		id: "word-by-word",
+		name: "Word by word",
+		about: "One word after another",
+		group: "Comes in",
+		writes: "words",
+		move: {
+			name: "words",
+			seconds: 1,
+			auto: !0,
+			beats: { write: [[
+				0,
+				0,
+				"linear"
+			], [1, 1]] }
+		}
+	},
+	{
+		id: "one-by-one",
+		name: "One by one",
+		about: "Its rows come in one after another",
+		group: "Comes in",
+		parts: !0
+	},
+	{
+		id: "drop",
+		name: "Drop",
+		about: "Falls and settles",
+		group: "Comes in",
+		move: db({
+			y: [
+				[
+					0,
+					-260,
+					"in"
+				],
+				[
+					.35,
+					0,
+					"out"
+				],
+				[
+					.5,
+					-34,
+					"in"
+				],
+				[.65, 0]
+			],
+			scaleY: [
+				[0, 1],
+				[.34, 1],
+				[.4, .82],
+				[.5, 1.05],
+				[.68, 1]
+			],
+			opacity: [[0, 0], [.12, 1]]
+		}, .8)
+	},
+	{
+		id: "breathing",
+		name: "Breathing",
+		about: "Quietly alive, stays put",
+		group: "At rest",
+		behavior: () => ({
+			personality: { preset: "sleepy" },
+			behaviors: [{ type: "breathe" }]
+		})
+	},
+	{
+		id: "floating",
+		name: "Floating",
+		about: "Drifts up and down",
+		group: "At rest",
+		move: pb("float", 4, {
+			y: [
+				[0, 0],
+				[2, -14],
+				[4, 0]
+			],
+			rotation: [
+				[0, -1.5],
+				[2, 1.5],
+				[4, -1.5]
+			]
+		})
+	},
+	{
+		id: "swaying",
+		name: "Swaying",
+		about: "Leans side to side",
+		group: "At rest",
+		move: pb("sway", 3.2, { rotation: [
+			[0, -5],
+			[1.6, 5],
+			[3.2, -5]
+		] })
+	},
+	{
+		id: "pulsing",
+		name: "Pulsing",
+		about: "Asks to be pressed",
+		group: "At rest",
+		move: pb("pulse", 1.6, { scale: [
+			[0, 1],
+			[.25, 1.08],
+			[.6, 1],
+			[1.6, 1]
+		] })
+	},
+	{
+		id: "turning",
+		name: "Turning",
+		about: "Goes round and round",
+		group: "At rest",
+		move: pb("turn", 9, { rotation: [[
+			0,
+			0,
+			"linear"
+		], [9, 360]] })
+	},
+	{
+		id: "playful",
+		name: "Playful",
+		about: "Follows the pointer",
+		group: "Around people",
+		behavior: () => ({
+			personality: { preset: "playful" },
+			bounds: "board",
+			behaviors: [
+				{ type: "idle" },
+				{ type: "breathe" },
+				{ type: "attention" },
+				{ type: "follow" },
+				{ type: "squash" }
+			],
+			rules: [{
+				when: { press: !0 },
+				then: [{ pop: 1 }]
+			}]
+		})
+	},
+	{
+		id: "shy",
+		name: "Shy",
+		about: "Runs from the pointer",
+		group: "Around people",
+		behavior: () => ({
+			personality: { preset: "shy" },
+			bounds: "board",
+			behaviors: [
+				{ type: "breathe" },
+				{ type: "avoid" },
+				{ type: "squash" }
+			]
+		})
+	},
+	{
+		id: "bouncy",
+		name: "Bouncy",
+		about: "Squashes when pressed",
+		group: "Around people",
+		behavior: () => ({
+			...mb(),
+			rules: [{
+				when: { press: !0 },
+				then: [{ pop: 1 }, { emit: "pressed" }]
+			}]
+		})
+	},
+	{
+		id: "not-that",
+		name: "Not that one",
+		about: "Shakes its head when told it's wrong",
+		group: "Around people",
+		when: "wrong",
+		behavior: () => mb(.4),
+		move: fb("no", .5, {
+			x: [
+				[0, 0],
+				[.08, -11],
+				[.19, 10],
+				[.3, -7],
+				[.4, 4],
+				[.5, 0]
+			],
+			rotation: [
+				[0, 0],
+				[.08, -2],
+				[.19, 2],
+				[.5, 0]
+			]
+		})
+	},
+	{
+		id: "curious",
+		name: "Curious",
+		about: "Leans towards you",
+		group: "Around people",
+		behavior: () => ({
+			personality: { preset: "curious" },
+			behaviors: [
+				{ type: "idle" },
+				{ type: "breathe" },
+				{ type: "attention" }
+			]
+		})
+	},
+	{
+		id: "icon-ring",
+		name: "Bell rings",
+		about: "Rings when something new comes",
+		group: "For icons",
+		icons: /bell|alarm|phone|call|megaphone/,
+		when: "news",
+		behavior: () => mb(.5),
+		move: fb("ringing", 1.1, { rotation: [
+			[0, 0],
+			[.12, 18],
+			[.3, -15],
+			[.48, 11],
+			[.66, -8],
+			[.86, 4],
+			[1.1, 0]
+		] })
+	},
+	{
+		id: "icon-like",
+		name: "Heart pops",
+		about: "Fills with colour when liked",
+		group: "For icons",
+		icons: /heart|^like|thumb/,
+		behavior: () => mb(.5),
+		move: fb("pop", .5, { scale: [
+			[
+				0,
+				1,
+				"out"
+			],
+			[
+				.12,
+				.8,
+				"back"
+			],
+			[.5, 1]
+		] }),
+		turns: {
+			fill: "#E0314B",
+			says: ["liked", "unliked"]
+		}
+	},
+	{
+		id: "icon-star",
+		name: "Star spins",
+		about: "Turns gold when saved",
+		group: "For icons",
+		icons: /star|medal|trophy|crown|badge/,
+		behavior: () => mb(.5),
+		move: fb("spin", .7, {
+			rotation: [[
+				0,
+				0,
+				"out"
+			], [.6, 360]],
+			scale: [
+				[0, 1],
+				[.2, 1.25],
+				[.6, 1]
+			]
+		}),
+		turns: {
+			fill: "#E9A400",
+			says: ["saved", "unsaved"]
+		}
+	},
+	{
+		id: "icon-bin",
+		name: "Bin shakes",
+		about: "Shakes its head before deleting",
+		group: "For icons",
+		icons: /trash|delete|eraser|bang|warn|error/,
+		behavior: () => mb(.4),
+		move: fb("shake", .5, { x: [
+			[0, 0],
+			[.08, -8],
+			[.18, 8],
+			[.28, -6],
+			[.38, 4],
+			[.5, 0]
+		] })
+	},
+	{
+		id: "icon-send",
+		name: "Plane flies",
+		about: "Leaves, then comes back",
+		group: "For icons",
+		icons: /send|airplane|rocket|arrow-ne|share/,
+		behavior: () => mb(.4),
+		move: fb("fly", 1.1, {
+			x: [
+				[
+					0,
+					0,
+					"in"
+				],
+				[
+					.45,
+					130,
+					"hold"
+				],
+				[
+					.5,
+					-70,
+					"out"
+				],
+				[1.1, 0]
+			],
+			y: [
+				[
+					0,
+					0,
+					"in"
+				],
+				[
+					.45,
+					-130,
+					"hold"
+				],
+				[
+					.5,
+					70,
+					"out"
+				],
+				[1.1, 0]
+			],
+			opacity: [
+				[0, 1],
+				[.3, 1],
+				[
+					.45,
+					0,
+					"hold"
+				],
+				[.5, 0],
+				[.9, 1]
+			]
+		})
+	},
+	{
+		id: "icon-sync",
+		name: "Arrows turn",
+		about: "Turns while the app is working",
+		group: "For icons",
+		icons: /refresh|repeat|sync|settings|rotate|loop|recycle|steering/,
+		when: "working",
+		behavior: () => mb(.4),
+		move: fb("turn", .9, { rotation: [[
+			0,
+			0,
+			"inOut"
+		], [.9, 360]] })
+	},
+	{
+		id: "icon-cart",
+		name: "Cart nudges",
+		about: "Hops when something is added",
+		group: "For icons",
+		icons: /cart|bag|basket|box|gift|store/,
+		when: "added",
+		behavior: () => mb(.5),
+		move: fb("hop", .7, {
+			y: [
+				[
+					0,
+					0,
+					"out"
+				],
+				[
+					.2,
+					-22,
+					"in"
+				],
+				[
+					.42,
+					0,
+					"out"
+				],
+				[
+					.54,
+					-6,
+					"in"
+				],
+				[.66, 0]
+			],
+			rotation: [
+				[0, 0],
+				[.2, -8],
+				[.42, 0]
+			]
+		})
+	},
+	{
+		id: "icon-tick",
+		name: "Tick lands",
+		about: "Stamps down when done",
+		group: "For icons",
+		icons: /check|tick|verified|shield|task/,
+		when: "done",
+		behavior: () => mb(.4),
+		move: fb("stamp", .55, {
+			scale: [
+				[
+					0,
+					1.7,
+					"in"
+				],
+				[
+					.22,
+					.86,
+					"out"
+				],
+				[.36, 1.06],
+				[.55, 1]
+			],
+			opacity: [[0, .2], [.2, 1]]
+		})
+	},
+	{
+		id: "icon-mail",
+		name: "Letter arrives",
+		about: "Drops in with a wobble",
+		group: "For icons",
+		icons: /mail|message|inbox|chat|reply/,
+		when: "news",
+		behavior: () => mb(.5),
+		move: fb("arrive", .9, {
+			y: [
+				[
+					0,
+					-60,
+					"in"
+				],
+				[
+					.25,
+					0,
+					"out"
+				],
+				[
+					.4,
+					-10,
+					"in"
+				],
+				[.52, 0]
+			],
+			rotation: [
+				[0, -10],
+				[.25, 6],
+				[.45, -4],
+				[.65, 2],
+				[.85, 0]
+			]
+		})
+	},
+	{
+		id: "icon-eye",
+		name: "Eye blinks",
+		about: "Closes for a moment",
+		group: "For icons",
+		icons: /eye|glasses|face/,
+		behavior: () => ({
+			personality: { preset: "curious" },
+			behaviors: [
+				{ type: "idle" },
+				{ type: "attention" },
+				{ type: "squash" }
+			]
+		}),
+		move: fb("blink", .4, { scaleY: [
+			[0, 1],
+			[.12, .08],
+			[.18, .08],
+			[.36, 1]
+		] })
+	},
+	{
+		id: "icon-lock",
+		name: "Lock jumps",
+		about: "Shows that it is open now",
+		group: "For icons",
+		icons: /lock|key|password|fingerprint/,
+		behavior: () => mb(.4),
+		move: fb("click", .5, {
+			y: [
+				[0, 0],
+				[.12, -14],
+				[.3, 4],
+				[.5, 0]
+			],
+			scaleY: [
+				[0, 1],
+				[.12, 1.12],
+				[.3, .9],
+				[.5, 1]
+			]
+		}),
+		turns: {
+			fill: "#1F8A5B",
+			says: ["unlocked", "locked"]
+		}
+	},
+	{
+		id: "icon-search",
+		name: "Glass looks around",
+		about: "Circles when pressed",
+		group: "For icons",
+		icons: /search|magnif|compass|location|map|pin/,
+		behavior: () => mb(.4),
+		move: fb("look", 1, {
+			x: [
+				[0, 0],
+				[.2, 10],
+				[.45, 0],
+				[.7, -10],
+				[1, 0]
+			],
+			y: [
+				[0, 0],
+				[.2, -6],
+				[.45, -12],
+				[.7, -6],
+				[1, 0]
+			],
+			rotation: [
+				[0, 0],
+				[.45, 10],
+				[1, 0]
+			]
+		})
+	},
+	{
+		id: "icon-play",
+		name: "Play pushes",
+		about: "Nudges forward, ready to go",
+		group: "For icons",
+		icons: /play|forward|next|right|video/,
+		behavior: () => mb(.7),
+		move: fb("go", .45, {
+			x: [
+				[
+					0,
+					0,
+					"out"
+				],
+				[
+					.14,
+					14,
+					"back"
+				],
+				[.45, 0]
+			],
+			scaleX: [
+				[0, 1],
+				[.14, 1.12],
+				[.45, 1]
+			]
+		})
+	},
+	{
+		id: "icon-music",
+		name: "Note dances",
+		about: "Keeps time while music plays",
+		group: "For icons",
+		icons: /music|vinyl|headphone|radio|speaker|podcast|mic/,
+		move: pb("dance", 1, {
+			rotation: [
+				[0, -8],
+				[.5, 8],
+				[1, -8]
+			],
+			y: [
+				[
+					0,
+					0,
+					"out"
+				],
+				[
+					.25,
+					-8,
+					"in"
+				],
+				[
+					.5,
+					0,
+					"out"
+				],
+				[
+					.75,
+					-8,
+					"in"
+				],
+				[1, 0]
+			]
+		})
+	},
+	{
+		id: "icon-sun",
+		name: "Sun shines",
+		about: "Turns slowly, all day",
+		group: "For icons",
+		icons: /sun|snowflake|sparkle|flower|wheel|planet/,
+		move: pb("shine", 14, {
+			rotation: [[
+				0,
+				0,
+				"linear"
+			], [14, 360]],
+			scale: [
+				[0, 1],
+				[3.5, 1.06],
+				[7, 1],
+				[10.5, 1.06],
+				[14, 1]
+			]
+		})
+	},
+	{
+		id: "icon-fire",
+		name: "Flame flickers",
+		about: "Never quite still",
+		group: "For icons",
+		icons: /fire|flash|bolt|lightning|torch|bulb/,
+		move: pb("flicker", 1.1, {
+			scaleY: [
+				[0, 1],
+				[.18, 1.1],
+				[.36, .97],
+				[.6, 1.07],
+				[.82, .95],
+				[1.1, 1]
+			],
+			scaleX: [
+				[0, 1],
+				[.18, .95],
+				[.36, 1.03],
+				[.6, .97],
+				[.82, 1.04],
+				[1.1, 1]
+			]
+		})
+	},
+	{
+		id: "icon-cloud",
+		name: "Cloud drifts",
+		about: "Wanders a little each way",
+		group: "For icons",
+		icons: /cloud|wind|boat|ship|wave|balloon/,
+		move: pb("drift", 6, {
+			x: [
+				[0, 0],
+				[1.5, 12],
+				[3, 0],
+				[4.5, -12],
+				[6, 0]
+			],
+			y: [
+				[0, 0],
+				[3, -5],
+				[6, 0]
+			]
+		})
+	},
+	{
+		id: "icon-clock",
+		name: "Clock ticks",
+		about: "Jumps once a second",
+		group: "For icons",
+		icons: /clock|timer|watch|hourglass|history/,
+		move: pb("tick", 2, { rotation: [
+			[
+				0,
+				-4,
+				"back"
+			],
+			[
+				.12,
+				4,
+				"hold"
+			],
+			[
+				1,
+				4,
+				"back"
+			],
+			[
+				1.12,
+				-4,
+				"hold"
+			],
+			[2, -4]
+		] })
+	},
+	{
+		id: "icon-user",
+		name: "Person waves",
+		about: "Says hello when the pointer comes",
+		group: "For icons",
+		icons: /user|person|people|account|hand|emoji|handshake/,
+		behavior: () => ({
+			personality: { preset: "curious" },
+			behaviors: [
+				{ type: "idle" },
+				{ type: "breathe" },
+				{ type: "attention" },
+				{ type: "squash" }
+			]
+		}),
+		move: fb("wave", .8, { rotation: [
+			[0, 0],
+			[.15, 12],
+			[.35, -10],
+			[.55, 8],
+			[.8, 0]
+		] })
+	},
+	{
+		id: "icon-down",
+		name: "Arrow drops in",
+		about: "Falls as the file arrives",
+		group: "For icons",
+		icons: /download|arrow-down|save|import/,
+		when: "done",
+		behavior: () => mb(.4),
+		move: fb("fall", .8, {
+			y: [
+				[
+					0,
+					0,
+					"in"
+				],
+				[
+					.25,
+					40,
+					"hold"
+				],
+				[
+					.28,
+					-40,
+					"out"
+				],
+				[.8, 0]
+			],
+			opacity: [
+				[0, 1],
+				[
+					.25,
+					0,
+					"hold"
+				],
+				[.28, 0],
+				[.55, 1]
+			]
+		})
+	}
+], gb = (e, t) => ({
+	name: "leave",
+	seconds: e,
+	beats: t
+}), _b = [
+	{
+		id: "pop-out",
+		name: "Pop out",
+		about: "Swells, then is gone",
+		group: "Goes away",
+		move: gb(.4, {
+			scale: [
+				[
+					0,
+					1,
+					"out"
+				],
+				[
+					.14,
+					1.14,
+					"in"
+				],
+				[.4, 0]
+			],
+			opacity: [
+				[0, 1],
+				[.28, 1],
+				[.4, 0]
+			]
+		})
+	},
+	{
+		id: "sink",
+		name: "Sink",
+		about: "Goes down and away",
+		group: "Goes away",
+		move: gb(.5, {
+			y: [[
+				0,
+				0,
+				"in"
+			], [.5, 90]],
+			opacity: [[
+				0,
+				1,
+				"in"
+			], [.5, 0]]
+		})
+	},
+	{
+		id: "slide-out",
+		name: "Slide out",
+		about: "Leaves to the right",
+		group: "Goes away",
+		move: gb(.5, {
+			x: [[
+				0,
+				0,
+				"in"
+			], [.5, 220]],
+			opacity: [
+				[0, 1],
+				[.2, 1],
+				[.5, 0]
+			]
+		})
+	},
+	{
+		id: "fade-out",
+		name: "Fade out",
+		about: "Slips off quietly",
+		group: "Goes away",
+		move: gb(.6, { opacity: [[
+			0,
+			1,
+			"inOut"
+		], [.6, 0]] })
+	},
+	{
+		id: "fly-off",
+		name: "Fly off",
+		about: "Ducks, then shoots up",
+		group: "Goes away",
+		move: gb(.65, {
+			y: [
+				[
+					0,
+					0,
+					"out"
+				],
+				[
+					.18,
+					18,
+					"in"
+				],
+				[.65, -320]
+			],
+			scaleY: [
+				[
+					0,
+					1,
+					"out"
+				],
+				[
+					.18,
+					.8,
+					"in"
+				],
+				[.4, 1.15],
+				[.65, 1.15]
+			],
+			opacity: [
+				[0, 1],
+				[.45, 1],
+				[.65, 0]
+			]
+		})
+	}
+], e8 = (e) => /^leave( \d+)?$/.test(e), t8 = (e) => "input" in e.when && /\.shown$/.test(String(e.when.input)) || !!e.then?.some((e) => "set" in e && /\.shown$/.test(String(e.set))), n8 = (e) => {
+	let t = (e.tracks ?? []).filter((e) => e8(e.timeline));
+	return t.length ? _b.find((e) => Object.keys(e.move.beats).sort().join() === t.map((e) => e.property).sort().join()) : void 0;
+};
+function r8(e, t, n) {
+	let r = w(e, t);
+	if (!r) return;
+	let i = `${t}.shown`, a = new Set((r.tracks ?? []).map((e) => e.timeline).filter(e8));
+	if (r.tracks = (r.tracks ?? []).filter((e) => !a.has(e.timeline)), r.tracks.length || delete r.tracks, r.behavior?.rules && (r.behavior.rules = r.behavior.rules.filter((e) => !t8(e)), r.behavior.rules.length || delete r.behavior.rules, Object.keys(r.behavior).length || delete r.behavior), c8(e, a), !n) return void (e.inputs = (e.inputs ?? []).filter((e) => e.id !== i));
+	let { name: o, keys: s } = l8(e, r, n.move, 0);
+	r.tracks = [...r.tracks ?? [], ...s];
+	let c = r.behavior ??= {};
+	c.rules = [
+		...c.rules ?? [],
+		{
+			when: { press: !0 },
+			then: [{
+				set: i,
+				to: !1
+			}]
+		},
+		{
+			when: {
+				input: i,
+				is: !1
+			},
+			then: [{ play: o }]
+		},
+		{
+			when: {
+				input: i,
+				is: !0
+			},
+			then: [{ stop: o }]
+		}
+	], e.inputs?.some((e) => e.id === i) || (e.inputs = [...e.inputs ?? [], {
+		id: i,
+		type: "boolean",
+		default: !0
+	}]);
+}
+var i8 = (e, t, n) => n.group === "Goes away" ? r8(e, t, n) : d8(e, t, n);
+function a8(e) {
+	let t = e.behavior && Object.keys(e.behavior).join() === "rules" && e.behavior.rules.every(t8) ? void 0 : e.behavior, n = (e.tracks ?? []).filter((e) => o8(e.timeline));
+	if (!t && !n.length) return e.tracks?.some((e) => !e8(e.timeline)) ? "Moves" : n8(e)?.name ?? "";
+	let r = (e) => (e?.behaviors ?? []).map((e) => e.type).sort().join();
+	return hb.filter((i) => {
+		let a = i.behavior?.(), o = !!i.move && n.length > 0 && n.every((e) => e.timeline.replace(/ \d+$/, "") === i.move.name) && Object.keys(i.move.beats).sort().join() === n.map((e) => e.property).sort().join();
+		return !!a == !!t && (i.move ? o : !n.length) && (!i.writes || i.writes === (e.look.writeBy ?? "letters")) && a?.personality?.preset === t?.personality?.preset && r(a) === r(t);
+	})[0]?.name ?? (t?.personality?.preset ? t.personality.preset[0].toUpperCase() + t.personality.preset.slice(1) : t ? "Alive" : "Moves");
+}
+var o8 = (e) => hb.some((t) => t.move?.name === e.replace(/ \d+$/, ""));
+function s8(e, t) {
+	let n = w(e, t);
+	if (!n) return;
+	let r = new Set((n.tracks ?? []).map((e) => e.timeline));
+	delete n.behavior, delete n.tracks, delete n.states, delete n.look.writeBy, c8(e, r);
+}
+function c8(e, t) {
+	let n = new Set((e.nodes ?? []).flatMap((e) => (e.tracks ?? []).map((e) => e.timeline)));
+	e.timelines = (e.timelines ?? []).filter((e) => !t.has(e.id) || n.has(e.id));
+}
+function l8(e, t, n, r) {
+	let i = new Set((e.timelines ?? []).map((e) => e.id)), a = n.auto && !n.loop ? r * .12 : 0, o = n.name;
+	for (let e = 2; i.has(o); e++) o = `${n.name} ${e}`;
+	e.timelines = [...e.timelines ?? [], {
+		id: o,
+		duration: +(n.seconds + a).toFixed(2),
+		...n.loop ? { loop: !0 } : {},
+		...n.auto ? { autoplay: !0 } : {}
+	}];
+	let s = Math.min(2.5, Math.max(.4, Math.min(t.look.width, t.look.height) / 110));
+	return {
+		name: o,
+		keys: Object.entries(n.beats).map(([e, t]) => ({
+			timeline: o,
+			property: e,
+			keys: [...a ? [{
+				t: 0,
+				v: t[0][1],
+				ease: "hold"
+			}] : [], ...t.map(([t, n, r]) => ({
+				t: +(t + a).toFixed(2),
+				v: e === "x" || e === "y" ? Math.round(n * s) : n,
+				...r ? { ease: r } : {}
+			}))]
+		}))
+	};
+}
+var u8 = (e, t) => (e.nodes ?? []).filter((e) => e.rig?.parent === t && !e.part).sort((e, t) => e.look.y - t.look.y || e.look.x - t.look.x);
+function d8(e, t, n, r = 0) {
+	let i = w(e, t);
+	if (!i) return;
+	if (n.parts) {
+		let n = hb.find((e) => e.id === "slide-up"), i = u8(e, t);
+		i.length ? i.forEach((t, i) => d8(e, t.id, n, r + i)) : d8(e, t, n, r);
+		return;
+	}
+	let a = n8(i);
+	if (a) return r8(e, t), d8(e, t, n, r), r8(e, t, a);
+	let o = new Set((i.tracks ?? []).map((e) => e.timeline).filter(o8)), s = (i.tracks ?? []).filter((e) => !o.has(e.timeline));
+	delete i.behavior, s.length ? i.tracks = s : (delete i.tracks, delete i.states), c8(e, o), n.behavior && (i.behavior = n.behavior()), n.writes === "words" ? i.look.writeBy = "words" : delete i.look.writeBy;
+	let c = n.move && n.writes ? function(e, t, n) {
+		let r = +Math.min(3.5, Math.max(.5, cv(e.look.text, n) * (n === "words" ? .16 : .045))).toFixed(2);
+		return {
+			...t,
+			seconds: r,
+			beats: { write: [[
+				0,
+				0,
+				"linear"
+			], [r, 1]] }
+		};
+	}(i, n.move, n.writes) : n.move;
+	if (!c) return;
+	let { name: l, keys: u } = l8(e, i, c, r);
+	if (i.tracks = [...s, ...u], c.auto) return;
+	let d = i.behavior ??= {}, f = d.rules = [...d.rules ?? []];
+	if (n.turns) {
+		let { says: e, ...t } = n.turns;
+		i.states = {
+			...i.states,
+			on: {
+				...t,
+				duration: .15
+			}
+		}, f.push({
+			when: { press: !0 },
+			if: [{ state: "idle" }],
+			then: [
+				{ state: "on" },
+				{ play: l },
+				{ emit: e[0] }
+			]
+		}), f.push({
+			when: { press: !0 },
+			if: [{ state: "on" }],
+			then: [
+				{ state: "idle" },
+				{ pop: .6 },
+				{ emit: e[1] }
+			]
+		});
+	} else f.push({
+		when: { press: !0 },
+		then: [
+			{ play: l },
+			{ pop: .6 },
+			{ emit: "pressed" }
+		]
+	});
+	if (n.when) {
+		let t = e.inputs ?? [];
+		t.find((e) => e.id === n.when) || (e.inputs = [...t, {
+			id: n.when,
+			type: "trigger"
+		}]), f.push({
+			when: {
+				input: n.when,
+				is: !0
+			},
+			then: [{ play: l }]
+		});
+	}
+}
+// src/lib/element-samples.ts
+var f8 = (e, t, n, r, i = e.width, a = {}) => ({
+	id: t,
+	type: "frame",
+	name: e.name,
+	look: {
+		x: n,
+		y: r,
+		width: i,
+		height: 48
+	},
+	element: {
+		kind: e.id,
+		props: {
+			...S(e.start),
+			...a
+		}
+	},
+	...e.says ? { behavior: {
+		personality: { preset: "playful" },
+		behaviors: [{ type: "squash" }],
+		rules: [{
+			when: { press: !0 },
+			then: [{ pop: .6 }, { emit: "pressed" }]
+		}]
+	} } : {}
+});
+// src/lib/resize.ts
+function p8(e, t) {
+	let n = e.look, r = (e, ...n) => {
+		let r = e;
+		for (let e of n) typeof r[e] == "number" && (r[e] = +(r[e] * t).toFixed(2));
+	};
+	r(n, "width", "height", "cornerRadius", "strokeWidth", "fontSize", "letterSpacing", "textStrokeWidth", "blur"), n.path &&= uh(n.path, t, t), n.textPath &&= uh(n.textPath, t, t), n.shadow && (n.shadow = { ...n.shadow }, r(n.shadow, "x", "y", "blur")), n.dash &&= n.dash.map((e) => +(e * t).toFixed(2)), e.layout && (r(e.layout, "gap"), e.layout.padding = e.layout.padding.map((e) => +(e * t).toFixed(2))), e.rig && r(e.rig, "look");
+	for (let t of e.behavior?.behaviors ?? []) r(t, "wander", "radius", "gap");
+	for (let t of Object.values(e.states ?? {})) r(t, "x", "y");
+	for (let n of e.tracks ?? []) if (n.property === "x" || n.property === "y") for (let e of n.keys) e.v = +(Number(e.v) * t).toFixed(2);
+	for (let t of Object.values(e.instance?.overrides ?? {})) r(t, "width", "height", "cornerRadius", "strokeWidth", "fontSize");
+}
+var m8 = (e, t) => e.x < t.x + t.width && t.x < e.x + e.width && e.y < t.y + t.height && t.y < e.y + e.height;
+function h8(e) {
+	let t = ne(e), n = e.look;
+	if (e.type !== "text" || !n.lines?.length || n.rotation) return t;
+	let r = Math.min(t.width, Math.max(...n.lines.map((e) => r4(e, n) + e.length * (n.letterSpacing ?? 0))));
+	return {
+		...t,
+		width: r,
+		x: n.align === "left" ? t.x : n.align === "right" ? t.x + t.width - r : t.x + (t.width - r) / 2
+	};
+}
+function g8(e, t, n) {
+	if (e.board.width === t && e.board.height === n) return;
+	let r = S(e);
+	for (let i of [
+		1.35,
+		1.15,
+		1
+	]) {
+		let a = S(r);
+		if (_8(a, t, n, i) || i === 1) {
+			e.board = a.board, e.nodes = a.nodes;
+			break;
+		}
+	}
+	i3(e);
+}
+function _8(e, t, n, r) {
+	let i = e.board.width, a = e.board.height, o = e.nodes ?? [];
+	e.board.width = t, e.board.height = n;
+	let s = Math.min(t / i, n / a), c = Math.min(i, a) * .02, l = Math.min(i, a) * .035, u = Math.min(r, Math.sqrt(Math.max(t / i, n / a) / s)), d = o.filter((e) => !e.rig).map((t) => {
+		let n = T(e, [t.id]), r = t.type === "group" ? ne(t) : re(n.map(h8)), o = r.x <= c, s = r.x + r.width >= i - c, l = r.y <= c, u = r.y + r.height >= a - c;
+		return {
+			n: t,
+			all: n,
+			box: r,
+			left: o,
+			right: s,
+			top: l,
+			bottom: u,
+			fillsX: o && s,
+			fillsY: l && u
+		};
+	}), f = (e, t, n, r) => {
+		let { box: i } = e, a = i.x + i.width / 2, o = i.y + i.height / 2;
+		for (let i of e.all) i.look.x = +(n + (i.look.x - a) * t).toFixed(2), i.look.y = +(r + (i.look.y - o) * t).toFixed(2), p8(i, t);
+	}, p = (e) => {
+		let { box: r, n: o } = e, c = o.look, l = r.x * s, d = e.fillsX ? t / i : s, f = e.fillsY ? n / a : e.top || e.bottom ? Math.min(n / a, s * u) : s, p = r.width * d, m = r.height * f, h = e.fillsX ? r.x * d + p / 2 : e.left ? l + p / 2 : e.right ? t - (i - r.x - r.width) * s - p / 2 : (r.x + r.width / 2) / i * t, g = e.fillsY ? r.y * f + m / 2 : e.top ? r.y * s + m / 2 : e.bottom ? n - (a - r.y - r.height) * s - m / 2 : (r.y + r.height / 2) / a * n;
+		return Object.assign(c, {
+			x: +h.toFixed(2),
+			y: +g.toFixed(2),
+			width: +p.toFixed(2),
+			height: +m.toFixed(2)
+		}), c.path &&= uh(c.path, d, f), c.cornerRadius &&= +(c.cornerRadius * s).toFixed(2), c.strokeWidth &&= +(c.strokeWidth * s).toFixed(2), {
+			from: r,
+			to: {
+				x: h - p / 2,
+				y: g - m / 2,
+				width: p,
+				height: m
+			}
+		};
+	}, m = (e) => e.all.length === 1 && !e.n.look.rotation && [
+		"rect",
+		"path",
+		"image"
+	].includes(e.n.type) && !e.n.look.text, h = d.filter((e) => (e.fillsX || e.fillsY) && m(e)), g = h.map(p), _ = [];
+	for (let e of d.filter((e) => !h.includes(e))) {
+		let t = _.filter((t) => t.some((t) => m8({
+			x: e.box.x - l,
+			y: e.box.y - l,
+			width: e.box.width + l * 2,
+			height: e.box.height + l * 2
+		}, t.box))), n = [...t.flat(), e];
+		for (let e of t) _.splice(_.indexOf(e), 1);
+		_.push(n);
+	}
+	let v = [];
+	for (let e of _) {
+		let r = re(e.map((e) => e.box)), o = r.x + r.width / 2, c = r.y + r.height / 2, l = g.map((e) => e).reverse().find((e) => e.from.width * e.from.height < i * a * .95 && o > e.from.x && o < e.from.x + e.from.width && c > e.from.y && c < e.from.y + e.from.height), d = l?.from ?? {
+			x: 0,
+			y: 0,
+			width: i,
+			height: a
+		}, p = l?.to ?? {
+			x: 0,
+			y: 0,
+			width: t,
+			height: n
+		}, m = Math.min(p.width / d.width, p.height / d.height), h = Math.min(m * u, p.width * .98 / r.width, p.height * .98 / r.height, s * u * 1.6), _ = (e, t, n, r, i) => i ? Math.min(n + r - t / 2, Math.max(n + t / 2, e)) : e, y = (e, t, n, r, i, a, o, s) => {
+			let c = e - t / 2 - n, l = n + r - e - t / 2;
+			if (o && !s) return i + c * h + t * h / 2;
+			if (s && !o) return i + a - l * h - t * h / 2;
+			if (c > 0 && c < l * .45) return i + c * h + t * h / 2;
+			if (l > 0 && l < c * .45) return i + a - l * h - t * h / 2;
+			let u = c + l;
+			return i + (u > 0 ? c / u * (a - t * h) : (a - t * h) / 2) + t * h / 2;
+		}, b = r.x >= d.x && r.x + r.width <= d.x + d.width, x = r.y >= d.y && r.y + r.height <= d.y + d.height, S = _(y(o, r.width, d.x, d.width, p.x, p.width, e.some((e) => e.left), e.some((e) => e.right)), r.width * h, p.x, p.width, b), C = _(y(c, r.height, d.y, d.height, p.y, p.height, e.some((e) => e.top), e.some((e) => e.bottom)), r.height * h, p.y, p.height, x);
+		v.push({
+			was: r,
+			is: {
+				x: S - r.width * h / 2,
+				y: C - r.height * h / 2,
+				width: r.width * h,
+				height: r.height * h
+			}
+		});
+		for (let t of e) {
+			let e = t.box.x + t.box.width / 2, n = t.box.y + t.box.height / 2;
+			f(t, h, S + (e - o) * h, C + (n - c) * h);
+		}
+	}
+	return v.every((e, t) => v.slice(t + 1).every((t) => !m8(e.is, t.is)));
+}
+// src/lib/starters.ts
+function ex(e = "Untitled", t = 390, n = 844, r = "app", i) {
+	let a = C(t, n, r);
+	return a.name = e, i && (a.board.print = { width: i }), a.style = mm.now ? pm(mm.now).style : S(ip), (r === "print" || r === "graphic") && (a.style.dark = !1), mm.now && (a.tokens = S(mm.now.tokens), mm.now.fonts?.length && (a.fonts = S(mm.now.fonts))), a;
+}
+// src/lib/template-list.ts
+var tx = (e) => (t, n, r, i, a) => ({
+	id: `${e}-${t}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+	name: t,
+	category: e,
+	size: n,
+	layout: r,
+	palette: i,
+	words: a
+}), nx = "0800 000 0000", rx = "yourwebsite.com", $ = (e, t) => [["calendar", e], ["location", t]], ix = tx("Church"), ax = tx("Business"), ox = tx("Events"), sx = tx("Birthdays"), cx = tx("Social"), lx = tx("Food"), ux = tx("School"), dx = tx("Health"), fx = tx("Property"), px = tx("Jobs"), mx = tx("Shop"), hx = tx("Print"), gx = [
+	ix("Sunday service", "square", "bold", "navy", {
+		over: "This Sunday",
+		title: "Come as you are",
+		sub: "Worship, the word and good company. Children are welcome.",
+		icon: "church",
+		rows: $("Sundays, 8 am and 10 am", "12 Unity Road")
+	}),
+	ix("Night of worship", "story", "arch", "royal", {
+		over: "One evening only",
+		title: "Night of worship",
+		sub: "Bring your voice, and bring a friend.",
+		icon: "music-notes",
+		rows: $("Friday, 7 pm", "The main hall")
+	}),
+	ix("Bible study", "square", "split", "forest", {
+		over: "Every Wednesday",
+		title: "Bible study",
+		sub: "We read one chapter together, slowly.",
+		icon: "book-open",
+		rows: $("6 pm to 7.30 pm", "The upper room")
+	}),
+	ix("Verse of the day", "square", "quote", "clay", {
+		title: "The Lord is my shepherd; I shall not want.",
+		by: "Psalm 23:1"
+	}),
+	ix("Harvest thanksgiving", "flyer", "arch", "sun", {
+		over: "You are invited",
+		title: "Harvest thanksgiving",
+		sub: "A day of food, song and giving thanks.",
+		icon: "leaf",
+		rows: [
+			["calendar", "Sunday 15 November, 9 am"],
+			["location", "12 Unity Road"],
+			["gift", "Bring a gift to share"]
+		]
+	}),
+	ix("Youth camp", "portrait", "points", "ocean", {
+		over: "Ages 13 to 19",
+		title: "Youth camp",
+		sub: "Five days away, with people who will know your name.",
+		icon: "tent",
+		rows: [
+			["calendar", "10 to 14 August"],
+			["location", "Hilltop Camp"],
+			["bus", "Buses leave at 7 am"],
+			["wallet", "Ask us if money is a worry"]
+		],
+		foot: nx
+	}),
+	ix("Prayer meeting", "story", "bold", "night", {
+		over: "All week",
+		title: "Pray with us",
+		sub: "Thirty quiet minutes before the day starts.",
+		icon: "sun-rise",
+		rows: $("Monday to Friday, 5.30 am", "Online and in church")
+	}),
+	ix("Choir practice", "square", "date", "berry", {
+		unit: "Saturday",
+		big: "4 pm",
+		over: "Choir",
+		title: "Practice day",
+		sub: "New voices are always welcome.",
+		rows: [["location", "The choir room"]]
+	}),
+	ix("Child dedication", "portrait", "formal", "gold", {
+		icon: "heart",
+		over: "With joy we invite you to",
+		title: "The dedication of our child",
+		sub: "Please join our family as we give thanks.",
+		rows: $("Sunday 6 September, 10 am", "12 Unity Road")
+	}),
+	ix("Giving details", "square", "points", "teqpace", {
+		over: "Thank you",
+		title: "Ways to give",
+		icon: "refund",
+		rows: [
+			["bank", "Bank name, account name"],
+			["card", "Card, at the desk"],
+			["phone", "Transfer by phone"]
+		],
+		foot: "Every gift is put to work."
+	}),
+	ax("We are open", "square", "bold", "teqpace", {
+		over: "Good news",
+		title: "We are open",
+		sub: "Come in and say hello. The first coffee is on us.",
+		icon: "store",
+		rows: $("Monday to Saturday, 8 am to 6 pm", "5 Market Street")
+	}),
+	ax("Our services", "portrait", "points", "sky", {
+		over: "What we do",
+		title: "One team for all of it",
+		icon: "briefcase",
+		rows: [
+			["chart-line", "Plans that fit your numbers"],
+			["pen-tool", "Design people remember"],
+			["code", "Websites and apps that work"],
+			["support", "Help when you need it"]
+		],
+		foot: rx
+	}),
+	ax("Meet the team", "square", "photo", "forest", {
+		over: "Meet the team",
+		title: "Ada, who keeps us on time",
+		sub: "Ada runs every project from the first call to the last."
+	}),
+	ax("Customer words", "square", "quote", "mint", {
+		title: "They finished early, and it was better than we asked for.",
+		by: "A happy customer"
+	}),
+	ax("New office", "wide", "split", "navy", {
+		over: "We have moved",
+		title: "Same people, more space",
+		icon: "office",
+		rows: $("From 1 March", "22 Harbour Road, second floor")
+	}),
+	ax("Webinar", "wide", "date", "royal", {
+		unit: "March",
+		big: "18",
+		over: "Free webinar",
+		title: "Pricing without guessing",
+		sub: "Forty minutes, then your questions.",
+		rows: [["clock", "2 pm to 3 pm"], ["video", "Online. The link comes by email"]]
+	}),
+	ax("Holiday hours", "square", "points", "gold", {
+		over: "Please note",
+		title: "Holiday hours",
+		icon: "clock",
+		rows: [
+			["calendar", "24 December, 8 am to 2 pm"],
+			["close", "25 and 26 December, closed"],
+			["check", "27 December, open as usual"]
+		],
+		foot: "Happy holidays."
+	}),
+	ax("Ask us anything", "story", "bold", "ocean", {
+		over: "Today only",
+		title: "Ask us anything",
+		sub: "Send a question and we will answer it here.",
+		icon: "message-question"
+	}),
+	ax("Three facts", "square", "points", "berry", {
+		over: "Did you know",
+		title: "Three facts about us",
+		icon: "bulb",
+		rows: [
+			["calendar", "Started in one small room"],
+			["people", "Now a team of fourteen"],
+			["heart", "Still answer every call"]
+		]
+	}),
+	ax("Thank you", "square", "party", "clay", {
+		icon: "handshake",
+		over: "To our customers",
+		title: "Thank you",
+		sub: "You are the reason we get to do this work."
+	}),
+	ax("Partnership", "wide", "bold", "sky", {
+		over: "Announcement",
+		title: "Better together",
+		sub: "We are joining hands with people we admire.",
+		icon: "handshake"
+	}),
+	ax("Price list", "portrait", "prices", "teqpace", {
+		over: "From today",
+		title: "Our prices",
+		icon: "tag",
+		rows: [
+			["Starter", "₦25,000"],
+			["Standard", "₦60,000"],
+			["Full service", "₦140,000"],
+			["Extra day", "₦15,000"],
+			["Rush order", "₦20,000"]
+		],
+		foot: `Call ${nx}`
+	}),
+	ox("Conference", "wide", "split", "royal", {
+		over: "Two days, twenty speakers",
+		title: "Makers conference",
+		icon: "mic",
+		rows: $("14 and 15 May", "City Hall, Lagos"),
+		button: "Get a ticket"
+	}),
+	ox("Wedding invitation", "portrait", "formal", "gold", {
+		icon: "flower",
+		over: "Together with their families",
+		title: "Tobi and Ife",
+		sub: "ask for the joy of your company at their wedding",
+		rows: $("Saturday 12 December, 1 pm", "The Garden, Ibadan"),
+		foot: "Kindly reply by 20 November"
+	}),
+	ox("Save the date", "story", "date", "berry", {
+		unit: "December",
+		big: "12",
+		over: "Save the date",
+		title: "We are getting married",
+		sub: "The invitation will follow.",
+		rows: [["location", "Ibadan"]]
+	}),
+	ox("Thank you for coming", "square", "formal", "clay", {
+		icon: "heart",
+		over: "To our family and friends",
+		title: "Thank you",
+		sub: "You made the day what it was. We will not forget it.",
+		foot: "Tobi and Ife"
+	}),
+	ox("Music night", "story", "bold", "sun", {
+		over: "Live",
+		title: "Music after dark",
+		sub: "Four bands. One small room. Come early.",
+		icon: "headphones",
+		rows: $("Saturday, 8 pm", "The Yard")
+	}),
+	ox("Comedy show", "square", "bold", "mint", {
+		over: "Friday night",
+		title: "Laugh out loud",
+		icon: "emoji-happy",
+		rows: $("Doors open at 7 pm", "Theatre 2")
+	}),
+	ox("Art show", "portrait", "photo", "night", {
+		over: "Opening night",
+		title: "Seen from here",
+		sub: "New paintings by six young artists.",
+		rows: $("Thursday 9 July, 6 pm", "The Old Post Office")
+	}),
+	ox("Football match", "square", "bold", "forest", {
+		over: "Final",
+		title: "Reds against Blues",
+		icon: "trophy",
+		rows: $("Saturday, 4 pm", "Town stadium")
+	}),
+	ox("Community clean-up", "flyer", "points", "mint", {
+		over: "Saturday morning",
+		title: "Clean our street",
+		sub: "Two hours, many hands.",
+		icon: "recycle",
+		rows: [
+			["clock", "Meet at 7 am"],
+			["location", "At the corner shop"],
+			["hand", "Gloves and bags are ready"],
+			["drink", "Cold drinks after"]
+		]
+	}),
+	ox("Workshop", "square", "split", "sun", {
+		over: "Hands-on",
+		title: "Learn to sew in a day",
+		icon: "scissors",
+		rows: $("Saturday, 10 am to 4 pm", "Studio 3"),
+		button: "Book a place"
+	}),
+	ox("Reunion", "square", "party", "navy", {
+		icon: "people",
+		over: "Ten years on",
+		title: "Class reunion",
+		rows: $("Saturday 5 December, 5 pm", "The school hall"),
+		foot: "Bring your old photos"
+	}),
+	ox("Memorial", "portrait", "formal", "night", {
+		icon: "flower",
+		over: "In loving memory",
+		title: "A life well lived",
+		sub: "Join us to remember, to sing and to give thanks.",
+		rows: $("Friday 3 July, 11 am", "12 Unity Road")
+	}),
+	ox("Naming ceremony", "portrait", "arch", "sky", {
+		over: "Our family has grown",
+		title: "Naming ceremony",
+		sub: "Come and meet the newest of us.",
+		icon: "sun",
+		rows: $("Saturday 8 August, 9 am", "At our home")
+	}),
+	ox("Housewarming", "square", "arch", "clay", {
+		over: "New keys",
+		title: "Come and see the house",
+		icon: "house",
+		rows: $("Sunday, from 3 pm", "8 Palm Close")
+	}),
+	sx("Happy birthday", "square", "party", "sun", {
+		icon: "cake",
+		over: "Today we celebrate",
+		title: "Happy birthday, Zainab",
+		sub: "May the year ahead be kind to you."
+	}),
+	sx("Birthday party", "portrait", "party", "royal", {
+		icon: "gift",
+		over: "You are invited",
+		title: "Kemi turns thirty",
+		rows: $("Saturday 16 May, 7 pm", "The Rooftop"),
+		foot: "Wear something bright"
+	}),
+	sx("First birthday", "square", "arch", "sky", {
+		over: "One whole year",
+		title: "Dami is one",
+		icon: "cake",
+		rows: $("Sunday 2 pm", "Grandma's house")
+	}),
+	sx("Birthday status", "story", "party", "berry", {
+		icon: "cake",
+		over: "It is my",
+		title: "Birthday",
+		sub: "Thank you for every call and message."
+	}),
+	sx("Golden jubilee", "portrait", "formal", "gold", {
+		icon: "crown",
+		over: "With thanks for",
+		title: "Fifty years",
+		sub: "The children of Mrs Bello invite you to celebrate their mother.",
+		rows: $("Saturday 21 March, 12 noon", "The Pavilion")
+	}),
+	sx("Staff birthday", "square", "photo", "teqpace", {
+		over: "Happy birthday",
+		title: "Today is Chidi's day",
+		sub: "From all of us at the office. Cake at noon."
+	}),
+	sx("Children's party", "flyer", "party", "ocean", {
+		icon: "puzzle",
+		over: "Games, cake and music",
+		title: "Party time",
+		rows: $("Saturday, 1 pm to 4 pm", "The play park"),
+		foot: nx
+	}),
+	cx("Good morning", "story", "arch", "sun", {
+		title: "Good morning",
+		sub: "Start small. Start now.",
+		icon: "sun-rise"
+	}),
+	cx("Monday words", "square", "quote", "navy", {
+		title: "Done today beats perfect next month.",
+		by: "Monday words"
+	}),
+	cx("New month", "square", "bold", "forest", {
+		over: "Hello",
+		title: "A fresh new month",
+		sub: "What will you finish first?",
+		icon: "calendar"
+	}),
+	cx("Weekend mood", "story", "bold", "ocean", {
+		over: "At last",
+		title: "Weekend",
+		icon: "umbrella",
+		sub: "Phone down. Feet up."
+	}),
+	cx("Big number", "square", "sale", "mint", {
+		over: "We reached",
+		big: "10k",
+		unit: "friends",
+		title: "Thank you",
+		sub: "Every single one of you counts."
+	}),
+	cx("Tip of the week", "square", "split", "berry", {
+		over: "Tip of the week",
+		title: "Back up your phone",
+		sub: "Ten minutes today can save ten years of pictures.",
+		icon: "bulb"
+	}),
+	cx("This or that", "story", "split", "royal", {
+		over: "Vote in the comments",
+		title: "Tea or coffee?",
+		sub: "There is only one right answer.",
+		icon: "drink"
+	}),
+	cx("Independence day", "square", "bold", "forest", {
+		over: "1 October",
+		title: "Happy independence day",
+		icon: "flag"
+	}),
+	cx("Eid greeting", "square", "arch", "night", {
+		title: "Eid Mubarak",
+		sub: "Peace and plenty to you and your family.",
+		icon: "moon-star"
+	}),
+	cx("Christmas greeting", "square", "party", "forest", {
+		icon: "gift",
+		title: "Merry Christmas",
+		sub: "From our family to yours."
+	}),
+	cx("New year", "story", "party", "night", {
+		icon: "sparkle",
+		over: "Welcome",
+		title: "Happy new year",
+		sub: "Here is to what comes next."
+	}),
+	cx("Easter greeting", "square", "arch", "berry", {
+		title: "Happy Easter",
+		sub: "He is risen.",
+		icon: "sun-rise"
+	}),
+	cx("Mother's day", "portrait", "formal", "berry", {
+		icon: "flower",
+		over: "To the one who started it all",
+		title: "Happy Mother's Day",
+		sub: "Thank you for everything you did and never mentioned."
+	}),
+	cx("Podcast episode", "square", "split", "night", {
+		over: "Episode 12",
+		title: "Starting with nothing",
+		sub: "A talk with a woman who built a factory.",
+		icon: "mic-podcast",
+		button: "Listen now"
+	}),
+	cx("Video cover", "wide", "bold", "teqpace", {
+		over: "New video",
+		title: "I tried it for thirty days",
+		icon: "play-circle"
+	}),
+	cx("Giveaway", "square", "sale", "royal", {
+		over: "Win one of",
+		big: "5",
+		unit: "gifts",
+		title: "Giveaway",
+		sub: "Follow, share and tag two friends.",
+		button: "Ends on Friday"
+	}),
+	lx("Menu", "flyer", "prices", "clay", {
+		over: "Freshly cooked",
+		title: "Today's menu",
+		icon: "kitchen",
+		rows: [
+			["Jollof rice and chicken", "₦3,500"],
+			["Pounded yam and egusi", "₦4,000"],
+			["Grilled fish", "₦5,500"],
+			["Fried plantain", "₦1,200"],
+			["Pepper soup", "₦2,800"],
+			["Fresh juice", "₦1,500"]
+		],
+		foot: `Order on ${nx}`
+	}),
+	lx("Dish of the day", "square", "photo", "sun", {
+		over: "Dish of the day",
+		title: "Smoky jollof",
+		sub: "With fried plantain and a cold drink.",
+		button: "₦3,500"
+	}),
+	lx("Home delivery", "square", "split", "teqpace", {
+		over: "Hungry?",
+		title: "We bring it to you",
+		icon: "delivery-fast",
+		rows: [["phone", nx], ["clock", "11 am to 9 pm"]],
+		button: "Order now"
+	}),
+	lx("Bakery", "portrait", "photo", "gold", {
+		over: "Every morning",
+		title: "Bread, still warm",
+		sub: "Out of the oven at six. Gone by ten.",
+		rows: [["location", "5 Market Street"]]
+	}),
+	lx("Buy one get one", "square", "sale", "sun", {
+		over: "Buy one",
+		big: "+1",
+		unit: "free",
+		title: "Burger Friday",
+		sub: "All day, in the shop and for delivery."
+	}),
+	lx("Catering", "flyer", "points", "forest", {
+		over: "For ten people or a thousand",
+		title: "We cook for your day",
+		icon: "bell-concierge",
+		rows: [
+			["heart", "Weddings and birthdays"],
+			["briefcase", "Offices and meetings"],
+			["drink", "Drinks and small bites"],
+			["people", "Friendly people to serve"]
+		],
+		foot: nx
+	}),
+	lx("Coffee offer", "story", "sale", "clay", {
+		over: "Before 9 am",
+		big: "½",
+		unit: "price",
+		title: "Coffee hour",
+		sub: "Any cup, any size.",
+		button: "Today only"
+	}),
+	lx("Now serving", "square", "bold", "berry", {
+		over: "New on the menu",
+		title: "Cold zobo, all day",
+		icon: "drink"
+	}),
+	lx("Cake orders", "square", "arch", "berry", {
+		over: "Order three days before",
+		title: "Cakes for every reason",
+		icon: "cake",
+		rows: [["phone", nx]]
+	}),
+	ux("Admissions open", "flyer", "points", "sky", {
+		over: "New school year",
+		title: "Admissions are open",
+		sub: "Nursery, primary and secondary.",
+		icon: "school",
+		rows: [
+			["teacher", "Small classes, trained teachers"],
+			["flask", "Science and computer rooms"],
+			["bus", "Safe school buses"],
+			["book", "A library open every day"]
+		],
+		foot: `Call ${nx}`
+	}),
+	ux("Back to school", "square", "bold", "sun", {
+		over: "Term starts on Monday",
+		title: "Back to school",
+		icon: "backpack"
+	}),
+	ux("Certificate of merit", "certificate", "formal", "gold", {
+		icon: "medal-star",
+		over: "This is to certify that",
+		title: "Amaka Obi",
+		sub: "has finished the course in Computer Basics with distinction.",
+		foot: "Given on 30 June",
+		by: "Head teacher|Director"
+	}),
+	ux("Certificate of attendance", "certificate", "formal", "ocean", {
+		icon: "certificate",
+		over: "Certificate of attendance",
+		title: "Name of student",
+		sub: "took part in all five days of the Design Workshop.",
+		by: "Trainer|Organiser"
+	}),
+	ux("Graduation", "portrait", "party", "navy", {
+		icon: "graduation-cap",
+		over: "Well done",
+		title: "Class of 2027",
+		rows: $("Saturday 18 July, 10 am", "The school field")
+	}),
+	ux("Exam timetable", "portrait", "prices", "sky", {
+		over: "Second term",
+		title: "Exam week",
+		icon: "exam",
+		rows: [
+			["Mathematics", "Mon, 9 am"],
+			["English", "Tue, 9 am"],
+			["Basic Science", "Wed, 9 am"],
+			["Social Studies", "Thu, 9 am"],
+			["Yoruba", "Fri, 9 am"]
+		],
+		foot: "Sleep well. Eat first. Come early."
+	}),
+	ux("Home lessons", "square", "split", "mint", {
+		over: "Maths and English",
+		title: "Lessons at home",
+		icon: "pencil-ruler",
+		rows: [["clock", "After school and weekends"], ["phone", nx]]
+	}),
+	ux("Coding class", "square", "split", "royal", {
+		over: "Ages 9 to 15",
+		title: "Make your first game",
+		icon: "gamepad",
+		rows: $("Saturdays, 10 am", "Online"),
+		button: "Join the class"
+	}),
+	ux("Reading club", "square", "arch", "forest", {
+		over: "Every Friday",
+		title: "Reading club",
+		sub: "One book a month. No tests.",
+		icon: "books"
+	}),
+	dx("Free check-up", "square", "split", "ocean", {
+		over: "Free this Saturday",
+		title: "Check your blood pressure",
+		icon: "heart-circle",
+		rows: $("8 am to 1 pm", "Town clinic")
+	}),
+	dx("Drink water", "story", "bold", "ocean", {
+		over: "A small reminder",
+		title: "Drink some water",
+		icon: "drop"
+	}),
+	dx("Opening hours", "portrait", "prices", "mint", {
+		over: "Family clinic",
+		title: "When we are open",
+		icon: "hospital",
+		rows: [
+			["Monday to Friday", "8 am to 8 pm"],
+			["Saturday", "9 am to 4 pm"],
+			["Sunday", "Emergencies"],
+			["Laboratory", "8 am to 5 pm"]
+		],
+		foot: `Emergency line ${nx}`
+	}),
+	dx("Blood drive", "flyer", "bold", "teqpace", {
+		over: "Give blood",
+		title: "One hour. Three lives.",
+		sub: "Eat first, bring an ID card, and come as you are.",
+		icon: "drop",
+		rows: $("Wednesday, 9 am to 3 pm", "Town clinic")
+	}),
+	dx("Fitness class", "square", "bold", "night", {
+		over: "First class free",
+		title: "Move with us",
+		icon: "dumbbell",
+		rows: $("Tuesdays and Thursdays, 6 am", "The park")
+	}),
+	dx("Mental health", "square", "quote", "ocean", {
+		title: "You are allowed to rest before you are tired.",
+		by: "A note to yourself"
+	}),
+	dx("Salon prices", "flyer", "prices", "berry", {
+		over: "Walk in or book",
+		title: "Hair and nails",
+		icon: "scissors",
+		rows: [
+			["Braids", "from ₦8,000"],
+			["Wash and set", "₦4,500"],
+			["Manicure", "₦3,000"],
+			["Pedicure", "₦4,000"],
+			["Bridal", "ask us"]
+		],
+		foot: nx
+	}),
+	fx("House for sale", "square", "photo", "navy", {
+		over: "For sale",
+		title: "Four bedrooms, quiet street",
+		sub: "Two sitting rooms, parking for three, water all day.",
+		button: "Call us today"
+	}),
+	fx("Flat to let", "square", "photo", "ocean", {
+		over: "To let",
+		title: "Two-bedroom flat",
+		sub: "Second floor, close to the bus stop.",
+		button: "See it this week"
+	}),
+	fx("Land for sale", "square", "split", "forest", {
+		over: "Plots from 500 m²",
+		title: "Land with good papers",
+		icon: "map",
+		rows: [["document-signed", "Survey and deed ready"], ["road", "Tarred road to the gate"]],
+		button: "Book a visit"
+	}),
+	fx("Open house", "portrait", "arch", "clay", {
+		over: "Come and look around",
+		title: "Open house",
+		icon: "house-2",
+		rows: $("Saturday, 11 am to 3 pm", "8 Palm Close")
+	}),
+	fx("Short stay", "wide", "photo", "sky", {
+		over: "Short stay",
+		title: "Your room is ready",
+		sub: "Clean, safe, with light and internet.",
+		button: "Book a night"
+	}),
+	fx("Home repairs", "flyer", "points", "sun", {
+		over: "No job too small",
+		title: "Fixed, and fixed well",
+		icon: "toolbox",
+		rows: [
+			["wrench", "Plumbing"],
+			["flash", "Wiring and lights"],
+			["paint-roller", "Painting"],
+			["hammer", "Doors and furniture"]
+		],
+		foot: nx
+	}),
+	px("We are hiring", "square", "bold", "sky", {
+		over: "Join us",
+		title: "We are hiring",
+		sub: "Two designers and one very patient engineer.",
+		icon: "briefcase",
+		rows: [["mail", "jobs@yourwebsite.com"]]
+	}),
+	px("Job opening", "portrait", "points", "teqpace", {
+		over: "Full time, Lagos",
+		title: "Sales manager",
+		icon: "user-star",
+		rows: [
+			["check", "Three years in sales"],
+			["check", "Good with people and numbers"],
+			["check", "Happy to travel"],
+			["calendar", "Apply before 30 April"]
+		],
+		foot: "jobs@yourwebsite.com"
+	}),
+	px("Internship", "story", "split", "mint", {
+		over: "Three months, paid",
+		title: "Intern with us",
+		sub: "Real work, with people who will teach you.",
+		icon: "graduation-cap",
+		button: "Apply now"
+	}),
+	px("Welcome aboard", "square", "photo", "royal", {
+		over: "Welcome",
+		title: "Say hello to Bisi",
+		sub: "She joins us to look after our customers."
+	}),
+	px("Volunteers needed", "flyer", "bold", "berry", {
+		over: "Lend a hand",
+		title: "We need you",
+		sub: "Two Saturdays a month can change a child's year.",
+		icon: "hand",
+		rows: [["phone", nx]]
+	}),
+	mx("Big sale", "square", "sale", "teqpace", {
+		over: "Up to",
+		big: "50%",
+		unit: "off",
+		title: "End of season",
+		sub: "Shoes, bags and everything on the red rail.",
+		button: "Shop now"
+	}),
+	mx("Sale banner", "wide", "sale", "royal", {
+		over: "Save",
+		big: "30%",
+		unit: "today",
+		title: "Weekend sale",
+		sub: "Online and in the shop, until Sunday night.",
+		button: rx
+	}),
+	mx("Black Friday", "story", "sale", "night", {
+		over: "Everything",
+		big: "40%",
+		unit: "off",
+		title: "Black Friday",
+		sub: "Doors open at eight. So does the website.",
+		button: "Set an alarm"
+	}),
+	mx("New arrival", "square", "photo", "clay", {
+		over: "Just in",
+		title: "The everyday bag",
+		sub: "Real leather, five colours.",
+		button: "₦45,000"
+	}),
+	mx("Free delivery", "square", "split", "sun", {
+		over: "This week",
+		title: "Free delivery",
+		sub: "On every order above ₦20,000.",
+		icon: "truck",
+		button: "Order now"
+	}),
+	mx("Product price", "portrait", "photo", "mint", {
+		over: "Back in stock",
+		title: "Wireless earbuds",
+		sub: "Six hours on one charge.",
+		button: "₦18,500"
+	}),
+	mx("Loyalty reward", "square", "sale", "gold", {
+		over: "Your 10th visit",
+		big: "₦5k",
+		unit: "back",
+		title: "For our regulars",
+		sub: "Show this picture when you pay."
+	}),
+	mx("Market day", "flyer", "bold", "sun", {
+		over: "First Saturday of the month",
+		title: "Market day",
+		sub: "Food, cloth, plants and things made by hand.",
+		icon: "basket",
+		rows: $("8 am to 2 pm", "The town square")
+	}),
+	mx("Phone repairs", "square", "points", "night", {
+		over: "While you wait",
+		title: "We fix phones",
+		icon: "phone",
+		rows: [
+			["mobile", "Cracked screens"],
+			["battery-charging", "Tired batteries"],
+			["drop", "Water damage"]
+		],
+		foot: nx
+	}),
+	hx("Business card, red", "card", "contact", "teqpace", {
+		title: "Your Name",
+		sub: "What you do",
+		icon: "briefcase",
+		foot: "Your Business",
+		rows: [
+			["phone", nx],
+			["mail", "you@yourwebsite.com"],
+			["globe", rx]
+		]
+	}),
+	hx("Business card, green", "card", "contact", "forest", {
+		title: "Your Name",
+		sub: "Garden designer",
+		icon: "leaf",
+		foot: "Green Corner",
+		rows: [
+			["phone", nx],
+			["mail", "you@yourwebsite.com"],
+			["location", "8 Palm Close"]
+		]
+	}),
+	hx("Business card, violet", "card", "contact", "royal", {
+		title: "Your Name",
+		sub: "Photographer",
+		icon: "camera",
+		foot: "Good Light",
+		rows: [["phone", nx], ["globe", rx]]
+	}),
+	hx("Name badge", "badge", "pass", "navy", {
+		over: "Makers conference",
+		foot: "14 and 15 May",
+		title: "Your Name",
+		sub: "Your company",
+		icon: "user",
+		button: "Guest"
+	}),
+	hx("Staff badge", "badge", "pass", "sky", {
+		over: "Your Business",
+		title: "Your Name",
+		sub: "Customer care",
+		icon: "id-card",
+		button: "Staff"
+	}),
+	hx("Speaker badge", "badge", "pass", "berry", {
+		over: "Makers conference",
+		foot: "14 and 15 May",
+		title: "Your Name",
+		sub: "Your topic",
+		icon: "mic",
+		button: "Speaker"
+	}),
+	hx("Roll-up, business", "rollup", "points", "teqpace", {
+		over: "Your Business",
+		title: "Small team. Careful work.",
+		sub: "Design, print and websites for growing companies.",
+		icon: "badge-star",
+		rows: [
+			["pen-tool", "Logos and brands"],
+			["print", "Flyers and banners"],
+			["globe", "Websites"],
+			["phone", nx]
+		],
+		foot: rx
+	}),
+	hx("Roll-up, event", "rollup", "bold", "royal", {
+		over: "Welcome to",
+		title: "Makers conference",
+		sub: "Two days of talks, tools and good company.",
+		icon: "mic",
+		rows: $("14 and 15 May", "City Hall, Lagos")
+	}),
+	hx("Roll-up, church", "rollup", "arch", "gold", {
+		over: "You are welcome",
+		title: "Find a seat, make a friend",
+		icon: "church",
+		rows: [["clock", "Sundays, 8 am and 10 am"], ["location", "12 Unity Road"]]
+	})
+];
+[...new Set(gx.map((e) => e.category))];
 // src/lib/compare.ts
-var p8 = [
+var _x = [
 	"look.x",
 	"look.y",
 	"look.width",
 	"look.height"
-], m8 = /* @__PURE__ */ new Set([
+], e5 = /* @__PURE__ */ new Set([
 	"look.x",
 	"look.y",
 	"look.rotation",
@@ -30713,7 +30977,7 @@ var p8 = [
 	"pin",
 	"lock",
 	"link"
-]), h8 = {
+]), t5 = {
 	rect: "Box",
 	ellipse: "Ellipse",
 	text: "Text",
@@ -30722,21 +30986,21 @@ var p8 = [
 	teqon: "Icon",
 	frame: "Frame",
 	group: "Group"
-}, g8 = (e, t = 34) => {
+}, n5 = (e, t = 34) => {
 	let n = e.replace(/\s+/g, " ").trim();
 	return n.length > t ? `${n.slice(0, t - 1).trimEnd()}…` : n;
-}, _8 = (e) => g8(e.name || e.look.text || h8[e.type] || "Layer"), ex = (e = 0, t = 0) => Math.abs(e - t) < .6, tx = (e, t) => t.split(".").reduce((e, t) => e?.[t], e), nx = (e, t, n = "") => [.../* @__PURE__ */ new Set([...Object.keys(e), ...Object.keys(t)])].map((e) => n + e), rx = (e, t) => ({
+}, r5 = (e) => n5(e.name || e.look.text || t5[e.type] || "Layer"), i5 = (e = 0, t = 0) => Math.abs(e - t) < .6, a5 = (e, t) => t.split(".").reduce((e, t) => e?.[t], e), o5 = (e, t, n = "") => [.../* @__PURE__ */ new Set([...Object.keys(e), ...Object.keys(t)])].map((e) => n + e), s5 = (e, t) => ({
 	doc: e,
 	part: t,
 	by: new Map((t.nodes ?? []).map((e) => [e.id, e]))
-}), ix = (e, t) => t?.rig ? e.by.get(t.rig.parent) : void 0, ax = (e, t, n) => {
-	for (let r = ix(e, t), i = 0; r && i < 60; r = ix(e, r), i++) if (n(r)) return !0;
+}), c5 = (e, t) => t?.rig ? e.by.get(t.rig.parent) : void 0, l5 = (e, t, n) => {
+	for (let r = c5(e, t), i = 0; r && i < 60; r = c5(e, r), i++) if (n(r)) return !0;
 	return !1;
-}, ox = (e) => e.layout?.hug ? [-.5, -.5] : e.type === "text" && !e.look.textPath ? [e.look.wrap ? 0 : e.look.align === "left" ? -.5 : e.look.align === "right" ? .5 : 0, -.5] : [0, 0], sx = (e, t) => e.look[t] + (t === "x" ? ox(e)[0] * e.look.width : ox(e)[1] * e.look.height);
-function cx(e, t, n, r) {
-	let i = [...nx(n, r).filter((e) => e !== "id" && e !== "look"), ...nx(n.look, r.look, "look.")].filter((e) => e !== "look.lines" && !dr(tx(n, e), tx(r, e)));
+}, u5 = (e) => e.layout?.hug ? [-.5, -.5] : e.type === "text" && !e.look.textPath ? [e.look.wrap ? 0 : e.look.align === "left" ? -.5 : e.look.align === "right" ? .5 : 0, -.5] : [0, 0], d5 = (e, t) => e.look[t] + (t === "x" ? u5(e)[0] * e.look.width : u5(e)[1] * e.look.height);
+function f5(e, t, n, r) {
+	let i = [...o5(n, r).filter((e) => e !== "id" && e !== "look"), ...o5(n.look, r.look, "look.")].filter((e) => e !== "look.lines" && !x(a5(n, e), a5(r, e)));
 	if (n.look.image && n.look.image === r.look.image && e.doc.shared.assets?.[n.look.image]?.data !== t.doc.shared.assets?.[r.look.image]?.data && i.push("look.image"), n.element && r.element && (i = i.filter((e) => e !== "look.height" && e !== "access" && e !== "behavior")), !i.length) return i;
-	n.instance && r.instance && (i = i.filter((e) => m8.has(e)));
+	n.instance && r.instance && (i = i.filter((e) => e5.has(e)));
 	let a = (e) => !!n.tokens?.[e] && n.tokens[e] === r.tokens?.[e], o = [
 		"look.font",
 		"look.fontSize",
@@ -30748,7 +31012,7 @@ function cx(e, t, n, r) {
 		"gap",
 		"sides",
 		"ends"
-	].some(a) && dr({
+	].some(a) && x({
 		...n.layout,
 		gap: 0,
 		padding: 0
@@ -30759,58 +31023,58 @@ function cx(e, t, n, r) {
 	})) && !(e === "states" && Object.keys(n.tokens ?? {}).some((e) => e.startsWith("states.") && a(e))));
 	let s = (...e) => {
 		i = i.filter((t) => !e.includes(t));
-	}, c = ix(e, n), l = ix(t, r), u = n.look, d = r.look;
-	if (n.type === "text" && r.type === "text" && (!u.wrap && !d.wrap && s("look.width"), s("look.height")), n.layout?.hug && r.layout?.hug && !i.includes("layout") && s(...p8.slice(2)), dr(ox(n), ox(r)) && (ex(sx(n, "x"), sx(r, "x")) && s("look.x"), ex(sx(n, "y"), sx(r, "y")) && s("look.y")), c && l && c.id === l.id) {
+	}, c = c5(e, n), l = c5(t, r), u = n.look, d = r.look;
+	if (n.type === "text" && r.type === "text" && (!u.wrap && !d.wrap && s("look.width"), s("look.height")), n.layout?.hug && r.layout?.hug && !i.includes("layout") && s(..._x.slice(2)), x(u5(n), u5(r)) && (i5(d5(n, "x"), d5(r, "x")) && s("look.x"), i5(d5(n, "y"), d5(r, "y")) && s("look.y")), c && l && c.id === l.id) {
 		let r = (l.look.rotation ?? 0) - (c.look.rotation ?? 0);
 		if (r && Math.abs(((d.rotation ?? 0) - (u.rotation ?? 0) - r + 540) % 360 - 180) < .1 && s("look.rotation"), c.layout && l.layout) s("look.x", "look.y"), (n.pin?.grow || n.pin?.stretch) && s("look.width", "look.height");
 		else {
-			let n = !ex(c.look.width, l.look.width) || !ex(c.look.height, l.look.height), i = c.type === "group" && l.type === "group" ? lx(e, t, c, l) : n, a = Math.cos(r * Math.PI / 180), o = Math.sin(r * Math.PI / 180), f = u.x - c.look.x, p = u.y - c.look.y;
-			i ? s(...p8, "look.path", "look.textPath") : ex(d.x, l.look.x + f * a - p * o) && ex(d.y, l.look.y + f * o + p * a) && s("look.x", "look.y");
+			let n = !i5(c.look.width, l.look.width) || !i5(c.look.height, l.look.height), i = c.type === "group" && l.type === "group" ? p5(e, t, c, l) : n, a = Math.cos(r * Math.PI / 180), o = Math.sin(r * Math.PI / 180), f = u.x - c.look.x, p = u.y - c.look.y;
+			i ? s(..._x, "look.path", "look.textPath") : i5(d.x, l.look.x + f * a - p * o) && i5(d.y, l.look.y + f * o + p * a) && s("look.x", "look.y");
 		}
 	}
-	return n.type === "group" && r.type === "group" && !lx(e, t, n, r) && s("look.width", "look.height", ...(e.part.nodes ?? []).filter((e) => e.rig?.parent === n.id).every((e) => {
+	return n.type === "group" && r.type === "group" && !p5(e, t, n, r) && s("look.width", "look.height", ...(e.part.nodes ?? []).filter((e) => e.rig?.parent === n.id).every((e) => {
 		let n = t.by.get(e.id);
-		return n && ex(n.look.x - e.look.x, d.x - u.x) && ex(n.look.y - e.look.y, d.y - u.y);
+		return n && i5(n.look.x - e.look.x, d.x - u.x) && i5(n.look.y - e.look.y, d.y - u.y);
 	}) ? [] : ["look.x", "look.y"]), i.includes("rig") && (n.rig && !t.by.has(n.rig.parent) || r.rig && !e.by.has(r.rig.parent)) && s("rig", "pin"), i;
 }
-function lx(e, t, n, r) {
-	if (ex(n.look.width, r.look.width) && ex(n.look.height, r.look.height)) return !1;
+function p5(e, t, n, r) {
+	if (i5(n.look.width, r.look.width) && i5(n.look.height, r.look.height)) return !1;
 	let i = (e.part.nodes ?? []).filter((e) => e.rig?.parent === n.id), a = r.look.width / (n.look.width || 1), o = r.look.height / (n.look.height || 1);
 	return i.length > 0 && i.every((e) => {
 		let i = t.by.get(e.id);
-		return !!i && ex((e.look.x - n.look.x) * a, i.look.x - r.look.x) && ex((e.look.y - n.look.y) * o, i.look.y - r.look.y) && !(ex(e.look.width, i.look.width) && ex(e.look.height, i.look.height));
+		return !!i && i5((e.look.x - n.look.x) * a, i.look.x - r.look.x) && i5((e.look.y - n.look.y) * o, i.look.y - r.look.y) && !(i5(e.look.width, i.look.width) && i5(e.look.height, i.look.height));
 	});
 }
-var ux = (e) => {
+var m5 = (e) => {
 	let t = e.cornerRadius ?? 0, n = Math.min(e.width, e.height) / 2;
 	return t < 1 ? "square corners" : t >= n - 1 ? "round ends" : `${Math.round(t)} corners`;
 };
-function dx(e, t, n, r) {
-	let i = t.look, a = [], o = (...e) => e.some((e) => n.includes(e)), s = (n) => e.doc.shared.tokens?.find((e) => e.id === t.tokens?.[n])?.name, c = (e) => s(e) ?? (i[e] ? h_(i[e]) : "no colour");
+function h5(e, t, n, r) {
+	let i = t.look, a = [], o = (...e) => e.some((e) => n.includes(e)), s = (n) => e.doc.shared.tokens?.find((e) => e.id === t.tokens?.[n])?.name, c = (e) => s(e) ?? (i[e] ? np(i[e]) : "no colour");
 	if (o("name") && a.push(`called ${t.name || "nothing"}`), o("element") && t.element) {
-		let e = t.element.props, n = r?.element?.props ?? {}, i = d_(t.element.kind);
+		let e = t.element.props, n = r?.element?.props ?? {}, i = gf(t.element.kind);
 		r?.element?.look !== t.element.look && a.push(t.element.look ? `${t.element.look} look` : "the project's look");
-		for (let t of i?.props ?? []) r && dr(e[t.id], n[t.id]) || a.push(/^(words|long)$/.test(t.type) ? e[t.id] ? `“${g8(String(e[t.id]))}”` : `no ${t.name.toLowerCase()}` : `${t.name.toLowerCase()}: ${typeof e[t.id] == "boolean" ? e[t.id] ? "on" : "off" : t.options?.find(([n]) => n === String(e[t.id] ?? ""))?.[1].toLowerCase() ?? (e[t.id] || "none")}`);
+		for (let t of i?.props ?? []) r && x(e[t.id], n[t.id]) || a.push(/^(words|long)$/.test(t.type) ? e[t.id] ? `“${n5(String(e[t.id]))}”` : `no ${t.name.toLowerCase()}` : `${t.name.toLowerCase()}: ${typeof e[t.id] == "boolean" ? e[t.id] ? "on" : "off" : t.options?.find(([n]) => n === String(e[t.id] ?? ""))?.[1].toLowerCase() ?? (e[t.id] || "none")}`);
 	}
-	if (o("look.text") && a.push(i.text ? `“${g8(i.text)}”` : "no words"), o("look.opacity", "shown") && a.push(i.opacity === 0 ? "hidden" : (i.opacity ?? 1) < 1 ? `${Math.round(i.opacity * 100)}% solid` : "fully shown"), o("look.icon") && a.push(i.icon ? `${i.icon.name.replace(/-/g, " ")} icon` : "no icon"), o("look.image") && !o("look.icon") && a.push(i.image ? "this picture" : "no picture"), o("look.gradient", "look.mesh", "look.fill", "tokens") && (o("look.fill", "look.gradient", "look.mesh") || t.tokens?.fill) && a.push(i.gradient ? "a gradient" : i.mesh ? "soft colours" : c("fill")), o("look.textColor") && a.push(`${c("textColor")} words`), o("look.stroke", "look.strokeWidth", "look.dash") && a.push(i.stroke && i.strokeWidth !== 0 ? `${c("stroke")} outline` : "no outline"), o("look.cornerRadius") && a.push(ux(i)), o("look.font") && a.push(i.font?.split(",")[0].replace(/["']/g, "") ?? "the usual letters"), o("look.fontWeight") && a.push((i.fontWeight ?? 400) >= 600 ? "bold" : "not bold"), o("look.fontSize") && a.push(`size ${Math.round(i.fontSize ?? 16)}`), o("look.shadow") && a.push(i.shadow ? "a shadow" : "no shadow"), o("look.width", "look.height") && a.push(`${Math.round(i.width)} × ${Math.round(i.height)}`), o("look.x", "look.y") && r) {
-		let e = n.includes("look.x") ? Math.round(sx(t, "x") - sx(r, "x")) : 0, i = n.includes("look.y") ? Math.round(sx(t, "y") - sx(r, "y")) : 0;
+	if (o("look.text") && a.push(i.text ? `“${n5(i.text)}”` : "no words"), o("look.opacity", "shown") && a.push(i.opacity === 0 ? "hidden" : (i.opacity ?? 1) < 1 ? `${Math.round(i.opacity * 100)}% solid` : "fully shown"), o("look.icon") && a.push(i.icon ? `${i.icon.name.replace(/-/g, " ")} icon` : "no icon"), o("look.image") && !o("look.icon") && a.push(i.image ? "this picture" : "no picture"), o("look.gradient", "look.mesh", "look.fill", "tokens") && (o("look.fill", "look.gradient", "look.mesh") || t.tokens?.fill) && a.push(i.gradient ? "a gradient" : i.mesh ? "soft colours" : c("fill")), o("look.textColor") && a.push(`${c("textColor")} words`), o("look.stroke", "look.strokeWidth", "look.dash") && a.push(i.stroke && i.strokeWidth !== 0 ? `${c("stroke")} outline` : "no outline"), o("look.cornerRadius") && a.push(m5(i)), o("look.font") && a.push(i.font?.split(",")[0].replace(/["']/g, "") ?? "the usual letters"), o("look.fontWeight") && a.push((i.fontWeight ?? 400) >= 600 ? "bold" : "not bold"), o("look.fontSize") && a.push(`size ${Math.round(i.fontSize ?? 16)}`), o("look.shadow") && a.push(i.shadow ? "a shadow" : "no shadow"), o("look.width", "look.height") && a.push(`${Math.round(i.width)} × ${Math.round(i.height)}`), o("look.x", "look.y") && r) {
+		let e = n.includes("look.x") ? Math.round(d5(t, "x") - d5(r, "x")) : 0, i = n.includes("look.y") ? Math.round(d5(t, "y") - d5(r, "y")) : 0;
 		a.push(`moved ${[e && `${Math.abs(e)} ${e > 0 ? "right" : "left"}`, i && `${Math.abs(i)} ${i > 0 ? "down" : "up"}`].filter(Boolean).join(" and ") || "a little"}`);
 	}
 	if (o("look.rotation") && a.push(i.rotation ? `turned ${Math.round(i.rotation)}°` : "straight"), o("behavior", "tracks")) {
-		let e = ea(t);
+		let e = a8(t);
 		a.push(e ? e === "Moves" ? "moves over time" : `life: ${e}` : "still");
 	}
-	if (o("link") && a.push(t.link?.back ? "goes back" : t.link?.to ? `opens ${e.doc.parts[t.link.to]?.board.name ?? "a screen"}` : "opens nothing"), o("field") && a.push(t.field ? "people can type in it" : "not for typing"), o("drag") && a.push(t.drag ? "can be dragged" : "can't be dragged"), o("bind") && a.push(t.bind?.length ? "follows a number" : "follows nothing"), o("counts") && a.push(t.counts ? "shows a number" : "shows its own words"), o("access") && a.push(t.access?.label ? `read aloud as “${g8(t.access.label)}”` : "read aloud as usual"), o("layout") && a.push(t.layout ? `laid out as a ${t.layout.direction}` : "laid out by hand"), o("lock") && a.push(t.lock ? "locked" : "not locked"), o("rig")) {
-		let n = ix(e, t);
-		a.push(n ? `in ${_8(n)}` : "on its own");
+	if (o("link") && a.push(t.link?.back ? "goes back" : t.link?.to ? `opens ${e.doc.parts[t.link.to]?.board.name ?? "a screen"}` : "opens nothing"), o("field") && a.push(t.field ? "people can type in it" : "not for typing"), o("drag") && a.push(t.drag ? "can be dragged" : "can't be dragged"), o("bind") && a.push(t.bind?.length ? "follows a number" : "follows nothing"), o("counts") && a.push(t.counts ? "shows a number" : "shows its own words"), o("access") && a.push(t.access?.label ? `read aloud as “${n5(t.access.label)}”` : "read aloud as usual"), o("layout") && a.push(t.layout ? `laid out as a ${t.layout.direction}` : "laid out by hand"), o("lock") && a.push(t.lock ? "locked" : "not locked"), o("rig")) {
+		let n = c5(e, t);
+		a.push(n ? `in ${r5(n)}` : "on its own");
 	}
 	return a.slice(0, 3).join(", ");
 }
-function fx(e, t, n) {
+function g5(e, t, n) {
 	let r = (...t) => e.every((e) => t.includes(e));
-	return r("look.x", "look.y") ? `Moved ${t}` : r(...p8, "look.cornerRadius", "look.fontSize") && e.some((e) => /width|height/.test(e)) ? `Resized ${t}` : r("look.text", "name") ? e.includes("look.text") ? `New words in ${t}` : `Named ${t}` : r("look.fill", "look.gradient", "look.mesh", "look.stroke", "look.textColor", "tokens") ? `New colour for ${t}` : r("look.opacity", "shown") && e.includes("look.opacity") ? n.look.opacity === 0 ? `Hid ${t}` : `Showed ${t}` : r("behavior", "tracks", "states") ? n.behavior || n.tracks?.length ? `New life for ${t}` : `${t} is still again` : r("element") ? `Changed what ${t} says or does` : r("link") ? n.link ? `Linked ${t}` : `Unlinked ${t}` : `Changed ${t}`;
+	return r("look.x", "look.y") ? `Moved ${t}` : r(..._x, "look.cornerRadius", "look.fontSize") && e.some((e) => /width|height/.test(e)) ? `Resized ${t}` : r("look.text", "name") ? e.includes("look.text") ? `New words in ${t}` : `Named ${t}` : r("look.fill", "look.gradient", "look.mesh", "look.stroke", "look.textColor", "tokens") ? `New colour for ${t}` : r("look.opacity", "shown") && e.includes("look.opacity") ? n.look.opacity === 0 ? `Hid ${t}` : `Showed ${t}` : r("behavior", "tracks", "states") ? n.behavior || n.tracks?.length ? `New life for ${t}` : `${t} is still again` : r("element") ? `Changed what ${t} says or does` : r("link") ? n.link ? `Linked ${t}` : `Unlinked ${t}` : `Changed ${t}`;
 }
-var px = (e) => e?.board.name || "Screen 1", mx = {
+var _5 = (e) => e?.board.name || "Screen 1", e7 = {
 	screen: 0,
 	layer: 1,
 	board: 2,
@@ -30820,11 +31084,11 @@ var px = (e) => e?.board.name || "Screen 1", mx = {
 	project: 6,
 	order: 7
 };
-function hx(e, t) {
+function t7(e, t) {
 	let n = [], r = (e) => void n.push(e), i = (e, t = [], n = [], i, a, o) => {
 		for (let s of new Map([...t, ...n].map((e) => [e.id, e])).values()) {
 			let c = t.find((e) => e.id === s.id), l = n.find((e) => e.id === s.id);
-			if (dr(c, l)) continue;
+			if (x(c, l)) continue;
 			let u = c ? l ? "changed" : "removed" : "added", d = i(s);
 			r({
 				id: `${o ?? ""}/${e}/${s.id}`,
@@ -30833,7 +31097,7 @@ function hx(e, t) {
 				...o && { screen: o },
 				thing: s.id,
 				name: d,
-				props: c && l ? nx(c, l).filter((e) => !dr(c[e], l[e])) : [],
+				props: c && l ? o5(c, l).filter((e) => !x(c[e], l[e])) : [],
 				was: c ? a(c) : "",
 				now: l ? a(l) : "",
 				short: `${{
@@ -30847,7 +31111,7 @@ function hx(e, t) {
 	for (let n of /* @__PURE__ */ new Set([...Object.keys(e.parts), ...Object.keys(t.parts)])) {
 		let a = e.parts[n], o = t.parts[n];
 		if (!a || !o) {
-			let e = px(a ?? o), t = (a ?? o).nodes?.filter((e) => !e.part).length ?? 0, i = `${t} ${t === 1 ? "layer" : "layers"}`;
+			let e = _5(a ?? o), t = (a ?? o).nodes?.filter((e) => !e.part).length ?? 0, i = `${t} ${t === 1 ? "layer" : "layers"}`;
 			r({
 				id: `${n}/screen`,
 				kind: a ? "removed" : "added",
@@ -30861,11 +31125,11 @@ function hx(e, t) {
 			});
 			continue;
 		}
-		let s = rx(e, a), c = rx(t, o), l = px(o), u = nx(a.board, o.board, "board.").filter((e) => !dr(tx(a, e), tx(o, e)));
+		let s = s5(e, a), c = s5(t, o), l = _5(o), u = o5(a.board, o.board, "board.").filter((e) => !x(a5(a, e), a5(o, e)));
 		if (u.length) {
 			let i = (e, t) => {
 				let n = [], r = (e) => u.includes(`board.${e}`), i = t.shared.tokens?.find((t) => t.id === e.board.tokens?.background)?.name;
-				return r("name") && n.push(`called ${px(e)}`), (r("background") || r("tokens")) && n.push(i ?? (e.board.background ? h_(e.board.background) : "no background")), (r("width") || r("height")) && n.push(`${e.board.width} × ${e.board.height}`), r("scroll") && n.push(e.board.scroll ? "scrolls" : "doesn't scroll"), !n.length && (r("x") || r("y")) && n.push(`at ${e.board.x ?? 0}, ${e.board.y ?? 0}`), n.slice(0, 3).join(", ");
+				return r("name") && n.push(`called ${_5(e)}`), (r("background") || r("tokens")) && n.push(i ?? (e.board.background ? np(e.board.background) : "no background")), (r("width") || r("height")) && n.push(`${e.board.width} × ${e.board.height}`), r("scroll") && n.push(e.board.scroll ? "scrolls" : "doesn't scroll"), !n.length && (r("x") || r("y")) && n.push(`at ${e.board.x ?? 0}, ${e.board.y ?? 0}`), n.slice(0, 3).join(", ");
 			}, s = (...e) => u.every((t) => e.includes(t.slice(6)));
 			r({
 				id: `${n}/board`,
@@ -30885,7 +31149,7 @@ function hx(e, t) {
 			what: "layer",
 			screen: n,
 			thing: e.id,
-			name: _8(e),
+			name: r5(e),
 			props: i,
 			was: a,
 			now: o,
@@ -30895,16 +31159,16 @@ function hx(e, t) {
 			if (e.part) continue;
 			let n = s.by.get(e.id);
 			if (n) {
-				if (ax(s, n, (e) => !!e.instance) || ax(c, e, (e) => !!e.instance)) continue;
-				let t = cx(s, c, n, e);
-				t.length && p(e, "changed", t, dx(s, n, t), dx(c, e, t, n), fx(t, _8(e), e));
+				if (l5(s, n, (e) => !!e.instance) || l5(c, e, (e) => !!e.instance)) continue;
+				let t = f5(s, c, n, e);
+				t.length && p(e, "changed", t, h5(s, n, t), h5(c, e, t, n), g5(t, r5(e), e));
 			} else {
-				if (ax(c, e, (e) => f.has(e.id) || !!e.instance)) continue;
-				let n = ea(e), r = e.link?.to && t.parts[e.link.to]?.board.name;
-				p(e, "added", [], "", [n && n !== "Moves" ? `life: ${n}` : "", r ? `opens ${r}` : ""].filter(Boolean).join(", "), `Added ${_8(e)}`);
+				if (l5(c, e, (e) => f.has(e.id) || !!e.instance)) continue;
+				let n = a8(e), r = e.link?.to && t.parts[e.link.to]?.board.name;
+				p(e, "added", [], "", [n && n !== "Moves" ? `life: ${n}` : "", r ? `opens ${r}` : ""].filter(Boolean).join(", "), `Added ${r5(e)}`);
 			}
 		}
-		for (let e of a.nodes ?? []) !e.part && d.has(e.id) && !ax(s, e, (e) => d.has(e.id) || !!e.instance) && p(e, "removed", [], "", "", `Took out ${_8(e)}`);
+		for (let e of a.nodes ?? []) !e.part && d.has(e.id) && !l5(s, e, (e) => d.has(e.id) || !!e.instance) && p(e, "removed", [], "", "", `Took out ${r5(e)}`);
 		let m = (e) => s.by.has(e.id) && c.by.has(e.id) && !e.part, h = (e) => (e.nodes ?? []).filter(m).map((e) => e.id);
 		h(a).join() !== h(o).join() && r({
 			id: `${n}/order`,
@@ -30920,13 +31184,13 @@ function hx(e, t) {
 		let g = (e) => !!(e.id.includes(".") && (c.by.get(e.id.slice(0, e.id.indexOf("."))) ?? s.by.get(e.id.slice(0, e.id.indexOf("."))))), _ = (e) => e?.filter((e) => !g(e));
 		i("input", _(a.inputs), _(o.inputs), (e) => e.id, (e) => e.type, n), i("timeline", _(a.timelines), _(o.timelines), (e) => e.id, (e) => `${e.duration} seconds${e.loop ? ", again and again" : ""}`, n);
 	}
-	let a = !dr(e.shared.style, t.shared.style), o = (n) => n.shared.tokens?.filter((r) => !a0(n.shared.style, r.id) || r.own && !!e.shared.style && !!t.shared.style);
-	i("value", o(e), o(t), (e) => m0(e.name), (e) => e.type === "color" ? h_(String(e.value)) : function(e) {
+	let a = !x(e.shared.style, t.shared.style), o = (n) => n.shared.tokens?.filter((r) => !om(n.shared.style, r.id) || r.own && !!e.shared.style && !!t.shared.style);
+	i("value", o(e), o(t), (e) => hm(e.name), (e) => e.type === "color" ? np(String(e.value)) : function(e) {
 		let t = e.value;
 		return typeof t == "object" ? "fontSize" in t ? `${t.fontSize} / ${Math.round(t.fontSize * t.lineHeight)}` : `${t.y} down, ${t.blur} soft` : String(t);
 	}(e));
 	let s = (e, t, n, i, a) => {
-		dr(n, i) || r({
+		x(n, i) || r({
 			id: `/project/${e}`,
 			kind: "changed",
 			what: "project",
@@ -30945,51 +31209,297 @@ function hx(e, t) {
 		thing: "style",
 		name: "The style",
 		props: ["style"],
-		was: e.shared.style ? gx(e.shared.style) : "",
-		now: t.shared.style ? gx(t.shared.style) : "none",
+		was: e.shared.style ? n7(e.shared.style) : "",
+		now: t.shared.style ? n7(t.shared.style) : "none",
 		short: e.shared.style ? "Changed the style" : "Gave it a style"
-	}), s("inks", "Print colours", e.shared.inks, t.shared.inks, (e) => `${e?.length ?? 0} colours`), s("home", "The first screen", e.parts[t.home] ? e.home : t.home, t.parts[e.home] ? t.home : e.home, (n) => px(e.parts[n] ?? t.parts[n]));
+	}), s("inks", "Print colours", e.shared.inks, t.shared.inks, (e) => `${e?.length ?? 0} colours`), s("home", "The first screen", e.parts[t.home] ? e.home : t.home, t.parts[e.home] ? t.home : e.home, (n) => _5(e.parts[n] ?? t.parts[n]));
 	let c = (e, t) => e.pages.map((e) => ({
 		id: e.id,
 		name: e.name,
 		screens: e.screens.filter((e) => t.parts[e])
 	})).filter((e) => e.screens.length);
-	return s("pages", "Pages", c(e, t), c(t, e), (e) => g8(e.map((e) => e.name).join(", "), 60)), n.sort((e, t) => mx[e.what] - mx[t.what]);
+	return s("pages", "Pages", c(e, t), c(t, e), (e) => n5(e.map((e) => e.name).join(", "), 60)), n.sort((e, t) => e7[e.what] - e7[t.what]);
 }
-var gx = (e) => `${e.name}: ${h_(e.primary)}, ${h_(e.secondary)}, ${e.look}, ${e.fonts.head || "the phone's letters"}`, _x = {
+var n7 = (e) => `${e.name}: ${np(e.primary)}, ${np(e.secondary)}, ${e.look}, ${e.fonts.head || "the phone's letters"}`, r7 = {
 	added: "+",
 	removed: "-",
 	changed: "~"
 };
-function e5(e, t) {
-	let n = t1(e), r = t1(t), i = new Map([...Object.entries(n.parts), ...Object.entries(r.parts)].map(([e, t]) => [e, t.board.name || ""])), a = i.size > 1;
-	return hx(n, r).map((e) => {
+function i7(e, t) {
+	let n = le(e), r = le(t), i = new Map([...Object.entries(n.parts), ...Object.entries(r.parts)].map(([e, t]) => [e, t.board.name || ""])), a = i.size > 1;
+	return t7(n, r).map((e) => {
 		let t = a && e.screen && e.what !== "screen" ? ` (${i.get(e.screen) || "a screen"})` : "", n = e.was && e.now ? `: ${e.was} → ${e.now}` : e.now ? `: ${e.now}` : "";
-		return `${_x[e.kind]} ${e.short}${t}${n}`;
+		return `${r7[e.kind]} ${e.short}${t}${n}`;
 	});
 }
+// src/lib/cells.ts
+var a7 = encodeURIComponent, o7 = decodeURIComponent, s7 = (e) => /^[^/]+#(\/|$)/.test(e), c7 = (e) => [
+	e.family,
+	e.weight ?? "",
+	e.style ?? ""
+].map(a7).join("~");
+function l7(e) {
+	let t = "parts" in e ? e : le(e), n = /* @__PURE__ */ new Map(), r = (e, t) => {
+		t !== void 0 && n.set(e, JSON.stringify(t));
+	}, { tokens: i, fonts: a, assets: o, ...s } = t.shared;
+	for (let [e, t] of Object.entries(s)) r(`s/${a7(e)}`, t);
+	if (i) {
+		r("t#", i.map((e) => e.id));
+		for (let e of i) r(`t/${a7(e.id)}`, e);
+	}
+	if (a) {
+		r("f#", a.map(c7));
+		for (let e of a) r(`f/${c7(e)}`, e);
+	}
+	for (let [e, t] of Object.entries(o ?? {})) r(`a/${a7(e)}`, t);
+	r("h", t.home), r("p#", t.pages.map((e) => e.id));
+	for (let { id: e, screens: n, ...i } of t.pages) r(`p/${a7(e)}`, i), r(`ps#/${a7(e)}`, n);
+	for (let [e, n] of Object.entries(t.parts)) {
+		let t = a7(e);
+		for (let [e, i] of Object.entries(n.board)) r(`b/${t}/${a7(e)}`, i);
+		r(`m/${t}`, n.madeFrom);
+		for (let [e, i] of [["i", n.inputs], ["l", n.timelines]]) if (i?.length) {
+			r(`${e}#/${t}`, i.map((e) => e.id));
+			for (let n of i) r(`${e}/${t}/${a7(n.id)}`, n);
+		}
+		r(`n#/${t}`, (n.nodes ?? []).map((e) => e.id));
+		for (let e of n.nodes ?? []) {
+			let n = `n/${t}/${a7(e.id)}/`;
+			for (let [t, i] of Object.entries(e)) t !== "look" && r(n + a7(t), i);
+			for (let [t, i] of Object.entries(e.look)) r(`${n}look.${a7(t)}`, i);
+		}
+	}
+	return n;
+}
+function u7(e, t, n) {
+	let r = new Map(e.map((e) => [n(e), e])), i = new Set(t);
+	return [...t.flatMap((e) => r.get(e) ?? []), ...e.filter((e) => !i.has(n(e)))];
+}
+function d7(e, t) {
+	let n = {
+		screens: /* @__PURE__ */ new Set(),
+		shared: !1,
+		tokens: !1,
+		gone: /* @__PURE__ */ new Set()
+	}, r = /* @__PURE__ */ new Map(), i = [], a = e.shared, o = (e, t, n, r) => {
+		let i = [...e ?? []], a = i.findIndex((e) => r(e) === t);
+		return n === void 0 ? a >= 0 && i.splice(a, 1) : a >= 0 ? i[a] = n : i.push(n), i;
+	}, s = (t) => e.parts[t] ??= {
+		board: { id: t },
+		nodes: [],
+		inputs: []
+	}, c = [...t];
+	for (let [t, r] of c) {
+		let [i, a, o] = t.split("/");
+		if (i === "b" && o === "id" && r === null) {
+			let t = o7(a);
+			n.gone.add(t), delete e.parts[t];
+		}
+	}
+	for (let [t, l] of c) {
+		let [c, u, d, ...f] = t.split("/"), p = u === void 0 ? "" : o7(u), m = l === null ? void 0 : JSON.parse(l);
+		if (s7(t)) m ? i.push([t, m]) : c === "ps#" && i.push([t, []]), (c === "n#" || c === "i#" || c === "l#") && n.screens.add(p), c === "t#" && (n.tokens = !0);
+		else if (c === "s") n.shared = !0, p === "style" && (n.tokens = !0), m === void 0 ? delete a[p] : a[p] = m;
+		else if (c === "t") n.shared = n.tokens = !0, a.tokens = o(a.tokens, p, m, (e) => e.id);
+		else if (c === "f") n.shared = !0, a.fonts = o(a.fonts, u, m, c7);
+		else if (c === "a") {
+			n.shared = !0;
+			let { [p]: e, ...t } = a.assets ?? {};
+			a.assets = m === void 0 ? t : {
+				...t,
+				[p]: m
+			};
+		} else if (c === "h") m && (e.home = m);
+		else if (c === "p") {
+			let t = e.pages.find((e) => e.id === p);
+			e.pages = o(e.pages, p, m && {
+				...m,
+				id: p,
+				screens: t?.screens ?? []
+			}, (e) => e.id);
+		} else if (!n.gone.has(p)) {
+			if (c === "b") {
+				n.screens.add(p);
+				let e = s(p).board;
+				m === void 0 ? delete e[o7(d)] : e[o7(d)] = m;
+			} else if (c === "m") {
+				n.screens.add(p);
+				let e = s(p);
+				m === void 0 ? delete e.madeFrom : e.madeFrom = m;
+			} else if (c === "i" || c === "l") {
+				n.screens.add(p);
+				let e = s(p), t = c === "i" ? "inputs" : "timelines";
+				e[t] = o(e[t], o7(d), m, (e) => e.id), c === "l" && !e[t].length && delete e[t];
+			} else if (c === "n") {
+				n.screens.add(p);
+				let e = r.get(p);
+				e || r.set(p, e = /* @__PURE__ */ new Map());
+				let t = o7(d), i = e.get(t);
+				i || e.set(t, i = []), i.push([f.join("/"), m]);
+			}
+		}
+	}
+	for (let [e, t] of r) {
+		let n = s(e), r = new Map((n.nodes ?? []).map((e) => [e.id, e])), i = new Map(r);
+		for (let [e, n] of t) {
+			if (n.some(([e, t]) => e === "id" && t === void 0)) {
+				i.delete(e);
+				continue;
+			}
+			let t = r.get(e), a = t ? {
+				...t,
+				look: { ...t.look }
+			} : { look: {} };
+			for (let [e, t] of n) {
+				let n = e.startsWith("look.") ? a.look : a, r = o7(e.startsWith("look.") ? e.slice(5) : e);
+				t === void 0 ? delete n[r] : n[r] = t;
+			}
+			a.id && a.type ? i.set(e, a) : i.delete(e);
+		}
+		n.nodes = [...i.values()];
+	}
+	for (let [t, n] of i) {
+		let [r, i] = t.split("/"), o = i === void 0 ? "" : o7(i);
+		if (r === "t#" && a.tokens) a.tokens = u7(a.tokens, n, (e) => e.id);
+		else if (r === "f#" && a.fonts) a.fonts = u7(a.fonts, n, c7);
+		else if (r === "p#") e.pages = u7(e.pages, n, (e) => e.id);
+		else if (r === "ps#") e.pages = e.pages.map((e) => e.id === o ? {
+			...e,
+			screens: n
+		} : e);
+		else if (e.parts[o]) {
+			let t = e.parts[o], i = {
+				"n#": "nodes",
+				"i#": "inputs",
+				"l#": "timelines"
+			}[r];
+			t[i] && (t[i] = u7(t[i], n, (e) => e.id));
+		}
+	}
+	return a.tokens && !a.tokens.length && delete a.tokens, a.fonts && !a.fonts.length && delete a.fonts, a.assets && !Object.keys(a.assets).length && delete a.assets, f7(e), n;
+}
+function f7(e) {
+	for (let [t, n] of Object.entries(e.parts)) n.board.width && n.board.height || delete e.parts[t];
+	let t = /* @__PURE__ */ new Set();
+	e.pages = e.pages.map((n) => {
+		let r = n.screens.filter((n) => e.parts[n] && !t.has(n) && t.add(n));
+		return r.length === n.screens.length ? n : {
+			...n,
+			screens: r
+		};
+	}).filter((e) => e.screens.length);
+	let n = Object.keys(e.parts).filter((e) => !t.has(e));
+	n.length && (e.pages = e.pages.length ? e.pages.map((e, t) => t ? e : {
+		...e,
+		screens: [...e.screens, ...n]
+	}) : [{
+		id: "p_1",
+		name: "Page 1",
+		screens: n
+	}]), e.parts[e.home] || (e.home = e.pages[0]?.screens[0] ?? "");
+}
+var p7 = (e) => {
+	let t = function(e) {
+		let t = {
+			shared: {},
+			pages: [],
+			parts: {},
+			home: ""
+		};
+		return d7(t, e), t.home ? t : null;
+	}(e);
+	return t && ue(t);
+};
+function m7(e, t) {
+	let n = /* @__PURE__ */ new Map();
+	for (let [r, i] of t) e.get(r) !== i && n.set(r, i);
+	for (let r of e.keys()) t.has(r) || n.set(r, null);
+	return n;
+}
+function h7(e, t) {
+	let n = /* @__PURE__ */ new Map();
+	for (let [r, i] of e) {
+		let a = t.get(r);
+		if (i !== null && a !== void 0 && /^n\/.*\/look\.(x|y|width|height)$/.test(r) && Math.abs(+i - a) < 1.5) {
+			let n = r.slice(0, r.lastIndexOf("/") + 1), o = t.get(`${n}type`), s = [...e.keys()].some((e) => e.startsWith(n) && /look\.(text|font|lineHeight|letterSpacing|wrap)/.test(e)), c = t.has(`${n}rig`) || t.has(`${n}layout`), l = Number.isInteger(i * 2) && Number.isInteger(a * 2);
+			if (!s && !l && (o === "\"text\"" || c)) continue;
+		}
+		n.set(r, i);
+	}
+	let r = "s/formatVersion", i = n.get(r);
+	return i !== void 0 && t.has(r) && (n.size === 1 || i === null || JSON.parse(i).localeCompare(JSON.parse(t.get(r)), void 0, { numeric: !0 }) < 0) && n.delete(r), n;
+}
+function g7(e, t, n) {
+	let r = new Set(e), i = new Set(t), a = new Set(n), o = (e, t) => e.filter((e) => r.has(e) && t.has(e)).join("\n"), s = e.filter((e) => i.has(e) && a.has(e)).join("\n"), [c, l, u] = o(t, a) === s ? [
+		n,
+		t,
+		i
+	] : [
+		t,
+		n,
+		a
+	], d = c.filter((e) => !r.has(e) || u.has(e)), f = new Set(d);
+	return l.forEach((e, t) => {
+		if (r.has(e) || f.has(e)) return;
+		let n = -1;
+		for (let e = t - 1; e >= 0 && n < 0; e--) n = d.indexOf(l[e]);
+		d.splice(n + 1, 0, e), f.add(e);
+	}), d;
+}
+function _7(e, t, n) {
+	let r = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map(), a = (e) => {
+		let [t, n, r] = e.split("/");
+		return t === "n" ? `n/${n}/${r}` : t === "b" || t === "m" ? `b/${n}` : e;
+	}, o = new Set([...n].filter(([e, t]) => t === null && /^n\/[^/]+\/[^/]+\/id$|^b\/[^/]+\/id$/.test(e)).map(([e]) => a(e))), s = new Set([...t].filter(([e, t]) => t === null && /^n\/[^/]+\/[^/]+\/id$|^b\/[^/]+\/id$/.test(e)).map(([e]) => a(e))), c = (e) => {
+		let t = a(e), [n, r, o] = t.split("/"), s = i.get(t);
+		s || i.set(t, s = {
+			id: t,
+			screen: n === "n" || n === "b" ? o7(r) : "",
+			...n === "n" && { node: o7(o) },
+			keys: []
+		}), s.keys.push(e);
+	}, l = (e) => e ? JSON.parse(e) : [];
+	for (let [i, u] of t) {
+		let t = n.get(i), d = a(i);
+		if (s7(i) && t !== void 0 && u !== null) {
+			let n = JSON.stringify(g7(l(e.get(i)), l(u), l(t)));
+			n !== t && r.set(i, n);
+		} else t !== u && (o.has(d) && !s.has(d) ? (c(i), r.set(i, u)) : (t !== void 0 && !s.has(d) && c(i), r.set(i, u)));
+	}
+	for (let [e, t] of n) t !== null && s.has(a(e)) && (r.set(e, null), c(e));
+	for (let t of i.values()) if (o.has(t.id)) for (let [n, i] of e) a(n) === t.id && !r.has(n) && (r.set(n, i), t.keys.push(n));
+	return {
+		mine: r,
+		clashes: [...i.values()]
+	};
+}
+var e9 = (e, t) => {
+	let n = new Map(e);
+	for (let [e, r] of t) r === null ? n.delete(e) : n.set(e, r);
+	return n;
+};
 globalThis.__TAURI__?.core.invoke;
-function t5(e) {
-	let t = M(e), n = new Set([t, ...t.screens ?? []].flatMap((e) => (e.nodes ?? []).map((e) => e.look.image)));
+function t9(e) {
+	let t = S(e), n = new Set([t, ...t.screens ?? []].flatMap((e) => (e.nodes ?? []).map((e) => e.look.image)));
 	for (let e of Object.keys(t.assets ?? {})) n.has(e) || delete t.assets[e];
 	Object.keys(t.assets ?? {}).length || delete t.assets, t.fonts?.length || delete t.fonts;
 	for (let e of [t, ...t.screens ?? []]) e.timelines?.length || delete e.timelines;
 	return t;
 }
 // src/lib/agent.ts
-var n5 = () => Object.entries(mb).map(([e, [t, n, r, i]]) => ({
+var n9 = () => Object.entries(f3).map(([e, [t, n, r, i]]) => ({
 	id: e,
 	name: t,
 	width: n,
 	height: r,
 	kind: i
-})), r5 = () => Object.entries(e8).map(([e, t]) => ({
+})), r9 = () => Object.entries(g3).map(([e, t]) => ({
 	id: e,
 	...t
 }));
-function i5(e = "", t = "") {
+function i9(e = "", t = "") {
 	let n = e.toLowerCase().split(/\s+/).filter(Boolean);
-	return pb.filter((e) => (!t || e.category.toLowerCase() === t.toLowerCase()) && n.every((t) => `${e.id} ${e.name} ${e.category} ${e.words.title} ${e.words.sub ?? ""} ${mb[e.size][0]}`.toLowerCase().includes(t))).map((e) => ({
+	return gx.filter((e) => (!t || e.category.toLowerCase() === t.toLowerCase()) && n.every((t) => `${e.id} ${e.name} ${e.category} ${e.words.title} ${e.words.sub ?? ""} ${f3[e.size][0]}`.toLowerCase().includes(t))).map((e) => ({
 		id: e.id,
 		name: e.name,
 		category: e.category,
@@ -30999,17 +31509,17 @@ function i5(e = "", t = "") {
 		words: e.words
 	}));
 }
-var a5 = () => [...new Set(pb.map((e) => e.category))], o5 = () => ui.map(({ id: e, name: t, about: n, group: r, when: i, writes: a }) => ({
+var a9 = () => [...new Set(gx.map((e) => e.category))], o9 = () => hb.map(({ id: e, name: t, about: n, group: r, when: i, writes: a }) => ({
 	id: e,
 	name: t,
 	about: n,
 	group: r,
 	...i && { startsWhen: i },
 	...a && { textOnly: !0 }
-})), s5 = () => Object.keys(lr);
-function c5(e = "") {
+})), s9 = () => Object.keys(y);
+function c9(e = "") {
 	let t = e.toLowerCase().split(/\s+/).filter(Boolean);
-	return l_.filter((e) => t.every((t) => `${e.id} ${e.name} ${e.about} ${e.kin ?? ""}`.toLowerCase().includes(t))).map((e) => ({
+	return mf.filter((e) => t.every((t) => `${e.id} ${e.name} ${e.about} ${e.kin ?? ""}`.toLowerCase().includes(t))).map((e) => ({
 		id: e.id,
 		name: e.name,
 		about: e.about,
@@ -31025,115 +31535,122 @@ function c5(e = "") {
 		...e.sets && { inputs: e.sets.map(([e, t]) => `${e}: ${t}`) }
 	}));
 }
-async function l5(e = "", t = 60) {
-	let n = await g2(), r = e.toLowerCase().split(/[\s,]+/).filter(Boolean), i = /* @__PURE__ */ new Map();
+async function l9(e = "", t = 60) {
+	let n = await __(), r = e.toLowerCase().split(/[\s,]+/).filter(Boolean), i = /* @__PURE__ */ new Map();
 	for (let [e, t] of Object.entries(n.categories)) for (let n of t) i.set(n, e);
 	let a = n.names.filter((e) => !r.length || r.some((t) => e.includes(t) || (i.get(e) ?? "").toLowerCase().includes(t)));
 	return {
 		total: n.names.length,
 		found: a.length,
 		names: a.slice(0, t),
-		styles: p2.map(([e]) => e)
+		styles: m_.map(([e]) => e)
 	};
 }
-async function u5(e) {
-	let t = pb.find((t) => t.id === e.template || t.name.toLowerCase() === e.template.toLowerCase());
+async function u9(e) {
+	let t = gx.find((t) => t.id === e.template || t.name.toLowerCase() === e.template.toLowerCase());
 	if (!t) throw Error(`There is no template "${e.template}". Search with teqli_catalog (what: templates).`);
-	if (e.palette && !(e.palette in e8)) throw Error(`There is no palette "${e.palette}". There are: ${Object.keys(e8).join(", ")}`);
-	if (e.size && !(e.size in mb)) throw Error(`There is no size "${e.size}". There are: ${Object.keys(mb).join(", ")}`);
+	if (e.palette && !(e.palette in g3)) throw Error(`There is no palette "${e.palette}". There are: ${Object.keys(g3).join(", ")}`);
+	if (e.size && !(e.size in f3)) throw Error(`There is no size "${e.size}". There are: ${Object.keys(f3).join(", ")}`);
 	let n = {
 		...t.words,
 		...e.words
 	};
 	for (let e of Object.keys(n)) (n[e] === "" || n[e] === null) && delete n[e];
-	let r = await f8({
+	let r = await u6({
 		...t,
 		words: n,
 		palette: e.palette ?? t.palette
 	}, e.size ?? t.size);
 	return e.name && (r.name = e.name), r;
 }
-function d5(e) {
-	let t = e.kind ?? "graphic", n = h6(e.name ?? "Untitled", e.width ?? (t === "app" ? 390 : 1080), e.height ?? (t === "app" ? 844 : 1080), t);
-	return e.background && (n.board.background = e.background), t6(n), n;
+function d9(e) {
+	let t = e.kind ?? "graphic", n = ex(e.name ?? "Untitled", e.width ?? (t === "app" ? 390 : 1080), e.height ?? (t === "app" ? 844 : 1080), t);
+	return e.background && (n.board.background = e.background), i3(n), n;
 }
-var f5 = (e) => e === void 0 ? void 0 : Math.round(e * 10) / 10;
-function p5(e) {
-	let t = /* @__PURE__ */ new Map();
-	for (let n of e.nodes ?? []) if (!n.part) {
-		let e = n.rig?.parent ?? "";
-		t.set(e, [...t.get(e) ?? [], n]);
+var f9 = (e) => e === void 0 ? void 0 : Math.round(e * 10) / 10;
+function p9(e, t) {
+	let n = d6(e) || t ? le(e) : void 0, r = n && m6(n, t), i = n ? h6(n, r) : e, a = /* @__PURE__ */ new Map();
+	for (let e of i.nodes ?? []) if (!e.part) {
+		let t = e.rig?.parent ?? "";
+		a.set(t, [...a.get(t) ?? [], e]);
 	}
-	let n = (r) => {
-		let i = r.look, a = ii(r);
+	let o = (e) => {
+		let t = e.look, n = ne(e);
 		return {
-			id: r.id,
-			type: r.type,
-			...r.name && { name: r.name },
+			id: e.id,
+			type: e.type,
+			...e.name && { name: e.name },
 			box: {
-				left: f5(a.x),
-				top: f5(a.y),
-				width: f5(a.width),
-				height: f5(a.height)
+				left: f9(n.x),
+				top: f9(n.y),
+				width: f9(n.width),
+				height: f9(n.height)
 			},
-			...i.text !== void 0 && {
-				text: i.text,
-				fontSize: f5(i.fontSize),
-				...i.fontWeight && { fontWeight: i.fontWeight },
-				...i.textColor && { textColor: i.textColor },
-				...i.align && { align: i.align }
+			...t.text !== void 0 && {
+				text: t.text,
+				fontSize: f9(t.fontSize),
+				...t.fontWeight && { fontWeight: t.fontWeight },
+				...t.textColor && { textColor: t.textColor },
+				...t.align && { align: t.align }
 			},
-			...i.fill && { fill: i.fill },
-			...i.gradient && { gradient: i.gradient },
-			...i.stroke && {
-				stroke: i.stroke,
-				strokeWidth: f5(i.strokeWidth)
+			...t.fill && { fill: t.fill },
+			...t.gradient && { gradient: t.gradient },
+			...t.stroke && {
+				stroke: t.stroke,
+				strokeWidth: f9(t.strokeWidth)
 			},
-			...i.cornerRadius && { cornerRadius: i.cornerRadius },
-			...i.rotation && { rotation: i.rotation },
-			...i.opacity !== void 0 && i.opacity !== 1 && { opacity: i.opacity },
-			...i.icon && {
-				icon: i.icon.name,
-				iconStyle: i.icon.style
+			...t.cornerRadius && { cornerRadius: t.cornerRadius },
+			...t.rotation && { rotation: t.rotation },
+			...t.opacity !== void 0 && t.opacity !== 1 && { opacity: t.opacity },
+			...t.icon && {
+				icon: t.icon.name,
+				iconStyle: t.icon.style
 			},
-			...i.image && { image: e.assets?.[i.image]?.name ?? i.image },
-			...r.tokens && Object.keys(r.tokens).length && { follows: r.tokens },
-			...r.element && {
-				element: r.element.kind,
-				props: r.element.props
+			...t.image && { image: i.assets?.[t.image]?.name ?? t.image },
+			...e.tokens && Object.keys(e.tokens).length && { follows: e.tokens },
+			...e.link && { link: e.link },
+			...e.element && {
+				element: e.element.kind,
+				props: e.element.props
 			},
-			...(r.behavior || r.tracks) && { life: [.../* @__PURE__ */ new Set([
-				...(r.behavior?.behaviors ?? []).map((e) => e.type),
-				...(r.tracks ?? []).map((e) => `timeline:${e.timeline}`),
-				...r.behavior?.rules?.length ? ["rules"] : []
+			...(e.behavior || e.tracks) && { life: [.../* @__PURE__ */ new Set([
+				...(e.behavior?.behaviors ?? []).map((e) => e.type),
+				...(e.tracks ?? []).map((e) => `timeline:${e.timeline}`),
+				...e.behavior?.rules?.length ? ["rules"] : []
 			])] },
-			...t.get(r.id)?.length && { inside: t.get(r.id).map(n) }
+			...a.get(e.id)?.length && { inside: a.get(e.id).map(o) }
 		};
-	}, { board: r } = e, i = (e.tokens ?? []).filter((e) => e.type === "color" && typeof e.value == "string"), a = new Set([r, ...e.nodes ?? []].flatMap((e) => Object.values(e.tokens ?? {}))), o = i.length > 12 ? i.filter((e) => a.has(e.id)) : i;
+	}, { board: s } = i, c = (i.tokens ?? []).filter((e) => e.type === "color" && typeof e.value == "string"), l = new Set([s, ...i.nodes ?? []].flatMap((e) => Object.values(e.tokens ?? {}))), u = c.length > 12 ? c.filter((e) => l.has(e.id)) : c;
 	return {
-		name: e.name,
-		board: {
-			kind: r.type,
-			width: r.width,
-			height: r.height,
-			background: r.background,
-			...r.print && { printWidthMm: r.print.width },
-			...r.tokens && { follows: r.tokens }
+		name: i.name,
+		...d6(e) && {
+			screen: {
+				id: r,
+				name: i.board.name
+			},
+			pages: eb(e)
 		},
-		...e.screens?.length && { otherScreens: e.screens.map((e) => e.board.name ?? e.board.id) },
-		colours: o.map((e) => ({
+		board: {
+			kind: s.type,
+			width: s.width,
+			height: s.height,
+			background: s.background,
+			...s.print && { printWidthMm: s.print.width },
+			...s.tokens && { follows: s.tokens }
+		},
+		colours: u.map((e) => ({
 			id: e.id,
 			name: e.name,
 			value: e.value
 		})),
-		...o.length < i.length && { moreColours: `${i.length - o.length} more in the style, like ${i.filter((e) => !a.has(e.id)).slice(0, 6).map((e) => e.id).join(", ")}` },
-		...e.madeFrom && { template: e.madeFrom.template },
-		timelines: e.timelines ?? [],
-		inputs: e.inputs ?? [],
-		layers: (t.get("") ?? []).map(n)
+		...u.length < c.length && { moreColours: `${c.length - u.length} more in the style, like ${c.filter((e) => !l.has(e.id)).slice(0, 6).map((e) => e.id).join(", ")}` },
+		...i.madeFrom && { template: i.madeFrom.template },
+		timelines: i.timelines ?? [],
+		inputs: i.inputs ?? [],
+		layers: (a.get("") ?? []).map(o)
 	};
 }
-var m5 = [
+var m9 = [
 	"rect",
 	"ellipse",
 	"text",
@@ -31142,47 +31659,73 @@ var m5 = [
 	"frame",
 	"group"
 ];
-function h5(e, t) {
+function h9(e, t) {
 	let { left: n, top: r, ...i } = e, a = i.width ?? t?.width ?? 0, o = i.height ?? t?.height ?? 0;
 	return n !== void 0 && (i.x = n + a / 2), r !== void 0 && (i.y = r + o / 2), i;
 }
-function g5(e, t) {
+function g9(e, t) {
 	if (e.tokens) {
 		for (let n of t) delete e.tokens[n], (n === "fontSize" || n === "fontWeight" || n === "font") && delete e.tokens.words;
 		Object.keys(e.tokens).length || delete e.tokens;
 	}
 }
-var _5 = (e, t) => {
-	let n = N(e, t);
+var _9 = (e, t) => {
+	let n = w(e, t);
 	if (!n) throw Error(`There is no layer "${t}". Read the design to see the ids.`);
 	return n;
-}, e7 = (e, t) => {
+}, eS = (e, t) => {
 	let n = t.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "layer", r = n;
-	for (let t = 2; N(e, r) || e.inputs?.some((e) => e.id.startsWith(`${r}.`)); t++) r = `${n}_${t}`;
+	for (let t = 2; w(e, r) || e.inputs?.some((e) => e.id.startsWith(`${r}.`)); t++) r = `${n}_${t}`;
 	return r;
 };
-async function t7(e, t) {
+async function tS(e, t, n) {
+	if (!d6(e) && !n && !t.some((e) => cb(e) || e.screen)) return { done: await nS(e, t) };
+	let r = le(e), i = [], a = /* @__PURE__ */ new Set(), o = () => JSON.stringify([r.shared.tokens, r.shared.style]), s = o(), c = m6(r, n);
+	for (let [e, n] of t.entries()) try {
+		if (n.screen && n.op !== "screen_remove" && (c = m6(r, n.screen)), cb(n)) {
+			let e = ub(r, c, n);
+			c = e.at, i.push(e.done);
+		} else {
+			let e = h6(r, c);
+			i.push(await rS(e, n)), g6(r, c, e);
+		}
+		a.add(c);
+	} catch (t) {
+		throw Error(`Change ${e + 1} (${n.op}): ${t.message}`);
+	}
+	for (let e of o() === s ? a : Object.keys(r.parts)) if (r.parts[e]) {
+		let t = h6(r, e);
+		i3(t), await iS(t), g6(r, e, t);
+	}
+	let l = ue(r), u = e;
+	for (let e of Object.keys(u)) delete u[e];
+	return Object.assign(u, l), {
+		done: i,
+		screen: c
+	};
+}
+async function nS(e, t) {
 	let n = [];
 	for (let [r, i] of t.entries()) try {
-		n.push(await n7(e, i));
+		n.push(await rS(e, i));
 	} catch (e) {
 		throw Error(`Change ${r + 1} (${i.op}): ${e.message}`);
 	}
-	return t6(e), await r7(e), n;
+	return i3(e), await iS(e), n;
 }
-async function n7(e, t) {
+async function rS(e, t) {
 	switch (t.op) {
 		case "set": {
-			let n = _5(e, t.id), r = h5(t.look ?? {}, n.look);
+			let n = _9(e, t.id), r = h9(t.look ?? {}, n.look);
 			if (n.part) throw Error(`"${t.id}" is drawn by the element "${n.part}". Change that element's props instead.`);
-			g5(n, Object.keys(r)), r.gradient && g5(n, ["fill"]), Object.assign(n.look, r);
+			g9(n, Object.keys(r)), r.gradient && g9(n, ["fill"]), Object.assign(n.look, r);
 			for (let [e, t] of Object.entries(r)) t === null && delete n.look[e];
 			return r.text !== void 0 && delete n.look.lines, t.name && (n.name = t.name), `changed ${n.name ?? n.id}: ${Object.keys(r).join(", ") || "name"}`;
 		}
 		case "add": {
 			let n = t.type === "icon" ? "teqon" : t.type;
-			if (n !== "teqon" && !m5.includes(n)) throw Error(`Can't add a "${t.type}". Use rect, ellipse, text, path, icon, image, frame or group, or an element.`);
-			let r = h5({
+			if (n !== "teqon" && !m9.includes(n)) throw Error(`Can't add a "${t.type}". Use rect, ellipse, text, path, icon, image, frame or group, or an element.`);
+			let r = h9({
 				width: 200,
 				height: n === "text" ? 60 : 200,
 				x: e.board.width / 2,
@@ -31192,18 +31735,18 @@ async function n7(e, t) {
 			n === "text" ? Object.assign(r, {
 				text: r.text ?? "Text",
 				fontSize: r.fontSize ?? 32,
-				textColor: r.textColor ?? ni(e.board.background ?? "#FFFFFF"),
+				textColor: r.textColor ?? ee(e.board.background ?? "#FFFFFF"),
 				align: r.align ?? "left"
 			}, r) : r.fill || r.stroke || r.gradient || n === "image" || n === "group" || (r.fill = n === "teqon" ? "#011B33" : "#BC2229");
 			let i = {
-				id: t.id && !N(e, t.id) ? t.id : e7(e, t.name ?? t.icon ?? n),
+				id: t.id && !w(e, t.id) ? t.id : eS(e, t.name ?? t.icon ?? n),
 				type: n,
 				name: t.name ?? (n === "teqon" ? t.icon : n === "text" ? String(r.text).slice(0, 24) : n),
 				look: r
 			};
 			if (n === "teqon") {
 				if (!t.icon) throw Error("Say which icon. Find names with teqli_catalog (what: icons).");
-				r.stroke || (i.look.stroke = "#BC2229"), i.look.icon = await i4(t.icon, {
+				r.stroke || (i.look.stroke = "#BC2229"), i.look.icon = await a1(t.icon, {
 					style: t.iconStyle ?? "duo",
 					fill: i.look.fill,
 					stroke: i.look.stroke
@@ -31211,7 +31754,7 @@ async function n7(e, t) {
 			}
 			if (n === "image") {
 				if (!t.image) throw Error("A picture needs a file.");
-				let n = ur("a");
+				let n = b("a");
 				e.assets = {
 					...e.assets,
 					[n]: {
@@ -31225,17 +31768,17 @@ async function n7(e, t) {
 					}
 				}, i.look.image = n, i.look.fit ??= "cover";
 			}
-			return e.nodes = [...e.nodes ?? [], i], t.inside && (_5(e, t.inside), r6(e, [i.id], t.inside)), `added ${n === "teqon" ? "icon" : n} "${i.id}"`;
+			return e.nodes = [...e.nodes ?? [], i], t.inside && (_9(e, t.inside), o3(e, [i.id], t.inside)), `added ${n === "teqon" ? "icon" : n} "${i.id}"`;
 		}
 		case "element": {
-			let n = d_(t.kind) ?? l_.find((e) => e.name.toLowerCase() === t.kind.toLowerCase());
+			let n = gf(t.kind) ?? mf.find((e) => e.name.toLowerCase() === t.kind.toLowerCase());
 			if (!n) throw Error(`There is no element "${t.kind}". Search with teqli_catalog (what: elements).`);
-			e.style || d0(e);
-			let r = t.id && !N(e, t.id) ? t.id : f4(n.id, (t) => !!N(e, t) || !!e.inputs?.some((e) => e.id.startsWith(`${t}.`))), i = Math.min(t.width ?? n.width, e.board.width - 32), a = l6(n, r, t.x ?? e.board.width / 2, t.y ?? e.board.height / 2, i, t.props);
-			return n.over && (a.fixed = !0), e.nodes = [...e.nodes ?? [], a], t.inside && (_5(e, t.inside), r6(e, [r], t.inside)), `added a ${n.name} element "${r}"`;
+			e.style || fm(e);
+			let r = t.id && !w(e, t.id) ? t.id : p1(n.id, (t) => !!w(e, t) || !!e.inputs?.some((e) => e.id.startsWith(`${t}.`))), i = Math.min(t.width ?? n.width, e.board.width - 32), a = f8(n, r, t.x ?? e.board.width / 2, t.y ?? e.board.height / 2, i, t.props);
+			return n.over && (a.fixed = !0), e.nodes = [...e.nodes ?? [], a], t.inside && (_9(e, t.inside), o3(e, [r], t.inside)), `added a ${n.name} element "${r}"`;
 		}
 		case "element_props": {
-			let n = _5(e, t.id);
+			let n = _9(e, t.id);
 			if (!n.element) throw Error(`"${t.id}" is not an element.`);
 			return n.element.props = {
 				...n.element.props,
@@ -31243,21 +31786,21 @@ async function n7(e, t) {
 			}, `set ${Object.keys(t.props).join(", ")} on ${n.id}`;
 		}
 		case "remove":
-			for (let n of t.ids) _5(e, n);
-			return mr(e, t.ids), `removed ${t.ids.join(", ")}`;
+			for (let n of t.ids) _9(e, n);
+			return E(e, t.ids), `removed ${t.ids.join(", ")}`;
 		case "order":
-			for (let n of t.ids) _5(e, n);
-			return hr(e, t.ids, t.to), `moved ${t.ids.join(", ")} ${t.to === "up" || t.to === "top" ? "forward" : "back"}`;
+			for (let n of t.ids) _9(e, n);
+			return D(e, t.ids, t.to), `moved ${t.ids.join(", ")} ${t.to === "up" || t.to === "top" ? "forward" : "back"}`;
 		case "alive": {
-			let n = _5(e, t.id), r = ui.find((e) => e.id === t.preset || e.name.toLowerCase() === t.preset.toLowerCase());
+			let n = _9(e, t.id), r = hb.find((e) => e.id === t.preset || e.name.toLowerCase() === t.preset.toLowerCase());
 			if (!r) throw Error(`There is no preset "${t.preset}". See teqli_catalog.`);
 			if (r.writes && n.type !== "text") throw Error(`"${r.name}" is for words only.`);
-			return _i(e, n.id, r), `${n.name ?? n.id} now: ${r.name} (${r.about.toLowerCase()})`;
+			return i8(e, n.id, r), `${n.name ?? n.id} now: ${r.name} (${r.about.toLowerCase()})`;
 		}
-		case "still": return _5(e, t.id), na(e, t.id), `${t.id} is still now`;
+		case "still": return _9(e, t.id), s8(e, t.id), `${t.id} is still now`;
 		case "personality": {
-			let n = _5(e, t.id), r = n.behavior ??= {};
-			if (t.preset && !lr[t.preset]) throw Error(`There is no personality "${t.preset}". There are: ${Object.keys(lr).join(", ")}`);
+			let n = _9(e, t.id), r = n.behavior ??= {};
+			if (t.preset && !y[t.preset]) throw Error(`There is no personality "${t.preset}". There are: ${Object.keys(y).join(", ")}`);
 			return r.personality = {
 				...t.preset ? { preset: t.preset } : r.personality,
 				...t.sliders
@@ -31268,15 +31811,15 @@ async function n7(e, t) {
 			if (!n) throw Error(`There is no shared colour "${t.id}". The design has: ${(e.tokens ?? []).filter((e) => e.type === "color").map((e) => e.id).join(", ")}`);
 			if (n.value = t.value, n.id === "main" || n.id === "accent") {
 				let r = e.tokens.find((e) => e.id === (n.id === "main" ? "onMain" : "onAccent"));
-				r && (r.value = ni(t.value));
+				r && (r.value = ee(t.value));
 			}
 			return `${n.name} is ${t.value}, everywhere it is used`;
 		}
 		case "palette": {
-			let n = e8[t.palette];
-			if (!n) throw Error(`There is no palette "${t.palette}". There are: ${Object.keys(e8).join(", ")}`);
+			let n = g3[t.palette];
+			if (!n) throw Error(`There is no palette "${t.palette}". There are: ${Object.keys(g3).join(", ")}`);
 			let r = 0;
-			for (let [t] of gb) {
+			for (let [t] of m3) {
 				let i = e.tokens?.find((e) => e.id === t);
 				i && (i.value = n[t], r++);
 			}
@@ -31286,20 +31829,20 @@ async function n7(e, t) {
 		case "board": {
 			let n = e.board;
 			if (t.size) {
-				let n = mb[t.size];
-				if (!n) throw Error(`There is no size "${t.size}". There are: ${Object.keys(mb).join(", ")}`);
-				p6(e, n[1], n[2]);
-			} else (t.width || t.height) && p6(e, t.width ?? n.width, t.height ?? n.height);
-			return t.background && (n.background = t.background, g5(n, ["background"])), t.name && (e.name = t.name), `board ${e.board.width} × ${e.board.height}${t.background ? `, ${t.background}` : ""}`;
+				let n = f3[t.size];
+				if (!n) throw Error(`There is no size "${t.size}". There are: ${Object.keys(f3).join(", ")}`);
+				g8(e, n[1], n[2]);
+			} else (t.width || t.height) && g8(e, t.width ?? n.width, t.height ?? n.height);
+			return t.background && (n.background = t.background, g9(n, ["background"])), t.name && (e.name = t.name), `board ${e.board.width} × ${e.board.height}${t.background ? `, ${t.background}` : ""}`;
 		}
 	}
 	throw Error(`There is no change called "${t.op}".`);
 }
-async function r7(e) {
+async function iS(e) {
 	for (let t of e.nodes ?? []) {
 		let e = t.type === "teqon" ? t.look.icon : void 0;
 		if (e && t.look.fill && e.layers.length !== 0) try {
-			t.look.icon = await i4(e.name, {
+			t.look.icon = await a1(e.name, {
 				style: e.style,
 				weight: e.weight,
 				corners: e.corners,
@@ -31310,5 +31853,5 @@ async function r7(e) {
 		} catch {}
 	}
 }
-var i7 = M;
-export { d5 as blank, a5 as categories, i7 as copy, e5 as diffLines, t7 as edit, c5 as elements, u5 as fromTemplate, l5 as icons, p5 as outline, r5 as palettes, s5 as personalities, o5 as presets, _4 as setMeasure, n5 as sizes, i5 as templates, t5 as tidy };
+var aS = S;
+export { d9 as blank, a9 as categories, aS as copy, m7 as diff, i7 as diffLines, p7 as docFrom, nS as edit, tS as editProject, c9 as elements, u9 as fromTemplate, l9 as icons, ob as joinDesigns, p9 as outline, r9 as palettes, e9 as patched, s9 as personalities, o9 as presets, h7 as quiet, _7 as rebase, _6 as screen, eb as screens, n4 as setMeasure, n9 as sizes, i9 as templates, t9 as tidy, l7 as toCells };

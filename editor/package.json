@@ -7,10 +7,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "trial": "vite build --mode trial --outDir ../_trial/editor --emptyOutDir && cp -R ../_site/404.html ../_site/site.css ../_site/site.js ../_site/fonts ../_site/examples ../_trial/",
     "check": "svelte-check --fail-on-warnings",
     "test": "vitest run",
     "icons": "node scripts/icons.mjs",
-    "e2e": "vite build && node tests/e2e.mjs && node tests/features.mjs && node tests/library.mjs && node ../bindings/web/tests/player.mjs",
+    "e2e": "vite build && node tests/e2e.mjs && node tests/features.mjs && node tests/library.mjs && node tests/drive.mjs && node ../bindings/web/tests/player.mjs",
     "build:vcs": "vite build -c vite.vcs.config.ts",
     "build:agent": "vite build -c vite.agent.config.ts"
   },

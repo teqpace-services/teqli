@@ -4,7 +4,14 @@ import { store } from "./store";
 import { forget } from "./versions";
 
 /** `screens` are the names of its screens, when it has more than one. `gone` is when it went in the bin. `from` is the project a copy to try came from. */
-export interface Recent { id: string; name: string; from?: { id: string; name: string }; at: number; alive: boolean; pages?: number; screens?: string[]; gone?: number }
+export interface Recent { id: string; name: string; from?: { id: string; name: string }; at: number; alive: boolean; pages?: number; screens?: string[]; gone?: number;
+  /** Its place in somebody's account. Without one it has no link yet. */
+  online?: Place;
+  /** The person chose to keep it on this device only. */
+  here?: boolean;
+  /** Changed while there was no connection: it still has to be sent. */
+  waits?: boolean }
+export interface Place { pid: string; link: string; role: number; owner: string }
 const LIST = "teqli.recent.designs", NOW = "teqli.editor.id";
 const read = (): Recent[] => { try { return JSON.parse(localStorage.getItem(LIST) ?? "[]"); } catch { return []; } };
 const write = (list: Recent[]) => { try { localStorage.setItem(LIST, JSON.stringify(list)); } catch { /* not remembered */ } };
@@ -19,9 +26,13 @@ export const recent = {
   /** The one being worked on when the page was last open. */
   now() { try { return localStorage.getItem(NOW) || recent.fresh(); } catch { return recent.fresh(); } },
   fresh() { return `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; },
+  mark,
+  byPlace: (pid: string) => read().find((r) => r.online?.pid === pid),
+  get: (id: string) => read().find((r) => r.id === id),
   keep(id: string, doc: Doc, from = read().find((r) => r.id === id)?.from) {
+    const { online, here, waits } = read().find((r) => r.id === id) ?? {};
     const parts = [doc, ...(doc.screens ?? [])], alive = parts.some((p) => p.nodes?.some((n) => n.behavior || n.tracks?.length)), list = read().filter((r) => r.id !== id);
-    list.unshift({ id, name: doc.name || "Untitled", at: Date.now(), alive, ...(from && { from }), ...(parts.length > 1 && { pages: doc.pages?.length ?? 1, screens: parts.map((p) => p.board.name ?? "") }) });
+    list.unshift({ id, name: doc.name || "Untitled", at: Date.now(), alive, ...(from && { from }), ...(online && { online }), ...(here && { here }), ...(waits && { waits }), ...(parts.length > 1 && { pages: doc.pages?.length ?? 1, screens: parts.map((p) => p.board.name ?? "") }) });
     write(list);
     try { localStorage.setItem(NOW, id); } catch { /* not remembered */ }
     store.keep(key(id), JSON.stringify(doc)).catch(() => {});
@@ -30,12 +41,13 @@ export const recent = {
   async rename(id: string, name: string) {
     const doc = await recent.open(id);
     if (!doc) return;
-    mark(id, { name });
+    mark(id, { name, ...(read().find((r) => r.id === id)?.online && { waits: true }) });
     await store.keep(key(id), JSON.stringify({ ...doc, name }));
   },
   async copy(id: string) {
-    const doc = await recent.open(id), was = read().find((r) => r.id === id), to = recent.fresh();
-    if (!doc || !was) return;
+    const doc = await recent.open(id), found = read().find((r) => r.id === id), to = recent.fresh();
+    if (!doc || !found) return;
+    const { online: _, waits: __, ...was } = found; // a copy is a project of its own, with a link of its own
     const name = `${was.name}, copy`;
     await store.keep(key(to), JSON.stringify({ ...doc, name }));
     write([{ ...was, id: to, name, at: Date.now() }, ...read()]);
@@ -45,5 +57,5 @@ export const recent = {
   throwAway(id: string) { mark(id, { gone: Date.now() }); },
   back(id: string) { mark(id, { gone: undefined }); },
   /** For good. */
-  forget(id: string) { write(read().filter((r) => r.id !== id)); store.drop(key(id)); forget(id); },
+  forget(id: string) { write(read().filter((r) => r.id !== id)); store.drop(key(id)); store.drop(`online ${id}`); forget(id); },
 };

@@ -17,6 +17,7 @@ const LINE = {
   gradient: "gradient", soft: "blend", follow: "palette", pick: "color-picker", drop: "magic-wand", crop: "crop", swap: "swap", flip: "flip-horizontal", ratio: "aspect-ratio",
   left: "align-objects-left", center: "align-h-center", right: "align-objects-right", top: "align-objects-top", middle: "align-v-center", bottom: "align-objects-bottom", spreadX: "distribute-h", spreadY: "distribute-v",
   textLeft: "align-left", textCenter: "align-center", textRight: "align-right", bold: "text-bold", pencil: "pencil",
+  comment: "message", people: "people", user: "user", out: "logout", away: "cloud-off", flag: "flag", mail: "mail", key: "key", help: "help",
   life: "sparkle", timeline: "timer", home: "home", phone: "mobile", poster: "presentation", card: "id-card", button: "toggle-on", post: "grid-2x2", ruler: "ruler", sliders: "tune", sun: "sun", moon: "moon", device: "monitor-mobile", folder: "folder", site: "monitor", restore: "trash-restore", good: "check-circle", warn: "warn", menu: "menu", corners: "square", shadow: "layers", space: "distribute-h", motion: "activity", logo: "badge", element: "toggle-on", loader: "hourglass", screens: "cards", right: "arrow-right", size: "text-size",
 };
 const RAIL = { size: "text-size", templates: "layout-1", layers: "layers", insert: "shapes", style: "color-swatch", dark: "moon", light: "sun", device: "monitor-mobile" };

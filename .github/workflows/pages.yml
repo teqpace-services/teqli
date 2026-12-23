@@ -30,7 +30,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: scripts/build-site.sh
+      # Google sign-in, for teqli.teqpace.com only. Both values end up in the page, so neither is secret; Google limits where they work.
+      # Without the key the site would talk about Google Drive and not have it, so nothing goes out.
+      - run: test -n "$VITE_GOOGLE_KEY" || { echo "Add the repository secret TEQLI_GOOGLE_KEY first."; exit 1; }; scripts/build-site.sh
+        env:
+          VITE_GOOGLE_ID: 953277525961-9kmlcafh54p1vs2n3tcti409ve8l0mbr.apps.googleusercontent.com
+          VITE_GOOGLE_KEY: ${{ secrets.TEQLI_GOOGLE_KEY }}
       - run: pnpm check && pnpm test && pnpm e2e && pnpm build:vcs
         working-directory: editor
       - run: node --test

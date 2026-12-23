@@ -6,13 +6,14 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { inflateRawSync } from "node:zlib";
 
 const home = mkdtempSync(join(tmpdir(), "teqli-mcp-"));
 let server, asked = 0, buffer = "";
 const waiting = new Map();
 
 function start(views) {
-  server = spawn(process.execPath, [new URL("../server.js", import.meta.url).pathname], { env: { ...process.env, TEQLI_HOME: home }, stdio: ["pipe", "pipe", "inherit"] });
+  server = spawn(process.execPath, [new URL("../server.js", import.meta.url).pathname], { env: { ...process.env, TEQLI_HOME: home, TEQLI_STATE: join(home, "state"), TEQLI_NO_BROWSER: "1", TEQLI_SITE: "http://127.0.0.1:9/" }, stdio: ["pipe", "pipe", "inherit"] });
   server.stdout.on("data", (d) => {
     buffer += d;
     for (let i; (i = buffer.indexOf("\n")) >= 0; buffer = buffer.slice(i + 1)) { const m = JSON.parse(buffer.slice(0, i)); waiting.get(m.id)?.(m); }
@@ -29,7 +30,7 @@ after(() => server.stdin.end());
 
 test("it says what it offers", async () => {
   const tools = (await ask("tools/list", {})).result.tools;
-  assert.deepEqual(tools.map((t) => t.name), ["teqli_catalog", "teqli_create", "teqli_read", "teqli_edit", "teqli_look", "teqli_export", "teqli_open"]);
+  assert.deepEqual(tools.map((t) => t.name), ["teqli_catalog", "teqli_create", "teqli_read", "teqli_edit", "teqli_join", "teqli_look", "teqli_export", "teqli_open"]);
   assert.equal(tools.find((t) => t.name === "teqli_look")._meta.ui.resourceUri, "ui://teqli/design.html");
   const view = (await ask("resources/read", { uri: "ui://teqli/design.html" })).result.contents[0];
   assert.equal(view.mimeType, "text/html;profile=mcp-app");
@@ -82,5 +83,21 @@ test("it shows a moment and exports", async () => {
   ok(await call("teqli_look", { path: "amara-wedding.teq.json", at: 0.2 }));
   assert.match(words(ok(await call("teqli_export", { path: "amara-wedding.teq.json", format: "print" }))), /PDF\/X-4/);
   assert.match(words(ok(await call("teqli_export", { path: "sign-up.teq.json", format: "png" }))), /sign-up\.png/);
-  assert.match(words(ok(await call("teqli_open", { path: "sign-up.teq.json", linkOnly: true }))), /teqli\.teqpace\.com\/editor\/#/);
+  assert.match(words(ok(await call("teqli_open", { path: "sign-up.teq.json", linkOnly: true }))), /127\.0\.0\.1:9\/editor\/#/);
+});
+
+test("it joins designs into one project with one link, and works on any screen of it", async () => {
+  const r = ok(await call("teqli_join", { name: "Everything", designs: [{ path: "sign-up.teq.json" }, { path: "amara-wedding.teq.json", name: "Invitation" }] }));
+  assert.match(words(r), /2 screens on 1 page/);
+  assert.equal(r.content.filter((c) => c.type === "image").length, 1);
+  const url = r.structuredContent.editor, doc = JSON.parse(inflateRawSync(Buffer.from(url.split("#")[1], "base64url")));
+  assert.equal(doc.screens.length, 1);
+  assert.match(words(ok(await call("teqli_edit", { path: "everything.teq.json", screen: "Invitation", changes: [{ op: "set", id: "title", look: { text: "Joined" } }, { op: "screen_add", name: "Third", page: "More" }] }))), /shows the screen "Third"/);
+  assert.match(words(ok(await call("teqli_read", { path: "everything.teq.json", screen: "Invitation" }))), /Joined/);
+  assert.doesNotMatch(words(ok(await call("teqli_read", { path: "amara-wedding.teq.json" }))), /Joined/);
+  assert.equal(ok(await call("teqli_look", { path: "everything.teq.json" })).content.filter((c) => c.type === "image").length, 2);
+  ok(await call("teqli_export", { path: "everything.teq.json", format: "png", screen: "all" }));
+  for (const f of ["sign-up", "invitation", "third"]) assert.ok(existsSync(join(home, "everything-png", `${f}.png`)), f);
+  assert.ok((await call("teqli_join", { name: "x", path: "sign-up.teq.json", designs: [{ path: "amara-wedding.teq.json" }] })).isError, "it doesn't write over another design");
+  assert.match(words(ok(await call("teqli_join", { name: "Everything", path: "everything.teq.json", designs: [{ path: "everything.teq.json" }, { path: "sign-up.teq.json" }] }))), /4 screens on 2 pages/);
 });

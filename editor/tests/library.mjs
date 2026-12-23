@@ -26,7 +26,7 @@ const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
 page.setDefaultTimeout(8000);
 try {
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.location().url) && errors.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && !/favicon|\/api\/me$/.test(m.location().url) && errors.push(m.text()));
   await page.goto(`http://127.0.0.1:${server.address().port}/editor/dist/`);
   // ---- the library: elements, real fields, going away, and three screens that work
   const button = (name) => page.getByRole("button", { name, exact: true }), tab = (name) => page.getByRole("tab", { name, exact: true });

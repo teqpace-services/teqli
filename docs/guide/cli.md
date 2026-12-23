@@ -66,7 +66,7 @@ node cli/teqli.js merge base.teq.json ours.teq.json theirs.teq.json -o joined.te
 
 Joins two people's work, given the version both started from. What only one side changed is taken. Where both changed the
 same thing, ours stays, the clash is listed, and it ends with 1. Without `-o` it writes into `ours`. In the repository,
-`cli/vcs.js` is made by `pnpm build:vcs` in `editor/`. See [History](history.md#two-people-one-design-in-git) for letting Git
+`cli/vcs.js` is made by `pnpm build:vcs` in `editor/`. See [History](history.html#two-people-one-design-in-git) for letting Git
 use both.
 
 ## report

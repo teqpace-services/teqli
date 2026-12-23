@@ -9,3 +9,7 @@ demos/flutter/assets/
 /_site/
 bindings/react-native/page.js
 cli/vcs.js
+server/deploy/local.env
+server/teqli
+editor/.env.*local
+_trial/

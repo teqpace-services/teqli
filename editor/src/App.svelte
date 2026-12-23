@@ -3,7 +3,19 @@
   import blob from "../../examples/mascot.teq.json?raw";
   import shy from "../../examples/shy-delete.teq.json?raw";
   import BringIn from "./lib/BringIn.svelte";
+  import Account from "./lib/Account.svelte";
+  import AccountDialog from "./lib/AccountDialog.svelte";
+  import ClashDialog from "./lib/ClashDialog.svelte";
   import Compare from "./lib/Compare.svelte";
+  import Face from "./lib/Face.svelte";
+  import NotesPanel from "./lib/NotesPanel.svelte";
+  import OlderDialog from "./lib/OlderDialog.svelte";
+  import { online } from "./lib/online.svelte";
+  import { linkHere, why } from "./lib/server";
+  import { recent } from "./lib/recent";
+  import Shut from "./lib/Shut.svelte";
+  import Together from "./lib/Together.svelte";
+  import Tour from "./lib/Tour.svelte";
   import { history } from "./lib/history.svelte";
   import HistoryPanel from "./lib/HistoryPanel.svelte";
   import Past from "./lib/Past.svelte";
@@ -57,13 +69,29 @@
   /** On a phone, all of a page's screens are up. */
   const over = $derived(panels.phone && editor.many && editor.overview && !editor.playing && !history.shown && !history.pair);
   let menu = $state<HTMLDetailsElement>();
-  let dialog = $state<"" | "video" | "print" | "merge" | "code" | "share" | "plugins">("");
+  let dialog = $state<"" | "video" | "print" | "merge" | "code" | "share" | "plugins" | "account">("");
+  // ---- accounts, links and other people ----------------------------------------------
+  /** A link is being opened: nothing of ours is shown first. */
+  let opening = $state(!!linkHere()), signing = $state(false), copying = $state(false);
+  const gate = $derived(!opening && signing);
+  const covered = $derived(gate || opening || !!online.shut);
+  const beside = $derived(history.shown || online.notesShown);
+  let toured = $state(!!linkHere()); // somebody who came for a design sees the design
+  try { toured ||= !!localStorage.getItem("teqli.toured"); } catch { /* shown again */ }
+  const touring = $derived(online.able && !toured && !gate && !opening && !online.shut && !online.older && recent.list().length < 2 && !editor.choosing && !editor.guest && !editor.playing && !editor.styling && !editor.library && !dialog);
+  const kept = $derived(!online.project ? (online.signedIn && !online.paused && !online.older && !recent.get(editor.id)?.here && editor.doc.nodes?.length ? "Saving…" : "Saved on this device") : online.stuck ? online.stuck : online.paused ? "Reconnect Drive" : !online.live ? "Offline" : online.waiting || online.sending ? "Saving…" : "Saved");
+  $effect(() => { if (online.wantShare) { online.wantShare = false; dialog = "share"; } });
+  $effect(() => { if (history.shown) untrack(() => { online.notesShown = false; }); });
+  function notes() { if (!online.notesShown) { history.close(); editor.bare = editor.sheet = false; if (panels.phone) editor.drawer = ""; online.refreshNotes(); } online.notesShown = !online.notesShown; }
+  const mayNote = $derived(online.talks && (online.project?.role ?? 0) >= 2 && !!online.me);
+  async function takeCopy() { if (copying) return; copying = true; try { await online.copy(); stage?.fit(); editor.say("This copy is yours to change."); } catch (e) { editor.say(why(e)); } finally { copying = false; } }
+  const faces = $derived([...new Map(online.people.map((p) => [p.user ?? p.id, p])).values()]);
   let plugin = $state.raw<Plugin | null>(null);
   let exportMenu = $state<HTMLDetailsElement>();
   const keys: Record<string, Tool> = { v: "select", h: "hand", r: "rect", o: "ellipse", t: "text", f: "frame", p: "pen", l: "line", y: "polygon", s: "star" };
 
   const DRAWERS = [["templates", "Templates"], ["layers", "Layers"], ["insert", "Insert"]] as const;
-  const NAMES: Record<PanelId, () => string> = { drawer: () => DRAWERS.find(([id]) => id === editor.drawer)?.[1] ?? "Layers", look: () => "Look and Life", past: () => "History", time: () => "Timeline" };
+  const NAMES: Record<PanelId, () => string> = { drawer: () => DRAWERS.find(([id]) => id === editor.drawer)?.[1] ?? "Layers", look: () => "Look and Life", past: () => "History", notes: () => "Comments", time: () => "Timeline" };
   const LOOK_ICONS = { device: "device", dark: "moon", light: "sun" } as const;
   const turnLook = () => { worn = LOOKS[worn][0]; wear(worn); };
   /** Four sizes for the editor itself. */
@@ -83,7 +111,7 @@
 
   // ---- what floats, and how much of the canvas it leaves free -----------------------
   let canvas = $state<HTMLElement>();
-  const shown = $derived<PanelId[]>(editor.playing || editor.bare ? [] : [...(editor.drawer && !history.past ? ["drawer" as const] : []), ...(history.shown ? ["past" as const] : !panels.phone || editor.sheet ? ["look" as const] : []), ...(editor.animating && !editor.simple && !panels.phone && !history.past ? ["time" as const] : [])]);
+  const shown = $derived<PanelId[]>(editor.playing || editor.bare ? [] : editor.guest ? (online.notesShown ? ["notes"] : []) : [...(editor.drawer && !history.past ? ["drawer" as const] : []), ...(history.shown ? ["past" as const] : online.notesShown ? ["notes" as const] : !panels.phone || editor.sheet ? ["look" as const] : []), ...(editor.animating && !editor.simple && !panels.phone && !history.past ? ["time" as const] : [])]);
   const on = (at: Spot) => shown.filter((id) => panels.places[id].at === at).sort((a, b) => panels.places[a].order - panels.places[b].order);
   // Panel sizes and the room around them are kept for the largest interface, and drawn smaller for the others.
   const EDGE = $derived(EDGE1 * size.scale), GAP = $derived(GAP1 * size.scale), FOOT = $derived(FOOT1 * size.scale), u = (v: number) => v * size.scale;
@@ -91,7 +119,7 @@
   const line = $derived(on("bottom").some((id) => !panels.places[id].folded) ? Math.min(u(panels.places.time.h), Math.max(u(160), panels.area.height - u(260))) : 0);
   const lineRight = $derived(wide("right") ? wide("right") + EDGE * 2 : EDGE);
   const room = $derived.by(() => {
-    if (panels.phone) return { l: 0, r: 0, t: 0, b: Math.round(panels.area.height * (editor.drawer || editor.sheet || history.shown ? 0.64 : editor.picking ? 0.58 : 0)) || 74, side: 10 };
+    if (panels.phone) return { l: 0, r: 0, t: 0, b: Math.round(panels.area.height * (editor.drawer || editor.sheet || beside ? 0.64 : editor.picking ? 0.58 : 0)) || 74, side: 10 };
     if (editor.bare) return { l: 0, r: 0, t: 0, b: 0, side: 40 };
     let l = wide("left") ? wide("left") + EDGE : 0, r = wide("right") ? wide("right") + EDGE : 0;
     if (panels.area.width - l - r < 300) l = 0;
@@ -110,6 +138,7 @@
     const open = editor.drawer === id && !editor.styling && !editor.library && !panels.places.drawer.folded && !editor.bare && !editor.choosing;
     editor.bare = editor.sheet = editor.choosing = editor.styling = false; editor.library = null;
     if (panels.phone || history.past) history.close();
+    if (panels.phone) online.notesShown = false;
     editor.drawer = open ? "" : id;
     if (!open && panels.places.drawer.folded) panels.fold("drawer", false);
   }
@@ -128,13 +157,21 @@
       else editor.say("That example couldn't be loaded.");
     }
     const given = location.hash.slice(1);
-    if (given.length > 40) {
+    if (given.length > 40 && !given.startsWith("p=")) {
       window.history.replaceState(null, "", location.pathname);
       const file = await unpack(given).catch(() => "");
       if (file) { await load(file); if (kept) editor.say("Opened your copy. Undo brings back the design you were working on."); }
       else editor.say("That link is damaged. It may have been cut short.");
     }
     if (!editor.doc.nodes?.length && !kept) { await load(blob); editor.begin(); if (!example) editor.choosing = "projects"; }
+    await online.start();
+    const link = linkHere();
+    if (!link) opening = false;
+    if (link && online.able) { editor.choosing = false; if (await online.visit(link)) stage?.fit(); }
+    else if (link) online.shut = { link, kind: "off" };
+    else await online.opened(editor.id);
+    opening = false;
+    online.sendAll();
     addEventListener("pagehide", editor.flush);
   });
 
@@ -192,6 +229,19 @@
     const cmd = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
     const act = (f: () => unknown) => { e.preventDefault(); f(); };
+    if (gate || opening || online.shut || online.asking) return;
+    if (editor.guest) {
+      if (dialog || inField) return;
+      if (k === "escape") return void (editor.playing = false);
+      if (cmd && k === "enter") return act(() => (editor.playing = !editor.playing));
+      if (editor.playing) return;
+      if ((e.shiftKey && e.code === "Digit1") || (cmd && k === "0")) return act(() => stage?.fit());
+      if (cmd && (k === "=" || k === "+")) return act(() => stage?.zoomBy(1.25));
+      if (cmd && k === "-") return act(() => stage?.zoomBy(0.8));
+      if (cmd && k === "s") return act(() => editor.say("Make a copy to save it."));
+      if (k === "c" && !cmd && mayNote) return act(() => { online.note = null; online.noting = !online.noting; });
+      return;
+    }
     if (cmd && k === "s") return act(save);
     if (cmd && k === "o") return act(() => run(open));
     if (dialog || history.bringing) return;
@@ -248,6 +298,7 @@
     if (k === "a" && e.shiftKey && !editor.simple) return act(() => editor.addLayout());
     if (k === "l" && e.shiftKey && !editor.simple) return void (editor.tool = "arrow");
     const far = e.shiftKey ? 10 : 1;
+    if (k === "c" && !e.shiftKey && !e.altKey && mayNote) return act(() => { online.note = null; online.noting = !online.noting; });
     const arrows: Record<string, [number, number]> = { arrowleft: [-far, 0], arrowright: [far, 0], arrowup: [0, -far], arrowdown: [0, far] };
     if (arrows[k] && !el.closest("input")) return act(() => editor.nudge(...arrows[k]));
     if (e.code === "BracketRight") return editor.order(e.shiftKey ? "top" : "up");
@@ -274,7 +325,7 @@
         own ? [{ name: (own.look.fontWeight ?? 400) >= 600 ? "Not bold" : "Bold", icon: "bold", run: () => editor.set({ fontWeight: (own.look.fontWeight ?? 400) >= 600 ? 400 : 700 }) }] : [],
       ];
       editor.menuAt = { ...at, field: true, items: groups };
-    } else if (!editor.playing && !editor.choosing && !dialog && !history.past && !history.pair && !editor.styling && !editor.library) editor.menuAt = { ...at, items: [
+    } else if (!editor.guest && !gate && !editor.playing && !editor.choosing && !dialog && !history.past && !history.pair && !editor.styling && !editor.library) editor.menuAt = { ...at, items: [
       [{ name: editor.bare ? "Show the panels" : "Hide the panels", icon: "focus", keys: "mod \\", run: () => (editor.bare = !editor.bare) }, ...(panels.changed ? [{ name: "Put panels back", icon: "undo" as const, run: () => panels.reset() }] : [])],
       [{ name: "Find anything", icon: "search", keys: "mod K", run: () => (editor.finding = true) }, { name: "Your projects", icon: "home", run: () => (editor.choosing = "projects") }],
     ] };
@@ -282,7 +333,7 @@
 
   // Copying layers also marks the system clipboard, so pasting knows which was copied last.
   const MARK = "Teqli layers";
-  const busy = (e: ClipboardEvent) => editor.playing || !!(e.target as Element).closest?.("input, textarea, select") || !!getSelection()?.toString();
+  const busy = (e: ClipboardEvent) => editor.playing || editor.guest || !!(e.target as Element).closest?.("input, textarea, select") || !!getSelection()?.toString();
   function oncopy(e: ClipboardEvent) {
     if (busy(e) || !editor.selection.length) return;
     e.preventDefault();
@@ -294,7 +345,7 @@
     if (e.defaultPrevented) editor.remove();
   }
   function onpaste(e: ClipboardEvent) {
-    if (editor.playing || (e.target as Element).closest?.("input, textarea, select")) return;
+    if (editor.playing || editor.guest || gate || (e.target as Element).closest?.("input, textarea, select")) return;
     const files = [...(e.clipboardData?.files ?? [])], text = e.clipboardData?.getData("text/plain").trim() ?? "";
     e.preventDefault();
     if (text === MARK) return void editor.paste();
@@ -306,16 +357,16 @@
 <svelte:window {onkeydown} {oncontextmenu} {oncopy} {oncut} {onpaste} onpointerdown={(e) => { if (!(e.target as Element).closest("details")) closeMenus(); }} />
 
 <div class="app" class:playing={editor.playing}>
-  {#if !panels.phone}
-    <nav class="rail" aria-label="Menu" inert={!!editor.choosing}>
+  {#if !panels.phone && !editor.guest}
+    <nav class="rail" aria-label="Menu" inert={!!editor.choosing || covered}>
       {@render files()}
       {#if !editor.playing}{@render drawers()}{/if}
       <button class="item look" aria-label="Look: {LOOKS[worn][1]}" title="Dark, light, or the same as this device" onclick={turnLook}><BlobIcon name={worn} />{LOOKS[worn][1]}</button>
       <button class="item" aria-label="Size of the editor: {size.name}" aria-haspopup="menu" title="How big the bars, panels, words and buttons are" onclick={pickSize}><BlobIcon name="size" />Size</button>
     </nav>
-  {:else if !history.past && !history.pair}
-    <header class="phone" inert={!!editor.choosing}>
-      {#if editor.playing}<span class="playing-note">Playing live. Touch it.</span>{:else}
+  {:else if panels.phone && !history.past && !history.pair}
+    <header class="phone" inert={!!editor.choosing || covered}>
+      {#if editor.playing}<span class="playing-note">Playing live. Touch it.</span>{:else if editor.guest}{@render whose()}{#if online.project?.copies}<button class="btn icon" aria-label="Make a copy" onclick={takeCopy}><Icon name="copy" /></button>{/if}{:else}
         {#if editor.many && !editor.overview}<button class="tiny" aria-label="All screens" onclick={() => { editor.select([]); editor.drawer = ""; editor.sheet = false; editor.overview = true; }}><Icon name="layout" /></button>{:else}{@render files()}{/if}
         {@render steps()}
         {#if editor.many}<b class="where">{editor.overview ? editor.doc.name || "Untitled" : editor.nameOf(editor.at)}</b>{:else}<span class="gap"></span>{/if}
@@ -325,29 +376,41 @@
     </header>
   {/if}
 
-  <main bind:this={canvas} inert={!!editor.choosing} style:--left-foot="{line ? line + u(28) : FOOT}px" style:--line="{line}px" style:--line-right="{lineRight}px" style:--dock-foot="{line ? line + u(26) : u(16)}px" style:--dock-at={line ? `calc((100% - ${lineRight - EDGE}px) / 2)` : "50%"}
-    style:--zoom-foot="{line && lineRight === EDGE ? line + u(26) : u(16)}px" style:--edge="{EDGE}px" style:--gap="{GAP}px" class:looking={!!history.past} class:full={panels.phone && (editor.drawer || editor.sheet || history.shown)}>
+  <main bind:this={canvas} inert={!!editor.choosing || covered} style:--left-foot="{line ? line + u(28) : FOOT}px" style:--line="{line}px" style:--line-right="{lineRight}px" style:--dock-foot="{line ? line + u(26) : u(16)}px" style:--dock-at={line ? `calc((100% - ${lineRight - EDGE}px) / 2)` : "50%"}
+    style:--zoom-foot="{line && lineRight === EDGE ? line + u(26) : u(16)}px" style:--edge="{EDGE}px" style:--gap="{GAP}px" class:looking={!!history.past} class:full={panels.phone && (editor.drawer || editor.sheet || beside)}>
     {#if editor.playing}
       <Play />
       {#if !panels.phone}<div class="isle right">{@render play()}</div>{/if}
     {:else}
       <Stage bind:this={stage} />
+      {#if online.talks && online.project && !history.past && !history.pair && !editor.styling && !editor.library && !over}<Together />{/if}
       {#if over}<Overview />{/if}
       {#if history.past}{#key history.past}<Past past={history.past} left={wide("left") ? wide("left") + EDGE : 0} right={panels.phone ? 0 : wide("right") ? wide("right") + EDGE : 0} foot={panels.phone ? Math.round(panels.area.height * 0.46) : 0} />{/key}{/if}
       {#if history.pair}<Compare />{/if}
       {#if editor.styling}<StylePage />{/if}
       {#if editor.library}<LibraryPage />{/if}
-      {#if editor.bare && !panels.phone}
+      {#if editor.guest}
+        {#if !panels.phone}
+          <div class="isle left visiting"><button class="mark" aria-label="Teqli: your projects" onclick={() => { editor.choosing = "projects"; }}><Mascot /></button>{@render whose()}<span class="role"><Icon name="eye" two />{online.project?.role === 2 ? "You can comment" : "You can look"}</span></div>
+          <div class="isle right">
+            {#if faces.length}{@render who()}{/if}
+            {#if online.project?.copies}<button class="btn" disabled={copying} onclick={takeCopy}><Icon name="copy" two />Make a copy</button>{/if}{@render play()}</div>
+        {/if}
+        <div class="pill"><span>Made with Teqli</span><button class="btn" onclick={() => (editor.choosing = "projects")}>Make your own</button></div>
+        {#each ["left", "right", "free"] as const as at (at)}<div class="side {at}">{#each on(at) as id (id)}{@render panel(id)}{/each}</div>{/each}
+      {:else if editor.bare && !panels.phone}
         <div class="isle right"><button class="btn" title="Show the panels ({keyText('mod \\')})" onclick={() => (editor.bare = false)}><Icon name="focus" />Show panels</button>{@render play()}</div>
       {:else}
         {#if !panels.phone && !history.past && !history.pair}
           <div class="isle left">
             <div class="name">
               <input class="title" aria-label="Design name" value={editor.doc.name ?? ""} onchange={(e) => { const name = e.currentTarget.value.trim() || "Untitled"; editor.change((d) => { d.name = name; }); }} />
-              <span>{history.from ? `A copy of ${history.from.name}` : editor.pages.length > 1 ? `Page: ${editor.page?.name}` : "Saved on this device"}</span>
+              {#if kept === "Reconnect Drive"}<button class="again" data-google title="Your work is safe on this device. Google asks again after an hour or so" onclick={() => online.connect().catch(online.tell)}>{kept}</button>
+              {:else}<span title={kept === "Offline" ? "Your work is saved on this device, and goes to Google Drive when you are back online" : undefined}>{history.from ? `A copy of ${history.from.name}` : editor.pages.length > 1 && ["Saved", "Saved on this device"].includes(kept) ? `Page: ${editor.page?.name}` : kept}</span>{/if}
             </div>
             {@render steps()}
           </div>
+          {#if faces.length}<div class="faces">{@render who()}</div>{/if}
           <div class="isle right">
             <div class="switch" role="radiogroup" aria-label="How much to show">
               {#each [["Simple", true], ["Pro", false]] as const as [name, on]}<button role="radio" aria-checked={editor.simple === on} onclick={() => editor.setSimple(on)}>{name}</button>{/each}
@@ -356,7 +419,7 @@
           </div>
         {/if}
         {#if !panels.moving && !editor.animating && !panels.phone && !history.past && !history.pair}<QuickBar {life} />{/if}
-        {#if !over && !history.past && !history.pair && (!panels.phone || (!editor.selection.length && !editor.drawer && !editor.sheet && !history.shown))}<ToolDock />{/if}
+        {#if !over && !history.past && !history.pair && (!panels.phone || (!editor.selection.length && !editor.drawer && !editor.sheet && !beside))}<ToolDock />{/if}
         {#if !panels.phone && !history.past && !history.pair}
           <div class="zoom">
             {#if !editor.simple}<button class="only" class:on={editor.animating} aria-pressed={editor.animating} aria-label="Timeline" title="Timeline: move things over time" onclick={() => { editor.animate(!editor.animating); if (editor.animating) panels.fold("time", false); }}><Icon name="timeline" /></button><hr />{/if}
@@ -378,11 +441,11 @@
   </main>
 
   {#if panels.phone && !editor.playing}
-    {#if !editor.drawer && !editor.sheet && !over && !history.shown && !history.pair && !editor.styling && !editor.library}<PhoneBar {life} />{/if}
-    {#if !history.past && !history.pair}<nav class="rail" aria-label="Menu" inert={!!editor.choosing}>{@render drawers()}</nav>{/if}
+    {#if !editor.guest && !editor.drawer && !editor.sheet && !over && !beside && !history.pair && !editor.styling && !editor.library}<PhoneBar {life} />{/if}
+    {#if !history.past && !history.pair && !editor.guest}<nav class="rail" aria-label="Menu" inert={!!editor.choosing || covered}>{@render drawers()}</nav>{/if}
   {/if}
 
-  {#if dialog === "video"}<VideoDialog close={() => (dialog = "")} />{:else if dialog === "print"}<PrintDialog close={() => (dialog = "")} />{:else if dialog === "merge"}<MergeDialog close={() => (dialog = "")} />{:else if dialog === "share"}<ShareDialog close={() => (dialog = "")} />{:else if dialog === "plugins"}<PluginsDialog close={() => (dialog = "")} run={(p) => { dialog = ""; plugin = p; }} />{:else if dialog === "code"}<CodeDialog close={() => (dialog = "")} />{/if}
+  {#if dialog === "video"}<VideoDialog close={() => (dialog = "")} />{:else if dialog === "print"}<PrintDialog close={() => (dialog = "")} />{:else if dialog === "merge"}<MergeDialog close={() => (dialog = "")} />{:else if dialog === "share"}<ShareDialog close={() => (dialog = "")} signIn={() => { dialog = ""; signing = true; }} />{:else if dialog === "plugins"}<PluginsDialog close={() => (dialog = "")} run={(p) => { dialog = ""; plugin = p; }} />{:else if dialog === "account" && online.me}<AccountDialog close={() => (dialog = "")} />{:else if dialog === "code"}<CodeDialog close={() => (dialog = "")} />{/if}
   {#if plugin && !editor.playing}{#key plugin}<PluginBox {plugin} close={() => (plugin = null)} />{/key}{/if}
   {#if editor.picking && !editor.playing}{#key editor.picking}<ColourPicker />{/key}{/if}
   {#if editor.follower && !editor.playing}{#key editor.follower}<NamePicker />{/key}{/if}
@@ -392,8 +455,13 @@
     {#if editor.message}<div class="message" class:above={!!editor.choosing} role="status"><span>{editor.message}</span>{#if editor.offer}<button onclick={() => { const run = editor.offer?.run; editor.message = ""; editor.offer = null; run?.(); }}>{editor.offer.name}</button>{/if}</div>{/if}
   {/snippet}
   {#if editor.choosing}{@render message()}{/if}
-  {#if editor.choosing}<Start open={() => run(async () => { const f = await openFile(); if (f) { editor.choosing = false; await load(f.text, f.path); } })} use={async (doc, id) => { editor.choosing = false; await load(JSON.stringify(doc), "", id); }} />{/if}
+  {#if editor.choosing && !gate}<Start account={() => (dialog = "account")} signIn={() => (signing = true)} open={() => run(async () => { const f = await openFile(); if (f) { editor.choosing = false; await load(f.text, f.path); } })} use={async (doc, id) => { editor.choosing = false; await load(JSON.stringify(doc), "", id); }} />{/if}
   {#if history.bringing}{#key history.bringing}<BringIn copy={history.bringing.copy} close={() => (history.bringing = null)} />{/key}{/if}
+  {#if online.asking && !editor.choosing}<ClashDialog mine={online.asking.mine} theirs={online.asking.theirs} clashes={online.asking.clashes} />{/if}
+  {#if opening}<div class="opening" role="status">Opening…</div>{/if}
+  {#if online.shut && !signing}<Shut home={() => { online.shut = null; online.address(); editor.choosing = "projects"; }} />{/if}
+  {#if gate}<Account close={() => (signing = false)} />{:else if online.signedIn && online.older}<OlderDialog />{/if}
+  {#if touring}<Tour close={() => (toured = true)} />{/if}
   <Tips />
 </div>
 
@@ -413,6 +481,11 @@
         {#if !panels.phone}<button class="tiny" aria-label="Fold this panel away" title="Fold this panel away" onclick={() => panels.fold("look")}><Icon name="minus" /></button>{/if}
       </div>
       {#if editor.panel === "design"}<DesignPanel />{:else}<LifePanel />{/if}
+    </Panel>
+  {:else if id === "notes"}
+    <Panel id="notes" name="Comments" close={() => (online.notesShown = false)}>
+      {#snippet art()}<Icon name="comment" />{/snippet}
+      <NotesPanel />
     </Panel>
   {:else if id === "past"}
     <Panel id="past" name="History" close={() => history.close()}>
@@ -439,9 +512,13 @@
   <div class="steps">
     <button class="tiny" aria-label="Undo" title="Undo ({keyText('mod Z')})" disabled={!editor.canUndo} onclick={editor.undo}><Icon name="undo" /></button>
     <button class="tiny" aria-label="Redo" title="Redo ({keyText('mod shift Z')})" disabled={!editor.canRedo} onclick={editor.redo}><Icon name="redo" /></button>
-    {#if !panels.phone}<button class="tiny" class:on={history.shown} aria-label="History" aria-pressed={history.shown} title="History ({keyText('mod alt H')})" onclick={() => history.toggle()}><Icon name="history" /></button>{/if}
+    {#if !panels.phone}<button class="tiny" class:on={history.shown} aria-label="History" aria-pressed={history.shown} title="History ({keyText('mod alt H')})" onclick={() => history.toggle()}><Icon name="history" /></button>{#if online.talks && online.project}<button class="tiny" class:on={online.notesShown} aria-label="Comments" aria-pressed={online.notesShown} title="Comments. Press C to leave one" onclick={notes}><Icon name="comment" /></button>{/if}{/if}
   </div>
 {/snippet}
+{#snippet whose()}
+  <div class="name whose"><b>{editor.doc.name || "Untitled"}</b><span>{online.project?.owner ? `By ${online.project.owner}` : "Shared with you"}</span></div>
+{/snippet}
+{#snippet who()}{#each faces.slice(0, 4) as p (p.id)}<span class="here"><Face name={p.name} who={p.user ?? p.id} size={36} /></span>{/each}{#if faces.length > 4}<span class="here more">+{faces.length - 4}</span>{/if}{/snippet}
 {#snippet play()}
   <button class="btn play" class:main={!editor.playing} onclick={() => { editor.message = ""; editor.playing = !editor.playing; }}>{#if !editor.playing}<Icon name="play" />{/if}{editor.playing ? "Back to editing" : "Play"}</button>
 {/snippet}
@@ -478,6 +555,8 @@
       {@render row("video", "Open a Lottie file…", () => run(async () => { const [f] = await pickFiles(".lottie,.json"); if (f) await openLottie(new Uint8Array(await f.arrayBuffer())); }))}
       {@render row("save", "Save .teq file", save)}
       {@render row("history", "History", () => { editor.playing = false; editor.drawer = panels.phone ? "" : editor.drawer; history.open(); })}
+      {#if online.talks && online.project}{@render row("comment", "Comments", () => { editor.playing = false; notes(); })}{/if}
+      {#if online.signedIn}{@render row("user", "Google Drive…", () => (dialog = "account"))}{:else if online.able}{@render row("user", "Use Google Drive…", () => (signing = true))}{/if}
       {#if desktop}{@render row("save", "Save as…", () => run(() => saveTeq(editor.file(), true)))}{/if}
       {#if !editor.simple && !desktop}{@render row("plug", "Plugins…", () => { editor.playing = false; dialog = "plugins"; })}{/if}
       {#if panels.phone}<hr />{@render row("sliders", editor.simple ? "Switch to Pro" : "Switch to Simple", () => editor.setSimple(!editor.simple))}{@render row(LOOK_ICONS[worn], `Look: ${LOOKS[worn][1]}`, turnLook)}{@render row("size", `Size: ${size.name}`, nextSize)}
@@ -494,6 +573,13 @@
 {/snippet}
 
 <style>
+  .opening { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: var(--ground); color: var(--muted); font-weight: 600; }
+  .faces { position: absolute; top: calc(var(--edge) + 0.5rem); right: calc(var(--edge) + 20.75rem); display: flex; z-index: 2; } .here { display: grid; place-items: center; border-radius: 50%; box-shadow: 0 0 0 2px var(--stage); } .here + .here { margin-left: -0.625rem; } .more { width: 2.25rem; height: 2.25rem; background: var(--soft); color: var(--bright); font-size: 0.75rem; font-weight: 700; }
+  .again { white-space: nowrap; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: 0.8125rem; font-weight: 700; color: var(--link); } .again:hover { text-decoration: underline; }
+  .isle.visiting.visiting { width: auto; max-width: 30rem; gap: 0.625rem; } .mark { border: 0; background: none; padding: 0 0.25rem; } .mark :global(svg) { height: 2.25rem; width: auto; display: block; } .role { display: inline-flex; align-items: center; gap: 0.375rem; background: var(--soft); border-radius: 2rem; padding: 0.3125rem 0.75rem; font-size: 0.8125rem; font-weight: 600; color: var(--bright); white-space: nowrap; } .role :global(svg) { width: 1rem; height: 1rem; }
+  .whose.whose { flex: none; max-width: 14rem; } .whose b { font: 700 1.0625rem/1.25 var(--head); color: var(--bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .whose.whose span { padding: 0; }
+  .pill { position: absolute; bottom: 1rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.5rem; border-radius: 2rem; background: var(--dialog); box-shadow: 0 0 0 1px var(--line), var(--shadow); white-space: nowrap; z-index: 3; } .pill > span { padding-left: 0.75rem; } .pill .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4375rem; border-radius: 2rem; }
+  @media (max-width: 860px) { .pill { gap: 0.375rem; } .pill .btn { min-height: 2.75rem; } }
   .app { height: 100%; display: flex; gap: 0.75rem; padding: 0.75rem; background: var(--ground); }
   main { flex: 1 1 0; position: relative; overflow: hidden; border-radius: 1.5rem; background: var(--stage); min-width: 0; min-height: 0; }
 

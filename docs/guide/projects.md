@@ -5,9 +5,10 @@ with as many screens on it as you like. They all share one name, one set of pict
 
 ## Start one
 
-The first screen shows everything kept on this device. Choose **An app** for four screens that are already linked,
+The first screen shows the projects on this device and, if you use Google Drive, the ones you made on other devices. Choose **An app** for four screens that are already linked,
 **A website** for a computer and a phone side by side, or **New project** for an empty screen. Right-click a project to
-rename it, copy it or put it in the bin. It stays in the bin until you delete it for good.
+rename it, copy it or put it in the bin. It stays in the bin until you delete it for good. A project in Google Drive goes in Drive's bin too, where Google deletes it after
+30 days, and its link stops working for everyone else.
 
 ## Screens
 
@@ -36,7 +37,7 @@ mend it.
 
 ## Share it
 
-A share link plays the whole flow, and so does the `.teq` file on a web page. Pictures, films and print files are
+The project's link plays the whole flow, and so does the `.teq` file on a web page. Pictures, films and print files are
 made from the screen you're on. The Flutter, Android, iPhone and React Native players show the screen the app opens on,
 since a real app has its own way of moving between screens.
 

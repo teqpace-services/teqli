@@ -6,7 +6,8 @@ import { desktop, keepFile } from "./files";
 import { clone, type Doc } from "./model";
 import { join, type Project, split } from "./project";
 import { recent } from "./recent";
-import { able, add, asGit, edit, load, type Shelf, startCopy, treeOf, type Version } from "./versions";
+import { able, add, asGit, edit, load as loadHere, picture, type Shelf, startCopy, treeOf, type Version } from "./versions";
+import { store } from "./store";
 import { zip } from "../../../bindings/render/zip.js";
 
 /** Kept when you stop for this long, and at least this often while you don't. */
@@ -15,7 +16,14 @@ export interface Past { v: Version; doc: Doc; project: Project }
 /** A layer being followed back through the versions. */
 export interface Trail { screen: string; id: string; name: string; rows: { v: Version; c: Change }[] | null }
 
+/** Versions of a project that is in an account are kept there, with who made each. Filled in by online.svelte.ts. */
+export const cloud: { on: (id: string) => boolean; list: () => Promise<Version[]>; load: (tree: string) => Promise<Doc>; name: (name: string, id?: string) => Promise<void> } = { on: () => false, list: async () => [], load: async () => { throw new Error("away"); }, name: async () => {} };
+const load = (tree: string, light = false): Promise<Doc> => (tree.startsWith("online:") ? cloud.load(tree) : loadHere(tree, light));
+
 class History {
+  /** Only what this person did. */
+  who = $state("");
+  #here: Version[] = [];
   able = able;
   /** The panel is open. */
   shown = $state(false);
@@ -43,7 +51,7 @@ class History {
   /** Another project is open now. */
   begin(id: string, file: Doc) {
     clearTimeout(this.#timer);
-    if (id !== this.#id) { this.list = []; this.from = undefined; this.close(); this.since = null; }
+    if (id !== this.#id) { this.list = []; this.#here = []; this.nowBy = []; this.who = ""; this.from = undefined; this.close(); this.since = null; }
     this.#id = id;
     this.#start = { doc: file, at: Date.now() };
     this.#now = null; this.#first = 0; this.#last = null;
@@ -55,7 +63,35 @@ class History {
       if (s.list.length) { this.#now ??= file; this.keep(); }
     }).catch(() => { this.able = false; });
   }
-  #take(s: Shelf) { this.list = s.list; this.from = s.from; }
+  #take(s: Shelf) { this.#here = s.list; this.list = [...s.list, ...this.list.filter((v) => v.by)].sort((a, b) => a.at - b.at); this.from = s.from; }
+  /** The account's list, told in words by comparing each with the one before. The newest first, since those are looked at first. */
+  async fetch() {
+    const id = this.#id;
+    if (!cloud.on(id)) return;
+    const got = await cloud.list().catch(() => null);
+    if (!got || id !== this.#id) return;
+    const now = got.at(-1)?.id === "now" ? got.pop() : undefined, known = new Map(this.list.filter((v) => v.by).map((v) => [v.id, v]));
+    this.nowBy = now?.by ?? [];
+    this.list = [...this.#here, ...got.map((v) => ({ ...(known.get(v.id) ?? v), name: v.name, by: v.by }))].sort((a, b) => a.at - b.at);
+    if (this.shown) { this.#now ??= editor.file(); this.#look(); }
+    for (let i = got.length - 1; i >= 0; i--) {
+      const v = got[i];
+      if (known.get(v.id)?.text) continue;
+      try {
+        const key = `told ${v.id}`, kept = await store.get(key).catch(() => null);
+        let told: Pick<Version, "text" | "count" | "pic"> | null = kept ? JSON.parse(kept) : null;
+        if (!told) {
+          const doc = await load(v.tree), before = i ? await load(got[i - 1].tree) : null, all = before ? compare(split(before), split(doc)) : [];
+          told = { text: before ? summary(all) || "Small changes" : "Where this began", count: all.length, pic: await picture(doc, all[0]?.screen) };
+          store.keep(key, JSON.stringify(told)).catch(() => {});
+        }
+        if (id !== this.#id) return;
+        this.list = this.list.map((x) => (x.id === v.id ? { ...x, ...told } : x));
+      } catch { return; }
+    }
+  }
+  /** Who changed it since the newest version. */
+  nowBy = $state.raw<string[]>([]);
 
   /** The design changed. It is kept when there is a pause. */
   note(file: Doc) {
@@ -80,7 +116,13 @@ class History {
     clearTimeout(this.#timer);
     const id = this.#id, start = this.#start;
     const file = kept || more.name || more.text ? editor.file() : this.#now;
-    if (!able || !file || (kept && !file.nodes?.length && !file.screens)) return Promise.resolve();
+    if (!file || (kept && !file.nodes?.length && !file.screens)) return Promise.resolve();
+    if (cloud.on(id)) {
+      const name = more.name ?? kept;
+      if (!name) { if (this.shown) this.#look(); return Promise.resolve(); }
+      return cloud.name(name).then(() => this.fetch(), () => { editor.say("This version couldn't be kept. Try again in a moment."); });
+    }
+    if (!able) return Promise.resolve();
     this.#now = null; this.#first = 0;
     return add(id, file, { ...more, ...(kept && { kept }), ...(start && { start: start.doc, startAt: start.at }) }).then((s) => {
       if (id !== this.#id) return;
@@ -91,7 +133,7 @@ class History {
     }, () => { editor.say("This version couldn't be kept. The device may be full."); });
   }
 
-  open() { this.shown = true; this.trail = null; editor.bare = editor.sheet = false; this.again++; if (this.#now) this.#look(); }
+  open() { this.shown = true; this.trail = null; editor.bare = editor.sheet = false; this.again++; if (this.#now) this.#look(); this.fetch(); }
   close() { this.shown = false; this.past = null; this.pair = null; this.trail = null; }
   toggle() { if (this.shown) this.close(); else this.open(); }
 
@@ -103,7 +145,7 @@ class History {
   async look(v: Version) {
     try { const doc = await load(v.tree); editor.select([]); editor.message = ""; this.past = { v, doc, project: split(doc) }; } catch { editor.say("That version couldn't be opened."); }
   }
-  async name(v: Version, name: string) { this.#take(await edit(this.#id, (s) => { const it = s.list.find((x) => x.id === v.id); if (it) { if (name) it.name = name; else delete it.name; } })); }
+  async name(v: Version, name: string) { if (v.by) { if (name) await cloud.name(name, v.id).catch((e) => editor.say(e.message)); return this.fetch(); } this.#take(await edit(this.#id, (s) => { const it = s.list.find((x) => x.id === v.id); if (it) { if (name) it.name = name; else delete it.name; } })); }
 
   /** The whole design, as it was. How it is now is kept first. */
   async back(v: Version, doc?: Doc) {
@@ -122,7 +164,7 @@ class History {
   }
   async #turn(doc: Doc, text = "") {
     try { await editor.become(doc); } catch { return void editor.say("That couldn't be put together. Nothing was changed."); }
-    if (text) await this.keep("", { text });
+    if (text && !cloud.on(this.#id)) await this.keep("", { text });
   }
 
   /** Every version where this layer changed. */

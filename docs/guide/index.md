@@ -27,4 +27,4 @@ answers what people do instead of repeating a recording.
 - [Plugins](plugins.html) that add tools to the editor
 - [Examples](../examples/) to open and take apart
 
-Your work is kept in this browser until you save it. Nothing is uploaded.
+Your work is saved as you go, in this browser. To open it on other devices and get a short link, [use Google Drive](share.html).

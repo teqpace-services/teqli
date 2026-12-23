@@ -30,7 +30,7 @@ if (process.env.WIDE) await page.addInitScript((by) => {
 }, Number(process.env.WIDE));
 try {
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.location().url) && errors.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && !/favicon|\/api\/me$/.test(m.location().url) && errors.push(m.text()));
   await page.goto(`http://127.0.0.1:${server.address().port}/editor/dist/`);
   // The first visit asks what to make, over the mascot.
   await page.getByRole("dialog", { name: "Start" }).waitFor();

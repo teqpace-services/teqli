@@ -1,11 +1,13 @@
 // What the Teqli connector for Claude does to designs: the same templates, presets, icons and elements as the editor,
 // without a screen. `pnpm build:agent` writes ../mcp/kit.js, which ../mcp/server.js uses.
+import { changeScreens, isProject, isScreenEdit, putBack, type ScreenEdit, screenId, screens, viewOf } from "./agent-project";
 import { ALIVE, giveLife, still } from "./alive";
 import { putIn, setMeasure, settle, type Measure } from "./compose";
 import { elementId, type Kind } from "./element-kit";
 import { newElement } from "./element-samples";
 import { KINDS, kindOf } from "./elements";
 import { boxOf, clone, type Doc, find, type Look, type NodeType, PRESETS, readableOn, removeNodes, reorder, type TeqNode, uid } from "./model";
+import { join, split } from "./project";
 import { resizeBoard } from "./resize";
 import { aBlank } from "./starters";
 import { adopt } from "./style";
@@ -14,6 +16,8 @@ import { build, PALETTES, ROLES, SIZES, type Palette, type Size, type Template, 
 import { loadTeqons, makeIcon, STYLES } from "./teqons";
 import { diffLines } from "./vcs";
 
+export { joinDesigns, screen, screens } from "./agent-project";
+export { diff, docFrom, patched, quiet, rebase, toCells } from "./cells";
 export { tidy } from "./files";
 export { diffLines, setMeasure, type Measure };
 
@@ -72,8 +76,9 @@ export function blank(o: { name?: string; width?: number; height?: number; kind?
 // ---- reading -----------------------------------------------------------------------------------
 
 const r1 = (v: number | undefined) => (v === undefined ? undefined : Math.round(v * 10) / 10);
-/** A design in a few lines: what a person would need to know to change it. */
-export function outline(doc: Doc) {
+/** A design in a few lines: what a person would need to know to change it. In a project, one screen of it. */
+export function outline(file: Doc, which?: string) {
+  const p = isProject(file) || which ? split(file) : undefined, at = p && screenId(p, which), doc = p ? viewOf(p, at!) : file;
   const kids = new Map<string, TeqNode[]>();
   for (const n of doc.nodes ?? []) if (!n.part) { const p = n.rig?.parent ?? ""; kids.set(p, [...(kids.get(p) ?? []), n]); }
   const layer = (n: TeqNode): Record<string, unknown> => {
@@ -86,6 +91,7 @@ export function outline(doc: Doc) {
       ...(k.cornerRadius && { cornerRadius: k.cornerRadius }), ...(k.rotation && { rotation: k.rotation }), ...(k.opacity !== undefined && k.opacity !== 1 && { opacity: k.opacity }),
       ...(k.icon && { icon: k.icon.name, iconStyle: k.icon.style }), ...(k.image && { image: doc.assets?.[k.image]?.name ?? k.image }),
       ...(n.tokens && Object.keys(n.tokens).length && { follows: n.tokens }),
+      ...(n.link && { link: n.link }),
       ...(n.element && { element: n.element.kind, props: n.element.props }),
       ...((n.behavior || n.tracks) && { life: [...new Set([...(n.behavior?.behaviors ?? []).map((x) => x.type), ...(n.tracks ?? []).map((t) => `timeline:${t.timeline}`), ...(n.behavior?.rules?.length ? ["rules"] : [])])] }),
       ...(kids.get(n.id)?.length && { inside: kids.get(n.id)!.map(layer) }),
@@ -96,8 +102,7 @@ export function outline(doc: Doc) {
   const used = new Set([board, ...(doc.nodes ?? [])].flatMap((n) => Object.values(n.tokens ?? {})));
   const shown = colours.length > 12 ? colours.filter((t) => used.has(t.id)) : colours;
   return {
-    name: doc.name, board: { kind: board.type, width: board.width, height: board.height, background: board.background, ...(board.print && { printWidthMm: board.print.width }), ...(board.tokens && { follows: board.tokens }) },
-    ...(doc.screens?.length && { otherScreens: doc.screens.map((s) => s.board.name ?? s.board.id) }),
+    name: doc.name, ...(isProject(file) && { screen: { id: at, name: doc.board.name }, pages: screens(file) }), board: { kind: board.type, width: board.width, height: board.height, background: board.background, ...(board.print && { printWidthMm: board.print.width }), ...(board.tokens && { follows: board.tokens }) },
     colours: shown.map((t) => ({ id: t.id, name: t.name, value: t.value })), ...(shown.length < colours.length && { moreColours: `${colours.length - shown.length} more in the style, like ${colours.filter((t) => !used.has(t.id)).slice(0, 6).map((t) => t.id).join(", ")}` }),
     ...(doc.madeFrom && { template: doc.madeFrom.template }),
     timelines: doc.timelines ?? [], inputs: doc.inputs ?? [],
@@ -147,7 +152,31 @@ const freeId = (doc: Doc, base: string) => {
   return id;
 };
 
-/** Make each change in turn. Returns what was done, one line each, and leaves the design settled. */
+/**
+ * Make each change in turn, on the screen given, or the one a change names, or the one last added. Returns what was
+ * done, one line each, and the screen it ended on. Leaves the design settled.
+ */
+export async function editProject(doc: Doc, edits: ((Edit & { screen?: string }) | ScreenEdit)[], which?: string): Promise<{ done: string[]; screen?: string }> {
+  if (!isProject(doc) && !which && !edits.some((e) => isScreenEdit(e) || e.screen)) return { done: await edit(doc, edits as Edit[]) };
+  const p = split(doc), done: string[] = [], touched = new Set<string>(), shared = () => JSON.stringify([p.shared.tokens, p.shared.style]), was = shared();
+  let at = screenId(p, which);
+  for (const [i, e] of edits.entries()) {
+    try {
+      if (e.screen && e.op !== "screen_remove") at = screenId(p, e.screen);
+      if (isScreenEdit(e)) { const r = changeScreens(p, at, e); at = r.at; done.push(r.done); }
+      else { const view = viewOf(p, at); done.push(await one(view, e)); putBack(p, at, view); }
+      touched.add(at);
+    } catch (err) { throw new Error(`Change ${i + 1} (${e.op}): ${(err as Error).message}`); }
+  }
+  // A shared colour or a style reaches every screen.
+  for (const id of shared() === was ? touched : Object.keys(p.parts)) if (p.parts[id]) { const view = viewOf(p, id); settle(view); await repaintIcons(view); putBack(p, id, view); }
+  const out = join(p) as unknown as Record<string, unknown>, into = doc as unknown as Record<string, unknown>;
+  for (const k of Object.keys(into)) delete into[k];
+  Object.assign(into, out);
+  return { done, screen: at };
+}
+
+/** The same for a design of one screen. */
 export async function edit(doc: Doc, edits: Edit[]): Promise<string[]> {
   const done: string[] = [];
   for (const [i, e] of edits.entries()) {

@@ -3,8 +3,8 @@
 // shows Claude what they look like, and exports them. It talks MCP over stdin and stdout and needs only Node 20.
 // MPL-2.0, as it carries the editor's code (kit.js, built from editor/src/lib/agent.ts).
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { deflateRawSync } from "node:zlib";
@@ -50,8 +50,11 @@ function readDoc(path) {
 }
 /** Checked by the engine that plays it before it is written, so a broken design never replaces a good one. */
 async function writeDoc(file, doc) {
-  const { kit, engine } = await load(), text = JSON.stringify(kit.tidy(doc), null, 2) + "\n";
-  try { engine.load(text).free(); } catch (e) { throw new Wrong(`The design would not play, so it wasn't saved: ${e.message}`); }
+  const { kit, engine } = await load(), tidy = kit.tidy(doc), text = JSON.stringify(tidy, null, 2) + "\n";
+  for (const id of kit.screens(tidy).flatMap((p) => p.screens.map((s) => s.id))) {
+    const one = tidy.screens?.length ? kit.screen(tidy, id) : tidy;
+    try { engine.load(JSON.stringify(one)).free(); } catch (e) { throw new Wrong(`${tidy.screens?.length ? `The screen "${one.board.name}"` : "The design"} would not play, so it wasn't saved: ${e.message}`); }
+  }
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
 }
@@ -80,6 +83,22 @@ async function picture(doc, o = {}) {
 }
 const image = (data) => ({ type: "image", data, mimeType: "image/png" });
 
+/** Every screen of a page in one picture, where they stand in the editor, with their names. */
+async function overview(doc, page, most = 1400) {
+  const { kit, render } = await load(), { screens } = page, x0 = Math.min(...screens.map((s) => s.x)), y0 = Math.min(...screens.map((s) => s.y));
+  const width = Math.max(...screens.map((s) => s.x + s.width)) - x0, height = Math.max(...screens.map((s) => s.y + s.height)) - y0;
+  const k = most / Math.max(width, height), top = 22, esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  let inside = "";
+  for (const s of screens) {
+    const png = await picture(kit.screen(doc, s.id), { most: Math.max(s.width, s.height) * k }), x = (s.x - x0) * k + 12, y = (s.y - y0) * k + top;
+    inside += `<text x="${x}" y="${y - 5}" font-family="Inter" font-size="12" fill="#444444">${esc(s.name)}</text><image x="${x}" y="${y}" width="${s.width * k}" height="${s.height * k}" href="data:image/png;base64,${png}"/>`;
+  }
+  const w = Math.ceil(width * k) + 24, h = Math.ceil(height * k) + top + 12;
+  const r = await render.createRenderer(bytes("render/render.wasm"), render.FALLBACK_FONTS.map((f) => bytes(`render/${f}`)));
+  return Buffer.from(r.render(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#E6E6EA"/>${inside}</svg>`, "png", { scale: 1 })).toString("base64");
+}
+const overviews = async (doc) => { const { kit } = await load(), out = []; for (const p of kit.screens(doc)) out.push(text(p.name), image(await overview(doc, p))); return out; };
+
 /** A short film of the design's first seconds, for the view in the chat: it can't run the engine itself. */
 async function film(doc, seconds = 2.5, fps = 8) {
   const { engine, documentSvg, render } = await load(), scene = engine.load(JSON.stringify(doc));
@@ -101,13 +120,16 @@ const moves = (doc) => !!(doc.timelines?.length || doc.nodes?.some((n) => n.beha
 const VIEW_URI = "ui://teqli/design.html", VIEW_TYPE = "text/html;profile=mcp-app";
 let showsViews = false;
 /** What the view needs, besides what Claude is told. Only sent where a view will show it. */
-async function forView(doc, file) {
+async function forView(all, file, screen) {
   if (!showsViews) return undefined;
-  return { name: doc.name ?? basename(file), file, width: doc.board.width, height: doc.board.height, fps: 8, frames: await film(doc, moves(doc) ? 3 : 0.1), play: await link(doc, "play"), editor: await link(doc, "editor") };
+  const { kit } = await load(), doc = kit.screen(all, screen);
+  return { name: doc.name ?? basename(file), file, width: doc.board.width, height: doc.board.height, fps: 8, frames: await film(doc, moves(doc) ? 3 : 0.1), play: await link(all, "play"), editor: await link(all, "editor") };
 }
 const VIEW = readFileSync(new URL("view.html", here), "utf8");
 
 // ---- links ------------------------------------------------------------------------------------------------
+
+const openPage = (url) => (process.env.TEQLI_NO_BROWSER ? Promise.resolve() : run(process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open", [url]));
 
 /** The whole design in a link. What follows the # stays in the browser: it never reaches a server. */
 async function link(doc, page) {
@@ -119,6 +141,7 @@ async function link(doc, page) {
 
 const LOOK = "Look fields: left, top, width, height (board units; left/top place the top-left corner, or give x/y for the centre), rotation, opacity 0-1, fill, stroke, strokeWidth, cornerRadius, gradient {type: linear|radial|angular, angle, stops: [{at 0-1, color}]}, shadow {x, y, blur, color}, blur. Text: text, textColor, fontSize, fontWeight, align left|center|right, lineHeight, letterSpacing. Colours are #RRGGBB or #RRGGBBAA. Set a field to null to remove it.";
 const PATH = { type: "string", description: `The design's .teq.json file. A bare name is looked for in ${HOME}.` };
+const SCREEN = { type: "string", description: "In a project of many screens: which one, by name or id. Default: the one it opens on." };
 const TOOLS = [
   {
     name: "teqli_catalog",
@@ -150,8 +173,8 @@ const TOOLS = [
   {
     name: "teqli_read",
     title: "Read a design",
-    description: "The layers of a design with their ids, places, sizes, words and colours, its shared colours (follows: shows which a layer uses), its timelines and inputs. Read before changing a design you haven't seen. Set picture to see it too.",
-    inputSchema: { type: "object", properties: { path: PATH, picture: { type: "boolean" } }, required: ["path"] },
+    description: "The layers of a design (in a project of many screens, its pages, screens and one screen's layers) with their ids, places, sizes, words and colours, its shared colours (follows: shows which a layer uses), its timelines and inputs. Read before changing a design you haven't seen. Set picture to see it too.",
+    inputSchema: { type: "object", properties: { path: PATH, screen: SCREEN, picture: { type: "boolean" } }, required: ["path"] },
     annotations: { readOnlyHint: true },
   },
   {
@@ -166,19 +189,33 @@ const TOOLS = [
 - alive {id, preset}: bring a layer to life with a preset: bounce-in, slide-up, writes itself, breathing, floating, shy, playful, icon presets... See teqli_catalog presets.
 - still {id}: take its life away. personality {id, preset, sliders {energy, curiosity, shyness, playfulness, calm 0-1}}.
 - colour {id, value}: change a shared colour everywhere it is used (ids are in teqli_read's colours). palette {palette}: all of a template's colours at once.
-- board {size | width, height, background, name}: resize (layers move and scale to fit), or recolour the board.`,
+- board {size | width, height, background, name}: resize (layers move and scale to fit), or recolour the board.
+Screens: keep an app, a game or a set of designs that belong together in ONE project, so the person gets one link to all of it. Any change can say screen (a name or id); without it, changes go to the screen last added or named.
+- screen_add {name, page, size | width, height, background, copy (a screen to copy)}: a new screen, as big as the current one unless told. page is a page's name, made if it isn't there. The changes after it go on it.
+- screen_set {screen, name, page, x, y, opensFirst}, screen_remove {screen}.
+- link {id, to (a screen) | back: true, how: slide|rise|fade|grow|none, none: true to unlink}: pressing that layer goes there on the play page.`,
     inputSchema: { type: "object", properties: {
-      path: PATH,
-      changes: { type: "array", items: { type: "object", properties: { op: { type: "string", enum: ["set", "add", "element", "element_props", "remove", "order", "alive", "still", "personality", "colour", "palette", "board"] } }, required: ["op"], additionalProperties: true } },
+      path: PATH, screen: SCREEN,
+      changes: { type: "array", items: { type: "object", properties: { op: { type: "string", enum: ["set", "add", "element", "element_props", "remove", "order", "alive", "still", "personality", "colour", "palette", "board", "screen_add", "screen_set", "screen_remove", "link"] }, screen: SCREEN }, required: ["op"], additionalProperties: true } },
       saveAs: { type: "string", description: "Save to a new file and leave the old one as it was." },
     }, required: ["path", "changes"] },
   },
   {
+    name: "teqli_join",
+    title: "Join designs into one project",
+    description: "Put several designs into one Teqli project, each as a screen, so they open together from one link. Fonts and pictures they share are kept once. The files they came from are left as they were. To add to a project, give it first in designs and as path too. Returns the project's screens and a picture of them all.",
+    inputSchema: { type: "object", properties: {
+      designs: { type: "array", minItems: 1, items: { type: "object", properties: { path: PATH, name: { type: "string", description: "The screen's name. Default: the design's name." }, page: { type: "string", description: "The page to put it on, by name. Default: the first." } }, required: ["path"] } },
+      name: { type: "string", description: "The project's name." },
+      path: { type: "string", description: "Where to save it. Optional." },
+    }, required: ["designs", "name"] },
+  },
+  {
     name: "teqli_look",
     title: "See a design",
-    description: "A picture of a design: as drawn, or at a moment of its life (after `at` seconds, or at `at` on one timeline), with app inputs set. Use it to check motion: look at 0, 0.3 and 1 seconds.",
+    description: "A picture of a design: as drawn, or at a moment of its life (after `at` seconds, or at `at` on one timeline), with app inputs set. Use it to check motion: look at 0, 0.3 and 1 seconds. A project of many screens shows them all, unless you name one.",
     inputSchema: { type: "object", properties: {
-      path: PATH, at: { type: "number" }, timeline: { type: "string" },
+      path: PATH, screen: SCREEN, at: { type: "number" }, timeline: { type: "string" },
       inputs: { type: "object", additionalProperties: { type: ["boolean", "number"] }, description: "App inputs to set first, like {\"stage\": 2}." },
       big: { type: "boolean", description: "A larger picture, for small details." },
     }, required: ["path"] },
@@ -187,9 +224,9 @@ const TOOLS = [
   {
     name: "teqli_export",
     title: "Export a design",
-    description: "Write a design out as png, jpg, svg, pdf, print (a PDF for a print shop: CMYK, bleed and crop marks, at its real size), mp4, webm, gif (films need ffmpeg), lottie, lottie-json, a small app file (teq), or a web page that plays it (page, a folder). Saved beside the design unless `to` is given.",
+    description: "Write a design out as png, jpg, svg, pdf, print (a PDF for a print shop: CMYK, bleed and crop marks, at its real size), mp4, webm, gif (films need ffmpeg), lottie, lottie-json, a small app file (teq), or a web page that plays it (page, a folder). Saved beside the design unless `to` is given. In a project, teq and page hold every screen; the others are of one screen, or of each with screen: \"all\".",
     inputSchema: { type: "object", properties: {
-      path: PATH, format: { type: "string", enum: ["png", "jpg", "svg", "pdf", "print", "mp4", "webm", "gif", "lottie", "lottie-json", "teq", "page"] },
+      path: PATH, screen: { type: "string", description: "In a project: a screen's name or id, or \"all\" for a file each (then `to` is a folder). Default: the one it opens on." }, format: { type: "string", enum: ["png", "jpg", "svg", "pdf", "print", "mp4", "webm", "gif", "lottie", "lottie-json", "teq", "page"] },
       to: { type: "string" }, scale: { type: "number", description: "Pixels per board unit for png and jpg (default 2)." },
       seconds: { type: "number", description: "Films: how long (default 4)." }, timeline: { type: "string" },
     }, required: ["path", "format"] },
@@ -197,7 +234,7 @@ const TOOLS = [
   {
     name: "teqli_open",
     title: "Open in Teqli",
-    description: "Open a design for the person: in the Teqli editor to change it by hand, or on a page that plays it, alive, to try and to share. The whole design travels in the link after the #, which never reaches a server. Also returns the link.",
+    description: "Open a design for the person: in the Teqli editor to change it by hand, or on a page that plays it, alive, to try and to share. A project opens with all its pages and screens from the one link; the player starts at the first and follows its links. The whole design travels in the address after the #, which never reaches a server, so that address is very long: it is for this person's own browser. For a short link to keep or send, open it in the editor: when the person uses Google Drive there, the design is saved to their own Drive and the page's address becomes its short link (teqli.teqpace.com/p/...), private until they choose Share.",
     inputSchema: { type: "object", properties: { path: PATH, in: { type: "string", enum: ["editor", "play"], description: "Default editor." }, linkOnly: { type: "boolean", description: "Only give the link, don't open a browser." } }, required: ["path"] },
   },
 ];
@@ -229,30 +266,60 @@ const DO = {
     return withView([text(`Saved ${file}`), text(kit.outline(doc)), image(await picture(doc))], await forView(doc, file));
   },
 
-  async teqli_read({ path, picture: show }) {
+  async teqli_read({ path, screen, picture: show }) {
     const { kit } = await load(), { file, doc } = readDoc(path);
-    return [text(file), text(kit.outline(doc)), ...(show ? [image(await picture(doc))] : [])];
+    return [text(file), text(kit.outline(doc, screen)), ...(show ? [image(await picture(kit.screen(doc, screen)))] : [])];
   },
 
-  async teqli_edit({ path, changes, saveAs }) {
+  async teqli_edit({ path, screen, changes, saveAs }) {
     const { kit } = await load(), { file, doc } = readDoc(path), before = kit.copy(doc);
     if (!Array.isArray(changes) || !changes.length) throw new Wrong("Give a list of changes.");
     for (const c of changes) if (c.op === "add" && c.type === "image") c.image = pictureFile(c.image?.path ?? c.path, file);
-    const hadStyle = !!doc.style, done = await kit.edit(doc, changes);
+    const hadStyle = !!doc.style, { done, screen: at } = await kit.editProject(doc, changes, screen);
     const to = saveAs ? newFile(saveAs) : file;
     await writeDoc(to, doc);
-    const notes = [...done];
+    const notes = [...done], shown = kit.screen(doc, at);
     if (!hadStyle && doc.style) notes.push("Adding an element gave the design a full style: its colours now have style names (see colours in teqli_read), and palette no longer applies. Use colour with the new ids.");
-    return withView([text(`Saved ${to}\n- ${notes.join("\n- ")}\n\nWhat a person would see changed:\n${kit.diffLines(before, doc).join("\n") || "nothing"}`), image(await picture(doc))], await forView(doc, to));
+    return withView([text(`Saved ${to}\n- ${notes.join("\n- ")}\n\nWhat a person would see changed:\n${kit.diffLines(before, doc).join("\n") || "nothing"}${doc.screens?.length ? `\n\nThe picture shows the screen "${shown.board.name}".` : ""}`), image(await picture(shown))], await forView(doc, to, at));
   },
 
-  async teqli_look({ path, at, timeline, inputs, big }) {
-    const { doc, file } = readDoc(path), pic = [image(await picture(doc, { at, timeline, inputs, most: big ? 1600 : 900 }))];
-    return at === undefined && !timeline && !inputs ? withView(pic, await forView(doc, file)) : pic;
+  async teqli_join({ designs, name, path }) {
+    const { kit } = await load();
+    if (!Array.isArray(designs) || !designs.length) throw new Wrong("Give a list of designs, each with its path.");
+    const items = designs.map((d) => { const { file, doc } = readDoc(d.path); return { file, doc, name: d.name || doc.name || basename(file).replace(/(\.teq)?\.json$/, ""), page: d.page }; });
+    const to = newFile(path, name);
+    if (existsSync(to) && to !== items[0].file) throw new Wrong(`${to} is already there. Give another path, or put it first in designs to add to it.`);
+    const { doc, notes } = kit.joinDesigns(items, name);
+    await writeDoc(to, doc);
+    const pages = kit.screens(doc), count = pages.reduce((n, p) => n + p.screens.length, 0);
+    return withView([text(`Saved ${to}\n${count} screens on ${pages.length} ${pages.length === 1 ? "page" : "pages"}. The files they came from are unchanged.${notes.map((n) => `\n- ${n}`).join("")}`), text(pages), ...(await overviews(doc))], await forView(doc, to));
   },
 
-  async teqli_export({ path, format, to, scale, seconds, timeline }) {
-    const { file } = readDoc(path), stem = file.replace(/(\.teq)?\.json$/, "");
+  async teqli_look({ path, screen, at, timeline, inputs, big }) {
+    const { kit } = await load(), { doc, file } = readDoc(path), still = at === undefined && !timeline && !inputs;
+    const pic = still && !screen && doc.screens?.length ? await overviews(doc) : [image(await picture(kit.screen(doc, screen), { at, timeline, inputs, most: big ? 1600 : 900 }))];
+    return still ? withView(pic, await forView(doc, file, screen)) : pic;
+  },
+
+  async teqli_export({ path, screen, format, to, scale, seconds, timeline }) {
+    const { kit } = await load(), { file, doc } = readDoc(path), stem = file.replace(/(\.teq)?\.json$/, ""), whole = format === "teq" || format === "page";
+    if (screen && !whole) {
+      // The CLI draws the first screen of a file, so each one goes to it as a file of its own.
+      const all = screen === "all", tmp = mkdtempSync(join(tmpdir(), "teqli-")), out = [], used = new Set();
+      try {
+        for (const id of all ? kit.screens(doc).flatMap((p) => p.screens.map((s) => s.id)) : [screen]) {
+          const one = kit.screen(doc, id), from = join(tmp, "screen.teq.json"), ext = { print: "pdf", "lottie-json": "json" }[format] ?? format;
+          let base = slug(one.board.name);
+          for (let i = 2; used.has(base); i++) base = `${slug(one.board.name)}-${i}`;
+          used.add(base);
+          writeFileSync(from, JSON.stringify(one));
+          const dest = all ? join(to ? where(to) : `${stem}-${format}`, `${base}.${ext}`) : to ? where(to) : `${stem}-${base}.${ext}`;
+          mkdirSync(dirname(dest), { recursive: true });
+          out.push(...(await DO.teqli_export({ path: from, format, to: dest, scale, seconds, timeline })));
+        }
+      } finally { rmSync(tmp, { recursive: true, force: true }); }
+      return out;
+    }
     const ext = { print: "pdf", "lottie-json": "json", teq: "min.teq.json", page: "" }[format] ?? format;
     const out = to ? where(to) : format === "page" ? `${stem}-page` : `${stem}${format === "print" ? "-print" : ""}.${ext}`;
     const args = format === "teq" ? ["build", file, "-o", out] : format === "page" ? ["build", file, "--page", out]
@@ -266,7 +333,7 @@ const DO = {
   async teqli_open({ path, in: page = "editor", linkOnly }) {
     const { doc } = readDoc(path), url = await link(doc, page);
     const long = url.length > 1_000_000 ? " The link is very long (big pictures): some browsers may cut it. Opening the file in the Teqli desktop app is safer." : "";
-    if (!linkOnly) await run(process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open", [url]);
+    if (!linkOnly) await openPage(url);
     return [text(`${linkOnly ? "Link" : `Opened in the ${page === "play" ? "player" : "editor"}`}: ${url.length > 3000 ? `${url.slice(0, 120)}… (${Math.round(url.length / 1024)} KB)` : url}${long}`)];
   },
 };
@@ -305,7 +372,7 @@ function run(cmd, args) {
 // ---- MCP over stdio -------------------------------------------------------------------------------------------
 
 const INSTRUCTIONS = `Teqli is a design tool whose designs can move and react. Use these tools when the person wants a graphic, poster, flyer, social post, invitation, business card, app screen, animated icon or button made or changed in Teqli, or a .teq / .teq.json file.
-Usual way: teqli_catalog (templates) → teqli_create → look at the picture → teqli_edit to adjust → teqli_export or teqli_open. Always look at the returned picture and fix overlaps or words that don't fit before saying it's done. Give the person the file path. Write the person's real words into templates rather than leaving the made-up ones.`;
+Usual way: teqli_catalog (templates) → teqli_create → look at the picture → teqli_edit to adjust → teqli_export or teqli_open. Always look at the returned picture and fix overlaps or words that don't fit before saying it's done. When there is more than one design for the same thing (an app, a game, a campaign), make them screens of one project (screen_add in teqli_edit, or teqli_join for files that exist) and give the person its one link; don't hand over a list of separate files or build a page of links. Give the person the file path. Write the person's real words into templates rather than leaving the made-up ones.`;
 
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(m) {

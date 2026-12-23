@@ -15,6 +15,8 @@ export interface Version {
   name?: string;
   /** Kept by Teqli before something big: "Before the resize". */
   kept?: string;
+  /** In a shared project: who made it so. */
+  by?: string[];
   /** A small picture of the screen that changed. */
   pic?: string;
 }
@@ -58,7 +60,7 @@ function alone<T>(job: () => Promise<T>): Promise<T> {
 /** The project as it was. `light` leaves the pictures and fonts behind, for when nobody is looking at it. */
 export const load = async (tree: string, light = false): Promise<Doc> => fromFiles(await open(objects, tree, light ? (p) => p.endsWith(".json") : undefined));
 
-async function picture(doc: Doc, screen: string | undefined): Promise<string | undefined> {
+export async function picture(doc: Doc, screen: string | undefined): Promise<string | undefined> {
   try {
     const { shared, parts, home } = split(doc), one = { ...shared, ...(parts[screen ?? ""] ?? parts[home]) } as Doc, img = new Image(), w = 96;
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(documentSvg(one))}`;

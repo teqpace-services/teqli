@@ -34,7 +34,7 @@ let failed = false;
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 820 }, acceptDownloads: true });
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.location().url) && errors.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && !/favicon|\/api\/me$/.test(m.location().url) && errors.push(m.text()));
   await page.goto(`${url}/editor/dist/`);
   await page.getByRole("button", { name: /^Left pupil( Alive)?$/ }).waitFor(); // first visit opens the mascot, under the start screen
   await page.screenshot({ path: join(shots, "1-first-visit.png") });

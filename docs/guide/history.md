@@ -32,7 +32,7 @@ press **Bring it in**. Choose which changes to take. If you changed the same thi
 
 ## Where it is kept
 
-Versions stay in this browser, on this device. Clearing the browser's data for this site removes them, and a `.teq` file
+Versions stay in this browser, on this device, even for a project in Google Drive. Clearing the browser's data for this site removes them, and a `.teq` file
 holds the design without its history. To keep the named versions elsewhere, open the **More** menu in History and choose
 **Save as a Git folder**. Any Git tool can open it.
 

@@ -4,8 +4,23 @@
     {
       "name": "teqli-web",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8787", "--bind", "127.0.0.1"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8787",
+        "--bind",
+        "127.0.0.1"
+      ],
       "port": 8787
+    },
+    {
+      "name": "trial",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/serve-site.mjs",
+        "4190"
+      ],
+      "port": 4190
     }
   ]
 }

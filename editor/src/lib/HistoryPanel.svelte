@@ -16,8 +16,9 @@
     return ago < 1 ? "Today" : ago === 1 ? "Yesterday" : ago < 7 ? "This week" : ago < 14 ? "Last week" : new Date(t).toLocaleDateString("en", { month: "long", ...(ago > 300 && { year: "numeric" }) });
   }
   const when = (t: number) => { const ago = Math.round((day(Date.now()) - day(t)) / DAY); return ago < 2 ? time(t) : `${new Date(t).toLocaleDateString("en", ago < 7 ? { weekday: "long" } : { day: "numeric", month: "short" })}, ${time(t)}`; };
-  const about = (v: Version) => [when(v.at), v.kept && !v.name ? "kept by Teqli" : v.count > 1 ? things(v.count) : ""].filter(Boolean).join(", ");
-  const list = $derived(history.list.toReversed().filter((v) => asking !== "find" || `${v.name ?? ""} ${v.kept ?? ""} ${v.text}`.toLowerCase().includes(words.trim().toLowerCase())));
+  const about = (v: Version) => [v.by?.join(" and "), when(v.at), v.kept && !v.name ? "kept by Teqli" : v.count > 1 ? things(v.count) : ""].filter(Boolean).join(", ");
+  const names = $derived([...new Set([...history.nowBy, ...history.list.flatMap((v) => v.by ?? [])])]);
+  const list = $derived(history.list.toReversed().filter((v) => !history.who || v.by?.includes(history.who)).filter((v) => asking !== "find" || `${v.name ?? ""} ${v.kept ?? ""} ${v.text}`.toLowerCase().includes(words.trim().toLowerCase())));
   const groups = $derived.by(() => { const out: [string, Version[]][] = []; for (const v of list) { const g = group(v.at); if (out.at(-1)?.[0] === g) out.at(-1)![1].push(v); else out.push([g, [v]]); } return out; });
   const copies = $derived((void history.again, recent.copiesOf(editor.id)));
   const newest = $derived(history.list.at(-1));
@@ -35,7 +36,7 @@
     const b = e.currentTarget.getBoundingClientRect();
     editor.menuAt = { x: button ? b.right - 250 : e.clientX, y: button ? b.bottom + 6 : e.clientY, under: [], items: [
       [{ name: "Look at it", icon: "eye", run: () => history.look(v) }, { name: "Compare with now", icon: "compare", run: () => history.compare(v.id) }, { name: "Bring it back", icon: "undo", run: () => history.back(v) }],
-      [{ name: v.name ? "Change its name" : "Name it", icon: "named", run: () => (renaming = v.id) }, ...(v.name ? [{ name: "Take its name off", icon: "close" as const, run: () => history.name(v, "") }] : [])],
+      [{ name: v.name ? "Change its name" : "Name it", icon: "named", run: () => (renaming = v.id) }, ...(v.name && !v.by ? [{ name: "Take its name off", icon: "close" as const, run: () => history.name(v, "") }] : [])],
     ] };
   }
   function rename(v: Version, name: string) { if (renaming !== v.id) return; renaming = ""; name = name.trim(); if (name && name !== v.name) history.name(v, name); }
@@ -77,9 +78,10 @@
     {#each copies as r (r.id)}<div class="aside"><Icon name="aside" two /><b>{r.name}</b><button class="btn" onclick={() => (history.bringing = { copy: r.id })}>Bring it in…</button></div>{/each}
   {/if}
 
-  {#if history.since && asking !== "find"}
+  {#if names.length > 1 && asking !== "find"}<div class="who" role="group" aria-label="Whose changes">{#each ["", ...names] as n}<button aria-pressed={history.who === n} onclick={() => (history.who = n)}>{n || "Everyone"}</button>{/each}</div>{/if}
+  {#if history.since && asking !== "find" && (!history.who || history.nowBy.includes(history.who))}
     <h3>Now</h3>
-    <div class="version now"><span class="pic new"><Icon name="pencil" /></span><span class="told"><b>{history.since.text}</b><small>Kept when you pause</small></span></div>
+    <div class="version now"><span class="pic new"><Icon name="pencil" /></span><span class="told"><b>{history.since.text}</b><small>{history.nowBy.length ? history.nowBy.join(" and ") : "Kept when you pause"}</small></span></div>
   {/if}
   {#each groups as [name, all] (name)}
     <h3>{name}</h3>
@@ -89,13 +91,13 @@
         {#if renaming === v.id}<span class="pic">{#if v.pic}<img src={v.pic} alt="" />{/if}</span><input class="renamed" aria-label="Name of this version" value={v.name ?? ""} placeholder="Sent to client" maxlength="60" use:here onblur={(e) => rename(v, e.currentTarget.value)} onkeydown={(e) => { e.stopPropagation(); if (e.key === "Enter") rename(v, e.currentTarget.value); if (e.key === "Escape") renaming = ""; }} />
         {:else}
           <button class="see" aria-pressed={history.past?.v.id === v.id} onclick={() => history.look(v)}><span class="pic">{#if v.pic}<img src={v.pic} alt="" />{/if}</span>
-            <span class="told">{#if v.name}<i><Icon name="named" />{v.name}</i>{/if}<b>{v.kept && !v.name ? v.kept : v.text}</b><small>{v === newest && !history.since ? "Now" : about(v)}</small></span></button>
+            <span class="told">{#if v.name}<i><Icon name="named" />{v.name}</i>{/if}<b>{v.kept && !v.name ? v.kept : v.text || "…"}</b><small>{v === newest && !history.since ? "Now" : about(v)}</small></span></button>
           <button class="tiny" aria-label="More for {history.label(v)}" onclick={(e) => menu(e, v, true)}><Icon name="more" /></button>
         {/if}
       </div>
     {/each}
   {:else}{#if asking === "find" && words}<p class="hint pad">No version says that.</p>{:else if !history.since}<p class="hint pad">Change something, then pause. Versions gather here by themselves.</p>{/if}{/each}
-  <p class="foot">Teqli keeps these for you on this device. Named ones are never cleared away.</p>
+  <p class="foot">{names.length ? "Kept in your account." : "Teqli keeps these for you on this device."} Named ones are never cleared away.</p>
 {/if}
 
 <style>
@@ -105,6 +107,7 @@
   .two { display: flex; gap: 0.5rem; padding: 2px 0.875rem 0.875rem; border-bottom: 1px solid var(--line); } .two .btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.375rem; padding: 0 0.625rem; } .two :global(svg) { width: 1.0625rem; height: 1.0625rem; }
   .ask { margin: 0.75rem 0.875rem 0; } .ask .field { flex: 1; min-height: 2.375rem; } .ask > :global(svg) { width: 1.0625rem; height: 1.0625rem; } .ask.field { min-height: 2.375rem; }
   .ask input:focus { outline: none; }
+  .who { display: flex; gap: 0.375rem; flex-wrap: wrap; padding: 0.75rem 0.875rem 0; } .who button { border: 0; border-radius: 62.4375rem; min-height: 2rem; padding: 0 0.8125rem; font-weight: 600; font-size: 0.8125rem; background: var(--soft); color: var(--ink); } .who [aria-pressed="true"] { background: var(--on); color: var(--on-ink); }
   .pad { padding: 0.25rem 1.25rem 0.75rem; margin-top: 0.5rem; }
   .copy { margin: 0 0.875rem 0.75rem; padding: 0.75rem 0.875rem; border-radius: 1rem; background: var(--soft); display: grid; grid-template-columns: 1.375rem 1fr; gap: 0.625rem; align-items: start; } .copy p { margin: 0; color: var(--muted); font-size: 0.8125rem; } .copy b { display: block; font-size: 0.875rem; } .copy .btn { grid-column: 1 / -1; min-height: 2.375rem; } .copy :global(svg) { width: 1.3125rem; height: 1.3125rem; color: var(--part); }
   .aside { display: flex; align-items: center; gap: 0.625rem; padding: 0.25rem 0.875rem 0.25rem 1.25rem; } .aside b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .aside :global(svg) { width: 1.125rem; height: 1.125rem; flex: none; color: var(--part); }

@@ -1,6 +1,11 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Cover from "./Cover.svelte";
+  import Dialog from "./Dialog.svelte";
+  import Face from "./Face.svelte";
+  import { drive } from "./drive";
+  import { online } from "./online.svelte";
+  import { type Online, ROLES, why } from "./server";
   import { editor } from "./editor.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import Mascot from "./Mascot.svelte";
@@ -14,13 +19,37 @@
   import { KINDS, matching, mixed } from "./template-kinds";
 
   /** Home: every project on this device, the templates, and the bin. `id` is the project gone back to. */
-  const { use, open }: { use: (doc: Doc, id?: string) => void; open: () => void } = $props();
+  const { use, open, account, signIn }: { use: (doc: Doc, id?: string) => void; open: () => void; account: () => void; signIn: () => void } = $props();
   editor.flush(); // so the one being worked on is here, as it is now
   let search = $state(""), kind = $state("All"), branded = $state(false), more = $state(40);
   let one = $state(false), own = $state(false), w = $state(800), h = $state(600), renaming = $state(""), sure = $state("");
   let list = $state.raw(recent.list()), bin = $state.raw(recent.bin());
   let field = $state<HTMLInputElement>();
   const view = $derived(editor.choosing || "projects");
+  // Those that aren't on this device: made on another one, or shared by somebody.
+  const away = $derived(online.all.filter((p) => ![...list, ...bin].some((r) => r.online?.pid === p.id)));
+  const farShown = $derived(away.filter((p) => !p.deleted && p.name.toLowerCase().includes(search.trim().toLowerCase()))), farBin = $derived(away.filter((p) => p.deleted && p.role === 4));
+  const offline = $derived(online.signedIn && !!online.project && !online.live && !online.paused);
+  const refresh = () => online.refreshAll().then(again);
+  onMount(() => { refresh(); online.sendAll(); });
+  $effect(() => { if (online.again) refresh(); });
+  $effect(() => { void online.waiting; void online.project?.id; untrack(again); }); // what each says about being saved
+  let asking = $state.raw<{ r?: Recent; p?: Online; leave?: boolean } | null>(null);
+  async function visit(p: Online) { editor.choosing = false; if (!(await online.visit(p.link)) && online.shut) { editor.choosing = "projects"; online.shut = null; editor.say("That project couldn't be opened. Check your connection."); } }
+  const run = async (job: () => Promise<unknown>) => { try { await job(); } catch (e) { editor.say(why(e)); } again(); };
+  /** The bin is for everyone with the link, so it is asked first. */
+  async function yes() {
+    const { r, p, leave } = asking!, pid = p?.id ?? r!.online!.pid;
+    asking = null;
+    await run(async () => {
+      if (leave) return online.leave(pid);
+      if (r?.id === editor.id) editor.flush();
+      await online.bin(pid, "in");
+      if (r) throwAway(r);
+    });
+  }
+  const forGood = (r: Recent) => run(async () => { if (r.online?.role === 4) await online.bin(r.online.pid, "good"); recent.forget(r.id); });
+  const putBack = (r: Recent) => run(async () => { if (r.online?.role === 4) await online.bin(r.online.pid, "back"); recent.back(r.id); });
   onMount(() => { if (matchMedia("(hover: hover)").matches) field?.focus(); });
   $effect(() => { void view; search = ""; sure = ""; });
 
@@ -66,14 +95,14 @@
     if (r.id === editor.id) editor.putDown();
     recent.throwAway(r.id);
     again();
-    editor.say(`${r.name} is in the bin.`, { name: "Put back", run: () => { recent.back(r.id); again(); } });
+    editor.say(`${r.name} is in the bin.`, { name: "Put back", run: () => putBack(r) });
   }
   function menu(e: MouseEvent & { currentTarget: HTMLElement }, r: Recent, button = false) {
     e.preventDefault(); e.stopPropagation();
     const b = e.currentTarget.getBoundingClientRect();
     editor.menuAt = { x: button ? b.right - 250 : e.clientX, y: button ? b.bottom + 6 : e.clientY, under: [], items: [
       [{ name: "Open", icon: "open", run: () => go(r.id) }, { name: "Rename", icon: "pencil", run: () => (renaming = r.id) }, { name: "Make a copy", icon: "copy", run: async () => { await recent.copy(r.id); again(); } }],
-      [{ name: "Put in the bin", icon: "trash", run: () => throwAway(r) }],
+      [r.online && r.online.role < 4 ? { name: "Take off my list", icon: "close", run: () => (asking = { r, leave: true }) } : { name: "Put in the bin", icon: "trash", run: () => (r.online ? (asking = { r }) : throwAway(r)) }],
     ] };
   }
   const select = (el: HTMLInputElement) => el.select();
@@ -87,13 +116,14 @@
   <nav aria-label="Home">
     <div class="logo"><Mascot /></div>
     {#if editor.doc.nodes?.length || editor.many}<button class="back" onclick={() => (editor.choosing = false)}><Icon name="back" /><span>Back to the design</span></button>{/if}
-    {#each VIEWS as [id, name, icon]}<button class="to" class:on={view === id} aria-current={view === id ? "page" : undefined} onclick={() => (editor.choosing = id)}><Icon name={icon} two={view === id} /><span>{name}</span>{#if id === "projects" && list.length}<small>{list.length}</small>{:else if id === "bin" && bin.length}<small>{bin.length}</small>{/if}</button>{/each}
-    <div class="kept"><b>Kept on this device</b><p>No account needed. Save a .teq file to move a project or keep a spare.</p></div>
+    {#each VIEWS as [id, name, icon]}<button class="to" class:on={view === id} aria-current={view === id ? "page" : undefined} onclick={() => (editor.choosing = id)}><Icon name={icon} two={view === id} /><span>{name}</span>{#if id === "projects" && list.length + away.length - farBin.length}<small>{list.length + away.filter((p) => !p.deleted).length}</small>{:else if id === "bin" && bin.length + farBin.length}<small>{bin.length + farBin.length}</small>{/if}</button>{/each}
+    {#if online.me && online.mode === "in"}<button class="me" data-google onclick={() => (online.paused ? online.connect().catch((e) => editor.say(why(e))) : account())}><Face name={online.me.name} who={online.me.id} /><span><b>{online.me.name}</b><small>{online.paused ? "Press to connect again" : offline ? "Offline. Saved here for now" : "Google Drive is on"}</small></span></button>
+    {:else}<div class="kept"><b>Kept on this device</b><p>{online.able ? "Keep them in your Google Drive to open them anywhere and get links." : "Save a .teq file to move a project or keep a spare."}</p>{#if online.able}<button class="btn" onclick={signIn}>Use Google Drive</button>{/if}</div>{/if}
   </nav>
 
   <div class="in">
     {#if view === "projects"}
-      <header><h1>{list.length ? "Your projects" : "What are we bringing to life?"}</h1>{#if list.length}{@render find("Find a project or screen", "Find a project or screen")}{/if}<button class="btn main new" onclick={() => use(aBlank())}><Icon name="plus" />New<span>&nbsp;project</span></button></header>
+      <header><h1>{list.length || farShown.length ? "Your projects" : "What are we bringing to life?"}</h1>{#if list.length || away.length}{@render find("Find a project or screen", "Find a project or screen")}{/if}<button class="btn main new" onclick={() => use(aBlank())}><Icon name="plus" />New<span>&nbsp;project</span></button></header>
       {#if !words}
         <div class="starts">{#each STARTS as [name, about, icon, run]}<button onclick={run} aria-expanded={name === "One thing" ? one : undefined}><Icon name={icon} two /><span><b>{name}</b><small>{about}</small></span></button>{/each}</div>
         {#if one}
@@ -105,7 +135,7 @@
           </div>
         {/if}
       {/if}
-      {#if list.length}
+      {#if list.length || away.some((p) => !p.deleted)}
         <div class="grid big">
           {#each shown as r (r.id)}
             <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -114,13 +144,18 @@
               <div class="line"><span class="told">
                 {#if renaming === r.id}<!-- svelte-ignore a11y_autofocus --><input aria-label="Project name" value={r.name} autofocus use:select onblur={(e) => rename(r, e.currentTarget.value)} onkeydown={(e) => { if (e.key === "Enter") rename(r, e.currentTarget.value); if (e.key === "Escape") { e.stopPropagation(); renaming = ""; } }} />
                 {:else}<b>{r.name}{#if r.from}<Icon name="aside" />{/if}{#if r.alive}<i title="Alive"></i>{/if}</b>{/if}
-                <small>{words && !r.name.toLowerCase().includes(words) ? `Has the screen ${hit(r)}` : about(r)}</small></span>
+                <small>{words && !r.name.toLowerCase().includes(words) ? `Has the screen ${hit(r)}` : about(r)}{r.online && r.online.role < 4 ? `. By ${r.online.owner}` : r.waits ? ". Not in Google Drive yet" : online.signedIn && r.here ? ". On this device only" : ""}</small></span>
                 <button class="tiny" aria-label="More for {r.name}" onclick={(e) => menu(e, r, true)}><Icon name="more" /></button></div>
             </div>
           {/each}
+          {#each farShown as p (p.id)}
+            <div class="card"><button class="frame" aria-label="Open {p.name}" onclick={() => visit(p)}><Cover key="{p.id}{p.updated}" make={() => drive.read(p.id)} /></button>
+              <div class="line"><span class="told"><b>{p.name}</b><small>{p.role < 4 ? `By ${p.owner}. ${ROLES[p.role]}` : `Changed ${when(Date.parse(p.updated))}`}</small></span>
+                <button class="tiny" aria-label={p.role < 4 ? `Take ${p.name} off my list` : `Put ${p.name} in the bin`} title={p.role < 4 ? "Take off my list" : "Put in the bin"} onclick={() => (asking = { p, leave: p.role < 4 })}><Icon name={p.role < 4 ? "close" : "trash"} /></button></div></div>
+          {/each}
           {#if !words}<button class="card blank" onclick={() => use(aBlank())}><Icon name="plus" /><b>Start something new</b></button>{/if}
         </div>
-        {#if words && !shown.length}<p>No project or screen is called that.</p>{/if}
+        {#if words && !shown.length && !farShown.length}<p>No project or screen is called that.</p>{/if}
       {:else}
         <div class="over"><h2>Or start from one of these</h2><button class="btn" onclick={() => (editor.choosing = "templates")}>See every template</button></div>
         <div class="grid">{#each pins.first(mixed(matching("All", "")), (t) => t.id).slice(0, 10) as t (t.id)}<TemplateCard {t} {use} />{/each}</div>
@@ -132,22 +167,32 @@
       <div class="grid">{#each found.slice(0, more) as t (t.id)}<TemplateCard {t} {use} dressed={branded ? styler.saved[0] ?? true : null} />{:else}<p>Nothing is called that. Try a simpler word.</p>{/each}</div>
       {#if found.length > more}<button class="btn rest" onclick={() => (more += 60)}>Show more of {found.length}</button>{/if}
     {:else}
-      <header><h1>Bin</h1>{#if bin.length}<button class="btn" class:risk={sure === "all"} onclick={() => { if (sure !== "all") return void (sure = "all"); for (const r of bin) recent.forget(r.id); sure = ""; again(); }}>{sure === "all" ? "Delete all for good? This can't be undone" : "Empty the bin"}</button>{/if}</header>
-      {#if bin.length}
+      <header><h1>Bin</h1>{#if bin.length + farBin.length}<button class="btn" class:risk={sure === "all"} onclick={async () => { if (sure !== "all") return void (sure = "all"); sure = ""; for (const r of [...bin]) await forGood(r); for (const p of [...farBin]) await run(() => online.bin(p.id, "good")); }}>{sure === "all" ? "Delete all for good? This can't be undone" : "Empty the bin"}</button>{/if}</header>
+      {#if bin.length + farBin.length}
         <div class="grid big">
           {#each bin as r (r.id)}<div class="card gone">
             <span class="frame"><Cover key="{r.id}{r.at}" make={() => recent.open(r.id)} /></span>
             <div class="line"><span class="told"><b>{r.name}</b><small>Put here {when(r.gone!)}</small></span></div>
-            <div class="row wrap"><button class="btn" onclick={() => { recent.back(r.id); again(); }}><Icon name="restore" />Put back</button>
-              <button class="btn" class:risk={sure === r.id} onclick={() => { if (sure !== r.id) return void (sure = r.id); recent.forget(r.id); sure = ""; again(); }}>{sure === r.id ? "Sure? No undo" : "Delete for good"}</button></div>
+            <div class="row wrap"><button class="btn" onclick={() => putBack(r)}><Icon name="restore" />Put back</button>
+              <button class="btn" class:risk={sure === r.id} onclick={() => { if (sure !== r.id) return void (sure = r.id); sure = ""; forGood(r); }}>{sure === r.id ? "Sure? No undo" : "Delete for good"}</button></div>
           </div>{/each}
+          {#each farBin as p (p.id)}<div class="card gone"><span class="frame"></span><div class="line"><span class="told"><b>{p.name}</b><small>In Google Drive</small></span></div>
+            <div class="row wrap"><button class="btn" onclick={() => run(() => online.bin(p.id, "back"))}><Icon name="restore" />Put back</button><button class="btn" class:risk={sure === p.id} onclick={() => { if (sure !== p.id) return void (sure = p.id); sure = ""; run(() => online.bin(p.id, "good")); }}>{sure === p.id ? "Sure? No undo" : "Delete for good"}</button></div></div>{/each}
         </div>
-      {:else}<p>Nothing here. Projects you throw away wait here until you delete them for good.</p>{/if}
+      {:else}<p>Nothing here. Projects you throw away wait here {online.signedIn ? "for 30 days" : "until you delete them for good"}.</p>{/if}
     {/if}
   </div>
 </div>
 
+{#if asking}{@const name = asking.r?.name ?? asking.p?.name}
+  <Dialog title={asking.leave ? `Take ${name} off your list?` : `Put ${name} in the bin?`} close={() => (asking = null)}>
+    <p class="ask">{asking.leave ? `It stays with ${asking.r?.online?.owner ?? asking.p?.owner}. You can only come back if the link still works or they invite you again.` : "It goes in the bin in your Google Drive too, and its link stops working for everyone. You can put it back within 30 days, and the link works again."}</p>
+    <div class="row end"><button class="btn" onclick={() => (asking = null)}>Keep it</button><button class="btn risk" onclick={yes}>{asking.leave ? "Take it off" : "Put in the bin"}</button></div>
+  </Dialog>{/if}
+
 <style>
+  .ask { margin: 0 0 1.125rem; line-height: 1.5; } .end { display: flex; justify-content: flex-end; gap: 0.5rem; } .end .btn { min-height: 2.5rem; }
+  nav .me { margin-top: auto; background: var(--panel); min-height: 3.5rem; } .me span { display: grid; line-height: 1.3; min-width: 0; } .me b, .me small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .start { position: fixed; inset: 0; z-index: 20; display: flex; background: var(--ground); outline: none; animation: up 0.2s ease-out; }
   @keyframes up { from { opacity: 0; } }
   nav { flex: none; width: 14.5rem; margin: 0.75rem 0 0.75rem 0.75rem; padding: 1.125rem 0.75rem 0.75rem; border-radius: 1.625rem; background: var(--menu); display: flex; flex-direction: column; gap: 0.25rem; }
@@ -158,7 +203,7 @@
   nav .on, nav .on:hover { background: var(--soft); color: var(--bright); font-weight: 700; } nav .on :global(svg) { color: var(--bright); }
   nav small { color: var(--muted); font-weight: 600; }
   .back { margin-bottom: 0.5rem; background: var(--panel) !important; } .back:hover { background: var(--soft) !important; }
-  .kept { margin-top: auto; background: var(--panel); border-radius: 1.125rem; padding: 0.8125rem 0.9375rem; font-size: 0.8125rem; } .kept p { margin: 0.1875rem 0 0; color: var(--muted); line-height: 1.45; }
+  .kept .btn { margin-top: 0.625rem; min-height: 2.25rem; width: 100%; justify-content: center; text-align: center; background: var(--soft); color: var(--bright); font-size: 0.8125rem; } .kept { margin-top: auto; background: var(--panel); border-radius: 1.125rem; padding: 0.8125rem 0.9375rem; font-size: 0.8125rem; } .kept p { margin: 0.1875rem 0 0; color: var(--muted); line-height: 1.45; }
 
   .in { flex: 1; min-width: 0; overflow: auto; padding: 2.125rem clamp(1.25rem, 4vw, 3.75rem) 3.75rem; }
   .in > * { max-width: 77.5rem; margin-inline: auto; }
