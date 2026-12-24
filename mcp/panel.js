@@ -14,7 +14,7 @@ export const TOOLS = [
   {
     name: "teqli_panel",
     title: "Open beside the chat",
-    description: "Open a design in the full Teqli editor beside this chat, where the person can change it by hand: move things, type words, pick colours, play it. Use it once a design is ready to see, and when they ask to open, edit or see one. It stays open and shows what teqli_edit changes within seconds, so don't open it again after each change. The person's own changes go in the same design: read it with teqli_read before changing it again.",
+    description: "Open a design in the full Teqli editor beside this chat, where the person can change it by hand: move things, type words, pick colours, play it. It stays open, and later changes to the design show in it within seconds. What the person changes by hand is saved in the same design.",
     inputSchema: { type: "object", required: ["path"], properties: { path: { type: "string", description: "The design: its .teq.json file, or its link when designs are in Google Drive." } } },
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: { ui: { resourceUri: URI } },

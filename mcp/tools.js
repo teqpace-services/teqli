@@ -92,13 +92,13 @@ const LOOK = "Look fields: left, top, width, height (board units; left/top place
 const SCREEN = { type: "string", description: "In a project of many screens: which one, by name or id. Default: the one it opens on." };
 /** `home` is the folder on this computer. Online there is none: designs are in the person's Google Drive. */
 export function toolList({ home, online }) {
-const PATH = { type: "string", description: online ? "The design: its link (teqli.teqpace.com/p/...) or the code at the end of it. teqli_list finds them." : `The design's .teq.json file. A bare name is looked for in ${home}.` };
+const PATH = { type: "string", description: online ? "The design: its link (teqli.teqpace.com/p/...) or the code at the end of it." : `The design's .teq.json file. A bare name is looked for in ${home}.` };
 const MAKES = { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, LOOKS = { readOnlyHint: true, openWorldHint: false };
 return [
   {
     name: "teqli_catalog",
     title: "What Teqli has",
-    description: "Look up what designs can be made from: templates (ready designs for posts, flyers, cards, invitations, price lists...), sizes, palettes, life presets (ways for a layer to move and react), personalities, library elements (buttons, forms, cards, charts... for app screens) and Teqon icons (986). Search before making a design or adding an icon or element.",
+    description: "Look up what designs can be made from: templates (ready designs for posts, flyers, cards, invitations, price lists...), sizes, palettes, life presets (ways for a layer to move and react), personalities, library elements (buttons, forms, cards, charts... for app screens) and Teqon icons (986).",
     inputSchema: { type: "object", properties: {
       what: { type: "string", enum: ["templates", "sizes", "palettes", "presets", "personalities", "elements", "icons"] },
       search: { type: "string", description: "Words to look for, like \"wedding\" or \"heart\". Empty lists everything (icons: the first 60)." },
@@ -111,7 +111,7 @@ return [
     title: "Make a design",
     description: `Make a new Teqli design and save it ${online ? "in the person's own Google Drive" : `as a .teq.json file (in ${home} unless a path is given)`}. From a template, Teqli lays the words out to fit and keeps colours shared, so palette and size changes work later. Or start blank at any size. Returns ${online ? "its link" : "the file"}, its layers and a picture.`,
     inputSchema: { type: "object", properties: {
-      template: { type: "string", description: "A template id from teqli_catalog, like \"church-sunday-service\". Leave out for a blank board." },
+      template: { type: "string", description: "A template id from the catalog, like \"church-sunday-service\". Leave out for a blank board." },
       words: { type: "object", description: "Templates only: words in place of the template's. Fields: over (small line above the title), title, sub, button, foot, by, big, unit, icon (a Teqon name), rows ([[icon, text], ...] or for prices [[name, price], ...]). An empty string removes one.", additionalProperties: true },
       palette: { type: "string", description: "Templates only: teqpace, navy, forest, sun, berry, ocean, royal, clay, night, mint, sky or gold." },
       size: { type: "string", description: "square, portrait, story, wide, flyer, card, badge, certificate or rollup. Templates: draws it again at that size. Blank: sets the board." },
@@ -126,24 +126,24 @@ return [
   {
     name: "teqli_read",
     title: "Read a design",
-    description: "The layers of a design (in a project of many screens, its pages, screens and one screen's layers) with their ids, places, sizes, words and colours, its shared colours (follows: shows which a layer uses), its timelines and inputs. Read before changing a design you haven't seen. Set picture to see it too.",
+    description: "The layers of a design (in a project of many screens, its pages, screens and one screen's layers) with their ids, places, sizes, words and colours, its shared colours (follows: shows which a layer uses), its timelines and inputs. Set picture to get a picture of it too.",
     inputSchema: { type: "object", properties: { path: PATH, screen: SCREEN, picture: { type: "boolean" } }, required: ["path"] },
     annotations: LOOKS,
   },
   {
     name: "teqli_edit",
     title: "Change a design",
-    description: `Make changes to a design, in order, and save it. All or nothing: if one change can't be made, the file is left as it was. Returns what changed and a picture: look at it and fix what is off. Changes ({op: ...}):
+    description: `Make changes to a design, in order, and save it. All or nothing: if one change can't be made, the file is left as it was. Returns what changed and a picture. Changes ({op: ...}):
 - set {id, look, name}: change a layer. ${LOOK} Changing a colour by hand stops that layer following a shared colour.
-- add {type: rect|ellipse|text|path|icon${online ? "" : "|image"}|frame|group, id, name, look, icon (with type icon: a Teqon name), iconStyle (line, mono, solid, duo, default duo; fill is the main colour, stroke the second), ${online ? "" : "image (with type image: {path} of a PNG, JPG, WebP or GIF), "}inside (a frame or group id)}. New layers go in front.${online ? " A picture from the person's computer is added by them, in the editor beside the chat (teqli_panel)." : ""}
-- element {kind, props, x, y, width, inside}: a ready element from the library (button, text field, card, tabs, chart...), with its looks and states. x, y is its centre. See teqli_catalog elements for kinds and props.
+- add {type: rect|ellipse|text|path|icon${online ? "" : "|image"}|frame|group, id, name, look, icon (with type icon: a Teqon name), iconStyle (line, mono, solid, duo, default duo; fill is the main colour, stroke the second), ${online ? "" : "image (with type image: {path} of a PNG, JPG, WebP or GIF), "}inside (a frame or group id)}. New layers go in front.${online ? " A picture from the person's computer is added by them, in the editor." : ""}
+- element {kind, props, x, y, width, inside}: a ready element from the library (button, text field, card, tabs, chart...), with its looks and states. x, y is its centre. Kinds and props are in the catalog, under elements.
 - element_props {id, props}: change what an element says or is set to.
 - remove {ids}, order {ids, to: up|down|top|bottom}.
-- alive {id, preset}: bring a layer to life with a preset: bounce-in, slide-up, writes itself, breathing, floating, shy, playful, icon presets... See teqli_catalog presets.
+- alive {id, preset}: bring a layer to life with a preset: bounce-in, slide-up, writes itself, breathing, floating, shy, playful, icon presets... All are in the catalog, under presets.
 - still {id}: take its life away. personality {id, preset, sliders {energy, curiosity, shyness, playfulness, calm 0-1}}.
-- colour {id, value}: change a shared colour everywhere it is used (ids are in teqli_read's colours). palette {palette}: all of a template's colours at once.
+- colour {id, value}: change a shared colour everywhere it is used (ids are in the design's list of colours). palette {palette}: all of a template's colours at once.
 - board {size | width, height, background, name}: resize (layers move and scale to fit), or recolour the board.
-Screens: keep an app, a game or a set of designs that belong together in ONE project, so the person gets one link to all of it. Any change can say screen (a name or id); without it, changes go to the screen last added or named.
+Screens: one project can hold many, like those of an app, a game or a set of designs, all behind one link. Any change can say screen (a name or id); without it, changes go to the screen last added or named.
 - screen_add {name, page, size | width, height, background, copy (a screen to copy)}: a new screen, as big as the current one unless told. page is a page's name, made if it isn't there. The changes after it go on it.
 - screen_set {screen, name, page, x, y, opensFirst}, screen_remove {screen}.
 - link {id, to (a screen) | back: true, how: slide|rise|fade|grow|none, none: true to unlink}: pressing that layer goes there on the play page.`,
@@ -168,7 +168,7 @@ Screens: keep an app, a game or a set of designs that belong together in ONE pro
   {
     name: "teqli_look",
     title: "See a design",
-    description: "A picture of a design: as drawn, or at a moment of its life (after `at` seconds, or at `at` on one timeline), with app inputs set. Use it to check motion: look at 0, 0.3 and 1 seconds. A project of many screens shows them all, unless you name one.",
+    description: "A picture of a design: as drawn, or at a moment of its life (after `at` seconds, or at `at` on one timeline), with app inputs set. Pictures at 0, 0.3 and 1 seconds show how it moves. A project of many screens shows them all, unless one is named.",
     inputSchema: { type: "object", properties: {
       path: PATH, screen: SCREEN, at: { type: "number" }, timeline: { type: "string" },
       inputs: { type: "object", additionalProperties: { type: ["boolean", "number"] }, description: "App inputs to set first, like {\"stage\": 2}." },
@@ -189,7 +189,7 @@ Screens: keep an app, a game or a set of designs that belong together in ONE pro
   online ? {
     name: "teqli_open",
     title: "Get a design's link",
-    description: "The short link of a design, for the person to open it in their browser. It is private until they choose Share there. To let them work on it here, use teqli_panel instead.",
+    description: "The short link of a design, for the person to open it in their browser. It is private until they choose Share there.",
     inputSchema: { type: "object", properties: { path: PATH }, required: ["path"] },
     annotations: LOOKS,
   } : {
@@ -202,7 +202,7 @@ Screens: keep an app, a game or a set of designs that belong together in ONE pro
   ...(online ? [{
     name: "teqli_list",
     title: "Find designs",
-    description: "The person's Teqli designs in their Google Drive, the last changed first, with their links. Use it when they ask for a design you have no link for.",
+    description: "The person's Teqli designs in their Google Drive, the last changed first, with their links.",
     inputSchema: { type: "object", properties: { search: { type: "string", description: "Words in the name. Empty lists them all." } } },
     annotations: LOOKS,
   }] : []),
@@ -336,9 +336,9 @@ export async function writeOut({ file, doc, screen, format, to, scale, seconds, 
   return [{ said: said.trim(), out }];
 }
 
-const HOW = (online) => `Teqli is a design tool whose designs can move and react. Use these tools when the person wants a graphic, poster, flyer, social post, invitation, business card, app screen, animated icon or button made or changed in Teqli, or a .teq / .teq.json file.${online ? " Designs are kept in the person's own Google Drive, and open at teqli.teqpace.com too." : ""}
-Usual way: teqli_catalog (templates) → teqli_create → look at the picture → teqli_edit to adjust → ${online ? "teqli_panel, then teqli_export if they want a file" : "teqli_export or teqli_open"}. Always look at the returned picture and fix overlaps or words that don't fit before saying it's done. When there is more than one design for the same thing (an app, a game, a campaign), make them screens of one project (screen_add in teqli_edit, or teqli_join for files that exist) and give the person its one link; don't hand over a list of separate files or build a page of links. Give the person the ${online ? "design's link" : "file path"}. Write the person's real words into templates rather than leaving the made-up ones.`;
+const HOW = (online) => `Teqli is a design tool whose designs can move and react. Use these tools when the person wants a graphic, poster, flyer, social post, invitation, business card, app screen, animated icon or button made or changed in Teqli, or a .teq / .teq.json file.${online ? " Designs are kept in the person's own Google Drive, and open at teqli.teqpace.com too: teqli_list finds one they ask for." : ""}
+Usual way: teqli_catalog (templates) → teqli_create → look at the picture → teqli_edit to adjust → ${online ? "teqli_panel, then teqli_export if they want a file" : "teqli_export or teqli_open"}. Search the catalog before making a design or adding an icon, element or preset, and read a design you haven't seen with teqli_read before changing it: the ids of its layers and shared colours are there. Always look at the returned picture and fix overlaps or words that don't fit before saying it's done; check motion with teqli_look at 0, 0.3 and 1 seconds. When there is more than one design for the same thing (an app, a game, a campaign), make them screens of one project (screen_add in teqli_edit, or teqli_join for files that exist) and give the person its one link; don't hand over a list of separate files or build a page of links. Give the person the ${online ? "design's link" : "file path"}. Write the person's real words into templates rather than leaving the made-up ones.`;
 
-const BESIDE = "When a design is ready, open it with teqli_panel, once: the person gets the whole editor beside this chat, on the same design, and sees your later changes there. Prefer it to teqli_open, which leaves the chat for their browser.";
+const BESIDE = "When a design is ready, open it with teqli_panel, once: the person gets the whole editor beside this chat, on the same design, and sees your later changes there within seconds, so don't open it again after each change. What the person changes by hand goes in the same design: read it with teqli_read before changing it again. Prefer it to teqli_open, which leaves the chat for their browser.";
 
 export const instructions = ({ online, beside }) => (beside ? `${HOW(online)}\n${BESIDE}` : HOW(online));

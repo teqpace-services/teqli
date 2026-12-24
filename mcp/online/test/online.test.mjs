@@ -83,6 +83,12 @@ test("it offers its tools, each saying whether it changes things", async () => {
   assert.ok((await ada.call("writeDoc", {})) === undefined); assert.ok((await ada.call("constructor", {})) === undefined);
 });
 
+// Claude's directory asks for this: a description says what its own tool does. How to use them together is in the instructions.
+test("no description talks about another tool", async () => {
+  const { tools } = (await ada.ask("tools/list")).result;
+  for (const { name, ...rest } of tools) assert.doesNotMatch(JSON.stringify(rest), /teqli_[a-z]/, name);
+});
+
 test("a design is made in the person's Drive, changed, drawn and found", async () => {
   const id = await make(ada, "Zuri wedding"), f = s.google.files.get(id);
   assert.equal(f.who, "ada"); assert.equal(f.name, "Zuri wedding.teq.json"); assert.equal(f.props.teqli, "project");

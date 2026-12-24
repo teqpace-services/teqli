@@ -39,6 +39,12 @@ test("it says what it offers", async () => {
   assert.match(view.text, /ui\/initialize/);
 });
 
+// Claude's directory asks for this: a description says what its own tool does. How to use them together is in the instructions.
+test("no description talks about another tool", async () => {
+  const { tools } = (await ask("tools/list", {})).result;
+  for (const { name, ...rest } of tools) assert.doesNotMatch(JSON.stringify(rest), /teqli_[a-z]/, name);
+});
+
 test("it finds templates, elements, presets and icons", async () => {
   assert.ok(JSON.parse(words(ok(await call("teqli_catalog", { what: "templates", search: "wedding" })))).length >= 1);
   assert.ok(JSON.parse(words(ok(await call("teqli_catalog", { what: "elements", search: "button" })))).some((e) => e.id === "button"));

@@ -19,7 +19,7 @@ by `node tests/listing.mjs ../mcp/online/listing` in `editor/`.
 | Support | hello@teqpace.com |
 | Address of the page | `teqli` (it can't be changed once published) |
 | Icon | [icon.png](icon.png) |
-| Category | Design, and whatever else fits |
+| Categories | Creative, Sales and marketing (there is no Design) |
 
 Description:
 
@@ -35,6 +35,8 @@ Description:
 > the browser at teqli.teqpace.com too. Teqli reaches only the files it makes, and keeps no copy of your designs.
 
 ## Use cases
+
+The form takes three: 1, 2 and 4 went in.
 
 1. "Make a wedding invitation for Zuri and Kofi, Saturday 13 March at 1 pm, and open it so I can edit it."
 2. "Make a yellow flyer for our harvest thanksgiving and give me a PDF for the print shop."
@@ -54,7 +56,7 @@ OAuth, always needed. Claude registers itself (dynamic client registration), so 
 
 ## Data
 
-- **Whose service it is:** our own. It keeps designs in the person's Google Drive through Google's public API, with
+- **Whose service it is:** the person who sends the form says. The tools and editor are our own. It keeps designs in the person's Google Drive through Google's public API, with
   their permission (`drive.file`).
 - **Health data:** no. **Sponsored content:** no.
 - **Links it opens:** `https://teqli.teqpace.com`
@@ -74,5 +76,7 @@ The person who sends the form reads each statement and agrees to it themselves. 
 
 - It moves no money, and makes no pictures, video or sound with AI models: designs are drawn from templates and layers.
 - It doesn't ask for or keep the conversation. Tools get only what Claude sends them for the design.
+- No tool's description talks about other tools or tells Claude how to behave (a test checks the first part). How to use them
+  together is in the connector's instructions.
 - Every tool has a title and says whether it only reads or can change things.
 - The guide and the privacy page are public.
