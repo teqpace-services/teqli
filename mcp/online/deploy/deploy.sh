@@ -27,13 +27,10 @@ esac
 [[ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]] || { echo "!! commit first: what ships is the last commit" >&2; exit 1; }
 if ! on "test -w $REMOTE && test -x /usr/local/sbin/teqli-mcp-site-install"; then
 	to "$HERE/root-setup.sh" "$TEQLI_HOST:teqli-mcp-root-setup.sh"
+	to "$HERE/secret.sh" "$TEQLI_HOST:teqli-mcp-secret.sh"; to "$HERE/teqli-mcp.env.example" "$TEQLI_HOST:"
 	echo "Once only: as root on the server, run   bash /home/deploy/teqli-mcp-root-setup.sh   and then this again."; exit 2
 fi
-if ! on "test -f $REMOTE/teqli-mcp.env"; then
-	to "$HERE/teqli-mcp.env.example" "$TEQLI_HOST:$REMOTE/teqli-mcp.env"
-	on "chmod 600 $REMOTE/teqli-mcp.env; printf 'TEQLI_SECRET=%s\n' \"\$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')\" >> $REMOTE/teqli-mcp.env"
-fi
-on "grep -q '^GOOGLE_CLIENT_SECRET=..' $REMOTE/teqli-mcp.env" || { echo "Fill in GOOGLE_CLIENT_SECRET in $REMOTE/teqli-mcp.env on the server, then run this again."; exit 2; }
+on "grep -q '^GOOGLE_CLIENT_SECRET=..' $REMOTE/teqli-mcp.env && grep -q '^TEQLI_SECRET=.' $REMOTE/teqli-mcp.env" || { echo "Once only: on the server, as deploy, run   bash ~/teqli-mcp-secret.sh   and then this again."; exit 2; }
 
 COMMIT="$(git -C "$ROOT" rev-parse --short=12 HEAD)"; WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 echo "==> building $COMMIT"

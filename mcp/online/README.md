@@ -20,6 +20,6 @@ Claude, and `node tests/chat-online.mjs` in `editor/` uses that by hand.
 2. In Google Cloud (`teqli-518512`), open the client "Teqli website", add the return address
    `https://mcp.teqli.teqpace.com/google/callback`, and make a client secret.
 3. `TEQLI_HOST=deploy@address deploy/deploy.sh`. It says when something has to be done by hand: `root-setup.sh` once as
-   root, and the secret in `teqli-mcp.env` on the server.
+   root, then `secret.sh`, which asks for the client secret and keeps it in `teqli-mcp.env`.
 
 `deploy.sh status`, `logs`, `restart` and `rollback` do what they say.
