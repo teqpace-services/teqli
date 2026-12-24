@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { claude } from "./claude";
   import { bleedMm, unitMm } from "../../../bindings/render/print.js";
   import { flushSync, onMount, untrack } from "svelte";
   import { ALIVE, giveLife, LEAVES } from "./alive";
@@ -110,7 +111,14 @@
 
   onMount(() => {
     // Keep the board fitted as the window changes, until someone zooms or pans.
-    const seen = new ResizeObserver(() => { editor.sized(host.clientWidth, host.clientHeight); if (!fitted || fitted === view()) fit(); });
+    let across = 0;
+    const seen = new ResizeObserver(() => {
+      editor.sized(host.clientWidth, host.clientHeight);
+      // Beside a chat there is a mouse: the design must not move under it when picking something brings up a bar.
+      const still = claude && across === host.clientWidth && !!editor.selection.length;
+      across = host.clientWidth;
+      if (!fitted || (fitted === view() && !still)) fit();
+    });
     seen.observe(host);
     // Svelte's wheel listeners are passive; this one has to stop the page zooming.
     const wheel = (e: WheelEvent) => {
@@ -124,7 +132,8 @@
   });
 
   // When a panel opens, folds or moves, the design finds the middle of what's left.
-  $effect(() => { void editor.room; untrack(() => { if (host && fitted && fitted === view()) fit(); }); });
+  let roomWas = "";
+  $effect(() => { const now = JSON.stringify(editor.room); untrack(() => { if (now === roomWas) return; roomWas = now; if (host && fitted && fitted === view()) fit(); }); });
 
   export function fit() { editor.fit(host.clientWidth, host.clientHeight); fitted = view(); }
   export function zoomTo() { const b = union(editor.selected.map(boxOf)); if (b) editor.frame(b, host.clientWidth, host.clientHeight); }

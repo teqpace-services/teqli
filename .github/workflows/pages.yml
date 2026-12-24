@@ -36,8 +36,10 @@ jobs:
         env:
           VITE_GOOGLE_ID: 953277525961-9kmlcafh54p1vs2n3tcti409ve8l0mbr.apps.googleusercontent.com
           VITE_GOOGLE_KEY: ${{ secrets.TEQLI_GOOGLE_KEY }}
-      - run: pnpm check && pnpm test && pnpm e2e && pnpm build:vcs
+      - run: pnpm check && pnpm test && pnpm e2e && pnpm build:vcs && pnpm build:agent && pnpm build:chat
         working-directory: editor
+      - run: npm test
+        working-directory: mcp
       - run: node --test
         working-directory: cli
       - uses: actions/configure-pages@v5

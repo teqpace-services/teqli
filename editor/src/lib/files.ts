@@ -6,6 +6,7 @@ import INTER_900 from "../../../bindings/render/fonts/Inter-900.ttf?url";
 import type { Renderer } from "../../../bindings/render/render.js";
 import WASM from "../../../bindings/render/render.wasm?url";
 import { documentSvg } from "../../../bindings/web/player.js";
+import { claude, give } from "./claude";
 import { clone, type Doc } from "./model";
 
 const slug = (doc: Doc) =>
@@ -23,6 +24,7 @@ async function download(name: string, blob: Blob, to = ""): Promise<string | nul
     const bytes = new Uint8Array(await blob.arrayBuffer());
     return desktop<string | null>("save_file", bytes, { headers: { name: encodeURIComponent(name), path: encodeURIComponent(to) } });
   }
+  if (claude) return give(name, blob);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;

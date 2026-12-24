@@ -1,19 +1,21 @@
 // Talks to the connector the way Claude does, over stdin and stdout, and checks every tool.
-// `node --test` from mcp/. Writes test/sample.json, which test/host.html shows in a pretend chat.
+// `node --test` from mcp/. The editor beside the chat needs `pnpm build:chat` first; editor/tests/chat.mjs tries it by hand.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { inflateRawSync } from "node:zlib";
 
 const home = mkdtempSync(join(tmpdir(), "teqli-mcp-"));
+// Stands in for the browser: keeps the address it was given.
+mkdirSync(join(home, "bin")); for (const n of ["open", "xdg-open"]) writeFileSync(join(home, "bin", n), `#!/bin/sh\nprintf %s "$1" > "${home}/opened"\n`, { mode: 0o755 });
 let server, asked = 0, buffer = "";
 const waiting = new Map();
 
 function start(views) {
-  server = spawn(process.execPath, [new URL("../server.js", import.meta.url).pathname], { env: { ...process.env, TEQLI_HOME: home, TEQLI_STATE: join(home, "state"), TEQLI_NO_BROWSER: "1", TEQLI_SITE: "http://127.0.0.1:9/" }, stdio: ["pipe", "pipe", "inherit"] });
+  server = spawn(process.execPath, [new URL("../server.js", import.meta.url).pathname], { env: { ...process.env, TEQLI_HOME: home, TEQLI_STATE: join(home, "state"), PATH: `${home}/bin:${process.env.PATH}`, TEQLI_SITE: "http://127.0.0.1:9/" }, stdio: ["pipe", "pipe", "inherit"] });
   server.stdout.on("data", (d) => {
     buffer += d;
     for (let i; (i = buffer.indexOf("\n")) >= 0; buffer = buffer.slice(i + 1)) { const m = JSON.parse(buffer.slice(0, i)); waiting.get(m.id)?.(m); }
@@ -30,9 +32,9 @@ after(() => server.stdin.end());
 
 test("it says what it offers", async () => {
   const tools = (await ask("tools/list", {})).result.tools;
-  assert.deepEqual(tools.map((t) => t.name), ["teqli_catalog", "teqli_create", "teqli_read", "teqli_edit", "teqli_join", "teqli_look", "teqli_export", "teqli_open"]);
-  assert.equal(tools.find((t) => t.name === "teqli_look")._meta.ui.resourceUri, "ui://teqli/design.html");
-  const view = (await ask("resources/read", { uri: "ui://teqli/design.html" })).result.contents[0];
+  assert.deepEqual(tools.map((t) => t.name), ["teqli_catalog", "teqli_create", "teqli_read", "teqli_edit", "teqli_join", "teqli_look", "teqli_export", "teqli_open", "teqli_panel", "teqli_panel_read", "teqli_panel_save"]);
+  assert.equal(tools.find((t) => t.name === "teqli_panel")._meta.ui.resourceUri, "ui://teqli/editor.html");
+  const view = (await ask("resources/read", { uri: "ui://teqli/editor.html" })).result.contents[0];
   assert.equal(view.mimeType, "text/html;profile=mcp-app");
   assert.match(view.text, /ui\/initialize/);
 });
@@ -49,14 +51,28 @@ test("it makes a design from a template, with the person's words, and shows it",
   assert.ok(existsSync(join(home, "amara-wedding.teq.json")));
   assert.match(words(r), /Amara and Kelechi/);
   assert.ok(r.content.some((c) => c.type === "image" && c.data.length > 1000));
-  assert.ok(r.structuredContent.frames.length >= 1 && r.structuredContent.play.includes("/play/#"));
 });
 
 test("it changes a design and brings it to life", async () => {
   const r = ok(await call("teqli_edit", { path: "amara-wedding.teq.json", changes: [{ op: "alive", id: "title", preset: "bounce-in" }, { op: "palette", palette: "royal" }, { op: "set", id: "title", look: { fontSize: 90 } }] }));
   assert.match(words(r), /Bounce in/);
-  assert.ok(r.structuredContent.frames.length > 1, "a moving design gives a film");
-  writeFileSync(new URL("sample.json", import.meta.url), JSON.stringify(r.structuredContent));
+});
+
+test("the editor beside the chat saves in the same file, and never over what Claude just did", async () => {
+  const path = "amara-wedding.teq.json", got = async (args) => JSON.parse(words(ok(await call(...args)))), { toCells, diff } = await import("../kit.js");
+  const opened = ok(await call("teqli_panel", { path })).structuredContent;
+  assert.equal(opened.file, join(home, path));
+  const first = await got(["teqli_panel_read", { path }]), doc = JSON.parse(first.text), before = toCells(doc);
+  doc.nodes.find((n) => n.id === "title").look.text = "By hand";
+  const patch = JSON.stringify([...diff(before, toCells(doc))]), half = Math.ceil(patch.length / 2), send = (base, id) => [["teqli_panel_save", { path, base, id, part: 0, parts: 2, text: patch.slice(0, half) }], ["teqli_panel_save", { path, base, id, part: 1, parts: 2, text: patch.slice(half) }]];
+  ok(await call("teqli_edit", { path, changes: [{ op: "set", id: "title", look: { fontSize: 77 } }] }));
+  let r; for (const s of send(first.version, "a")) r = await got(s);
+  assert.equal(r.version, undefined, "Claude was first, so the page has to look again");
+  const { version } = await got(["teqli_panel_read", { path, part: -1 }]);
+  for (const s of send(version, "b")) r = await got(s);
+  assert.equal(r.version, (await got(["teqli_panel_read", { path, part: -1 }])).version);
+  const title = JSON.parse(readFileSync(join(home, path), "utf8")).nodes.find((n) => n.id === "title").look;
+  assert.equal(title.text, "By hand"); assert.equal(title.fontSize, 77);
 });
 
 test("a change it can't make leaves the file as it was", async () => {
@@ -90,7 +106,9 @@ test("it joins designs into one project with one link, and works on any screen o
   const r = ok(await call("teqli_join", { name: "Everything", designs: [{ path: "sign-up.teq.json" }, { path: "amara-wedding.teq.json", name: "Invitation" }] }));
   assert.match(words(r), /2 screens on 1 page/);
   assert.equal(r.content.filter((c) => c.type === "image").length, 1);
-  const url = r.structuredContent.editor, doc = JSON.parse(inflateRawSync(Buffer.from(url.split("#")[1], "base64url")));
+  assert.match(words(ok(await call("teqli_open", { path: "everything.teq.json", linkOnly: true }))), /\/editor\/#.*cut short/);
+  ok(await call("teqli_open", { path: "everything.teq.json" }));
+  const doc = JSON.parse(inflateRawSync(Buffer.from(readFileSync(join(home, "opened"), "utf8").split("/editor/#")[1], "base64url")));
   assert.equal(doc.screens.length, 1);
   assert.match(words(ok(await call("teqli_edit", { path: "everything.teq.json", screen: "Invitation", changes: [{ op: "set", id: "title", look: { text: "Joined" } }, { op: "screen_add", name: "Third", page: "More" }] }))), /shows the screen "Third"/);
   assert.match(words(ok(await call("teqli_read", { path: "everything.teq.json", screen: "Invitation" }))), /Joined/);

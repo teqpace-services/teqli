@@ -4,7 +4,10 @@ Use Teqli from a chat with Claude, the way Canva can be used. Ask for "a flyer f
 the title bouncing in" and Claude picks a template, writes your words into it, looks at the result, fixes what's
 off and hands you the file, a print PDF or a link that plays it.
 
-It is an [MCP](https://modelcontextprotocol.io) server that runs on your own computer. Designs are `.teq.json`
+This page is about the one that runs on your own computer. [online/](online/) is the one anybody can add in Claude by its
+address, with designs in their Google Drive.
+
+It is an [MCP](https://modelcontextprotocol.io) server. Designs are `.teq.json`
 files on your disk, in `~/Documents/Teqli` unless you say otherwise. They stay there until you ask for a link: then
 that one design is put in your Teqli account, which gives it a short link.
 
@@ -19,7 +22,8 @@ that one design is put in your Teqli account, which gives it a short link.
 | `teqli_join` | Puts designs you already have into one project, each as a screen, so they open from one link |
 | `teqli_look` | A picture of the design, or of a moment of its life |
 | `teqli_export` | PNG, JPG, SVG, PDF, print PDF (CMYK, bleed, crop marks), MP4, WebM, GIF, Lottie, an app file or a web page |
-| `teqli_open` | Opens it in the editor, or on the page that plays it, without sending it anywhere |
+| `teqli_panel` | Opens it in the full editor beside the chat, on the same file |
+| `teqli_open` | Opens it in your browser, in the editor or on the page that plays it, without sending it anywhere |
 
 An app, a game or a campaign belongs in one project: pages of screens in one file, with one link that opens them all in
 the editor. Claude can add, copy, rename, move, remove and link screens with `teqli_edit`, and every tool takes `screen`
@@ -28,9 +32,10 @@ to work on one of them. The play page starts at the first screen and follows its
 Every change is checked by the engine that plays the file before it is saved, so a change that would break a design
 is refused and the file stays as it was. After each change Claude gets a picture, so it can see its own work.
 
-Where Claude can show apps in the chat (claude.ai and the Claude desktop app), designs appear there too, moving,
-with **Try it live** and **Open in the editor** buttons. The chat can't run Teqli's engine, so what moves there is
-a short film the connector draws; the live page reacts for real.
+Where Claude can show apps in the chat, such as the Claude desktop app, a design opens in the whole Teqli editor beside
+the conversation. Drag, type, restyle and play it there. You and Claude work on the same file: what you change is saved in
+it, what Claude changes shows up while you look, and when both of you change a design at once, both changes stay. If you
+both change the very same thing, yours wins. Claude is told what you have picked, so "make this bigger" works.
 
 ## Links
 
@@ -43,7 +48,7 @@ which only you can read. To take it away, open **Your account** in the editor an
 You need Node 20 or newer and this repository. Build the part it shares with the editor first:
 
 ```bash
-cd editor && pnpm install && pnpm build:agent
+cd editor && pnpm install && pnpm build:agent && pnpm build:chat
 ```
 
 **Claude Code:**
@@ -68,15 +73,17 @@ finds ffmpeg, which video exports need. Then quit and reopen Claude. To keep des
 
 ## Changing it
 
-- `server.js`: the tools and the MCP messages, in plain Node with nothing to install.
+- `tools.js`: the tools, the pictures and the checking, shared with `online/`. `server.js`: files on this computer and the
+  MCP messages. Plain Node, with nothing to install.
 - `kit.js`: built from [editor/src/lib/agent.ts](../editor/src/lib/agent.ts) by `pnpm build:agent` in `editor/`. It is the
   editor's own templates, presets, icons and elements, so the connector makes exactly what the editor makes. Build
   it again after changing the editor.
-- `view.html`: what shows in the chat.
+- `panel.js`: the editor beside the chat, and how it reads and saves the file. The page itself, `editor.html`, is built from
+  the editor by `pnpm build:chat` and isn't kept in the repository. Without it, designs open in the browser.
 - Pictures and exports use the runtimes in [bindings/](../bindings/) and the [CLI](../cli/).
 
-`npm test` here runs every tool the way Claude would. It also writes `test/sample.json`: serve the repository and open
-`mcp/test/host.html` to see the chat view with it.
+`npm test` here runs every tool the way Claude would. `node test/host.mjs` is a pretend Claude with the editor beside it,
+and `node tests/chat.mjs` in `editor/` uses that one by hand: dragging, typing, and changing things while Claude does.
 
 `node server.js --check` makes, changes and draws a design without Claude, to see that it works on a computer.
 

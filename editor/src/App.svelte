@@ -11,6 +11,8 @@
   import NotesPanel from "./lib/NotesPanel.svelte";
   import OlderDialog from "./lib/OlderDialog.svelte";
   import { online } from "./lib/online.svelte";
+  import { chat } from "./lib/chat.svelte";
+  import { claude } from "./lib/claude";
   import { linkHere, why } from "./lib/server";
   import { recent } from "./lib/recent";
   import Shut from "./lib/Shut.svelte";
@@ -79,7 +81,7 @@
   let toured = $state(!!linkHere()); // somebody who came for a design sees the design
   try { toured ||= !!localStorage.getItem("teqli.toured"); } catch { /* shown again */ }
   const touring = $derived(online.able && !toured && !gate && !opening && !online.shut && !online.older && recent.list().length < 2 && !editor.choosing && !editor.guest && !editor.playing && !editor.styling && !editor.library && !dialog);
-  const kept = $derived(!online.project ? (online.signedIn && !online.paused && !online.older && !recent.get(editor.id)?.here && editor.doc.nodes?.length ? "Saving…" : "Saved on this device") : online.stuck ? online.stuck : online.paused ? "Reconnect Drive" : !online.live ? "Offline" : online.waiting || online.sending ? "Saving…" : "Saved");
+  const kept = $derived(claude ? chat.state : !online.project ? (online.signedIn && !online.paused && !online.older && !recent.get(editor.id)?.here && editor.doc.nodes?.length ? "Saving…" : "Saved on this device") : online.stuck ? online.stuck : online.paused ? "Reconnect Drive" : !online.live ? "Offline" : online.waiting || online.sending ? "Saving…" : "Saved");
   $effect(() => { if (online.wantShare) { online.wantShare = false; dialog = "share"; } });
   $effect(() => { if (history.shown) untrack(() => { online.notesShown = false; }); });
   function notes() { if (!online.notesShown) { history.close(); editor.bare = editor.sheet = false; if (panels.phone) editor.drawer = ""; online.refreshNotes(); } online.notesShown = !online.notesShown; }
@@ -148,6 +150,7 @@
   onMount(async () => {
     const example = new URLSearchParams(location.search).get("example");
     styler.ready();
+    if (claude) return void stage?.fit(); // the chat opened it already
     const kept = await editor.restore();
     if (kept) stage?.fit();
     if (example && /^[\w-]+$/.test(example)) {
@@ -185,6 +188,7 @@
     try {
       const raw = JSON.parse(json);
       if (isLottie(raw)) return await openLottie(new TextEncoder().encode(json));
+      if (claude) return await instead(raw);
       await editor.open(json, id);
       workingOn(path);
       stage?.fit();
@@ -194,17 +198,20 @@
   }
   async function openLottie(bytes: Uint8Array) {
     const { doc, skipped } = await readLottie(bytes);
-    await editor.open(JSON.stringify(doc));
+    if (claude) await instead(doc); else await editor.open(JSON.stringify(doc));
     workingOn("");
     stage?.fit();
     editor.say(skipped.length ? `Opened. Left out: ${skipped.join(", ")}.` : "Opened. Press Play to see it move.");
   }
+  /** Beside a chat there is one file, so another design takes the place of what is in it. */
+  async function instead(doc: Parameters<typeof editor.become>[0]) { await editor.become(doc); stage?.fit(); editor.say("This took the place of your design. Undo brings it back."); }
+  $effect(() => { if (claude && (editor.choosing === "projects" || editor.choosing === "bin")) { editor.choosing = false; editor.say("Ask Claude to open another design."); } });
   function closeMenus() {
     if (menu) menu.open = false;
     if (exportMenu) exportMenu.open = false;
   }
   const open = async () => { const f = await openFile(); await load(f?.text, f?.path); };
-  const save = () => run(async () => { if ((await saveTeq(editor.file())) && desktop) editor.say("Saved."); });
+  const save = () => run(async () => { if (claude) { await chat.now(); if (chat.state === "Saved") editor.say(`Saved in ${chat.place}`); } else if ((await saveTeq(editor.file())) && desktop) editor.say("Saved."); });
   async function run(job: () => unknown, done = "") {
     closeMenus();
     try {
@@ -369,7 +376,7 @@
       {#if editor.playing}<span class="playing-note">Playing live. Touch it.</span>{:else if editor.guest}{@render whose()}{#if online.project?.copies}<button class="btn icon" aria-label="Make a copy" onclick={takeCopy}><Icon name="copy" /></button>{/if}{:else}
         {#if editor.many && !editor.overview}<button class="tiny" aria-label="All screens" onclick={() => { editor.select([]); editor.drawer = ""; editor.sheet = false; editor.overview = true; }}><Icon name="layout" /></button>{:else}{@render files()}{/if}
         {@render steps()}
-        {#if editor.many}<b class="where">{editor.overview ? editor.doc.name || "Untitled" : editor.nameOf(editor.at)}</b>{:else}<span class="gap"></span>{/if}
+        {#if editor.many}<b class="where">{editor.overview ? editor.doc.name || "Untitled" : editor.nameOf(editor.at)}</b>{:else}<span class="gap">{#if claude}<small class="saved" role="status">{kept}</small>{/if}</span>{/if}
         {@render share()}
       {/if}
       {@render play()}
@@ -548,12 +555,12 @@
   <details class="files" bind:this={menu}>
     {#if panels.phone}<summary title="File menu" aria-label="File menu"><Icon name="home" /></summary>{:else}<summary title="File menu" aria-label="File menu"><Mascot /></summary>{/if}
     <div class="menu">
-      {@render row("home", "Your projects", () => { editor.playing = false; editor.choosing = "projects"; })}
-      {@render row("file", "New", () => load(JSON.stringify(aBlank("Untitled", 800, 560, "animated"))))}
+      {#if !claude}{@render row("home", "Your projects", () => { editor.playing = false; editor.choosing = "projects"; })}
+      {@render row("file", "New", () => load(JSON.stringify(aBlank("Untitled", 800, 560, "animated"))))}{/if}
       {@render row("layout", "New from a template…", () => { editor.playing = false; editor.choosing = "templates"; })}
-      {@render row("open", "Open…", () => run(open))}
+      {#if !claude}{@render row("open", "Open…", () => run(open))}{/if}
       {@render row("video", "Open a Lottie file…", () => run(async () => { const [f] = await pickFiles(".lottie,.json"); if (f) await openLottie(new Uint8Array(await f.arrayBuffer())); }))}
-      {@render row("save", "Save .teq file", save)}
+      {@render row("save", claude ? "Save now" : "Save .teq file", save)}
       {@render row("history", "History", () => { editor.playing = false; editor.drawer = panels.phone ? "" : editor.drawer; history.open(); })}
       {#if online.talks && online.project}{@render row("comment", "Comments", () => { editor.playing = false; notes(); })}{/if}
       {#if online.signedIn}{@render row("user", "Google Drive…", () => (dialog = "account"))}{:else if online.able}{@render row("user", "Use Google Drive…", () => (signing = true))}{/if}
@@ -573,6 +580,7 @@
 {/snippet}
 
 <style>
+  .saved { color: var(--muted); font-size: 0.8125rem; white-space: nowrap; }
   .opening { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: var(--ground); color: var(--muted); font-weight: 600; }
   .faces { position: absolute; top: calc(var(--edge) + 0.5rem); right: calc(var(--edge) + 20.75rem); display: flex; z-index: 2; } .here { display: grid; place-items: center; border-radius: 50%; box-shadow: 0 0 0 2px var(--stage); } .here + .here { margin-left: -0.625rem; } .more { width: 2.25rem; height: 2.25rem; background: var(--soft); color: var(--bright); font-size: 0.75rem; font-weight: 700; }
   .again { white-space: nowrap; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: 0.8125rem; font-weight: 700; color: var(--link); } .again:hover { text-decoration: underline; }

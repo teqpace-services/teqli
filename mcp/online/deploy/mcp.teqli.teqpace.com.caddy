@@ -1,0 +1,35 @@
+# mcp.teqli.teqpace.com. Installed by teqli-mcp-site-install (root-setup.sh). Edit it here, not on the server.
+mcp.teqli.teqpace.com {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	request_body {
+		max_size 25MB
+	}
+	# 14 days, as the privacy page says. Addresses are cut before the ?, and nothing secret is written.
+	log {
+		output file /var/log/caddy/mcp.teqli.teqpace.com.access.log {
+			mode 0640
+			roll_size 20MiB
+			roll_keep 10
+			roll_keep_for 336h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "\\?.*$" ""
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>Referer delete
+				resp_headers>Set-Cookie delete
+				resp_headers>Location delete
+			}
+		}
+	}
+	reverse_proxy 127.0.0.1:8210 {
+		health_uri /healthz
+		health_interval 10s
+		health_timeout 3s
+	}
+}

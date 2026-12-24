@@ -13,7 +13,8 @@
     "icons": "node scripts/icons.mjs",
     "e2e": "vite build && node tests/e2e.mjs && node tests/features.mjs && node tests/library.mjs && node tests/drive.mjs && node ../bindings/web/tests/player.mjs",
     "build:vcs": "vite build -c vite.vcs.config.ts",
-    "build:agent": "vite build -c vite.agent.config.ts"
+    "build:agent": "vite build -c vite.agent.config.ts",
+    "build:chat": "vite build -c vite.chat.config.ts"
   },
   "devDependencies": {
     "@sveltejs/ts-content-mapper": "^0.2.1",

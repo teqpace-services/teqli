@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chat } from "./chat.svelte";
   import Dialog from "./Dialog.svelte";
   import { editor } from "./editor.svelte";
   import { desktop, exportTeq } from "./files";
@@ -10,7 +11,7 @@
   const { close, signIn }: { close: () => void; signIn: () => void } = $props();
   let link = $state(""), copied = $state(false), wrong = $state(""), busy = $state(false);
   const p = $derived(online.project), short = $derived((p?.url ?? "").replace(/^https?:\/\//, ""));
-  if (!online.signedIn) pack(editor.file()).then((s) => (link = `${playPage()}#${s}`));
+  if (!online.signedIn && !chat.link) pack(editor.file()).then((s) => (link = `${playPage()}#${s}`));
   const run = async (job: () => Promise<unknown>) => { if (busy) return; busy = true; wrong = ""; try { await job(); } catch (e) { wrong = why(e); } finally { busy = false; } };
   // A project that has no link yet gets it now, when there is a connection.
   if (online.signedIn && !online.project && !online.paused) run(() => online.share());
@@ -20,7 +21,13 @@
   }
 </script>
 
-{#if !online.signedIn}
+{#if chat.link}
+  <Dialog title="Share {editor.doc.name || 'this design'}" {close}>
+    <div class="box"><div class="row"><input class="url" aria-label="Link" readonly value={chat.link.replace(/^https?:\/\//, "")} onfocus={(e) => e.currentTarget.select()} /><button class="btn main" onclick={() => copy(chat.link)}><Icon name={copied ? "check" : "copy"} />{copied ? "Copied" : "Copy link"}</button></div></div>
+    <p class="hint">It opens only for you, unless you have shared it. To let others look, open it on teqli.teqpace.com and choose Share there.</p>
+    <div class="row gap"><a class="btn" href={chat.link} target="_blank" rel="noreferrer">Open in the browser</a></div>
+  </Dialog>
+{:else if !online.signedIn}
   <Dialog title="Share a link" {close}>
     {#if online.able}
       <p>Keep it in your Google Drive to get a short link that always shows your latest change.</p>

@@ -1,0 +1,28 @@
+# mcp.teqli.teqpace.com -> the host's Caddy (TLS) -> 127.0.0.1:8210 -> teqli-mcp (:8080)
+# It keeps nothing, so there is nothing to back up but teqli-mcp.env (mode 600, never in git). Limits on memory and
+# processor, because the computer is shared with other services.
+name: teqli-mcp
+services:
+  app:
+    image: teqli-mcp:${TAG:-current}
+    container_name: teqli-mcp
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file: teqli-mcp.env
+    environment: { TEQLI_MCP_URL: "https://mcp.teqli.teqpace.com", TEQLI_PROXIED: "1", TEQLI_WORKERS: "2" }
+    ports: ["127.0.0.1:8210:8080"]
+    mem_limit: 1280m
+    cpus: 1.5
+    pids_limit: 200
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }

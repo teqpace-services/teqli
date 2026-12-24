@@ -21,6 +21,15 @@
         "4190"
       ],
       "port": 4190
+    },
+    {
+      "name": "chat",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "mcp/test/host.mjs",
+        "4191"
+      ],
+      "port": 4191
     }
   ]
 }
