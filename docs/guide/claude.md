@@ -5,6 +5,9 @@ either of you does shows up for the other.
 
 ## Add it
 
+[Add Teqli to Claude](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Teqli&connectorUrl=https%3A%2F%2Fmcp.teqli.teqpace.com%2Fmcp),
+or do it by hand:
+
 1. In Claude, open **Settings**, then **Connectors**, and choose **Add custom connector**.
 2. Give it the name `Teqli` and this address: `https://mcp.teqli.teqpace.com/mcp`
 3. Press **Connect**, then **Continue with Google**, and leave the box about Google Drive ticked.

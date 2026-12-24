@@ -23,6 +23,7 @@ answers what people do instead of repeating a recording.
 - [History](history.html): versions, going back, comparing, and copies to try
 - [States and timelines](motion.html): changing looks, and keyframes when you want them
 - [Sharing, importing and saving](share.html), and [print](print.html)
+- [Teqli in Claude](claude.html): ask for a design, and change it by hand beside the chat
 - For apps: [web](web.html), [Flutter](flutter.html), [Android](android.html), [iPhone](ios.html), [React Native](react-native.html) and the [command line](cli.html)
 - [Plugins](plugins.html) that add tools to the editor
 - [Examples](../examples/) to open and take apart
