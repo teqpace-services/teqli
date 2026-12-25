@@ -17,7 +17,7 @@ export interface Past { v: Version; doc: Doc; project: Project }
 export interface Trail { screen: string; id: string; name: string; rows: { v: Version; c: Change }[] | null }
 
 /** Versions of a project that is in an account are kept there, with who made each. Filled in by online.svelte.ts. */
-export const cloud: { on: (id: string) => boolean; list: () => Promise<Version[]>; load: (tree: string) => Promise<Doc>; name: (name: string, id?: string) => Promise<void> } = { on: () => false, list: async () => [], load: async () => { throw new Error("away"); }, name: async () => {} };
+export const cloud: { on: (id: string) => boolean; list: (first: number) => Promise<Version[]>; load: (tree: string) => Promise<Doc>; name: (name: string, id?: string) => Promise<void> } = { on: () => false, list: async () => [], load: async () => { throw new Error("away"); }, name: async () => {} };
 const load = (tree: string, light = false): Promise<Doc> => (tree.startsWith("online:") ? cloud.load(tree) : loadHere(tree, light));
 
 class History {
@@ -68,8 +68,10 @@ class History {
   async fetch() {
     const id = this.#id;
     if (!cloud.on(id)) return;
-    const got = await cloud.list().catch(() => null);
+    const got = await cloud.list(this.#here[0]?.at ?? Infinity).catch(() => null);
     if (!got || id !== this.#id) return;
+    const kept = new Set(this.#here.map((v) => v.name).filter(Boolean));
+    for (let i = got.length - 1; i >= 0; i--) if (kept.has(got[i].name)) got.splice(i, 1);
     const now = got.at(-1)?.id === "now" ? got.pop() : undefined, known = new Map(this.list.filter((v) => v.by).map((v) => [v.id, v]));
     this.nowBy = now?.by ?? [];
     this.list = [...this.#here, ...got.map((v) => ({ ...(known.get(v.id) ?? v), name: v.name, by: v.by }))].sort((a, b) => a.at - b.at);
@@ -117,17 +119,14 @@ class History {
     const id = this.#id, start = this.#start;
     const file = kept || more.name || more.text ? editor.file() : this.#now;
     if (!file || (kept && !file.nodes?.length && !file.screens)) return Promise.resolve();
-    if (cloud.on(id)) {
-      const name = more.name ?? kept;
-      if (!name) { if (this.shown) this.#look(); return Promise.resolve(); }
-      return cloud.name(name).then(() => this.fetch(), () => { editor.say("This version couldn't be kept. Try again in a moment."); });
-    }
     if (!able) return Promise.resolve();
     this.#now = null; this.#first = 0;
     return add(id, file, { ...more, ...(kept && { kept }), ...(start && { start: start.doc, startAt: start.at }) }).then((s) => {
       if (id !== this.#id) return;
       this.#take(s);
       this.#look();
+      // The others see a name too.
+      if (more.name && cloud.on(id)) cloud.name(more.name).catch(() => {});
       // A named version goes into the project's Git folder too.
       if (more.name && this.folder) this.git(true).catch((e) => editor.say(typeof e === "string" ? e : "The Git folder couldn't be brought up to date."));
     }, () => { editor.say("This version couldn't be kept. The device may be full."); });

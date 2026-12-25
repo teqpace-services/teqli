@@ -13,11 +13,11 @@
   let count = 0;
   const file = editor.file(), many = editor.many, start = editor.at; // play a copy: nothing here can change the design
   const all = new Map(Array.from({ length: 1 + (file.screens?.length ?? 0) }, (_, i) => screenOf(file, i)!).map((d) => [d.board.id, d]));
-  let at = $state(start), trail = $state.raw<string[]>([]), size = $state.raw(all.get(start)!.board as { width: number; height: number }), top = $state(0);
+  let at = $state(start), over = $state(false), trail = $state.raw<string[]>([]), size = $state.raw(all.get(start)!.board as { width: number; height: number }), top = $state(0);
   let look = $state<"light" | "dark">(editor.dark ? "dark" : "light"), show = $state(false), slow = $state(false), calm = $state(matchMedia("(prefers-reduced-motion: reduce)").matches);
   const doc = $derived<Doc>(all.get(at)!), name = (id: string) => all.get(id)?.board.name ?? "";
   const way = $derived([...trail, at]);
-  const phone = $derived(doc.board.width <= 500 && size.height > size.width);
+  const phone = $derived(size.width <= 500 && size.height > size.width);
   let inputs = $state<Record<string, boolean | number>>({});
   const reset = () => (inputs = Object.fromEntries((all.get(at)!.inputs ?? []).map((i) => [i.id, i.default ?? (i.type === "number" ? 0 : false)])));
   reset();
@@ -27,7 +27,7 @@
       const { node, event } = (e as CustomEvent<{ node: string; event: string }>).detail;
       log = [{ id: ++count, text: `${doc.nodes?.find((n) => n.id === node)?.name ?? node}: ${event}` }, ...log].slice(0, 5);
     };
-    const arrived = (e: Event) => { const d = (e as CustomEvent<{ id: string }>).detail; at = d.id; trail = player.trail; size = player.size!; top = 0; reset(); };
+    const arrived = (e: Event) => { const d = (e as CustomEvent<{ id: string; over: boolean }>).detail; at = d.id; over = d.over; trail = player.trail; size = player.size!; top = 0; reset(); };
     player.addEventListener("teqli", heard);
     player.addEventListener("screen", arrived);
     player.load(file, start).then(() => { if (!many) size = player.size!; }).catch((e) => { editor.playing = false; editor.say(String(e.message ?? e)); });
@@ -60,7 +60,7 @@
   <div class="fit">
     <div class="body" class:phone style:aspect-ratio="{size.width} / {size.height}" style:--w="{size.width}px" style:--r={size.width / size.height} onwheel={moved} onpointermove={moved}>
       <teqli-player bind:this={player} theme={look}></teqli-player>
-      {#if show}<div class="hints" aria-hidden="true">{#each doc.nodes ?? [] as n (n.id)}{#if n.link || n.field || n.drag || n.behavior?.rules?.some((r) => "press" in r.when || "swipe" in r.when)}{@const b = boxOf(n)}<i style:left="{(b.x / size.width) * 100}%" style:top="{((b.y - top) / size.height) * 100}%" style:width="{(b.width / size.width) * 100}%" style:height="{(b.height / size.height) * 100}%"></i>{/if}{/each}</div>{/if}
+      {#if show && !over}<div class="hints" aria-hidden="true">{#each doc.nodes ?? [] as n (n.id)}{#if n.link || n.field || n.drag || n.behavior?.rules?.some((r) => "press" in r.when || "swipe" in r.when)}{@const b = boxOf(n)}<i style:left="{(b.x / size.width) * 100}%" style:top="{((b.y - top) / size.height) * 100}%" style:width="{(b.width / size.width) * 100}%" style:height="{(b.height / size.height) * 100}%"></i>{/if}{/each}</div>{/if}
     </div>
   </div>
   {#if many && !panels.phone}

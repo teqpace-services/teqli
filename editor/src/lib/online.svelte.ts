@@ -4,17 +4,20 @@
 // Google Drive keeps whole files and can't refuse a save that comes just after somebody else's. So each save says which
 // saves it was built on (its trail). Whoever finds that theirs was passed over puts it back in, and so nothing is lost.
 import { type Cells, type Clash, diff, docFrom, type Patch, patched, quiet, rebase, toCells } from "./cells";
-import { drive, type File, linkTo } from "./drive";
+import { drive, type File, linkTo, type Save, shortOf } from "./drive";
 import { around, editor, parse } from "./editor.svelte";
 import { desktop } from "./files";
-import { able, ask, forget, keepMe, keptMe, left, pass, prepare, prepared } from "./google";
+import { able, ask, choose, forget, keepMe, keptMe, left, pass, prepare, prepared } from "./google";
+import { cloud } from "./history.svelte";
 import { clone, type Doc } from "./model";
 import { type Place, recent } from "./recent";
+import { InStep, Line, newKey, type Said, signer } from "./live";
 import { linkHere, type Me, type Note, type Online, type Person, Trouble, why } from "./server";
 import { store } from "./store";
 import { fillIn, slim } from "./style";
 
-export interface Here { id: string; user?: string; name: string; role: number; at?: { x?: number; y?: number; screen?: string; picked?: string[] } }
+/** Somebody else who has this project open now. `view` is the part of a screen they see. */
+export interface Here { id: string; user?: string; name: string; role: number; follows?: string; at?: { x?: number; y?: number; screen?: string; picked?: string[]; view?: { x: number; y: number; width: number; height: number } } }
 /** The same thing changed by two people. `mine` and `theirs` are the project each way. */
 export interface Asking { clashes: Clash[]; mine: Doc; theirs: Doc; cells: Cells }
 /** What Google Drive had when we last looked. `tag` is our own last save, and `undo` what was there before it. */
@@ -46,6 +49,8 @@ const AWAY = 20_000;
 const PAUSE = 1200, MOST = 5000;
 /** How often to see whether it was changed elsewhere: shared, or only mine. */
 const OFTEN = 5000, SELDOM = 25_000;
+/** Somebody else's change, come at once, is looked for in Google Drive for so long. Then I save it too, so it can't be lost. */
+const LATE = 20_000, LEFT = 6000;
 /** Google's hour is asked for again this long before it ends, at the press of any button. */
 const SOON = 8 * 60_000;
 
@@ -74,8 +79,10 @@ class OnlineState {
   /** Something asked for the Share window. */
   wantShare = $state(false);
 
-  // Comments, and seeing who else is here, come with the next step.
-  readonly talks: boolean = false;
+  /** Comments are kept with the file in Google Drive, so only for people it was shared with by name. */
+  get talks(): boolean { return this.signedIn && !!this.project && !this.#open; }
+  /** Looking the way anybody with the link does. Somebody who was invited can do more once they choose it. */
+  get byLink() { return this.#open; }
   people = $state.raw<Here[]>([]);
   notes = $state.raw<Note[]>([]);
   note = $state.raw<{ id: string } | { screen: string; node?: string; x: number; y: number } | null>(null);
@@ -92,7 +99,7 @@ class OnlineState {
   /** What is in Drive lacks something somebody saved, even if we have nothing new. */
   #owed = false;
   /** Opened the way anybody with the link does. */
-  #open = false;
+  #open = $state(false);
   #left = 0; // when the connection was lost
   #tries = 0;
   #busy = false;
@@ -103,6 +110,8 @@ class OnlineState {
   #leaving = "";
 
   get signedIn() { return this.mode === "in" && !!this.me; }
+  /** The last save of the open project that is known here. */
+  get rev() { return this.#rev; }
   /** Google sign-in can be offered here. */
   get able() { return this.mode === "in" || this.mode === "out"; }
 
@@ -171,6 +180,8 @@ class OnlineState {
     clearTimeout(this.#timer);
     this.#leaving = ""; this.project = null; this.asking = null; this.stuck = ""; this.live = this.waiting = this.sending = false;
     this.#rev = this.#tag = ""; this.#trail = []; this.#undo = new Map(); this.#base = new Map(); this.#last = new Map(); this.#owed = this.#open = false; this.#left = this.#tries = this.#first = 0;
+    this.notes = []; this.note = null; this.noting = false; this.#heardAt = 0; this.#folk = null;
+    this.#hangUp();
   }
   /** Another project is on the canvas. */
   async opened(id: string) {
@@ -313,6 +324,7 @@ class OnlineState {
   wake() {
     if (!this.able) return;
     this.#tries = 0;
+    this.#line?.wake();
     if (this.me && !pass()) this.paused = true;
     if (this.project) this.#later(0); else if (this.me) this.#make();
     this.sendAll();
@@ -351,6 +363,7 @@ class OnlineState {
         this.live = true; this.paused = false; this.#left = this.#tries = 0;
         if (await this.#save(same)) next = 100;
         if (same()) this.stuck = "";
+        if (same() && this.talks && Date.now() - this.#heardAt > (this.notesShown || this.note ? OFTEN : SELDOM) - 500) await this.refreshNotes();
       }
     } catch (e) {
       if (!same()) return;
@@ -379,6 +392,7 @@ class OnlineState {
     const was = this.project!;
     if (this.#open) f = { ...f, role: 1 };
     this.project = f;
+    this.#meet(f);
     if (recent.get(this.#id)?.online && !this.#open) recent.mark(this.#id, { online: placeOf(f) });
     if (editor.guest && f.role >= 3) this.visit(f.id).then(() => editor.say("You can change this now."));
     else if (!editor.guest && f.role < 3 && was.role >= 3) { editor.say("You can look at this now, but not change it."); this.visit(f.id); }
@@ -391,11 +405,13 @@ class OnlineState {
   /** What was changed elsewhere. `all` is everything that is there now. */
   #take(all: Cells, away: boolean) {
     const theirs = diff(this.#base, all);
-    if (!theirs.size) return;
+    for (const [k, a] of this.#ahead) { if ((all.get(k) ?? null) === a.v) this.#ahead.delete(k); else if (!this.#late(a)) theirs.delete(k); } // here already, and newer
+    if (!theirs.size) { this.#base = all; return; }
     const now = toCells(editor.file()), mine = quiet(diff(this.#last, now), this.#last), lost = !this.#base.size;
     const r = lost ? { mine: new Map() as Patch, clashes: [] } : rebase(this.#base, mine, theirs), want = patched(patched(this.#last, theirs), r.mine), was = this.#base;
     this.#base = all;
     this.#last = patched(this.#last, theirs);
+    this.#step?.aside(diff(now, want));
     try { editor.receive(diff(now, want), was); } catch { return void this.#afresh(); }
     if (!r.mine.size) this.#last = toCells(editor.file());
     if (away && r.clashes.length) this.#ask(r.clashes);
@@ -416,6 +432,7 @@ class OnlineState {
     const p = this.project!;
     if (p.role < 3 || editor.guest || this.asking) return false;
     if (!editor.still) return true;
+    this.#adopt();
     const patch = this.#mine();
     if (!patch.size && !this.#owed) return false;
     const doc = docFrom(patched(this.#base, patch));
@@ -433,6 +450,7 @@ class OnlineState {
     this.#rev = f.rev; this.#trail = f.trail; this.#tag = tag; this.#owed = false;
     this.#store();
     this.#know(f);
+    this.#line?.say({ saved: true });
     // Did somebody save between our looking and our saving? Then theirs is what came just before, and ours covers it.
     const before = await drive.before(p.id, f.rev).catch(() => "");
     if (!before || before === rev || !same()) return false;
@@ -518,14 +536,198 @@ class OnlineState {
     this.#later(0);
   }
 
-  // ---- with the next step -----------------------------------------------------------------------
+  // ---- people ---------------------------------------------------------------------------------
 
-  at(_where: Here["at"]) {}
-  async folk(): Promise<Person[]> { return []; }
-  async refreshNotes() {}
-  async say(_body: string, _more: object): Promise<string> { throw new Trouble("Comments aren't here yet."); }
-  async changeNote(_id: string, _patch: object) {}
-  async dropNote(_id: string) {}
+  #folk: { at: number; list: Promise<Person[]> } | null = null;
+  /** Everybody who was let in. Google tells only those who may change it. */
+  folk(again = false): Promise<Person[]> {
+    const p = this.project;
+    if (!p || !this.talks) return Promise.resolve([]);
+    if (again || !this.#folk || Date.now() - this.#folk.at > 60_000) this.#folk = { at: Date.now(), list: drive.people(p.id).catch(() => this.#talkers()) };
+    return this.#folk.list;
+  }
+  #talkers(): Person[] { return [...new Map(this.notes.map((n) => [n.userId ?? n.name, { id: n.userId, name: n.name, role: 2 }])).values()]; }
+  async invite(email: string, role: number) {
+    const p = this.project!;
+    await this.sent(); // they should find what is here now
+    await drive.invite(p.id, email, role, `Open it in Teqli: ${p.url}`);
+    this.#folk = null; this.#later(0);
+  }
+  async allowed(person: string, role: number) {
+    const p = this.project!.id;
+    await (role ? drive.roleOf(p, person, role) : drive.letGo(p, person));
+    this.#folk = null;
+    // Their word no longer counts, and what is said from now on is not for somebody who was taken out.
+    if (role < 3) await drive.livePart(p, { [`k.${person}`]: null, ...(!role && { live: newKey() }) }).catch(() => {});
+    this.#later(0);
+  }
+  /** An invited person chooses the file once, and from then on it just opens. From a press only. */
+  async chosen(key: string) {
+    if (!pass()) await this.connect();
+    if (!(await choose(key))) return false;
+    if (this.project?.id === key) this.#clear();
+    this.#id = "";
+    return this.visit(key);
+  }
+
+  // ---- comments ---------------------------------------------------------------------------------
+
+  #heardAt = 0;
+  async refreshNotes() {
+    const p = this.project;
+    if (!p || !this.talks || !pass()) return;
+    this.#heardAt = Date.now();
+    try { const got = await drive.notes(p.id, this.me!.id); if (this.project?.id === p.id && JSON.stringify(got) !== JSON.stringify(this.notes)) this.notes = got; } catch { /* the next time */ }
+  }
+  async say(body: string, more: { mentions?: string[]; parent?: string; screen?: string; node?: string; x?: number; y?: number }): Promise<string> {
+    const p = this.project!.id, id = more.parent ? await drive.answer(p, more.parent, body) : await drive.comment(p, body, { screen: more.screen, node: more.node, x: more.x ?? 0.5, y: more.y ?? 0.5 });
+    await this.refreshNotes();
+    return id;
+  }
+  async changeNote(id: string, patch: { body?: string; done?: boolean }) {
+    const p = this.project!.id;
+    if (patch.body !== undefined) await drive.reword(p, id, patch.body);
+    if (patch.done !== undefined) await drive.answer(p, id, "", patch.done ? "resolve" : "reopen");
+    await this.refreshNotes();
+  }
+  async dropNote(id: string) { await drive.unsay(this.project!.id, id); await this.refreshNotes(); }
+
+  // ---- at the same moment --------------------------------------------------------------------------
+
+  /** Whose screen mine goes along with, by the number of their line. */
+  following = $state("");
+  #line: Line | null = null;
+  #lineKey = "";
+  #meeting = "";
+  #step: InStep | null = null;
+  /** What came at once and isn't in Google Drive yet, as far as I know. */
+  #ahead = new Map<string, { v: string | null; from: string; at: number }>();
+  #left_ = new Map<string, number>(); // when somebody left
+  #queue: [string, [string, string | null][]][] = [];
+  #where: Here["at"] & { follows?: string } = {};
+  #tellAt = 0;
+  #beat = 0;
+
+  /** Whoever may change it makes the key, once it is shared, and leaves a signature. Then all who have it open meet. */
+  async #meet(f: File) {
+    if (this.#open || !this.me || !f.shared || !pass()) return this.#hangUp();
+    const me = this.me, key = `${f.id} ${f.live} ${f.role >= 3}`;
+    if ((f.live && key === this.#lineKey) || this.#meeting === key) return;
+    this.#meeting = key;
+    try {
+      const mine = f.role >= 3 ? await signer() : null, had = f.signers[me.id] ?? [], part: Record<string, string> = {};
+      if (!f.live) { if (f.role < 3) return; part.live = newKey(); }
+      if (mine && !had.includes(mine.name)) part[`k.${me.id}`] = [mine.name, ...had].slice(0, 2).join(" "); // two devices each
+      if (Object.keys(part).length) f = await drive.livePart(f.id, part);
+      if (this.project?.id !== f.id || !f.live) return;
+      this.project = f;
+      this.#hangUp();
+      this.#lineKey = `${f.id} ${f.live} ${f.role >= 3}`;
+      this.#line = new Line({
+        project: f.id, key: f.live, me: me.id, signer: mine,
+        names: (who) => (this.project as File | null)?.signers?.[who] ?? [],
+        up: (_, others) => { this.people = []; this.#step = new InStep(toCells(editor.file())); if (others.length) { this.#line!.say({ hi: true, at: this.#whole() }); this.#again(); } this.#listen(); },
+        down: () => { const now = Date.now(); for (const p of this.people) this.#left_.set(p.id, now); this.people = []; this.#step = null; this.#queue = []; this.following = ""; },
+        came: () => { this.#tell(true); this.#later(100); }, // their signature came just before them
+        gone: (id) => { this.#left_.set(`${id}`, Date.now()); this.people = this.people.filter((p) => p.id !== `${id}`); if (this.following === `${id}`) this.follow(""); },
+        heard: (from, m, own) => this.#hear(`${from}`, m, own),
+        strange: () => { if (Date.now() - this.#tellAt > 3000) { this.#tellAt = Date.now(); this.#later(0); setTimeout(() => this.#line?.say({ hi: true, at: this.#whole() }), 1500); } }, // look who they are, and have it said again
+      });
+    } catch { /* it comes by Google Drive */ } finally { this.#meeting = ""; }
+  }
+  #hangUp() {
+    this.#line?.close(); this.#line = null; this.#lineKey = ""; this.#step = null; this.#queue = []; this.#ahead.clear(); this.#left_.clear();
+    clearTimeout(this.#beat); this.#beat = 0; this.people = []; this.following = "";
+  }
+  /** What I did that isn't in Google Drive yet, for somebody who just came. */
+  #again() {
+    if (editor.guest || !this.#step) return;
+    const mine = [...this.#mine()].filter(([, v]) => (v?.length ?? 0) < 60_000).slice(0, 2000);
+    if (mine.length) this.#step.sent(this.#line!.say({ do: mine }), mine);
+  }
+  #hear(from: string, m: Said, own: boolean) {
+    if (own) { if (m.do) this.#step?.back(m.n); return; }
+    if (m.at) {
+      const a = m.at as Here["at"] & { name?: string; role?: number; follows?: string }, was = this.people.find((p) => p.id === from), { name, role, follows, ...at } = a, who = { id: from, user: m.u, name: String(name || was?.name || "Somebody").slice(0, 60), role: role ?? was?.role ?? 1, follows, at: { ...was?.at, ...at } };
+      this.people = was ? this.people.map((p) => (p === was ? who : p)) : [...this.people, who];
+    }
+    if (m.hi) { this.#tell(true); this.#again(); }
+    if (m.saved && this.project) this.#later(300);
+    if (m.do && Array.isArray(m.do)) { this.#queue.push([from, m.do]); this.#hearAll(); }
+  }
+  /** Not while something is held: it would be pulled out of the hand. */
+  #hearAll() {
+    if (!this.#queue.length || !this.#step || !editor.still || this.asking) return;
+    this.#news();
+    const at = Date.now(), first = toCells(editor.file());
+    let now = first; const put: Patch = new Map();
+    for (const [from, p] of this.#queue.splice(0)) {
+      const r = this.#step.take(p, now);
+      now = patched(now, r.put);
+      for (const [k, v] of r.put) put.set(k, v);
+      this.#last = patched(this.#last, r.theirs);
+      for (const [k, v] of r.theirs) if ((this.#base.get(k) ?? null) === v) this.#ahead.delete(k); else this.#ahead.set(k, { v, from, at });
+    }
+    for (const [k, v] of put) if ((first.get(k) ?? null) === v) put.delete(k);
+    try { editor.receive(put, first); } catch { this.#later(0); }
+  }
+  /** Tell the others what changed here since the last time. */
+  #news() {
+    if (editor.guest || !this.#step || !this.#line?.open || !this.people.length) return;
+    const p = this.#step.news(toCells(editor.file()));
+    if (p) this.#step.sent(this.#line.say({ do: p }), p);
+  }
+  /** While others are here: look a few times a second, less often when a project is so big that looking takes long. */
+  #listen() {
+    clearTimeout(this.#beat);
+    const go = () => {
+      const t = performance.now();
+      if (this.people.length) { if (this.#touched) { this.#touched = false; this.#news(); } this.#hearAll(); }
+      this.#beat = window.setTimeout(go, Math.max(100, (performance.now() - t) * 8));
+    };
+    this.#beat = window.setTimeout(go, 100);
+  }
+  #touched = false;
+  /** Something may have been changed. */
+  touch = () => { this.#touched = true; };
+  #late(a: { from: string; at: number }) { const gone = this.#left_.get(a.from); return Date.now() - a.at > LATE || (gone !== undefined && Date.now() - Math.max(gone, a.at) > LEFT); }
+  /** What somebody else did and never saved is mine to save. So is what my own change stands on. */
+  #adopt() {
+    if (!this.#ahead.size) return;
+    const holder = (k: string) => { const [a, b, c] = k.split("/"); return a === "n" ? `n/${b}/${c}` : /^[bmil]#?$|^n#$/.test(a) ? `b/${b}` : ""; }, stands = new Set<string>();
+    for (const k of this.#mine().keys()) { const h = holder(k), b = `b/${k.split("/")[1]}`; for (const x of [h, h && b]) if (x && !this.#base.has(`${x}/id`) && this.#last.has(`${x}/id`)) stands.add(x); }
+    const last = new Map(this.#last);
+    for (const [k, a] of this.#ahead) {
+      const was = this.#base.get(k);
+      if (!this.#late(a) && !stands.has(holder(k))) continue;
+      this.#ahead.delete(k);
+      if (was === undefined) last.delete(k); else last.set(k, was);
+    }
+    this.#last = last;
+  }
+  #whole() { return { ...this.#where, name: this.me?.name, role: this.project?.role }; }
+  #telling = 0;
+  #tell(all = false) {
+    if (!this.#line?.open) return;
+    if (all) { this.#line.say({ at: this.#whole() }); return; }
+    this.#telling ||= window.setTimeout(() => { this.#telling = 0; if (this.people.length) this.#line?.say({ at: this.#whole() }); }, 50);
+  }
+  /** Where I am, for the others. */
+  at(where: Here["at"]) { this.#where = { ...this.#where, ...where }; if (this.people.length) this.#tell(); }
+  /** Go along with somebody's screen, or with nobody's. */
+  follow(id: string) { this.following = id; this.#where = { ...this.#where, follows: id || undefined }; this.#tell(); }
+  /** Whether they go along with mine. */
+  followed(p: Here) { return !!p.follows && p.follows === `${this.#line?.id}`; }
+
+  // ---- who changed what ---------------------------------------------------------------------------
+
+  /** Whether the open project has a history in Google Drive that this person may see. */
+  told(id: string) { return id === this.#id && this.talks && (this.project?.role ?? 0) >= 3 && !!pass(); }
+  /** What I did on this device is kept here already, from `first` on. */
+  async sittings(first: number) {
+    const p = this.project!, { saves, names } = await drive.saves(p.id);
+    return sittings(saves, names).filter((v) => v.name || v.others || v.at < first).map(({ others: _, ...v }) => ({ ...v, tree: `online:${p.id}:${v.id}` }));
+  }
 
   tell = (e: unknown) => editor.say(why(e));
 }
@@ -538,7 +740,23 @@ async function joined(id: string, before: string, base: Cells, mine: Cells, f: F
   await drive.save(id, both, longer(f.trail, newTag())); // what is kept here stays one save behind: opening it takes the other's changes in
 }
 
+/** Saves that belong together, as one version: until somebody stops for a while, somebody else goes on, or it was given a name. Its last save is how it was. */
+const STOP = 15 * 60_000;
+export function sittings(saves: Save[], names: Record<string, string>) {
+  const out: { id: string; at: number; text: string; count: number; by: string[]; name?: string; others: boolean }[] = [];
+  for (const s of saves) {
+    const last = out.at(-1), name = names[shortOf(s.id)];
+    if (last && !last.name && s.at - last.at < STOP && last.by[0] === s.who) { last.id = s.id; last.at = s.at; if (name) last.name = name; }
+    else out.push({ id: s.id, at: s.at, text: "", count: 0, by: [s.who], others: !s.me, ...(name && { name }) });
+  }
+  return out;
+}
+
 export const online = new OnlineState();
+cloud.on = (id) => online.told(id);
+cloud.list = (first) => online.sittings(first);
+cloud.load = (tree) => { const [, pid, ...rev] = tree.split(":"); return drive.old(pid, rev.join(":")); };
+cloud.name = async (name, id) => { const p = online.project; if (!p) return; if (!id) await online.sent(); await drive.nameSave(p.id, id ?? online.rev, name); };
 around.saved = (id) => online.saved(id);
 around.opened = (id) => void online.opened(id);
 /** For opening a file that came from elsewhere: the engine agrees first. */

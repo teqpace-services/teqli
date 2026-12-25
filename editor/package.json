@@ -11,7 +11,7 @@
     "check": "svelte-check --fail-on-warnings",
     "test": "vitest run",
     "icons": "node scripts/icons.mjs",
-    "e2e": "vite build && node tests/e2e.mjs && node tests/features.mjs && node tests/library.mjs && node tests/drive.mjs && node ../bindings/web/tests/player.mjs",
+    "e2e": "vite build && node tests/e2e.mjs && node tests/features.mjs && node tests/library.mjs && node tests/drive.mjs && node tests/together.mjs && node tests/live.mjs && node tests/inspect.mjs && node tests/export.mjs && node tests/tools.mjs && node tests/over.mjs && node tests/cut.mjs && node ../bindings/web/tests/player.mjs",
     "build:vcs": "vite build -c vite.vcs.config.ts",
     "build:agent": "vite build -c vite.agent.config.ts",
     "build:chat": "vite build -c vite.chat.config.ts"

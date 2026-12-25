@@ -63,3 +63,9 @@ test("links to a screen that goes are taken away", () => {
   expect(unlink(a, new Set(["b"])).nodes!.map((n) => n.link)).toEqual([undefined, { back: true }]);
   expect(unlink(a, new Set(["z"]))).toBe(a);
 });
+
+test("a screen that opens over another has a way out, unless it stays until it is answered", () => {
+  const with_ = (link: object) => ({ home: "a", pages: [{ id: "p", name: "P", screens: ["a", "b"] }], parts: { a: screen("a", "Welcome", [button("1", "Start", { to: "b", ...link } as never)]), b: screen("b", "Menu") } });
+  expect(troubles(with_({ over: "bottom" }))).toEqual([]);
+  expect(troubles(with_({ over: "bottom", stay: true })).map((t) => t.kind)).toEqual(["stuck"]);
+});

@@ -1,0 +1,256 @@
+{
+ "format": "teq",
+ "formatVersion": "0.0.7",
+ "name": "Scrolling",
+ "board": {
+  "id": "b",
+  "width": 400,
+  "height": 900,
+  "background": "#FFFFFF",
+  "scroll": 700
+ },
+ "feel": {
+  "buzz": true,
+  "sound": true
+ },
+ "inputs": [],
+ "nodes": [
+  {
+   "id": "list",
+   "type": "frame",
+   "name": "list",
+   "look": {
+    "x": 200,
+    "y": 300,
+    "width": 360,
+    "height": 240,
+    "fill": "#F4EEF2",
+    "cornerRadius": 20
+   },
+   "clip": true,
+   "scroll": "y"
+  },
+  {
+   "id": "row0",
+   "type": "rect",
+   "name": "row0",
+   "look": {
+    "x": 200,
+    "y": 220,
+    "width": 330,
+    "height": 60,
+    "fill": "#FFFFFF",
+    "cornerRadius": 12,
+    "text": "Row 1",
+    "fontSize": 16,
+    "textColor": "#231733"
+   },
+   "rig": {
+    "parent": "list"
+   }
+  },
+  {
+   "id": "row1",
+   "type": "rect",
+   "name": "row1",
+   "look": {
+    "x": 200,
+    "y": 290,
+    "width": 330,
+    "height": 60,
+    "fill": "#FFFFFF",
+    "cornerRadius": 12,
+    "text": "Row 2",
+    "fontSize": 16,
+    "textColor": "#231733"
+   },
+   "rig": {
+    "parent": "list"
+   }
+  },
+  {
+   "id": "row2",
+   "type": "rect",
+   "name": "row2",
+   "look": {
+    "x": 200,
+    "y": 360,
+    "width": 330,
+    "height": 60,
+    "fill": "#FFFFFF",
+    "cornerRadius": 12,
+    "text": "Row 3",
+    "fontSize": 16,
+    "textColor": "#231733"
+   },
+   "rig": {
+    "parent": "list"
+   }
+  },
+  {
+   "id": "row3",
+   "type": "rect",
+   "name": "row3",
+   "look": {
+    "x": 200,
+    "y": 430,
+    "width": 330,
+    "height": 60,
+    "fill": "#FFFFFF",
+    "cornerRadius": 12,
+    "text": "Row 4",
+    "fontSize": 16,
+    "textColor": "#231733"
+   },
+   "rig": {
+    "parent": "list"
+   }
+  },
+  {
+   "id": "row4",
+   "type": "rect",
+   "name": "row4",
+   "look": {
+    "x": 200,
+    "y": 500,
+    "width": 330,
+    "height": 60,
+    "fill": "#FFFFFF",
+    "cornerRadius": 12,
+    "text": "Row 5",
+    "fontSize": 16,
+    "textColor": "#231733"
+   },
+   "rig": {
+    "parent": "list"
+   }
+  },
+  {
+   "id": "row5",
+   "type": "rect",
+   "name": "row5",
+   "look": {
+    "x": 200,
+    "y": 570,
+    "width": 330,
+    "height": 60,
+    "fill": "#FFFFFF",
+    "cornerRadius": 12,
+    "text": "Row 6",
+    "fontSize": 16,
+    "textColor": "#231733"
+   },
+   "rig": {
+    "parent": "list"
+   }
+  },
+  {
+   "id": "row6",
+   "type": "rect",
+   "name": "row6",
+   "look": {
+    "x": 200,
+    "y": 640,
+    "width": 330,
+    "height": 60,
+    "fill": "#FFFFFF",
+    "cornerRadius": 12,
+    "text": "Row 7",
+    "fontSize": 16,
+    "textColor": "#231733"
+   },
+   "rig": {
+    "parent": "list"
+   }
+  },
+  {
+   "id": "row7",
+   "type": "rect",
+   "name": "row7",
+   "look": {
+    "x": 200,
+    "y": 710,
+    "width": 330,
+    "height": 60,
+    "fill": "#FFFFFF",
+    "cornerRadius": 12,
+    "text": "Row 8",
+    "fontSize": 16,
+    "textColor": "#231733"
+   },
+   "rig": {
+    "parent": "list"
+   }
+  },
+  {
+   "id": "glass",
+   "type": "rect",
+   "name": "glass",
+   "look": {
+    "x": 200,
+    "y": 200,
+    "width": 360,
+    "height": 48,
+    "fill": "#FFFFFF80",
+    "backBlur": 12,
+    "text": "Today",
+    "fontSize": 18,
+    "textColor": "#231733"
+   }
+  },
+  {
+   "id": "buddy",
+   "type": "ellipse",
+   "name": "buddy",
+   "look": {
+    "x": 200,
+    "y": 560,
+    "width": 120,
+    "height": 120,
+    "fill": "#FF7A59"
+   },
+   "behavior": {
+    "personality": {
+     "preset": "curious"
+    },
+    "behaviors": [
+     {
+      "type": "attention"
+     },
+     {
+      "type": "squash"
+     }
+    ],
+    "rules": [
+     {
+      "when": {
+       "press": true
+      },
+      "then": [
+       {
+        "emit": "hello"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "eye",
+   "type": "ellipse",
+   "name": "eye",
+   "look": {
+    "x": 220,
+    "y": 540,
+    "width": 16,
+    "height": 20,
+    "fill": "#231733"
+   },
+   "rig": {
+    "parent": "buddy",
+    "look": 8,
+    "blink": true
+   }
+  }
+ ]
+}

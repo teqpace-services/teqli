@@ -42,7 +42,7 @@ if (typeof document !== "undefined") {
     return pen.measureText(text).width;
   });
 }
-const STYLE = ["fill", "gradient", "stroke", "strokeWidth", "dash", "opacity", "shadow", "blur", "blend", "textColor", "textStroke", "textStrokeWidth", "font", "fontSize", "fontWeight", "letterSpacing", "lineHeight"] as const satisfies (keyof Look)[];
+const STYLE = ["fill", "gradient", "stroke", "strokeWidth", "dash", "opacity", "shadow", "blur", "blend", "textColor", "textStroke", "textStrokeWidth", "font", "fontSize", "fontWeight", "letterSpacing", "lineHeight", "corners", "cornerRadius", "fills", "strokeAlign", "strokes", "shadows", "underline", "strike", "case"] as const satisfies (keyof Look)[];
 /** Any part of a copy, so `locked` explains why it can't change. */
 const partsIn = (doc: Doc, copy: TeqNode) => doc.nodes?.find((n) => n.rig?.parent === copy.id)?.id ?? copy.id;
 const SAVED = "teqli.editor.doc";
@@ -80,7 +80,7 @@ class Editor {
   naming = $state("");
   selection = $state<string[]>([]);
   tool = $state<Tool>("select");
-  panel = $state<"design" | "behave">("design");
+  panel = $state<"design" | "behave" | "inspect">("design");
   /** What the drawer by the menu shows. Empty when it's closed. */
   drawer = $state<"" | "templates" | "layers" | "insert" >("layers");
   /** The Style page is up. */
@@ -93,6 +93,10 @@ class Editor {
   follower = $state.raw<Follow | null>(null);
   /** On a phone, the sheet with Look and Life is up. */
   sheet = $state(false);
+  /** Rulers along the canvas, and the guides, columns and rows to line things up with. */
+  rulers = $state(typeof localStorage !== "undefined" && localStorage.getItem("teqli.rulers") === "on");
+  aids = $state(true);
+  showRulers(on = !this.rulers) { this.rulers = on; try { localStorage.setItem("teqli.rulers", on ? "on" : ""); } catch { /* just not remembered */ } }
   /** What floats over the canvas takes this much from each side. */
   room = $state({ l: 0, r: 0, t: 0, b: 0, side: 30 });
   /** Something is being dragged on the canvas: the bar beside it waits. */
@@ -205,10 +209,13 @@ class Editor {
 
   /** Everything others changed while this project was open, so that going back never takes their work away. */
   #others: { patch: Patch; was: Cells }[] = [];
+  #seen = 0;
   /** Put somebody else's changes in. Not a step of ours: undo leaves them be. */
   receive(patch: Patch, was: Cells) {
     if (!patch.size) return;
-    this.#others.push({ patch, was });
+    // Many small ones in a row, with nothing of mine in between, are one.
+    const last = this.#others.at(-1);
+    if (last && this.#others.length > this.#seen) for (const [k, v] of patch) last.patch.set(k, v); else this.#others.push({ patch: new Map(patch), was });
     const at = this.at, before = rectOf(this.doc), doc = this.doc, p = { shared: doc, pages: this.pages, parts: { ...this.others, [at]: doc }, home: this.home } as unknown as Parameters<typeof apply>[0];
     // The others are replaced, never changed in place.
     for (const id of new Set([...patch.keys()].filter((k) => /^[bmniol]#?\//.test(k)).map((k) => decodeURIComponent(k.split("/")[1])))) if (id !== at && p.parts[id]) p.parts[id] = { ...p.parts[id], board: { ...p.parts[id].board } };
@@ -240,7 +247,7 @@ class Editor {
     return { ...step, doc: pack(next), others, pages: p.pages, home: p.home };
   }
 
-  #step(): Step { return { doc: pack(this.doc), id: this.#id, others: this.others, pages: this.pages, home: this.home, seen: this.#others.length }; }
+  #step(): Step { this.#seen = this.#others.length; return { doc: pack(this.doc), id: this.#id, others: this.others, pages: this.pages, home: this.home, seen: this.#others.length }; }
   #remember(step: Step) {
     this.#undo.push(step);
     if (this.#undo.length > 200) this.#undo.shift();
@@ -274,7 +281,7 @@ class Editor {
     if (!this.line) this.timeline = this.lines[0]?.id ?? "";
     this.#tag = "";
     this.#stay(was, id !== this.#id || page !== this.page?.id);
-    if (id !== this.#id) { this.#others = []; history.begin(this.#id, this.file()); around.opened?.(this.#id); }
+    if (id !== this.#id) { this.#others = []; this.#seen = 0; history.begin(this.#id, this.file()); around.opened?.(this.#id); }
     this.#flags();
     this.#save();
   }
@@ -352,7 +359,7 @@ class Editor {
     history.keep();
     if (!was) this.#remember(this.#step());
     this.#id = id || recent.fresh();
-    this.#others = [];
+    this.#others = []; this.#seen = 0;
     this.guest = guest;
     this.#show(doc);
     if (guest) this.begin(); else history.begin(this.#id, this.file());
@@ -363,7 +370,7 @@ class Editor {
   /** Put the open project down, so it can go in the bin: an empty one takes its place. */
   putDown() {
     this.#id = recent.fresh();
-    this.#others = [];
+    this.#others = []; this.#seen = 0;
     this.guest = false;
     this.#show(blankDoc());
     history.begin(this.#id, this.file());
@@ -858,7 +865,7 @@ class Editor {
   pasteStyle() {
     if (!this.#style) return this.say("Copy a style from another layer first.");
     for (const n of this.selected) {
-      const keep = STYLE.filter((p) => (n.type === "text" ? p !== "fill" && p !== "gradient" && p !== "stroke" && p !== "strokeWidth" : n.look.text || !/^(text|font|letter|line)/.test(p)));
+      const keep = STYLE.filter((p) => (n.type === "text" ? p !== "fill" && p !== "gradient" && p !== "stroke" && p !== "strokeWidth" : n.look.text || !/^(text|font|letter|line|underline|strike$|case)/.test(p)));
       this.set(Object.fromEntries(keep.map((p) => [p, this.#style![p]])), [n.id]);
     }
   }
@@ -1207,13 +1214,17 @@ class Editor {
     const next = uid("img"), asset = meshPicture(mesh);
     this.change((d) => { const { [key]: was, ...rest } = d.assets ?? {}; d.assets = { ...(d.nodes!.some((n) => n.id !== id && n.look.image === key) ? { ...rest, [key]: was } : rest), [next]: asset }; setLook(d, [id], { mesh, image: next }); }, `mesh ${id}`);
   }
+  pictureOf(id: string) { return this.doc.assets?.[find(this.doc, id)?.look.image ?? ""]; }
+  /** Another picture in the same place. */
+  newPicture(id: string, asset: Asset) { const key = uid("img"); this.change((d) => { d.assets = { ...d.assets, [key]: asset }; setLook(d, [id], { image: key }); }); }
+  /** The picture whose subject is being cut out. */
+  cutting = $state("");
   async cutOut(id: string, reach: number) {
     const n = find(this.doc, id), asset = this.doc.assets?.[n?.look.image ?? ""];
     if (!n || !asset) return;
     const { asset: cut, part } = await withoutBackground(asset, reach);
     if (part < 0.01) return this.say("There's no plain background to take away. It works on one even colour, like a product on white.");
-    const key = uid("img");
-    this.change((d) => { d.assets = { ...d.assets, [key]: cut }; setLook(d, [id], { image: key }); });
+    this.newPicture(id, cut);
     part > 0.97 ? this.gone("Almost all of it went. Undo, and try with less.") : this.gone("Background taken away.");
   }
   async simplify() {
@@ -1304,6 +1315,11 @@ class Editor {
     const { l, r, t, b: foot, side } = this.room, w = width - l - r, h = height - t - foot;
     this.zoom = Math.max(0.05, Math.min(most, (w - side * 2) / b.width, (h - side * 1.4) / b.height));
     this.pan = { x: l + (w - b.width * this.zoom) / 2 - b.x * this.zoom, y: t + (h - b.height * this.zoom) / 2 - b.y * this.zoom };
+  }
+  /** The part of the board that shows between the panels: `frame` with this puts it there again. */
+  seen(width: number, height: number) {
+    const { l, r, t, b: foot, side } = this.room, w = width - l - r, h = height - t - foot;
+    return { x: (l + side - this.pan.x) / this.zoom, y: (t + side * 0.7 - this.pan.y) / this.zoom, width: Math.max(1, w - side * 2) / this.zoom, height: Math.max(1, h - side * 1.4) / this.zoom };
   }
   bounds() {
     return union(this.selected.map(boxOf));

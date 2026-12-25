@@ -88,7 +88,7 @@ const overviews = async (doc) => { const { kit } = await load(), out = []; for (
 // ---- what Claude can do -----------------------------------------------------------------------------------
 
 export const ONLINE_FORMATS = ["png", "jpg", "svg", "pdf", "print", "lottie", "lottie-json", "teq"];
-const LOOK = "Look fields: left, top, width, height (board units; left/top place the top-left corner, or give x/y for the centre), rotation, opacity 0-1, fill, stroke, strokeWidth, cornerRadius, gradient {type: linear|radial|angular, angle, stops: [{at 0-1, color}]}, shadow {x, y, blur, color}, blur. Text: text, textColor, fontSize, fontWeight, align left|center|right, lineHeight, letterSpacing. Colours are #RRGGBB or #RRGGBBAA. Set a field to null to remove it.";
+const LOOK = "Look fields: left, top, width, height (board units; left/top place the top-left corner, or give x/y for the centre), rotation, opacity 0-1, fill, stroke, strokeWidth, strokeAlign inside|outside, cornerRadius, corners [top left, top right, bottom right, bottom left], gradient {type: linear|radial|angular, angle, stops: [{at 0-1, color}]}, shadow {x, y, blur, color}, blur. More of the same, drawn on top in order: fills [{color or gradient, opacity}], strokes [{color, width, align}], shadows [{x, y, blur, color, spread, inner}]. Text: text, textColor, fontSize, fontWeight, align left|center|right, lineHeight, letterSpacing, underline, strike, case upper|lower|title, list bullets|numbers, maxLines (with wrap), runs [{from, to, fontWeight, textColor, font, fontSize, underline, strike}] for part of the words, counted in characters. Colours are #RRGGBB or #RRGGBBAA. Set a field to null to remove it.";
 const SCREEN = { type: "string", description: "In a project of many screens: which one, by name or id. Default: the one it opens on." };
 /** `home` is the folder on this computer. Online there is none: designs are in the person's Google Drive. */
 export function toolList({ home, online }) {
@@ -146,7 +146,7 @@ return [
 Screens: one project can hold many, like those of an app, a game or a set of designs, all behind one link. Any change can say screen (a name or id); without it, changes go to the screen last added or named.
 - screen_add {name, page, size | width, height, background, copy (a screen to copy)}: a new screen, as big as the current one unless told. page is a page's name, made if it isn't there. The changes after it go on it.
 - screen_set {screen, name, page, x, y, opensFirst}, screen_remove {screen}.
-- link {id, to (a screen) | back: true, how: slide|rise|fade|grow|none, none: true to unlink}: pressing that layer goes there on the play page.`,
+- link {id, to (a screen) | back: true, how: slide|push|rise|fade|grow|move|none, over: middle|top|bottom|left|right, none: true to unlink}: pressing that layer goes there on the play page. move makes layers with the same name on both screens travel to their new place. over opens the screen on top of this one, like a sheet, menu or dialog; back closes it.`,
     inputSchema: { type: "object", properties: {
       path: PATH, screen: SCREEN,
       changes: { type: "array", items: { type: "object", properties: { op: { type: "string", enum: ["set", "add", "element", "element_props", "remove", "order", "alive", "still", "personality", "colour", "palette", "board", "screen_add", "screen_set", "screen_remove", "link"] }, screen: SCREEN }, required: ["op"], additionalProperties: true } },

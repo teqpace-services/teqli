@@ -11,7 +11,9 @@
   import Icon from "./Icon.svelte";
   import { boxOf, clone, createNode, find, holderOf, holds, isHidden, isLocked, partsOf, type Rect, resized, snap, type TeqNode, uid, union, withParts } from "./model";
   import { type Anchor, fromBoard, parse, pointToNode, shape, type Sub, write } from "./paths";
+  import { cells, marks, stops } from "./lines";
   import { panels } from "./panels.svelte";
+  import { measured } from "./inspect";
   import { type Part, rectOf, wiresOf } from "./project";
   import { Preview } from "./preview";
   import { nameField, openMenu, pickAll, screenMenu } from "./screen-menu";
@@ -29,6 +31,10 @@
   let picked = $state<[number, number] | null>(null); // the point being edited: which outline, which point
   let sizing = $state(false); // a handle is being dragged: show the numbers
   let landing = $state(""); // the frame a dragged layer would go into
+  let lastAt: number[] = [0, 0];
+  let alt = $state(false); // held: show the gaps around what is picked
+  let guiding = $state<{ axis: "x" | "y"; at: number; gone: boolean } | null>(null); // a guide being dragged
+  let wide = $state(0), high = $state(0);
   let drag: ((x: number, y: number, e: PointerEvent) => void) | null = null;
   let finish: (() => void) | null = null;
 
@@ -218,7 +224,17 @@
     (document.activeElement as HTMLElement | null)?.blur?.(); // commit any field being typed in
     host.setPointerCapture(e.pointerId);
     editor.hover = "";
-    if (e.button === 1 || spaceHeld || editor.tool === "hand" || editor.guest) return startPan(e);
+    lastAt = [e.clientX, e.clientY];
+    if (editor.guest && !e.button && !spaceHeld) { // picking shows its values; dragging still moves the view
+      const hit = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest<SVGElement>("[data-id]")?.dataset.id).find(Boolean), from = [e.clientX, e.clientY];
+      startPan(e);
+      const end = finish!;
+      finish = () => { end(); if (Math.hypot(lastAt[0] - from[0], lastAt[1] - from[1]) < 4) editor.select(hit ? [e.metaKey || e.ctrlKey ? hit : editor.pick(hit)] : []); };
+      return;
+    }
+    if (e.button === 1 || spaceHeld || editor.tool === "hand") return startPan(e);
+    const line = (e.target as Element).closest<SVGElement>("[data-guide]")?.dataset.guide?.split(" ");
+    if (line && !e.button) return startGuide(line[0] as "x" | "y", +line[1], e);
     const el = cross(e), [x0, y0] = point(e);
     if (editor.tool === "pen") return startPen(x0, y0, e);
     if (editor.tool === "line" || editor.tool === "arrow") return startLine(x0, y0);
@@ -253,6 +269,26 @@
     panning = true;
     drag = (_x, _y, ev) => (editor.pan = { x: from.x + ev.clientX, y: from.y + ev.clientY });
     finish = () => (panning = false);
+  }
+
+  // ---- rulers and guides ----------------------------------------------------------
+
+  const RULER = 11; // as thick as the space round the panels
+  const ruled = $derived(editor.rulers && !editor.simple && !editor.guest && !panels.phone);
+  const lined = $derived(editor.aids && !editor.simple && !editor.guest);
+  /** Pulled out of a ruler, or moved. Back on the ruler it is gone. */
+  function startGuide(axis: "x" | "y", i: number, e: PointerEvent) {
+    const end = editor.gesture(), box = host.getBoundingClientRect(), old = $state.snapshot(editor.doc.board.guides) ?? {}, rest = (old[axis] ?? []).filter((_, j) => j !== i);
+    editor.aids = true;
+    const put = (list: number[]) => { const next = { ...old, [axis]: list }; for (const k of ["x", "y"] as const) if (!next[k]?.length) delete next[k]; if (next.x || next.y) editor.doc.board.guides = next; else delete editor.doc.board.guides; };
+    const to = (x: number, y: number, ev: PointerEvent) => {
+      const at = Math.round(axis === "x" ? x : y), gone = axis === "x" ? ev.clientX - box.left < RULER : ev.clientY - box.top < RULER;
+      guiding = { axis, at, gone };
+      put(gone ? rest : [...rest, at]);
+    };
+    if (i < 0) to(...point(e), e);
+    drag = to;
+    finish = () => { guiding = null; end(); };
   }
 
   // ---- drawing ----------------------------------------------------------------
@@ -456,6 +492,7 @@
     const start = union(tops.map(boxOf))!, holder = holderOf(editor.doc, tops[0]);
     const others = [
       { x: 0, y: 0, width: board.width, height: board.height },
+      ...(lined ? stops(editor.doc) : []),
       ...nodes.filter((n) => !from.has(n.id) && !n.part && (holderOf(editor.doc, n) === holder || n === holder)).map(boxOf),
     ];
     // Parts stuck on something that isn't a group or frame, like eyes, stay stuck to it.
@@ -489,7 +526,7 @@
           if (editor.inside) editor.inside = landing;
         }
         const now = find(editor.doc, landing);
-        if (now?.layout) reorderBy(now, ids, at);
+        if (now?.layout && !tops[0].pin?.free) reorderBy(now, ids, at);
       }
       landing = "";
       end();
@@ -567,11 +604,12 @@
   }
 
   function move(e: PointerEvent) {
+    lastAt = [e.clientX, e.clientY]; alt = e.altKey;
     const [x, y] = point(e);
     if (editor.tool === "pen" && pen.length && !drag) penAt = [x, y];
     if (drag) { drag(x, y, e); if (!panning) editor.busy = true; }
     if (drag || e.pointerType === "touch") return;
-    const hit = editor.tool === "select" && !editor.points && !editor.guest ? (e.target as Element).closest<SVGElement>("[data-id]")?.dataset.id : "";
+    const hit = (editor.tool === "select" || editor.guest) && !editor.points ? (e.target as Element).closest<SVGElement>("[data-id]")?.dataset.id : "";
     const over = !hit ? "" : e.metaKey || e.ctrlKey ? hit : editor.pick(hit);
     if (over !== editor.hover) editor.hover = over;
   }
@@ -596,6 +634,7 @@
   const onScreen = (x: number, y: number) => [x * editor.zoom + editor.pan.x, y * editor.zoom + editor.pan.y];
   const around = $derived(editor.animating ? null : union(editor.selected.map(boxOf)));
   const hovered = $derived(editor.hover && !editor.selection.includes(editor.hover) ? find(editor.doc, editor.hover) : undefined);
+  const spaces = $derived(alt && editor.one && !editor.busy && !editor.animating && !points ? measured(editor.doc, editor.one, editor.hover) : []);
   const frames = $derived(editor.simple ? [] : nodes.filter((n) => n.type === "frame" && !n.rig && !n.look.rotation && !n.element && !isHidden(editor.doc, n)));
   function up() {
     const done = finish;
@@ -638,15 +677,15 @@
 </script>
 
 <svelte:window
-  onkeydown={(e) => { if (e.code === "Space" && !typing(e) && !editor.playing) { e.preventDefault(); spaceHeld = true; } }}
-  onkeyup={(e) => { if (e.code === "Space") spaceHeld = false; }}
-  onblur={() => (spaceHeld = false)}
+  onkeydown={(e) => { if (e.code === "Space" && !typing(e) && !editor.playing) { e.preventDefault(); spaceHeld = true; } if (e.key === "Alt") alt = true; }}
+  onkeyup={(e) => { if (e.code === "Space") spaceHeld = false; if (e.key === "Alt") alt = false; }}
+  onblur={() => (spaceHeld = alt = false)}
 />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="stage" class:drawing={editor.tool !== "select"} class:hand={spaceHeld || editor.tool === "hand"} class:panning class:dropping
-  bind:this={host} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} ondblclick={doubleClick} oncontextmenu={menu} onpointerleave={() => (editor.hover = "")}
+  bind:this={host} bind:clientWidth={wide} bind:clientHeight={high} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} ondblclick={doubleClick} oncontextmenu={menu} onpointerleave={() => (editor.hover = "")}
   ondragover={(e) => { e.preventDefault(); dropping = true; }} ondragleave={() => (dropping = false)} ondrop={drop}
 >
   <svg width="100%" height="100%" role="group" aria-label="Canvas">
@@ -713,7 +752,7 @@
           {:else}
             <rect class="box" x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} stroke-width={1.5 / z} />
             {#if n.rig && !holderOf(editor.doc, n) && find(editor.doc, n.rig.parent)}<circle r={3 / z} class="pin" />{/if}
-            {#if editor.one}
+            {#if editor.one && !editor.guest}
               <line y1={-n.look.height / 2} y2={-n.look.height / 2 - 22 / z} stroke-width={1.5 / z} />
               <circle class="handle" data-handle="rotate" style:cursor="grab" cy={-n.look.height / 2 - 22 / z} r={5 / z} stroke-width={1.5 / z} />
               {#if !editor.animating}{#each HANDLES as [hx, hy], i}
@@ -746,8 +785,18 @@
         <rect class="bleed" x={-bleed} y={-bleed} width={board.width + bleed * 2} height={board.height + bleed * 2} stroke-width={1 / editor.zoom} />
         <rect class="safe" x={safe} y={safe} width={Math.max(0, board.width - safe * 2)} height={Math.max(0, board.height - safe * 2)} stroke-width={1 / editor.zoom} stroke-dasharray="{4 / editor.zoom}" />
       {/if}
+      {#if lined}
+        {#if board.grid}{#each cells(board.grid, { x: 0, y: 0, width: board.width, height: board.height }) as c}<rect class="cell" {...c} />{/each}{/if}
+        {#each nodes as n (n.id)}{#if n.grid && !isHidden(editor.doc, n)}<g transform={place(n)}>{#each cells(n.grid, { x: -n.look.width / 2, y: -n.look.height / 2, width: n.look.width, height: n.look.height }) as c}<rect class="cell" {...c} />{/each}</g>{/if}{/each}
+        {#each ["x", "y"] as const as axis}{#each board.guides?.[axis] ?? [] as at, i}{@const z = editor.zoom}{@const far = 100000}
+          <g class="own" class:down={axis === "y"} data-guide="{axis} {i}"><title>Guide at {at}. Drag it back to the ruler to remove it</title>
+            {#each [9, 1] as w}<line x1={axis === "x" ? at : -far} x2={axis === "x" ? at : far} y1={axis === "y" ? at : -far} y2={axis === "y" ? at : far} stroke-width={w / z} class:reach={w > 1} />{/each}</g>
+        {/each}{/each}
+      {/if}
       {#if guides.x !== null}<line class="guide" x1={guides.x} x2={guides.x} y1="0" y2={board.height} stroke-width={1 / editor.zoom} />{/if}
       {#if guides.y !== null}<line class="guide" y1={guides.y} y2={guides.y} x1="0" x2={board.width} stroke-width={1 / editor.zoom} />{/if}
+      {#each spaces as g}{@const z = editor.zoom}<line class="gap" x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2} stroke-width={1 / z} />
+        <g class="much" transform="translate({(g.x1 + g.x2) / 2} {(g.y1 + g.y2) / 2}) scale({1 / z})"><rect x={-(String(g.by).length * 3.5 + 6)} y="-9" width={String(g.by).length * 7 + 12} height="18" rx="9" /><text y="4">{g.by}</text></g>{/each}
       {#if band}<rect class="band" {...band} stroke-width={1 / editor.zoom} />{/if}
       {#if stroke}<line class="line" x1={stroke[0]} y1={stroke[1]} x2={stroke[2]} y2={stroke[3]} stroke-width="4" stroke-linecap="round" />{/if}
     </g>
@@ -755,6 +804,14 @@
       {@const [x, y] = onScreen(n.look.x - n.look.width / 2, n.look.y - n.look.height / 2)}
       <text class="label" class:on={editor.selection.includes(n.id)} data-id={n.id} {x} y={y - 7}>{n.name}</text>
     {/each}
+    {#if ruled}{@const z = editor.zoom}
+      <g class="ruler" data-guide="y -1"><title>Pull down for a guide</title><rect width={wide} height={RULER} />
+        {#if around}<rect class="span" x={onScreen(around.x, 0)[0]} width={around.width * z} height={RULER} />{/if}
+        {#each marks(-editor.pan.x / z, (wide - editor.pan.x) / z, z) as m (m.at)}{@const x = m.at * z + editor.pan.x}<line x1={x} x2={x} y1={m.long ? 0 : RULER - 4} y2={RULER} />{#if m.long}<text x={x + 3} y="8.5">{m.at}</text>{/if}{/each}</g>
+      <g class="ruler side" data-guide="x -1"><title>Pull sideways for a guide</title><rect y={RULER} width={RULER} height={Math.max(0, high - RULER)} />
+        {#if around}<rect class="span" y={onScreen(0, around.y)[1]} width={RULER} height={around.height * z} />{/if}
+        {#each marks((RULER - editor.pan.y) / z, (high - editor.pan.y) / z, z) as m (m.at)}{@const y = m.at * z + editor.pan.y}<line y1={y} y2={y} x1={m.long ? 0 : RULER - 4} x2={RULER} />{#if m.long}<text transform="translate(8.5 {y - 3}) rotate(-90)">{m.at}</text>{/if}{/each}</g>
+    {/if}
   </svg>
   {#if editor.many && !panels.phone}
     {#each editor.screens as p (p.board.id)}{@const id = p.board.id}{@const r = spot(p)}{@const [x, y] = onScreen(r.x, r.y)}
@@ -768,6 +825,8 @@
   {#if last && editor.tool === "select" && !editor.animating && !editor.guest}{@const [x, y] = onScreen(last.x + last.width, last.y)}
     <button class="after" aria-label="Add a screen" title="Add a screen" style:left="{x + 18}px" style:top="{y}px" onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={() => editor.addScreen(undefined, "", editor.page?.screens.at(-1))}><Icon name="plus" /></button>
   {/if}
+  {#if guiding && !guiding.gone}{@const [x, y] = onScreen(guiding.axis === "x" ? guiding.at : 0, guiding.axis === "y" ? guiding.at : 0)}
+    <div class="size told" style:left="{guiding.axis === "x" ? x + 26 : 60}px" style:top="{guiding.axis === "y" ? y + 8 : 60}px" aria-hidden="true">{guiding.at}</div>{/if}
   {#if around && sizing}
     {@const [x, y] = onScreen(around.x + around.width / 2, around.y + around.height)}
     <div class="size" class:made={!!editor.one && (!!editor.one.component || !!instanceOf(editor.doc, editor.one))} style:left="{x}px" style:top="{y + 12}px" aria-hidden="true">{Math.round(editor.one?.look.width ?? around.width)} × {Math.round(editor.one?.look.height ?? around.height)}</div>
@@ -809,6 +868,13 @@
   .handle { fill: #fff; }
   .handle.on { fill: var(--mark); }
   .pin { fill: var(--mark); stroke: none; pointer-events: none; }
+  .gap { stroke: #e4532f; pointer-events: none; } .much { pointer-events: none; } .much rect { fill: #c23a18; } .much text { fill: #fff; font: 600 11px/1 Inter, system-ui, sans-serif; text-anchor: middle; font-variant-numeric: tabular-nums; }
+  .cell { fill: rgb(255 112 80 / 0.12); pointer-events: none; }
+  .own { cursor: ew-resize; } .own.down { cursor: ns-resize; } .own line { stroke: #1f9bb5; pointer-events: none; } .own .reach { stroke: transparent; pointer-events: stroke; }
+  .drawing .own, .hand .own { pointer-events: none; } .drawing .own .reach, .hand .own .reach { pointer-events: none; }
+  .ruler { cursor: ns-resize; } .ruler.side { cursor: ew-resize; } .ruler rect { fill: var(--field); } .ruler .span { fill: var(--mark); opacity: 0.22; }
+  .ruler line { stroke: var(--steel); opacity: 0.6; } .ruler text { fill: var(--muted); font: 500 8.5px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ruler line, .ruler text { pointer-events: none; }
+  .told { background: #1f7f95; }
   .guide { stroke: #e0389a; pointer-events: none; }
   .line { stroke: var(--mark); pointer-events: none; }
   .band { fill: rgb(47 123 246 / 0.12); stroke: var(--mark); pointer-events: none; }

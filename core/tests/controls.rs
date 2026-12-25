@@ -313,7 +313,7 @@ fn the_same_hands_make_the_same_frames() {
     assert!(run(1) == run(4) && run(1) == run(1));
 }
 
-/// Files from earlier versions move exactly as they did: these sums were made by the core before 0.0.6.
+/// Files from earlier versions move exactly as they did: these sums were made by the core of the time, or before anything about moving changed.
 #[test]
 fn old_files_move_as_they_did() {
     for (file, sum) in [
@@ -323,6 +323,7 @@ fn old_files_move_as_they_did() {
         ("0.0.4.teq.json", 0x14e2deb2d2d7c39d),
         ("0.0.5-project.teq.json", 0xf3631dabb137dcfd),
         ("0.0.6-fields.teq.json", 0xb76d70660fecc465),
+        ("0.0.7-scrolling.teq.json", 0x10eae2b408423bd9),
     ] {
         let path = format!("{}/../spec/compat/{file}", env!("CARGO_MANIFEST_DIR"));
         let mut s = Scene::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();

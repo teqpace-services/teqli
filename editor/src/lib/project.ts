@@ -116,7 +116,8 @@ export function troubles(p: Pick<Project, "pages" | "parts" | "home">): Trouble[
     const id = part.board.id;
     if (!seen.has(id)) { out.push({ screen: id, kind: "lost", text: `Nothing leads to ${name(id)}.` }); continue; }
     for (const n of part.nodes ?? []) if (looksPressable(n) && !presses(n) && !upOf(part, n).some(presses)) out.push({ screen: id, node: n.id, kind: "dead", text: `“${n.look.text!.trim()}” does nothing yet.` });
-    if (!wires.some((w) => w.from === id)) out.push({ screen: id, kind: "stuck", text: `${name(id)} has no way out.` });
+    const shuts = id !== p.home && wires.filter((w) => w.link.to === id).every((w) => w.link.over && !w.link.stay); // pressing beside it closes it
+    if (!shuts && !wires.some((w) => w.from === id)) out.push({ screen: id, kind: "stuck", text: `${name(id)} has no way out.` });
   }
   return out;
 }

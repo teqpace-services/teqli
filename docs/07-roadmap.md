@@ -63,7 +63,7 @@ Estimates assume 1–2 engineers. Each phase has a gate; don't start the next ph
 
 - [x] Print board type: paper sizes, CMYK, spot colours, ICC, bleed, crop marks, PDF/X-1a and PDF/X-4
 - [x] Image tools: non-destructive adjustments, filters, cutting out a plain background
-- [ ] Cutting a subject out of a busy photo
+- [x] Cutting a subject out of a busy photo, in the browser: a first try by itself, then a stroke where it is wrong
 - [x] Mesh gradients, shape blends
 - [x] Data merge (template + CSV)
 - [x] Import Lottie JSON; export dotLottie
@@ -77,9 +77,10 @@ Estimates assume 1–2 engineers. Each phase has a gate; don't start the next ph
 
 - [x] Moods
 - [x] Plugins API
-- [ ] Comments and real-time multiplayer (CRDT)
+- [x] Working together: inviting people, comments and shared history, all kept in the owner's Google Drive
 - [x] Shared libraries across files
-- [ ] Optional hosted sync (open source, self-hostable)
+- [x] Saving in the owner's own Google Drive, with a short link. This took the place of hosted sync: Teqli keeps no designs and no accounts
+- [x] Seeing each other's changes as they happen, and following somebody's screen (a small relay that can't read them, `mcp/online/live.js`)
 - [x] React Native wrapper
 - [x] File-format compatibility promise for 1.x
 

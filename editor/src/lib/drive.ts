@@ -2,7 +2,7 @@
 // Teqli can only see files it made there. Google Drive decides who may open which.
 import { forget, KEY, pass } from "./google";
 import type { Doc } from "./model";
-import { type Me, type Online, Trouble } from "./server";
+import { type Me, type Note, type Online, type Person, Trouble } from "./server";
 
 const API = "https://www.googleapis.com/drive/v3", UP = "https://www.googleapis.com/upload/drive/v3/files";
 const FIELDS = "id,name,modifiedTime,trashed,shared,ownedByMe,headRevisionId,md5Checksum,size,appProperties,copyRequiresWriterPermission,owners(displayName),capabilities(canEdit,canComment,canShare),permissions(id,type,role)";
@@ -13,7 +13,11 @@ const MAKER = "teqli", HOME = "teqli.drive.folder";
 const BIG = 4_500_000;
 
 /** `rev` changes whenever what's inside does. `trail` names the last few saves, so a save can tell whether it was built on. */
-export interface File extends Online { rev: string; trail: string[]; shared: boolean }
+export interface File extends Online {
+  rev: string; trail: string[]; shared: boolean;
+  /** The key for working in it at the same time, and the signatures of those who may change it, by Google's number for them. */
+  live: string; signers: Record<string, string[]>;
+}
 
 const plain = (name: string) => name.replace(/\.teq(\.json)?$/, "");
 function read(f: any): File {
@@ -22,6 +26,7 @@ function read(f: any): File {
     id: f.id, link: f.id, url: linkTo(f.id), name: plain(f.name ?? ""), role, linkRole: (f.permissions ?? []).some((p: any) => p.type === "anyone") ? 1 : 0, copies: !f.copyRequiresWriterPermission, preview: false,
     owner: f.owners?.[0]?.displayName ?? "", seq: 0, updated: f.modifiedTime ?? "", localId: f.appProperties?.local, ...(f.trashed && { deleted: true }),
     rev: f.headRevisionId ?? f.md5Checksum ?? f.modifiedTime ?? "", trail: (f.appProperties?.trail ?? "").split(" ").filter(Boolean), shared: !!f.shared,
+    live: f.appProperties?.live ?? "", signers: Object.fromEntries(Object.entries(f.appProperties ?? {}).filter(([k]) => k.startsWith("k.")).map(([k, v]) => [k.slice(2), String(v).split(" ")])),
   };
 }
 export const linkTo = (id: string) => `${typeof location !== "undefined" && /^http/.test(location.origin) ? location.origin : "https://teqli.teqpace.com"}/p/${id}`;
@@ -40,6 +45,8 @@ async function call(url: string, o: { method?: string; body?: BodyInit; type?: s
   if (r.status === 404) throw new Trouble("That project isn't there, or it's private.", "gone", 404);
   if (/quota/i.test(reason) && /storage/i.test(reason)) throw new Trouble("Your Google Drive is full. Make some room, and saving goes on by itself.", "full", r.status);
   if (r.status === 429 || r.status >= 500 || /rateLimit/i.test(reason)) throw new Trouble("Google Drive is busy. Trying again in a moment.", "busy", r.status);
+  if (/sharingRateLimit/i.test(reason)) throw new Trouble("Google lets you invite only so many people a day. Try again tomorrow.", "failed", r.status);
+  if (/invalidSharingRequest|cannotInviteNonGoogleUser/i.test(reason)) throw new Trouble("Google can't invite that address. Check it: it has to be one they use with Google.", "failed", r.status);
   if (r.status === 403) throw new Trouble("You may not change this one any more.", "may-not", 403);
   throw new Trouble("Google Drive didn't take that. Try again.", "failed", r.status);
 }
@@ -62,6 +69,28 @@ async function send(id: string, about: object, text: string): Promise<File> {
 const fileName = (doc: Doc) => `${(doc.name || "Untitled").slice(0, 200)}.teq.json`;
 const search = (q: string, more = "") => json(call(`${API}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(${FIELDS})&pageSize=200&orderBy=modifiedTime desc${more}`));
 
+const ROLE = ["", "reader", "commenter", "writer", "owner"], numberOf = (role: string) => Math.max(0, ROLE.indexOf(role));
+
+/** One time this file was saved, and by whom. */
+export interface Save { id: string; at: number; who: string; me: boolean }
+/** A comment and its answers. Where it belongs goes along as its anchor, which Google keeps as it is. */
+const SAID = "id,content,createdTime,modifiedTime,author(displayName,me)", TALK = `${SAID},resolved,anchor,replies(${SAID},action,deleted)`;
+function spoken(c: any, me: string, more: Partial<Note>): Note {
+  const who = c.author?.displayName || "Somebody";
+  // Google names people here, but doesn't say which account they are.
+  return { x: 0.5, y: 0.5, ...more, id: more.id ?? c.id, name: who, userId: c.author?.me ? me : who, body: c.content ?? "", at: c.createdTime, ...(Date.parse(c.modifiedTime) - Date.parse(c.createdTime) > 2000 && !c.replies?.length && !c.resolved && { edited: true }) };
+}
+function placeIn(anchor: unknown): Partial<Note> {
+  try {
+    const a = JSON.parse(String(anchor)).teqli, share = (v: unknown) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v as number)) : 0.5);
+    return { ...(typeof a.screen === "string" && { screen: a.screen }), ...(typeof a.node === "string" && { node: a.node }), x: share(a.x), y: share(a.y) };
+  } catch { return {}; }
+}
+function thread(c: any, me: string): Note[] {
+  return [spoken(c, me, { ...placeIn(c.anchor), ...(c.resolved && { done: true }) }), ...(c.replies ?? []).filter((r: any) => !r.deleted && r.content).map((r: any) => spoken(r, me, { id: `${c.id}/${r.id}`, parent: c.id }))];
+}
+const talk = (id: string, note = "") => { const [c, r] = note.split("/"); return `${at(id)}/comments${c ? `/${encodeURIComponent(c)}` : ""}${r ? `/replies/${encodeURIComponent(r)}` : ""}`; };
+
 let finding: Promise<string> | null = null;
 /** The Teqli folder, made the first time. */
 async function folder(again = false): Promise<string> {
@@ -74,6 +103,10 @@ async function folder(again = false): Promise<string> {
   })().finally(() => (finding = null));
   return finding;
 }
+
+/** Google allows 124 bytes for a name and what it holds. */
+export const shortOf = (rev: string) => `v.${rev.slice(-24)}`;
+function fitting(name: string) { let out = name; while (new TextEncoder().encode(out).length > 90) out = [...out].slice(0, -1).join(""); return out; }
 
 export const drive = {
   async me(): Promise<Me> { const u = (await json(call(`${API}/about?fields=user(displayName,emailAddress,permissionId)`))).user; return { id: u.permissionId, name: u.displayName || u.emailAddress, email: u.emailAddress, toured: false }; },
@@ -113,6 +146,41 @@ export const drive = {
     if (f.appProperties?.open) await drive.open(id, true);
   },
   erase: async (id: string) => { await call(at(id), { method: "DELETE" }).catch((e: Trouble) => { if (e.kind !== "gone") throw e; }); },
+  /** Everybody who was let in by name, the owner first. */
+  async people(id: string): Promise<Person[]> {
+    const out: Person[] = [];
+    for (let next = ""; ; ) { const r = await json(call(`${at(id)}/permissions?fields=nextPageToken,permissions(id,type,role,displayName,emailAddress,deleted)&pageSize=100${next && `&pageToken=${encodeURIComponent(next)}`}`)); out.push(...(r.permissions ?? []).filter((p: any) => p.type === "user" && !p.deleted).map((p: any) => ({ id: p.id, name: p.displayName || p.emailAddress, email: p.emailAddress, role: numberOf(p.role) }))); next = r.nextPageToken ?? ""; if (!next) break; }
+    return out.sort((a, b) => b.role - a.role || (a.name ?? "").localeCompare(b.name ?? ""));
+  },
+  /** Google sends them an email with the link. Only the owner may let others in. */
+  async invite(id: string, email: string, role: number, words: string) {
+    await json(call(`${at(id)}?fields=id`, { method: "PATCH", type: JSON_, body: JSON.stringify({ writersCanShare: false }) }));
+    await call(`${at(id)}/permissions?fields=id&sendNotificationEmail=true&emailMessage=${encodeURIComponent(words)}`, { method: "POST", type: JSON_, body: JSON.stringify({ type: "user", role: ROLE[role], emailAddress: email }) });
+  },
+  roleOf: (id: string, person: string, role: number) => call(`${at(id)}/permissions/${encodeURIComponent(person)}?fields=id`, { method: "PATCH", type: JSON_, body: JSON.stringify({ role: ROLE[role] }) }),
+  letGo: (id: string, person: string) => call(`${at(id)}/permissions/${encodeURIComponent(person)}`, { method: "DELETE" }),
+
+  async notes(id: string, me: string): Promise<Note[]> {
+    const out: Note[] = [];
+    for (let next = ""; ; ) { const r = await json(call(`${talk(id)}?fields=nextPageToken,comments(${TALK})&pageSize=100${next && `&pageToken=${encodeURIComponent(next)}`}`)); for (const c of r.comments ?? []) out.push(...thread(c, me)); next = r.nextPageToken ?? ""; if (!next) return out.sort((a, b) => a.at.localeCompare(b.at)); }
+  },
+  async comment(id: string, body: string, where: Pick<Note, "screen" | "node" | "x" | "y">): Promise<string> { return (await json(call(`${talk(id)}?fields=id`, { method: "POST", type: JSON_, body: JSON.stringify({ content: body, anchor: JSON.stringify({ teqli: where }) }) }))).id; },
+  async answer(id: string, note: string, body: string, action?: "resolve" | "reopen"): Promise<string> { return `${note}/${(await json(call(`${talk(id, note)}/replies?fields=id`, { method: "POST", type: JSON_, body: JSON.stringify({ ...(body && { content: body }), ...(action && { action }) }) }))).id}`; },
+  reword: (id: string, note: string, body: string) => call(`${talk(id, note)}?fields=id`, { method: "PATCH", type: JSON_, body: JSON.stringify({ content: body }) }),
+  unsay: (id: string, note: string) => call(talk(id, note), { method: "DELETE" }),
+
+  /** Google keeps these for about a month, and named ones for good. The oldest first. */
+  async saves(id: string): Promise<{ saves: Save[]; names: Record<string, string> }> {
+    const all: Save[] = [], about = json(call(`${at(id)}?fields=appProperties`));
+    for (let next = ""; ; ) { const r = await json(call(`${at(id)}/revisions?fields=nextPageToken,revisions(id,modifiedTime,lastModifyingUser(displayName,me))&pageSize=1000${next && `&pageToken=${encodeURIComponent(next)}`}`)); all.push(...r.revisions.map((x: any) => ({ id: x.id, at: Date.parse(x.modifiedTime), who: x.lastModifyingUser?.displayName || "Somebody", me: !!x.lastModifyingUser?.me }))); next = r.nextPageToken ?? ""; if (!next) break; }
+    return { saves: all, names: (await about).appProperties ?? {} };
+  },
+  async nameSave(id: string, rev: string, name: string) {
+    await call(`${at(id)}/revisions/${encodeURIComponent(rev)}?fields=id`, { method: "PATCH", type: JSON_, body: JSON.stringify({ keepForever: true }) });
+    await patch(id, { appProperties: { [shortOf(rev)]: fitting(name) } });
+  },
+  /** What working at the same time needs, kept with the file: only those who may change it can write here. */
+  livePart: (id: string, part: Record<string, string | null>) => patch(id, { appProperties: part }),
   /** Somebody else's: off my list. */
   leave: async (id: string, me: string) => { await call(`${at(id)}/permissions/${encodeURIComponent(me)}`, { method: "DELETE" }).catch(() => {}); },
   forgetFolder() { try { localStorage.removeItem(HOME); } catch { /* looked for again */ } },

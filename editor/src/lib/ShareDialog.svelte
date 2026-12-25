@@ -4,6 +4,7 @@
   import { editor } from "./editor.svelte";
   import { desktop, exportTeq } from "./files";
   import Icon from "./Icon.svelte";
+  import Invited from "./Invited.svelte";
   import { online } from "./online.svelte";
   import { why } from "./server";
   import { LONG, MOST, pack, playPage } from "./share";
@@ -55,11 +56,13 @@
   <Dialog title="Share {editor.doc.name || 'this design'}" {close}>
     {#if p.role === 4}
       <fieldset disabled={busy}><legend>Who can open it</legend>
-        {#each [[false, "lock", "Only you", "The link opens nothing for anyone else."], [true, "eye", "Anyone with the link can look", "No sign-in needed. They can pass the link on. They can't change it."]] as const as [yes, icon, name, about]}
+        {#each [[false, "lock", "Only people you invite", "The link opens nothing for anyone else."], [true, "eye", "Anyone with the link can look", "No sign-in needed. They can pass the link on. They can't change it."]] as const as [yes, icon, name, about]}
           <label class="who"><input type="radio" name="who" checked={!!p.linkRole === yes} onchange={() => run(() => online.allow(yes))} /><Icon name={icon} two /><span><b>{name}</b><small>{about}</small></span></label>{/each}
       </fieldset>
     {/if}
     <div class="box"><div class="row"><input class="url" aria-label="Link" readonly value={short} onfocus={(e) => e.currentTarget.select()} /><button class="btn main" onclick={() => copy(p.url)}><Icon name={copied ? "check" : "copy"} />{copied ? "Copied" : "Copy link"}</button></div></div>
+    {#if p.role === 4}<Invited />
+    {:else if online.byLink}<div class="box none late"><Icon name="lock" two /><p><b>Were you invited to change or comment?</b>Choose the file once in Google's window, and it opens for you from then on.<br /><button class="btn" data-google disabled={busy} onclick={() => run(async () => { if (await online.chosen(p.link)) close(); })}>Choose it</button></p></div>{/if}
     {#if wrong}<p class="wrong" role="alert">{wrong}</p>{/if}
     <p class="hint">The link always shows your latest saved change. The design stays in your Google Drive.</p>
   </Dialog>
@@ -74,6 +77,7 @@
   .url { flex: 1; min-width: 0; border: 0; background: none; color: var(--bright); padding: 0; text-overflow: ellipsis; } .url:focus { outline: none; }
   .wrong { color: var(--danger); font-weight: 600; margin: 0.75rem 0 0; }
   fieldset { border: 0; margin: 0 0 0.875rem; padding: 0; display: grid; gap: 0.5rem; } legend { font-weight: 700; color: var(--bright); padding: 0; margin-bottom: 0.5rem; } .who { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.625rem 0.875rem; border-radius: 1.125rem; box-shadow: inset 0 0 0 1px var(--field-line); cursor: pointer; } .who:has(:checked) { box-shadow: inset 0 0 0 2px var(--accent); background: var(--field); } .who:has(:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; } .who input { position: absolute; opacity: 0; } .who :global(svg) { width: 1.375rem; height: 1.375rem; flex: none; } .who span { display: grid; line-height: 1.35; } .who b { color: var(--bright); } .who small { color: var(--muted); font-size: 0.8125rem; }
+  .late { margin-top: 0.875rem; } .late .btn { margin-top: 0.625rem; }
   .box + .hint { margin-top: 0.75rem; }
   .long { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.875rem; }
   @media (max-width: 860px) { .btn, .field { min-height: 2.75rem; } }

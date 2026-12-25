@@ -6,6 +6,7 @@ import { gzipSync } from "node:zlib";
 import * as panel from "../panel.js";
 import { bytes, instructions, text, toolList } from "../tools.js";
 import { driveStore, idOf, SignedOut } from "./drive.js";
+import { live } from "./live.js";
 import { page } from "./page.js";
 import { pool } from "./pool.js";
 import { sealer } from "./seal.js";
@@ -148,6 +149,9 @@ const server = createServer(async (req, res) => {
   if (!req.complete) h.Connection = "close";
   res.writeHead(r.status, h).end(req.method === "HEAD" ? undefined : out);
 });
+// People with the same project open on the website, at the same time: see live.js.
+const talk = live({ sites: (env.TEQLI_SITE || "https://teqli.teqpace.com").split(" "), from });
+server.on("upgrade", (req, socket, head) => { if (req.url === "/live" && allowed(`live ${from(req)}`, 60)) talk.open(req, socket, head); else { socket.on("error", () => {}); socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n"); } });
 server.requestTimeout = 60_000;
 server.listen(+(env.PORT || 8080), env.HOST || "127.0.0.1", () => console.log(`Teqli for Claude at ${resource}`));
-for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => { server.close(() => process.exit()); server.closeIdleConnections(); setTimeout(() => process.exit(), 12_000).unref(); });
+for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => { talk.close(); server.close(() => process.exit()); server.closeIdleConnections(); setTimeout(() => process.exit(), 12_000).unref(); });

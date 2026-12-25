@@ -1,4 +1,5 @@
 // The document, and every change that can be made to it without a screen.
+import type { Piece, Run } from "./rich";
 import { OWN, reinput } from "./uses";
 // Field names match spec/teq-v0.schema.json.
 
@@ -17,7 +18,26 @@ export interface Look {
   shadow?: { x: number; y: number; blur: number; color: string }; blur?: number; /** Blurs what is behind it, inside its shape, like frosted glass. */ backBlur?: number; blend?: string; dash?: number[];
   textStroke?: string; textStrokeWidth?: number; letterSpacing?: number; curve?: number; textPath?: string;
   adjust?: Adjust;
+  /** Each corner's own radius, clockwise from the top left, instead of `cornerRadius`. */
+  corners?: [number, number, number, number];
+  /** More fills on top of the first, in order. */
+  fills?: Fill[];
+  /** Which side of the edge the outline is on. Without it, half and half. */
+  strokeAlign?: "inside" | "outside";
+  /** More outlines, on top of the first. */
+  strokes?: Outline[];
+  /** More shadows. `inner` ones fall inside the shape. */
+  shadows?: MoreShadow[];
+  /** What the editor makes `lines` and `pieces` from. */
+  runs?: Run[]; underline?: boolean; strike?: boolean; case?: "upper" | "lower" | "title"; list?: "bullets" | "numbers"; maxLines?: number;
+  /** The lines in pieces with looks of their own. */
+  pieces?: Piece[][];
 }
+export interface Fill { color?: string; gradient?: Gradient; opacity?: number }
+export interface Outline { color: string; width: number; align?: "inside" | "outside" }
+export interface MoreShadow { x: number; y: number; blur: number; color: string; spread?: number; inner?: boolean }
+/** Lines to arrange things by, in the editor only. */
+export interface Grid { columns: number; gap: number; margin: number; rows?: number }
 /** Each from -1 to 1, 0 being unchanged; hue in degrees. `duotone` is the dark colour, then the light one. */
 export interface Adjust { exposure?: number; brightness?: number; contrast?: number; warmth?: number; saturation?: number; hue?: number; duotone?: [string, string] }
 /** A named value. `dark` is used when the app or page is dark. */
@@ -119,6 +139,12 @@ export interface TeqNode {
   scroll?: "x" | "y";
   /** Stays where it is when the screen scrolls, like a header or tabs. */
   fixed?: boolean;
+  /** The smallest and largest an auto-layout may make it. */
+  limits?: { minW?: number; maxW?: number; minH?: number; maxH?: number };
+  /** Columns and rows to arrange things by. Only the editor shows them. */
+  grid?: Grid;
+  /** How it is saved as a picture, by Export. Only the editor reads this. */
+  exports?: Out[];
   /** What a screen reader is told. */
   access?: Access;
   /** An element of the library: its parts are drawn from this. See elements.ts. */
@@ -128,9 +154,13 @@ export interface TeqNode {
   /** Which token a look property follows, by property name. `gap` is the auto-layout gap. */
   tokens?: Record<string, string>;
 }
-export type How = "slide" | "rise" | "fade" | "grow" | "none";
+export type How = "slide" | "push" | "rise" | "fade" | "grow" | "move" | "none";
+/** Where a screen shown over another one sits. */
+export type Over = "middle" | "top" | "bottom" | "left" | "right";
 /** `time` is in seconds. Going back plays it in reverse unless `reverse` is false. */
-export interface Link { to?: string; back?: true; how?: How; time?: number; reverse?: false; /** Only once every field on the screen is filled in right. */ check?: boolean }
+export interface Link { to?: string; back?: true; how?: How; time?: number; reverse?: false; /** Only once every field on the screen is filled in right. */ check?: boolean;
+  /** Shown over this screen instead of in its place, `dim` dark behind it (0 to 1). */ over?: Over; dim?: number;
+  /** Takes the place of the one that is over already. */ swap?: boolean; /** Pressing outside doesn't close it. */ stay?: boolean }
 export type FieldKind = "text" | "email" | "password" | "phone" | "number" | "amount" | "code" | "search" | "date" | "long";
 export interface Field {
   kind?: FieldKind; label?: string; hint?: string; hintColor?: string; value?: string; required?: boolean; wrong?: string;
@@ -139,6 +169,9 @@ export interface Field {
 export interface Drag { axis?: "x" | "y" | "both"; within?: Rect; input?: string; steps?: number; back?: boolean }
 export interface Bind { input: string; property: Exclude<Property, "fill" | "stroke" | "textColor">; from: [number, number]; to: [number, number]; time?: number }
 export interface Counts { input: string; times?: number; before?: string; after?: string; places?: number; /** time: seconds shown as 3:05. */ as?: "number" | "time" }
+export type OutKind = "png" | "jpg" | "webp" | "svg" | "pdf";
+/** One file to save. `size` is how many times its own size, or how wide or high in pixels; `end` goes after its name. */
+export interface Out { kind: OutKind; size?: number | { width: number } | { height: number }; end?: string }
 export interface Access { role?: string; label?: string; checked?: string; /** With `checked`: the number that input has when this one is picked. */ is?: number; off?: string; value?: string; says?: Record<string, string> }
 export interface ElementInfo { kind: string; look?: Style["look"]; props: Record<string, string | number | boolean> }
 export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "hold" | [number, number, number, number];
@@ -153,10 +186,12 @@ export interface Track { timeline: string; property: Property; keys: Key[] }
 export interface Layout {
   direction: "row" | "column"; gap: number; padding: [number, number]; // left and right, then top and bottom
   align: "start" | "center" | "end"; justify: "start" | "center" | "end" | "between"; wrap?: boolean; hug?: boolean;
+  /** The padding on the right and at the bottom, when it isn't the same as on the left and at the top. */
+  right?: number; bottom?: number;
 }
 export type PinTo = "start" | "center" | "end" | "both" | "scale";
 /** `grow` and `stretch` are for parts of an auto-layout: fill the space left along and across it. */
-export interface Pin { x?: PinTo; y?: PinTo; grow?: boolean; stretch?: boolean }
+export interface Pin { x?: PinTo; y?: PinTo; grow?: boolean; stretch?: boolean; /** In an auto-layout, but placed by hand. */ free?: boolean }
 export interface Component { set: string; variant: string }
 export interface Instance { of: string; overrides?: Record<string, Partial<Look>> }
 export interface Asset { type: string; data: string; name?: string; width?: number; height?: number }
@@ -169,6 +204,10 @@ export interface Doc {
   board: { id: string; type?: string; width: number; height: number; background?: string; tokens?: Record<string, string>;
     /** In a project: what this screen is called and where it is on its page. `scroll` is how much of a taller one shows at once. */
     name?: string; x?: number; y?: number; scroll?: number;
+    /** How this screen is saved as a picture, by Export. `clear` leaves its background out. */
+    exports?: Out[]; clear?: boolean;
+    /** Lines dragged out of the rulers, and columns and rows. Only the editor shows them. */
+    guides?: { x?: number[]; y?: number[] }; grid?: Grid;
     /** For print: the finished width in millimetres, and how far colours run past the cut. */
     print?: { width: number; bleed?: number } };
   /** In a project: its pages, and every screen but the one the app opens on, which is this document itself. See project.ts. */
@@ -185,7 +224,7 @@ export interface Doc {
   inputs?: Input[]; timelines?: Timeline[]; assets?: Record<string, Asset>; fonts?: Font[]; nodes?: TeqNode[];
 }
 
-export const FORMAT_VERSION = "0.0.7";
+export const FORMAT_VERSION = "0.0.8";
 
 /** The presets in core/src/personality.rs, so sliders can show them before anything runs. */
 export const PRESETS: Record<string, Sliders> = {

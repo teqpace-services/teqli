@@ -115,7 +115,7 @@
       {#if editor.simple}{@render act("text", "Change the words", () => (open === "words" ? (open = "") : editor.write()), open === "words")}{/if}
       {@render alive()}
     {:else if kind === "picture"}
-      {@render act("swap", "Swap the picture", swap)}{@render act("crop", "Crop", () => (open = open === "crop" ? "" : "crop"), open === "crop")}{@render act("drop", "Cut out a plain background", () => editor.cutOut(n!.id, 0.2))}
+      {@render act("swap", "Swap the picture", swap)}{@render act("crop", "Crop", () => (open = open === "crop" ? "" : "crop"), open === "crop")}{@render act("drop", "Cut out the subject", () => (editor.cutting = n!.id))}
       {@render drop("looks", "Looks", "Colours of the picture")}{@render alive()}
     {:else if kind === "icon"}
       {@render act("swap", "Swap the icon", () => { editor.bare = false; editor.drawer = "insert"; editor.shelf = "icons"; panels.fold("drawer", false); setTimeout(() => (document.querySelector('[aria-label="Search the library"]') as HTMLElement | null)?.focus(), 60); })}

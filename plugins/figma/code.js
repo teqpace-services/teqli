@@ -39,7 +39,7 @@ const weightOf = (style) => { const s = String(style).toLowerCase().replace(/[ -
 const HOLDS = ["FRAME", "COMPONENT", "COMPONENT_SET", "INSTANCE", "SECTION"];
 
 async function convert(root) {
-  const doc = { format: "teq", formatVersion: "0.0.5", name: root.name, board: { id: "board", width: r(root.width), height: r(root.height) }, inputs: [], nodes: [], assets: {} };
+  const doc = { format: "teq", formatVersion: "0.0.8", name: root.name, board: { id: "board", width: r(root.width), height: r(root.height) }, inputs: [], nodes: [], assets: {} };
   const lost = new Set(), fonts = new Set(), [[a0, c0, e0], [b0, d0, f0]] = root.absoluteTransform, det = a0 * d0 - b0 * c0;
   const id = (n) => "f" + n.id.replace(/[^a-z0-9]/gi, "_");
   let spare = 0;
@@ -59,17 +59,20 @@ async function convert(root) {
     if (BLEND[n.blendMode]) look.blend = BLEND[n.blendMode];
     for (const e of seen(n.effects)) {
       // Figma's blur is twice a Gaussian's standard deviation.
-      if (e.type === "DROP_SHADOW" && !look.shadow) look.shadow = { x: r(e.offset.x), y: r(e.offset.y), blur: r(e.radius / 2), color: hex(e.color, e.color.a) };
+      if ((e.type === "DROP_SHADOW" && (look.shadow || e.spread)) || e.type === "INNER_SHADOW") (look.shadows = look.shadows || []).push({ x: r(e.offset.x), y: r(e.offset.y), blur: r(e.radius / 2), color: hex(e.color, e.color.a), ...(e.spread && { spread: r(e.spread) }), ...(e.type === "INNER_SHADOW" && { inner: true }) });
+      else if (e.type === "DROP_SHADOW") look.shadow = { x: r(e.offset.x), y: r(e.offset.y), blur: r(e.radius / 2), color: hex(e.color, e.color.a) };
       else if (e.type === "LAYER_BLUR") look.blur = r(e.radius / 2);
-      else lost.add(e.type === "DROP_SHADOW" ? "second shadows" : "inner shadows and glass");
+      else if (e.type === "BACKGROUND_BLUR") look.backBlur = r(e.radius / 2);
+      else lost.add("textures and glass");
     }
   }
   function colour(n, look) {
-    const fills = seen(n.fills).filter((p) => p.type !== "IMAGE"), top = fills[fills.length - 1];
-    if (fills.length > 1) lost.add("extra fills");
-    if (top && top.type === "SOLID") look.fill = hex(top.color, top.opacity === undefined ? 1 : top.opacity);
-    else if (top) { const g = gradientOf(top, n); if (g) look.gradient = g; else lost.add("pattern and video fills"); }
-    const lines = seen(n.strokes), line = lines[lines.length - 1];
+    // The lowest one is the fill, and the others lie on top of it.
+    const fills = seen(n.fills).filter((p) => p.type !== "IMAGE").map((p) => (p.type === "SOLID" ? { color: hex(p.color, p.opacity === undefined ? 1 : p.opacity) } : { gradient: gradientOf(p, n) })).filter((f) => f.color || f.gradient || void lost.add("pattern and video fills"));
+    const [base, ...more] = fills;
+    if (base && base.color) look.fill = base.color; else if (base) look.gradient = base.gradient;
+    if (more.length) look.fills = more;
+    const lines = seen(n.strokes), line = lines[0];
     if (line) {
       const width = typeof n.strokeWeight === "number" ? n.strokeWeight : n.strokeTopWeight || 1;
       look.stroke = line.type === "SOLID" ? hex(line.color, line.opacity === undefined ? 1 : line.opacity) : hex(line.gradientStops ? line.gradientStops[0].color : { r: 0, g: 0, b: 0 });
@@ -78,16 +81,15 @@ async function convert(root) {
       if (n.dashPattern && n.dashPattern.length) look.dash = n.dashPattern.map(r);
       if (n.strokeCap === "ROUND" || n.strokeCap === "SQUARE") look.cap = n.strokeCap.toLowerCase();
       if (n.strokeJoin === "ROUND" || n.strokeJoin === "BEVEL") look.join = n.strokeJoin.toLowerCase();
-      // Ours sits across the edge. Figma's usually sits inside it, so draw the shape that much smaller.
-      if (n.strokeAlign === "INSIDE" && ["RECTANGLE", "ELLIPSE", ...HOLDS].includes(n.type)) {
-        look.width = r(Math.max(0, look.width - width)); look.height = r(Math.max(0, look.height - width));
-        if (look.cornerRadius) look.cornerRadius = r(Math.max(0, look.cornerRadius - width / 2));
-      }
+      const side = n.type === "LINE" || (n.type === "VECTOR" && !(n.fillGeometry && n.fillGeometry.length)) ? "" : { INSIDE: "inside", OUTSIDE: "outside" }[n.strokeAlign];
+      if (side) look.strokeAlign = side;
+      const rest = lines.slice(1).filter((l) => l.type === "SOLID").map((l) => ({ color: hex(l.color, l.opacity === undefined ? 1 : l.opacity), width: r(width), ...(side && { align: side }) }));
+      if (rest.length) look.strokes = rest;
     }
   }
   const corner = (n, look) => {
     if (typeof n.cornerRadius === "number") { if (n.cornerRadius) look.cornerRadius = r(Math.min(n.cornerRadius, n.width / 2, n.height / 2)); }
-    else if (n.topLeftRadius !== undefined) { look.cornerRadius = r(Math.max(n.topLeftRadius, n.topRightRadius, n.bottomLeftRadius, n.bottomRightRadius)); lost.add("corners that differ"); }
+    else if (n.topLeftRadius !== undefined) { look.corners = [n.topLeftRadius, n.topRightRadius, n.bottomRightRadius, n.bottomLeftRadius].map(r); }
   };
   async function picture(n, parent) {
     const fills = seen(n.fills).filter((p) => p.type === "IMAGE" && p.imageHash), p = fills[fills.length - 1];
@@ -109,14 +111,28 @@ async function convert(root) {
   function layout(n) {
     if (n.layoutMode !== "HORIZONTAL" && n.layoutMode !== "VERTICAL") return null;
     const kids = n.children.filter((c) => c.visible);
-    if (n.paddingLeft !== n.paddingRight || n.paddingTop !== n.paddingBottom || kids.some((c) => c.layoutPositioning === "ABSOLUTE" || c.rotation || c.isMask)) return null;
+    if (kids.some((c) => c.layoutPositioning !== "ABSOLUTE" && (c.rotation || c.isMask))) return null;
     const along = { MIN: "start", CENTER: "center", MAX: "end", SPACE_BETWEEN: "between" };
-    return { direction: n.layoutMode === "HORIZONTAL" ? "row" : "column", gap: r(n.itemSpacing), padding: [r(n.paddingLeft), r(n.paddingTop)], align: along[n.counterAxisAlignItems] || "start", justify: along[n.primaryAxisAlignItems] || "start", ...(n.layoutWrap === "WRAP" && { wrap: true }), ...(n.primaryAxisSizingMode === "AUTO" && { hug: true }) };
+    return { direction: n.layoutMode === "HORIZONTAL" ? "row" : "column", gap: r(n.itemSpacing), padding: [r(n.paddingLeft), r(n.paddingTop)], ...(n.paddingRight !== n.paddingLeft && { right: r(n.paddingRight) }), ...(n.paddingBottom !== n.paddingTop && { bottom: r(n.paddingBottom) }), align: along[n.counterAxisAlignItems] || "start", justify: along[n.primaryAxisAlignItems] || "start", ...(n.layoutWrap === "WRAP" && { wrap: true }), ...(n.primaryAxisSizingMode === "AUTO" && { hug: true }) };
   }
   function words(n, look) {
-    const [first, ...others] = n.getStyledTextSegments(["fontName", "fontSize", "fills", "lineHeight", "letterSpacing"]);
-    if (!first) return false;
-    if (others.length) lost.add("more than one style in a text");
+    const all = n.getStyledTextSegments(["fontName", "fontSize", "fills", "lineHeight", "letterSpacing", "textDecoration", "textCase", "listOptions"]);
+    if (!all.length) return false;
+    const dressed = (s) => { const p = seen(s.fills).filter((f) => f.type === "SOLID").pop(); if (s.fontName.family !== "Inter") fonts.add(s.fontName.family); return { fontWeight: weightOf(s.fontName.style), fontSize: r(s.fontSize), textColor: p ? hex(p.color, p.opacity === undefined ? 1 : p.opacity) : "#000000", font: s.fontName.family, underline: s.textDecoration === "UNDERLINE", strike: s.textDecoration === "STRIKETHROUGH" }; };
+    // The look most of the words have is the text's own; the others are runs.
+    const much = {}; for (const g of all) { const k = JSON.stringify(dressed(g)); much[k] = (much[k] || 0) + (g.end - g.start || 0); }
+    const first = all.reduce((a, b) => (much[JSON.stringify(dressed(b))] > much[JSON.stringify(dressed(a))] ? b : a));
+    const one = (key) => all.every((s) => JSON.stringify(s[key]) === JSON.stringify(first[key]));
+    if (!one("lineHeight") || !one("letterSpacing")) lost.add("line heights and letter spacing that differ inside a text");
+    const own = dressed(first), runs = [];
+    for (const s of all) { const d = dressed(s), run = { from: s.start, to: s.end }; for (const p in d) if (d[p] !== own[p]) run[p] = d[p]; if (Object.keys(run).length > 2) runs.push(run); }
+    if (runs.length) look.runs = runs;
+    if (own.underline) look.underline = true;
+    if (own.strike) look.strike = true;
+    const how = { UPPER: "upper", LOWER: "lower", TITLE: "title" }[first.textCase], list = first.listOptions && { ORDERED: "numbers", UNORDERED: "bullets" }[first.listOptions.type];
+    if (how && one("textCase")) look.case = how; else if (!one("textCase")) lost.add("capitals in part of a text");
+    if (list && one("listOptions")) look.list = list; else if (!one("listOptions")) lost.add("lists in part of a text");
+    if (n.textTruncation === "ENDING" && n.maxLines) look.maxLines = n.maxLines;
     const paint = seen(first.fills).filter((p) => p.type === "SOLID").pop(), size = first.fontSize;
     look.text = n.characters.replace(/[\u2028\u2029]/g, "\n");
     look.fontSize = r(size);
@@ -134,7 +150,7 @@ async function convert(root) {
   async function walk(n, parent, inLayout, mask) {
     if (!n.visible || !n.width && !n.height) return null;
     const node = { id: id(n), type: "rect", name: n.name, look: place(n), ...(parent && { rig: { parent } }) }, look = node.look;
-    if (inLayout) { const pin = {}; if (n.layoutGrow === 1) pin.grow = true; if (n.layoutAlign === "STRETCH") pin.stretch = true; if (pin.grow || pin.stretch) node.pin = pin; }
+    if (inLayout) { const pin = {}; if (n.layoutPositioning === "ABSOLUTE") pin.free = true; if (n.layoutGrow === 1) pin.grow = true; if (n.layoutAlign === "STRETCH") pin.stretch = true; if (pin.free || pin.grow || pin.stretch) node.pin = pin; }
     if (mask) node.mask = mask;
     dress(n, look);
     const holds = HOLDS.includes(n.type);

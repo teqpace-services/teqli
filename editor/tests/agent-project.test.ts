@@ -48,7 +48,7 @@ test("screens are added, copied, linked, moved and removed", async () => {
   const r = await editProject(d, [
     { op: "screen_add", name: "Play", background: "#000000" }, { op: "add", type: "text", id: "hi", look: { text: "Hi" } },
     { op: "screen_add", copy: "Play", name: "Play again" }, { op: "link", id: "hi", back: true },
-    { op: "link", id: "n1", to: "Play", how: "slide", screen: "Screen 1" },
+    { op: "link", id: "n1", to: "Play", how: "slide", over: "bottom", screen: "Screen 1" },
   ]);
   expect(flat(d).map((s) => s.name)).toEqual(["Screen 1", "Play", "Play again"]);
   expect(r.screen).toBe(flat(d)[0].id);

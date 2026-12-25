@@ -18,7 +18,7 @@ final class Drawing {
     private let nodes: [Object], looks: [Object], types: [String]
     private(set) var clippers: [[Int]] = [], hidden = Set<Int>()
     private var outlines = [String: CGPath](), images = [String: CGImage](), fonts = [String: [(weight: CGFloat, font: CTFontDescriptor)]]()
-    private var softened = [Int: (key: [Float], image: CGImage?, box: CGRect)](), shadows = [Int: (key: [Float], image: CGImage?, box: CGRect)]()
+    private var softened = [Int: (key: [Float], image: CGImage?, box: CGRect)](), shadows = [Int: (key: [Float], image: CGImage?, box: CGRect)](), more = [String: (key: [Float], image: CGImage?, box: CGRect)]()
     private static let filters = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
 
     init(_ scene: TeqliScene) {
@@ -113,15 +113,26 @@ final class Drawing {
     /// Blurred things are drawn once and kept, until one of their colours changes.
     private func paintWithEffects(_ c: CGContext, _ i: Int, _ v: TeqliNode, _ scale: CGFloat) {
         let look = looks[i], blur = clamp(number(look["blur"]), 0, 200), matrix = adjustMatrix(look["adjust"])
+        // The other shadows, the first of them on top. `spread` grows what casts it, or shrinks it.
+        for (n, s) in list(look["shadows"]).enumerated().reversed() where s["inner"] as? Bool != true {
+            let soft = clamp(number(s["blur"]), 0, 200), grow = outlined.contains(types[i]) ? number(s["spread"]) : 0, id = "\(i) \(n)", key = v.colors + [Float(scale), words(i), Float(v.write)]
+            if more[id]?.key != key {
+                let ink = hex(s["color"], CGColor(colorSpace: sRGB, components: [0, 0, 0, 0.4])!)
+                more[id] = filtered(i, v, scale, room: (blur + soft) * 3 + abs(grow), key: key, paint: { c in
+                    self.node(c, i, v)
+                    guard grow != 0 else { return }
+                    if grow < 0 { c.setBlendMode(.clear) }
+                    c.setStrokeColor(hex("#000000")); c.setLineWidth(abs(grow) * 2); c.setLineJoin(.round); c.addPath(self.shape(i)); c.strokePath()
+                }) { Self.tinted($0, ink).applyingGaussianBlur(sigma: Double(hypot(soft, blur) * scale)) }
+            }
+            if let image = more[id]?.image, let b = more[id]?.box { draw(c, image, b.offsetBy(dx: number(s["x"]), dy: number(s["y"]))) }
+        }
         if let s = look["shadow"] as? Object {
             let spread = clamp(number(s["blur"]), 0, 200), key = v.colors + [Float(scale), words(i), Float(v.write)]
             if shadows[i]?.key != key {
-                let color = hex(s["color"], CGColor(colorSpace: sRGB, components: [0, 0, 0, 0.4])!), p = color.components ?? [0, 0, 0, 1]
+                let color = hex(s["color"], CGColor(colorSpace: sRGB, components: [0, 0, 0, 0.4])!)
                 shadows[i] = filtered(i, v, scale, room: (blur + spread) * 3, key: key) { image in
-                    // Only its shape is kept: every pixel takes the shadow's colour.
-                    image.applyingFilter("CIColorMatrix", parameters: [
-                        "inputRVector": CIVector(x: 0, y: 0, z: 0, w: p[0]), "inputGVector": CIVector(x: 0, y: 0, z: 0, w: p[1]), "inputBVector": CIVector(x: 0, y: 0, z: 0, w: p[2]), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: p[3]),
-                    ]).applyingGaussianBlur(sigma: Double(hypot(spread, blur) * scale))
+                    Self.tinted(image, color).applyingGaussianBlur(sigma: Double(hypot(spread, blur) * scale))
                 }
             }
             if let image = shadows[i]?.image, let b = shadows[i]?.box { draw(c, image, b.offsetBy(dx: number(s["x"]), dy: number(s["y"]))) }
@@ -141,13 +152,21 @@ final class Drawing {
         if let image = softened[i]?.image, let b = softened[i]?.box { draw(c, image, b) }
     }
 
-    private func filtered(_ i: Int, _ v: TeqliNode, _ scale: CGFloat, room: CGFloat, key: [Float], _ change: (CIImage) -> CIImage) -> (key: [Float], image: CGImage?, box: CGRect) {
+    /// Only its shape is kept: every pixel takes the shadow's colour.
+    private static func tinted(_ image: CIImage, _ color: CGColor) -> CIImage {
+        let p = color.components ?? [0, 0, 0, 1]
+        return image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: 0, y: 0, z: 0, w: p[0]), "inputGVector": CIVector(x: 0, y: 0, z: 0, w: p[1]), "inputBVector": CIVector(x: 0, y: 0, z: 0, w: p[2]), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: p[3]),
+        ])
+    }
+
+    private func filtered(_ i: Int, _ v: TeqliNode, _ scale: CGFloat, room: CGFloat, key: [Float], paint: ((CGContext) -> Void)? = nil, _ change: (CIImage) -> CIImage) -> (key: [Float], image: CGImage?, box: CGRect) {
         let look = looks[i]
-        let edge = room + number(look["strokeWidth"]) * 2 + number(look["textStrokeWidth"]) * 2 + (look["text"] is String ? number(look["fontSize"], 16) * 2 : 0) + 2
+        let edge = room + (list(look["strokes"]).map { number($0["width"]) } + [number(look["strokeWidth"])]).max()! * 2 + number(look["textStrokeWidth"]) * 2 + (look["text"] is String ? number(look["fontSize"], 16) * 2 : 0) + 2
         let b = box(look).insetBy(dx: -edge, dy: -edge), k = min(scale, 4096 / max(b.width, b.height, 1)), w = Int((b.width * k).rounded(.up)), h = Int((b.height * k).rounded(.up))
         guard w > 0, h > 0, let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (key, nil, b) }
         c.translateBy(x: 0, y: CGFloat(h)); c.scaleBy(x: k, y: -k); c.translateBy(x: -b.minX, y: -b.minY)
-        node(c, i, v)
+        if let paint { paint(c) } else { node(c, i, v) }
         guard let drawn = c.makeImage() else { return (key, nil, b) }
         let out = change(CIImage(cgImage: drawn, options: [.colorSpace: NSNull()])), all = CGRect(x: 0, y: 0, width: w, height: h)
         return (key, Self.filters.createCGImage(out, from: all, format: .RGBA8, colorSpace: sRGB), CGRect(x: b.minX, y: b.minY, width: CGFloat(w) / k, height: CGFloat(h) / k))
@@ -197,14 +216,31 @@ final class Drawing {
         let w = max(0, number(look["width"])), h = max(0, number(look["height"]))
         return CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
     }
+    private let outlined: Set = ["rect", "ellipse", "path", "frame", "image"]
+    private func list(_ v: Any?) -> [Object] { ((v as? [Any]) ?? []).prefix(12).compactMap { $0 as? Object } }
+    /// Each corner's radius, clockwise from the top left, made to fit the way CSS does it.
+    private func corners(_ look: Object, _ r: CGRect) -> [CGFloat] {
+        guard let own = look["corners"] as? [Any], own.count == 4 else { return Array(repeating: clamp(number(look["cornerRadius"]), 0, min(r.width, r.height) / 2), count: 4) }
+        let c = own.map { max(0, number($0)) }
+        func fit(_ long: CGFloat, _ a: CGFloat, _ b: CGFloat) -> CGFloat { a + b > 0 ? long / (a + b) : 1 }
+        let k = min(1, fit(r.width, c[0], c[1]), fit(r.height, c[1], c[2]), fit(r.width, c[2], c[3]), fit(r.height, c[3], c[0]))
+        return c.map { $0 * k }
+    }
+    private func rounded(_ r: CGRect, _ c: [CGFloat]) -> CGPath {
+        if c.allSatisfy({ $0 == c[0] }) { let k = max(0, min(c[0], min(r.width, r.height) / 2)); return CGPath(roundedRect: r, cornerWidth: k, cornerHeight: k, transform: nil) }
+        let p = CGMutablePath(), at = [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)]
+        p.move(to: CGPoint(x: r.minX + c[0], y: r.minY))
+        for j in [1, 2, 3, 0] { p.addArc(tangent1End: at[j], tangent2End: at[(j + 1) % 4], radius: c[j]) }
+        p.closeSubpath()
+        return p
+    }
     private func shape(_ i: Int) -> CGPath {
         let r = box(looks[i])
         switch types[i] {
         case "ellipse": return CGPath(ellipseIn: r, transform: nil)
         case "path": return outline(looks[i]["path"])
         default:
-            let c = clamp(number(looks[i]["cornerRadius"]), 0, min(r.width, r.height) / 2)
-            return CGPath(roundedRect: r, cornerWidth: c, cornerHeight: c, transform: nil)
+            return rounded(r, corners(looks[i], r))
         }
     }
     private func outline(_ v: Any?) -> CGPath {
@@ -217,10 +253,23 @@ final class Drawing {
 
     private func node(_ c: CGContext, _ i: Int, _ v: TeqliNode) {
         let look = looks[i], r = box(look), even = types[i] == "path" && look["evenOdd"] as? Bool == true
-        func pen(_ path: CGPath) {
-            let width = number(look["strokeWidth"])
-            guard width > 0, v.stroke.alpha > 0 else { return }
-            c.setLineWidth(width); c.setStrokeColor(v.stroke); c.setMiterLimit(4)
+        /// Half over the edge, or all of it inside or outside. Boxes and ovals move the line itself; a drawn shape is cut.
+        func pen(_ width: CGFloat, _ color: CGColor, _ side: String?, plain: Bool) {
+            guard width > 0, color.alpha > 0 else { return }
+            var path = shape(i), wide = width
+            c.saveGState(); defer { c.restoreGState() }
+            if side == "inside" || side == "outside" {
+                if types[i] == "path" {
+                    wide *= 2
+                    if side == "outside" { c.addRect(r.insetBy(dx: -wide - 8, dy: -wide - 8)) }
+                    c.addPath(path); c.clip(using: even || side == "outside" ? .evenOdd : .winding)
+                } else {
+                    let by = side == "inside" ? -min(width, r.width, r.height) / 2 : width / 2, to = r.insetBy(dx: -by, dy: -by)
+                    path = types[i] == "ellipse" ? CGPath(ellipseIn: to, transform: nil) : rounded(to, corners(look, r).map { $0 > 0 ? max(0, $0 + by) : 0 })
+                }
+            }
+            c.setLineWidth(wide); c.setStrokeColor(color); c.setMiterLimit(4)
+            if plain { c.addPath(path); return c.strokePath() }
             c.setLineCap(["round": .round, "square": .square][look["cap"] as? String ?? ""] ?? .butt)
             c.setLineJoin(["round": .round, "bevel": .bevel][look["join"] as? String ?? ""] ?? .miter)
             var dash = (look["dash"] as? [Any] ?? []).prefix(8).map { max(0, number($0)) }
@@ -228,11 +277,35 @@ final class Drawing {
             if dash.reduce(0, +) >= 0.5 { c.setLineDash(phase: 0, lengths: dash) }
             c.addPath(path); c.strokePath(); c.setLineDash(phase: 0, lengths: [])
         }
+        /// More fills, then shadows inside, then the outlines.
+        func layers() {
+            let p = shape(i)
+            for f in list(look["fills"]) {
+                var with = look; with["gradient"] = f["gradient"]
+                c.saveGState(); c.setAlpha(clamp(number(f["opacity"], 1), 0, 1)); c.beginTransparencyLayer(auxiliaryInfo: nil)
+                if !gradient(c, with, p, even) { c.setFillColor(hex(f["color"], clear)); c.addPath(p); c.fillPath(using: even ? .evenOdd : .winding) }
+                c.endTransparencyLayer(); c.restoreGState()
+            }
+            for (n, s) in list(look["shadows"]).enumerated() where s["inner"] as? Bool == true {
+                let scale = max(0.1, min(4, hypot(c.ctm.a, c.ctm.b))), soft = clamp(number(s["blur"]), 0, 200), grow = max(0, number(s["spread"])), x = number(s["x"]), y = number(s["y"]), id = "in \(i) \(n)", key = [Float(scale)]
+                if more[id]?.key != key {
+                    let ink = hex(s["color"], CGColor(colorSpace: sRGB, components: [0, 0, 0, 0.4])!)
+                    more[id] = filtered(i, v, scale, room: soft * 3 + grow + abs(x) + abs(y) + 8, key: key, paint: { b in
+                        b.setFillColor(ink); b.fill(r.insetBy(dx: -4000, dy: -4000)); b.translateBy(x: x, y: y)
+                        b.setBlendMode(.clear); b.addPath(p); b.fillPath(using: even ? .evenOdd : .winding)
+                        if grow > 0 { b.setBlendMode(.copy); b.setStrokeColor(ink); b.setLineWidth(grow * 2); b.addPath(p); b.strokePath() }
+                    }) { soft > 0 ? $0.applyingGaussianBlur(sigma: Double(soft * scale)) : $0 }
+                }
+                if let image = more[id]?.image, let b = more[id]?.box { c.saveGState(); c.addPath(p); c.clip(using: even ? .evenOdd : .winding); draw(c, image, b); c.restoreGState() }
+            }
+            pen(number(look["strokeWidth"]), v.stroke, look["strokeAlign"] as? String, plain: false)
+            for s in list(look["strokes"]) { pen(number(s["width"]), hex(s["color"], clear), s["align"] as? String, plain: true) }
+        }
         switch types[i] {
         case "rect", "ellipse", "path", "frame":
             let p = shape(i)
             if !gradient(c, look, p, even), v.fill.alpha > 0 { c.setFillColor(v.fill); c.addPath(p); c.fillPath(using: even ? .evenOdd : .winding) }
-            pen(p)
+            layers()
         case "image":
             let p = shape(i)
             if let image = (look["image"] as? String).flatMap({ images[$0] }) {
@@ -241,7 +314,7 @@ final class Drawing {
                 draw(c, image, imageBox(look, r, CGFloat(image.width), CGFloat(image.height)))
                 c.restoreGState()
             } else { c.setFillColor(hex("#DFE4EA")); c.addPath(p); c.fillPath() }
-            pen(p)
+            layers()
         case "teqon": icon(c, object(look["icon"]), r, v)
         default: break
         }
@@ -390,8 +463,56 @@ final class Drawing {
             }
             return
         }
+        /// Lines in pieces with looks of their own, if they are still the words the lines hold.
+        let styled = (look["pieces"] as? [[Object]]).flatMap { p in p.count == lines.count && zip(p, lines).allSatisfy { l, s in l.map { $0["text"] as? String ?? "" }.joined() == s } ? p : nil }
+        func dressed(_ all: [Object], edges: Bool) -> (line: CTLine, width: CGFloat, marks: [(CGFloat, CGFloat, CGFloat, CGColor)]) {
+            let whole = NSMutableAttributedString()
+            for p in all {
+                let own = look.merging(p) { _, b in b }, px = max(1, number(own["fontSize"], 16))
+                var a: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font(own, px)]
+                if !edges { a[NSAttributedString.Key(kCTForegroundColorAttributeName as String)] = hex(p["textColor"], color) } else { a[NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String)] = true }
+                if space != 0 { a[NSAttributedString.Key(kCTKernAttributeName as String)] = space }
+                whole.append(NSAttributedString(string: p["text"] as? String ?? "", attributes: a))
+            }
+            let l = CTLineCreateWithAttributedString(whole)
+            // Core Text has no line through words, so both lines are drawn here: from, to, height, colour.
+            var marks: [(CGFloat, CGFloat, CGFloat, CGColor)] = [], at = 0
+            for p in all {
+                let n = (p["text"] as? String ?? "").utf16.count, a = CTLineGetOffsetForStringIndex(l, at, nil), b = CTLineGetOffsetForStringIndex(l, at + n, nil), px = max(1, number(p["fontSize"], size)), ink = hex(p["textColor"], color)
+                at += n
+                if p["underline"] as? Bool == true { marks.append((min(a, b), max(a, b), px * 0.12, ink)) }
+                if p["strike"] as? Bool == true { marks.append((min(a, b), max(a, b), -px * 0.28, ink)) }
+            }
+            return (l, CGFloat(CTLineGetTypographicBounds(l, nil, nil, nil)), marks)
+        }
         // Words still to be written are left out where they will be, so the lines never move.
         let cuts = written < 1 ? Writing.cuts(lines, Double(written), look["writeBy"] as? String) : nil
+        if let styled {
+            for (i, all) in styled.enumerated() {
+                let y = (CGFloat(i) - CGFloat(lines.count - 1) / 2) * gap + size * 0.35, side = look["align"] as? String
+                // A piece with `x` starts there, like the words after a bullet.
+                var chunks = [[Object]]()
+                for p in all { if chunks.isEmpty || p["x"] != nil { chunks.append([p]) } else { chunks[chunks.count - 1].append(p) } }
+                var from = 0
+                for chunk in chunks {
+                    let n = chunk.reduce(0) { $0 + ($1["text"] as? String ?? "").utf16.count }, cut = (cuts?[i] ?? Int.max / 2) - from
+                    from += n
+                    guard cut > 0, n > 0 else { continue }
+                    let (l, width, marks) = dressed(chunk, edges: false), x = chunk[0]["x"].map { r.minX + number($0) } ?? (side == "left" ? r.minX : side == "right" ? r.maxX - width : -width / 2)
+                    c.saveGState()
+                    if cut < n {
+                        let a = CTLineGetOffsetForStringIndex(l, 0, nil), b = CTLineGetOffsetForStringIndex(l, cut, nil), left = a <= b ? x + a - size : x + b, right = a <= b ? x + b : x + a + size
+                        c.clip(to: CGRect(x: left, y: y - size * 2, width: right - left, height: size * 3))
+                    }
+                    c.translateBy(x: x, y: y); c.scaleBy(x: 1, y: -1); c.textMatrix = .identity
+                    if edge > 0 { let e = hex(look["textStroke"]); c.setTextDrawingMode(.stroke); c.setLineWidth(edge * 2); c.setLineJoin(.round); c.setStrokeColor(e); c.setFillColor(e); c.textPosition = .zero; CTLineDraw(dressed(chunk, edges: true).line, c) }
+                    c.setTextDrawingMode(.fill); c.setFillColor(color); c.setStrokeColor(color); c.textPosition = .zero; CTLineDraw(l, c)
+                    for m in marks { c.setFillColor(m.3); c.fill(CGRect(x: m.0, y: -m.2 - size * 0.03, width: m.1 - m.0, height: size * 0.06)) }
+                    c.restoreGState()
+                }
+            }
+            return
+        }
         for (i, s) in lines.enumerated() {
             let (l, width) = line(s), y = (CGFloat(i) - CGFloat(lines.count - 1) / 2) * gap + size * 0.35
             let side = look["align"] as? String, x = side == "left" ? r.minX : side == "right" ? r.maxX - width : -width / 2

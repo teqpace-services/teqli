@@ -37,6 +37,52 @@ export function assetUrl(doc, id) {
 let serial = 0;
 const newId = () => `tq${++serial}`;
 
+/** Each corner's own radius, clockwise from the top left, made to fit the way CSS does it. Null when they are all the same. */
+export function cornersOf(k, w = num(k.width), h = num(k.height)) {
+  if (!Array.isArray(k.corners) || k.corners.length !== 4) return null;
+  const r = k.corners.map((v) => Math.max(0, num(v))), fit = Math.min(1, w / (r[0] + r[1] || 1), h / (r[1] + r[2] || 1), w / (r[2] + r[3] || 1), h / (r[3] + r[0] || 1));
+  return r.map((v) => v * fit);
+}
+/** A box with its own radius at each corner, as M, L, C and Z. */
+function rounded(x, y, w, h, [a, b, c, d], ox = 0, oy = 0) {
+  const t = 0.44771525, X = x + ox, Y = y + oy, R = X + w, B = Y + h, p = (...v) => v.map((n) => num(+n.toFixed(4))).join(" ");
+  return `M${p(X + a, Y)}L${p(R - b, Y)}C${p(R - b * t, Y, R, Y + b * t, R, Y + b)}L${p(R, B - c)}C${p(R, B - c * t, R - c * t, B, R - c, B)}L${p(X + d, B)}C${p(X + d * t, B, X, B - d * t, X, B - d)}L${p(X, Y + a)}C${p(X, Y + a * t, X + a * t, Y, X + a, Y)}Z`;
+}
+/** An outline drawn inside or outside the edge instead of half over it. Boxes and ovals move the line itself; a drawn shape is cut. */
+function strokeSvg(node, colour, width, align, more) {
+  const k = node.look, w = Math.max(0, num(k.width)), h = Math.max(0, num(k.height)), pen = (by) => `fill="none" stroke="${colour}" stroke-width="${by}"${more}`;
+  if (align !== "inside" && align !== "outside") return outlineSvg(node, pen(width));
+  if (node.type === "path") {
+    const id = newId(), far = width * 2 + 8, all = `x="${-w / 2 - far}" y="${-h / 2 - far}" width="${w + far * 2}" height="${h + far * 2}"`;
+    return align === "inside" ? `<clipPath id="${id}">${outlineSvg(node, "")}</clipPath><g clip-path="url(#${id})">${outlineSvg(node, pen(width * 2))}</g>`
+      : `<mask id="${id}" maskUnits="userSpaceOnUse" ${all}><rect ${all} fill="#fff"/>${outlineSvg(node, 'fill="#000"')}</mask><g mask="url(#${id})">${outlineSvg(node, pen(width * 2))}</g>`;
+  }
+  const by = align === "inside" ? -Math.min(width, w, h) / 2 : width / 2, r = cornersOf(k, w, h) ?? Array(4).fill(Math.min(Math.max(0, num(k.cornerRadius)), w / 2, h / 2)), moved = r.map((v) => (v ? Math.max(0, v + by) : 0));
+  const { corners: _, ...look } = k, size = { ...look, width: w + by * 2, height: h + by * 2 };
+  return outlineSvg({ ...node, look: moved.every((v) => v === moved[0]) ? { ...size, cornerRadius: moved[0] } : { ...size, corners: moved } }, pen(width));
+}
+/** A shadow that falls inside the shape: everything but the shape, softened, seen only inside it. */
+function innerSvg(node, s) {
+  const k = node.look, w = num(k.width), h = num(k.height), blur = Math.min(200, Math.max(0, num(s.blur))), grow = Math.max(0, num(s.spread)), x = num(s.x), y = num(s.y), c = color(s.color, "#00000066");
+  const far = blur * 3 + grow + Math.abs(x) + Math.abs(y) + 8, all = `x="${-w / 2 - far}" y="${-h / 2 - far}" width="${w + far * 2}" height="${h + far * 2}"`, cut = newId(), hole = newId(), soft = newId();
+  return `<clipPath id="${cut}">${outlineSvg(node, "")}</clipPath><mask id="${hole}" maskUnits="userSpaceOnUse" ${all}><rect ${all} fill="#fff"/><g transform="translate(${x} ${y})">${outlineSvg(node, 'fill="#000"')}${grow ? outlineSvg(node, `fill="none" stroke="#fff" stroke-width="${grow * 2}"`) : ""}</g></mask>`
+    + (blur ? `<filter id="${soft}" filterUnits="userSpaceOnUse" ${all} color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${blur}"/></filter>` : "")
+    + `<g clip-path="url(#${cut})"><g${blur ? ` filter="url(#${soft})"` : ""}><g mask="url(#${hole})"><rect ${all} fill="${c.slice(0, 7)}" fill-opacity="${alpha(c)}"/></g></g></g>`;
+}
+const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object").slice(0, 12) : []);
+/** What goes on top of the first fill and outline: more fills, shadows inside, more outlines. */
+function layersSvg(node, first) {
+  const k = node.look; let out = "";
+  for (const f of listOf(k.fills)) {
+    const see = Math.min(1, Math.max(0, num(f.opacity, 1))), g = f.gradient && typeof f.gradient === "object" ? gradientFill({ ...node, look: { ...k, gradient: f.gradient } }) : null, body = g ? `<defs>${g.defs}</defs>${g.body}${outlineSvg(node, `fill="${g.paint}"`)}` : outlineSvg(node, `fill="${color(f.color, "none")}"`);
+    out += see < 1 ? `<g opacity="${see}">${body}</g>` : body;
+  }
+  for (const s of listOf(k.shadows)) if (s.inner === true) out += innerSvg(node, s);
+  out += first;
+  for (const s of listOf(k.strokes)) if (num(s.width) > 0) out += strokeSvg(node, color(s.color, "none"), num(s.width), s.align, "");
+  return out;
+}
+
 /** One outline element for a node, around (ox, oy): the shape that is filled, stroked or clipped to. */
 export function outlineSvg(node, attrs, ox = 0, oy = 0) {
   const k = node.look;
@@ -44,6 +90,8 @@ export function outlineSvg(node, attrs, ox = 0, oy = 0) {
   if (node.type === "ellipse") return `<ellipse cx="${ox}" cy="${oy}" rx="${w / 2}" ry="${h / 2}" ${attrs}/>`;
   if (node.type === "path") return `<path d="${ox || oy ? shifted(pathData(k.path), ox, oy) : pathData(k.path)}"${k.evenOdd ? ' fill-rule="evenodd" clip-rule="evenodd"' : ""} ${attrs}/>`;
   if (node.type === "text") return textSvg(k, "#000", attrs);
+  const own = cornersOf(k, w, h);
+  if (own) return `<path d="${rounded(-w / 2, -h / 2, w, h, own, ox, oy)}" ${attrs}/>`;
   const r = Math.min(Math.max(0, num(k.cornerRadius)), w / 2, h / 2);
   return `<rect x="${ox - w / 2}" y="${oy - h / 2}" width="${w}" height="${h}" rx="${r}" ${attrs}/>`;
 }
@@ -168,6 +216,22 @@ function withEffects(k, out) {
   return `<filter id="${id}" filterUnits="userSpaceOnUse" x="${num(-w / 2)}" y="${num(-h / 2)}" width="${num(w)}" height="${num(h)}" color-interpolation-filters="sRGB">${f}</filter><g filter="url(#${id})">${out}</g>`;
 }
 
+/** Shadows behind it besides the first. `spread` makes what casts it bigger all round, or smaller. */
+function shadowsSvg(node, out) {
+  const k = node.look, list = listOf(k.shadows).filter((s) => s.inner !== true);
+  if (!out || !list.length) return "";
+  const has = ["rect", "ellipse", "path", "frame", "image"].includes(node.type);
+  return list.reverse().map((s) => {
+    const blur = Math.min(200, Math.max(0, num(s.blur))), grow = has ? num(s.spread) : 0, x = num(s.x), y = num(s.y), c = color(s.color, "#00000066"), id = newId();
+    const far = blur * 3 + Math.abs(grow) + num(k.strokeWidth) * 2 + num(k.blur) * 3 + (k.text ? num(k.fontSize, 16) * 2 : 0) + Math.abs(x) + Math.abs(y) + Math.max(0, ...listOf(k.strokes).map((l) => num(l.width) * 2)) + 8;
+    const all = `x="${num(-num(k.width) / 2 - far)}" y="${num(-num(k.height) / 2 - far)}" width="${num(num(k.width) + far * 2)}" height="${num(num(k.height) + far * 2)}"`;
+    let what = out, defs = "";
+    if (grow > 0) what += outlineSvg(node, `fill="none" stroke="#000" stroke-width="${grow * 2}" stroke-linejoin="round"`);
+    if (grow < 0) { const m = newId(); defs = `<mask id="${m}" maskUnits="userSpaceOnUse" ${all}><rect ${all} fill="#fff"/>${outlineSvg(node, `fill="none" stroke="#000" stroke-width="${-grow * 2}"`)}</mask>`; what = `<g mask="url(#${m})">${what}</g>`; }
+    return `${defs}<filter id="${id}" filterUnits="userSpaceOnUse" ${all} color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="${Math.hypot(blur, num(k.blur))}"/><feOffset dx="${x}" dy="${y}" result="o"/><feFlood flood-color="${c.slice(0, 7)}" flood-opacity="${alpha(c)}"/><feComposite in2="o" operator="in"/></filter><g filter="url(#${id})">${what}</g>`;
+  }).join("");
+}
+
 // ---- text ----------------------------------------------------------------------
 
 const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E900}-\u{1E95F}]/u;
@@ -215,6 +279,24 @@ export function curvePath(k) {
   return { d, bend };
 }
 
+/** The lines in pieces with looks of their own, if they are still the words the lines hold. */
+export function piecesOf(k, lines) {
+  const p = k.pieces;
+  return Array.isArray(p) && p.length === lines.length && p.every((l, i) => Array.isArray(l) && l.map((x) => x?.text ?? "").join("") === lines[i]) ? p : null;
+}
+/** One line in pieces. A piece with `x` starts that far from the line's start, like the words after a bullet. */
+function piecesSvg(k, all, { x, y, anchor, look, size, cut }) {
+  let done = 0;
+  const spans = all.map((p) => {
+    const t = String(p.text ?? ""), from = done; done += t.length;
+    const own = [p.font ? `font-family="${fontStack(t, family(p.font))}"` : "", p.fontSize !== undefined ? `font-size="${Math.max(1, num(p.fontSize, size))}"` : "", p.fontWeight !== undefined ? `font-weight="${num(p.fontWeight, 400)}"` : "", p.textColor ? `fill="${color(p.textColor, DEFAULT_TEXT)}"` : "",
+      p.underline || p.strike ? `text-decoration="${[p.underline && "underline", p.strike && "line-through"].filter(Boolean).join(" ")}"` : "", p.x !== undefined ? `x="${num(-num(k.width) / 2 + num(p.x))}"` : ""].filter(Boolean).join(" ");
+    return `<tspan${own ? ` ${own}` : ""}>${from + t.length <= cut ? esc(t) : from >= cut ? `<tspan fill-opacity="0" stroke-opacity="0">${esc(t)}</tspan>` : writing(t, cut - from)}</tspan>`;
+  }).join("");
+  const rtl = isRtl(all.map((p) => p.text ?? "").join(""));
+  return `<text xml:space="preserve" text-anchor="${anchor}" x="${x}" y="${y}" ${look}>${rtl ? "\u2067" : ""}${spans}${rtl ? "\u2069" : ""}</text>`;
+}
+
 function textSvg(k, fill, attrs = "") {
   const w = num(k.width), size = Math.max(1, num(k.fontSize, 16)), gap = size * num(k.lineHeight, 1.25);
   const lines = Array.isArray(k.lines) && k.lines.length ? k.lines : String(k.text ?? "").split("\n");
@@ -230,6 +312,8 @@ function textSvg(k, fill, attrs = "") {
     return `<defs><path id="${id}" d="${on}"/></defs><text text-anchor="${pathData(k.textPath) ? anchor : "middle"}" ${look}><textPath href="#${id}" startOffset="${at}">${written < 1 ? writing(all, writtenCuts([all], written, k.writeBy)[0]) : line(all)}</textPath></text>`;
   }
   const cuts = written < 1 ? writtenCuts(lines, written, k.writeBy) : null;
+  const styled = piecesOf(k, lines);
+  if (styled) return styled.map((all, i) => piecesSvg(k, all, { x, y: num((i - (lines.length - 1) / 2) * gap + size * 0.35), anchor, look, size, fill, cut: cuts?.[i] ?? Infinity })).join("");
   const spans = lines
     .map((t, i) => `<tspan x="${x}" y="${num((i - (lines.length - 1) / 2) * gap + size * 0.35)}">${cuts ? writing(t, cuts[i]) : line(t)}</tspan>`)
     .join("");
@@ -246,11 +330,14 @@ export function shapeSvg(node, doc, paint) {
   const fill = paint?.fill ?? color(k.fill, "none"), stroke = paint?.stroke ?? color(k.stroke, "none");
   const caps = ` stroke-linecap="${oneOf(k.cap, ["butt", "round", "square"])}" stroke-linejoin="${oneOf(k.join, ["miter", "round", "bevel"])}"`;
   const pen = stroke !== "none" && num(k.strokeWidth) > 0 ? ` stroke="${stroke}" stroke-width="${num(k.strokeWidth)}"${caps}${dashes(k)}` : "";
+  const line = (on) => (on ? strokeSvg(node, stroke, num(k.strokeWidth), k.strokeAlign, `${caps}${dashes(k)}`) : "");
   let out = "";
   if (["rect", "ellipse", "path", "frame"].includes(node.type)) {
     const g = k.gradient && typeof k.gradient === "object" ? gradientFill(node) : null;
     if (g) out += `<defs>${g.defs}</defs>${g.body}`;
-    out += outlineSvg(node, `fill="${g ? g.paint : fill}"${pen}`);
+    const more = k.fills || k.strokes || k.strokeAlign || listOf(k.shadows).some((s) => s.inner === true);
+    out += outlineSvg(node, `fill="${g ? g.paint : fill}"${more ? "" : pen}`);
+    if (more) out += layersSvg(node, line(pen));
   } else if (node.type === "image") {
     const url = assetUrl(doc, k.image);
     const id = newId();
@@ -258,7 +345,7 @@ export function shapeSvg(node, doc, paint) {
     out += `<defs><clipPath id="${id}">${outlineSvg(node, "")}</clipPath></defs>`;
     if (url) out += `<g clip-path="url(#${id})"><image href="${url}" x="${num(r.x)}" y="${num(r.y)}" width="${num(r.width)}" height="${num(r.height)}" preserveAspectRatio="${r.how}"${k.flipX || k.flipY ? ` transform="scale(${k.flipX ? -1 : 1} ${k.flipY ? -1 : 1})"` : ""}/></g>`;
     else out += outlineSvg(node, `fill="#dfe4ea"`);
-    if (pen) out += outlineSvg(node, `fill="none"${pen}`);
+    out += layersSvg(node, line(pen));
   } else if (node.type === "teqon" && k.icon && Array.isArray(k.icon.box)) {
     const [bx, by, bw, bh] = k.icon.box.map((v) => num(v));
     const role = (v) => (v === "primary" ? fill : v === "secondary" ? stroke : color(v, "none"));
@@ -278,7 +365,7 @@ export function shapeSvg(node, doc, paint) {
   if (k.text) {
     out += textSvg(k, paint?.text ?? color(k.textColor, DEFAULT_TEXT));
   }
-  return withEffects(k, out);
+  return shadowsSvg(node, out) + withEffects(k, out);
 }
 
 // ---- numbers and typing ----------------------------------------------------------
@@ -548,6 +635,22 @@ function sound(kind) {
     tone.start(now + at); tone.stop(now + at + long + 0.02);
   }
 }
+const HOWS = ["slide", "push", "rise", "fade", "grow", "move"];
+/** Where a screen shown over another comes in from, and how. */
+const OVERS = { middle: "grow", top: "down", bottom: "rise", left: "right", right: "slide" };
+const mix = (a, b, t) => a + (b - a) * t;
+const mixColor = (a, b, t) => rgba([0, 1, 2, 3].map((i) => { const x = a[3] ? a[i] : i < 3 ? b[i] : 0, y = b[3] ? b[i] : i < 3 ? a[i] : 0; return mix(x, y, t); }));
+/** What every node is called, with what it's in: two screens' nodes are the same thing when these are. */
+function namesOf(nodes) {
+  const at = new Map(nodes.map((n) => [n.id, n])), seen = new Map();
+  return nodes.map((n) => {
+    let key = n.type;
+    for (let p = n, d = 0; p && d < 50; p = at.get(p.rig?.parent), d++) key += `\n${p.name ?? (p.part ? p.id.slice(p.part.length) : p.id)}`;
+    const count = (seen.get(key) ?? 0) + 1;
+    seen.set(key, count);
+    return `${key}\n${count}`;
+  });
+}
 const leads = (n, all) => n.link?.back || n.link?.check || all?.has(n.link?.to);
 /** A design with its links made pressable: the core runs them as a reaction that tells the player. `all` is the project's screens. */
 const linked = (doc, all) => (doc?.nodes?.some((n) => leads(n, all)) ? {
@@ -598,6 +701,13 @@ export class TeqliPlayer extends Base {
   speed = 1;
   #project = null;
   #ghost = null;
+  /** Screens over this one, the front one last. Each is a player of its own, that knows who holds it. */
+  #overs = [];
+  #host = null;
+  /** The id of the screen shown over another, for what is typed on it. */
+  #own = "";
+  /** Things on their way from where they were on the screen before. */
+  #morph = null;
   /** On a screen taller than it shows: how much shows. The engine does the scrolling. */
   #view = null;
   #stage;
@@ -611,6 +721,7 @@ export class TeqliPlayer extends Base {
   #before = null;
   #pressed = -1e9;
   #kept = -1e9;
+  #swapped = -1e9;
   #fit;
 
   constructor() {
@@ -623,6 +734,7 @@ input:focus,textarea:focus{outline:none!important}input:disabled,textarea:disabl
 ::placeholder{color:var(--h);opacity:1}::-webkit-search-decoration,::-webkit-search-cancel-button{display:none}
 input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-color 1e6s}
 [type=date]::-webkit-date-and-time-value{text-align:inherit}[type=date].empty:not(:focus)::-webkit-datetime-edit{opacity:0}
+.over{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;overflow:clip}.over.top{align-items:flex-start}.over.bottom{align-items:flex-end}.over.left{justify-content:flex-start}.over.right{justify-content:flex-end}.dim{position:absolute;inset:0;background:#000}.over>teqli-player{flex:none;max-height:100%}svg:focus{outline:none}
 .say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style><div class="stage"><svg></svg><form novalidate></form></div><div class="say" aria-live="polite"></div><div class="say" aria-live="assertive"></div>`;
     this.#svg = root.querySelector("svg");
     this.#stage = root.querySelector(".stage");
@@ -648,6 +760,8 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     });
     // Clicking a button would take the focus back from the field it was just sent to.
     s.addEventListener("mousedown", (e) => { if (performance.now() - this.#kept < 1000 && !this.#form.contains(e.target)) e.preventDefault(); });
+    // The same when the press opened or closed a screen over this one: what is under the pointer now isn't what was pressed.
+    this.addEventListener("mousedown", (e) => { if (performance.now() - this.#swapped < 1000 && !/^(INPUT|TEXTAREA)$/.test(e.composedPath()[0].tagName)) e.preventDefault(); });
     s.addEventListener("wheel", (e) => {
       const k = (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.#svg.clientHeight : 1) * this.#perPixel();
       if (this.#scene?.scrollBy(...this.#board(e), e.deltaX * k, e.deltaY * k)) { e.preventDefault(); this.#flush(); this.#point(e, true); }
@@ -711,6 +825,9 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
   async load(doc, at) {
     if (typeof doc === "string" && /"(tokens|screens|check)"/.test(doc)) try { doc = JSON.parse(doc); } catch { /* the core says what is wrong */ }
     this.#ghost?.remove();
+    this.#morph = null;
+    for (const o of this.#overs.splice(0)) o.box.remove();
+    this.#stage.inert = false;
     this.#project = null;
     this.#values.clear();
     if (!Array.isArray(doc?.screens) || !doc.screens.length) return this.#show(typeof doc === "string" ? doc : linked(doc));
@@ -723,33 +840,101 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
   }
 
   /** The id of the screen of a project being shown, or null. */
-  get screen() { return this.#project?.at ?? null; }
+  get screen() { return this.#overs.at(-1)?.id ?? this.#project?.at ?? null; }
   /** The ids of the screens gone through to get here, first to last. */
-  get trail() { return this.#project?.trail.map((t) => t.id) ?? []; }
+  get trail() { const p = this.#project; return p ? [...p.trail.map((t) => t.id), ...(this.#overs.length ? [p.at, ...this.#overs.slice(0, -1).map((o) => o.id)] : [])] : []; }
   /** How wide and how tall what is shown is: less than the whole board when it scrolls. */
   get size() {
     const b = this.#scene?.doc.board;
     return b ? { width: b.width, height: this.#view?.height ?? b.height, top: this.#top } : null;
   }
 
-  /** Go to another screen of the project. `link` says how: { how: "slide", "rise", "fade", "grow" or "none", time }. */
+  /**
+   * Go to another screen of the project. `link` says how: { how: "slide", "push", "rise", "fade", "grow", "move" or "none", time },
+   * and with `over` ("middle", "top", "bottom", "left" or "right") it is shown over this one, which waits as it is.
+   */
   async open(id, link = {}) {
     const p = this.#project;
-    if (!p?.all.has(id) || id === p.at) return false;
+    if (!p?.all.has(id)) return false;
+    if (id === this.screen) return false;
+    if (Object.hasOwn(OVERS, link.over ?? "") && id !== p.at) return this.#raise(id, link);
+    if (this.#overs.length) this.#lower(true, id !== p.at);
+    if (id === p.at) return true;
     p.trail.push({ id: p.at, link });
     return this.#turn(id, link, false);
   }
   /** Go back the way you came. Returns false on the first screen. */
   async back() {
+    if (this.#overs.length) return this.#lower();
     const last = this.#project?.trail.pop();
     if (!last) return false;
     return this.#turn(last.id, last.link.reverse === false ? { how: "none" } : last.link, true);
   }
 
+  /** Show a screen over this one. */
+  async #raise(id, link) {
+    const p = this.#project, doc = p.all.get(id), side = link.over, last = this.#overs.at(-1), size = this.size, had = link.swap && last ? last.had : (last?.el ?? this).shadowRoot.activeElement ?? last?.el.#svg;
+    if (link.swap && last) this.#lower(false, true);
+    const box = document.createElement("div"), dim = document.createElement("div"), el = new this.constructor(), how = [...HOWS, "none"].includes(link.how) ? link.how : OVERS[side];
+    box.className = `over ${side}`;
+    dim.className = "dim";
+    dim.style.opacity = Math.min(1, Math.max(0, num(link.dim, 0.45)));
+    // As big on this screen as it was drawn.
+    Object.assign(el.style, { width: `${Math.min(100, (num(doc.board.width) / size.width) * 100)}%`, aspectRatio: `${num(doc.board.width)} / ${num(doc.board.scroll) || num(doc.board.height)}` });
+    if (this.hasAttribute("theme")) el.setAttribute("theme", this.getAttribute("theme"));
+    for (const a of ["quiet", "buzz-out"]) if (this.hasAttribute(a)) el.setAttribute(a, this.getAttribute(a));
+    el.#host = this; el.#own = id; el.#values = this.#values; el.speed = this.speed;
+    for (const [k, v] of this.#inputs) el.#inputs.set(k, v);
+    box.append(dim, el);
+    const over = { id, link, box, el, dim, how, had };
+    this.#overs.push(over);
+    this.shadowRoot.append(box);
+    if (link.stay !== true) dim.addEventListener("click", () => { if (this.#overs.at(-1) === over) this.back(); });
+    for (const x of [this.#stage, ...this.#overs.slice(0, -1).map((o) => o.box)]) x.inert = true;
+    try { await el.#show(linked(doc, p.all)); } catch (e) { this.#overs = this.#overs.filter((o) => o !== over); box.remove(); this.#settle(); throw e; }
+    if (!this.#overs.includes(over)) return false;
+    this.#glide(over, false);
+    el.#svg.tabIndex = -1;
+    this.#swapped = performance.now();
+    if (had || performance.now() - this.#pressed < 1000) (el.#stops()[0] ?? el.#svg).focus({ preventScroll: true });
+    this.#arrived();
+    return true;
+  }
+  /** Take the front one away, or `all` of them. `quiet` when another screen is about to say it has arrived. */
+  #lower(all = false, quiet = false) {
+    this.#swapped = performance.now();
+    const gone = this.#overs.splice(all ? 0 : -1);
+    this.#settle();
+    for (const o of gone) {
+      const run = this.#glide(o, true), end = () => o.box.remove();
+      o.box.inert = true;
+      if (run) run.finished.then(end, end); else end();
+    }
+    if (!quiet) { if (gone[0]?.had?.isConnected) gone[0].had.focus({ preventScroll: true }); this.#arrived(); }
+    return gone.length > 0;
+  }
+  #settle() {
+    this.#stage.inert = this.#overs.length > 0;
+    this.#overs.forEach((o, i) => { o.box.inert = i < this.#overs.length - 1; });
+  }
+  #still() { return this.#inputs.has("reduceMotion") ? !!this.#inputs.get("reduceMotion") : !!this.#motion?.matches; }
+  #time(link) { return { duration: Math.min(3, Math.max(0.05, num(link.time, 0.3))) * (1000 / this.speed), easing: "cubic-bezier(0.22, 0.8, 0.2, 1)", fill: "both" }; }
+  #glide({ el, dim, how, link }, leaving) {
+    if (leaving && link.reverse === false) return null;
+    if (how === "none" || !el.animate) return null;
+    if (this.#still() || how === "move") how = "fade";
+    const t = this.#time(link), away = { slide: "translateX(100%)", push: "translateX(100%)", right: "translateX(-100%)", rise: "translateY(100%)", down: "translateY(-100%)", grow: "scale(0.85)" }[how];
+    const from = { ...(away && { transform: away }), ...((!away || how === "grow") && { opacity: 0 }) }, to = { ...(away && { transform: "none" }), ...((!away || how === "grow") && { opacity: 1 }) };
+    const shade = { opacity: 0 }, full = { opacity: dim.style.opacity };
+    dim.animate(leaving ? [full, shade] : [shade, full], t);
+    return el.animate(leaving ? [to, from] : [from, to], t);
+  }
+
   async #turn(id, link, back) {
-    const p = this.#project, s = this.#stage, from = link.origin ?? [50, 50], still = this.#inputs.has("reduceMotion") ? !!this.#inputs.get("reduceMotion") : !!this.#motion?.matches;
+    const p = this.#project, s = this.#stage, from = link.origin ?? [50, 50], still = this.#still(), was = this.#scene.doc, wasLive = this.#live, wasGroups = this.#groups;
     this.#ghost?.remove();
-    const ghost = (this.#ghost = s.cloneNode(true)), how = ["slide", "rise", "fade", "grow"].includes(link.how ?? "slide") ? link.how ?? "slide" : "none";
+    const ghost = (this.#ghost = s.cloneNode(true)), asked = HOWS.includes(link.how ?? "slide") ? link.how ?? "slide" : "none", how = asked === "move" && still ? "fade" : asked;
+    this.#morph = null;
     p.at = id;
     Object.assign(ghost.style, { position: "absolute", inset: 0, pointerEvents: "none" });
     ghost.setAttribute("aria-hidden", "true");
@@ -760,16 +945,18 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     try { await this.#show(linked(p.all.get(id), p.all)); } catch (e) { ghost.remove(); throw e; }
     if (this.#project !== p) { ghost.remove(); return false; }
     if (how === "none" || (still && how !== "fade") || !s.animate) ghost.remove();
+    else if (how === "move") this.#carry(ghost, was, wasLive, wasGroups.length, this.#time(link).duration);
     else {
       // Coming in, the new screen lands on top of the old one. Going back, the old one leaves and shows it.
       const top = back ? ghost : s, under = back ? s : ghost;
       top.style.zIndex = 1; under.style.zIndex = 0;
-      const away = { slide: { transform: "translateX(100%)" }, rise: { transform: "translateY(100%)" }, fade: { opacity: 0 }, grow: { transform: "scale(0.25)", opacity: 0 } }[how];
+      const away = { slide: { transform: "translateX(100%)" }, push: { transform: "translateX(100%)" }, rise: { transform: "translateY(100%)" }, fade: { opacity: 0 }, grow: { transform: "scale(0.25)", opacity: 0 } }[how];
       const here = how === "fade" ? { opacity: 1 } : how === "grow" ? { transform: "none", opacity: 1 } : { transform: "translate(0)" };
-      const time = { duration: Math.min(3, Math.max(0.05, num(link.time, 0.3))) * (1000 / this.speed), easing: "cubic-bezier(0.22, 0.8, 0.2, 1)", fill: "both" };
+      const time = this.#time(link);
       if (how === "grow") top.style.transformOrigin = `${num(from[0], 50)}% ${num(from[1], 50)}%`;
       const runs = [top.animate(back ? [here, away] : [away, here], time)];
-      if (how === "slide") runs.push(under.animate(back ? [{ transform: "translateX(-30%)" }, { transform: "translate(0)" }] : [{ transform: "translate(0)" }, { transform: "translateX(-30%)" }], time));
+      const beside = { slide: { transform: "translateX(-30%)" }, push: { transform: "translateX(-100%)" } }[how];
+      if (beside) runs.push(under.animate(back ? [beside, { transform: "translate(0)" }] : [{ transform: "translate(0)" }, beside], time));
       runs[0].finished.catch(() => {}).then(() => {
         ghost.remove();
         if (this.#ghost !== ghost) return;
@@ -780,9 +967,56 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     this.#arrived();
     return true;
   }
+  /** What both screens have goes from where it was to where it is now; the rest fades. */
+  #carry(ghost, was, live, count, time) {
+    const nodes = this.#scene.doc.nodes ?? [], before = was.nodes ?? [], names = new Map(namesOf(before).map((k, i) => [k, i])), drawn = ghost.querySelectorAll("[data-n]"), items = new Map();
+    if (drawn.length === count) namesOf(nodes).forEach((k, i) => {
+      const j = names.get(k), from = live[j], n = nodes[i];
+      if (j === undefined || n.type === "group" || !from || from.opacity < UNSEEN || this.#live[i].opacity < UNSEEN) return;
+      items.set(i, { from, look: before[j].look });
+      drawn[j].setAttribute("opacity", 0);
+      ghost.querySelectorAll(`[data-o="${j}"]`).forEach((x) => x.setAttribute("opacity", 0));
+    });
+    const s = this.#svg, old = ghost.querySelector("svg"), paper = [old.style.background, s.style.background], runs = [ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: time, fill: "both", easing: "ease-out" })];
+    old.style.background = "none";
+    if (paper[0] !== paper[1]) runs.push(s.animate([{ background: paper[0] || "transparent" }, { background: paper[1] || "transparent" }], { duration: time, easing: "ease-out" }));
+    ghost.style.zIndex = 1;
+    if (this.#fields.size) this.#form.animate([{ opacity: 0 }, { opacity: 1 }], { duration: time, easing: "ease-in" });
+    this.#morph = { items, start: performance.now(), time, ghost };
+    this.#draw();
+    this.wake();
+  }
+  /** Draw what is on its way, `t` of the way there. */
+  #carried(i, v, t) {
+    const n = this.#node(i), item = this.#morph.items.get(i), g = this.#groups[i];
+    if (!item) { g.setAttribute("opacity", num(v.opacity * t)); return null; }
+    const { from, look: a } = item, b = n.look, now = { ...v }, look = { ...b };
+    let turn = (v.rotation - from.rotation) % (2 * Math.PI);
+    if (Math.abs(turn) > Math.PI) turn -= Math.sign(turn) * 2 * Math.PI;
+    for (const k of ["x", "y", "scaleX", "scaleY", "opacity"]) now[k] = mix(from[k], v[k], t);
+    now.rotation = from.rotation + turn * t;
+    g.setAttribute("opacity", num(now.opacity));
+    const drawn = n.type === "path" || n.type === "teqon" || b.icon; // an outline of its own is made bigger as it is
+    if (drawn) { now.scaleX *= mix(num(a.width, 1) / (num(b.width) || 1), 1, t); now.scaleY *= mix(num(a.height, 1) / (num(b.height) || 1), 1, t); }
+    else {
+      for (const k of ["width", "height", "fontSize", "strokeWidth"]) if (a[k] !== undefined || b[k] !== undefined) look[k] = mix(num(a[k], k === "fontSize" ? 16 : 0), num(b[k], k === "fontSize" ? 16 : 0), t);
+      if (a.corners || b.corners) { const four = (k) => cornersOf(k) ?? Array(4).fill(num(k.cornerRadius)), p = four(a), q = four(b); look.corners = p.map((c, j) => mix(c, q[j], t)); } else look.cornerRadius = mix(num(a.cornerRadius), num(b.cornerRadius), t);
+    }
+    const said = (a.text ?? "") === (b.text ?? "");
+    if (!drawn || a.fill !== b.fill || a.stroke !== b.stroke) g.innerHTML = shapeSvg({ ...n, look }, this.#scene.doc, { fill: mixColor(from.fill, v.fill, t), stroke: mixColor(from.stroke, v.stroke, t), text: said ? mixColor(from.textColor, v.textColor, t) : mixColor([...v.textColor.slice(0, 3), 0.001], v.textColor, t) });
+    return now;
+  }
+  #arrive() {
+    const m = this.#morph;
+    this.#morph = null;
+    m.ghost.remove();
+    for (const i of m.items.keys()) this.#groups[i].innerHTML = shapeSvg(this.#node(i), this.#scene.doc, this.#paint(i));
+    for (const c of this.#counts) c.text = null;
+    for (const w of this.#writers) w.shown = -1;
+  }
   #arrived() {
-    const p = this.#project, b = p.all.get(p.at).board;
-    this.dispatchEvent(new CustomEvent("screen", { detail: { id: p.at, name: b.name ?? "", ...this.size, first: !p.trail.length }, bubbles: true, composed: true }));
+    const p = this.#project, id = this.screen, b = p.all.get(id).board;
+    this.dispatchEvent(new CustomEvent("screen", { detail: { id, name: b.name ?? "", ...this.size, first: !this.trail.length, over: this.#overs.length > 0 }, bubbles: true, composed: true }));
   }
 
   async #show(doc) {
@@ -839,11 +1073,12 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     const t = this.getAttribute("theme");
     return t === "light" || t === "dark" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
-  #applyTheme = () => { if (this.#source) this.#show(this.#source).catch((e) => console.error("teqli-player:", e)); };
+  #applyTheme = () => { for (const o of this.#overs) if (this.hasAttribute("theme")) o.el.setAttribute("theme", this.getAttribute("theme")); if (this.#source) this.#show(this.#source).catch((e) => console.error("teqli-player:", e)); };
 
   /** Set an app input. Values set before the document loads are kept for it. */
   setInput(id, value) {
     this.#inputs.set(id, value);
+    for (const o of this.#overs) o.el.setInput(id, value);
     const known = this.#scene?.setInput(id, value) ?? true;
     this.wake();
     return known;
@@ -886,15 +1121,17 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     const awake = this.#scene.step(dt * this.speed);
     this.#draw();
     this.#flush();
-    this.#raf = awake && this.#visible ? requestAnimationFrame(this.#frame) : 0;
+    this.#raf = (awake || this.#morph) && this.#visible ? requestAnimationFrame(this.#frame) : 0;
   };
 
   #draw(first = false) {
     const places = [], live = (this.#live = this.#groups.map((_, i) => this.#scene.node(i)));
+    if (this.#morph && performance.now() - this.#morph.start >= this.#morph.time) this.#arrive();
+    const gone = this.#morph ? (performance.now() - this.#morph.start) / this.#morph.time : 1, t = 1 - (1 - gone) ** 3;
     this.#groups.forEach((g, i) => {
       const v = live[i];
-      g.setAttribute("transform", (places[i] = liveTransform(v)));
       g.setAttribute("opacity", num(v.opacity));
+      g.setAttribute("transform", (places[i] = liveTransform((this.#morph && this.#carried(i, v, t)) || v)));
       if (this.#colored[i]) {
         const p = livePaint(v);
         g.style.setProperty("--f", p.fill);
@@ -999,6 +1236,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     return this.#groups.indexOf(el);
   }
   #key(e) {
+    if (e.key === "Escape" && this.#host) { e.stopPropagation(); const o = this.#host.#overs.at(-1); if (o?.el === this && o.link.stay !== true) this.#host.back(); return; }
     if (e.key === "Tab" && this.#open) {
       const all = this.#stops(), at = all.indexOf(this.shadowRoot.activeElement), next = at < 0 ? (e.shiftKey ? all.length - 1 : 0) : at + (e.shiftKey ? -1 : 1);
       e.preventDefault();
@@ -1032,7 +1270,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
   // ---- fields
 
   #makeFields() {
-    const { nodes = [], inputs = [] } = this.#scene.doc, known = new Set(inputs.map((x) => x.id)), screen = this.#project?.at ?? "", away = masks(nodes);
+    const { nodes = [], inputs = [] } = this.#scene.doc, known = new Set(inputs.map((x) => x.id)), screen = this.#own || (this.#project?.at ?? ""), away = masks(nodes);
     this.#fields = new Map();
     this.#form.replaceChildren();
     nodes.forEach((node, i) => {
@@ -1311,8 +1549,9 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--t);transition:background-co
     const { board, nodes } = this.#scene.doc, node = nodes.find((n) => n.id === id), link = node?.link;
     const failed = (e) => console.error("teqli-player:", e);
     if (link?.check && !this.check()) return;
-    if (link?.back) this.back().catch(failed);
-    else if (link?.to) this.open(link.to, { ...link, origin: [(node.look.x / board.width) * 100, ((node.look.y - this.#top) / (this.#view?.height ?? board.height)) * 100] }).catch(failed);
+    const at = this.#host ?? this; // a screen over another one asks the player that holds it
+    if (link?.back) at.back().catch(failed);
+    else if (link?.to) at.open(link.to, { ...link, origin: [(node.look.x / board.width) * 100, ((node.look.y - this.#top) / (this.#view?.height ?? board.height)) * 100] }).catch(failed);
   }
 }
 

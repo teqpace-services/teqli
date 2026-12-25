@@ -55,6 +55,26 @@ export function ask(who = ""): Promise<void> {
   });
 }
 
+interface Picker { setVisible(v: boolean): void }
+interface Builder { addView(v: unknown): Builder; setOAuthToken(t: string): Builder; setDeveloperKey(k: string): Builder; setAppId(id: string): Builder; setTitle(t: string): Builder; setCallback(f: (d: { action: string; docs?: { id: string }[] }) => void): Builder; build(): Picker }
+interface Pick { PickerBuilder: new () => Builder; DocsView: new () => { setFileIds(ids: string): unknown } }
+const picking = () => (globalThis as { google?: { picker?: Pick } }).google?.picker;
+/** Google lets Teqli at a file somebody else made only once they choose it in Google's own window. That window shows just this one. */
+export async function choose(id: string): Promise<boolean> {
+  if (!picking()) await new Promise<void>((done, fail) => {
+    const no = () => fail(new Trouble("Google can't be reached. Check your connection.", "away")), s = document.createElement("script");
+    s.src = "https://apis.google.com/js/api.js";
+    s.onload = () => (globalThis as unknown as { gapi: { load(what: string, o: object): void } }).gapi.load("picker", { callback: done, onerror: no });
+    s.onerror = () => { s.remove(); no(); };
+    document.head.append(s);
+  });
+  const p = picking()!;
+  return new Promise((done) => {
+    new p.PickerBuilder().addView(new p.DocsView().setFileIds(id)).setOAuthToken(pass()).setDeveloperKey(KEY).setAppId(ID.split("-")[0]).setTitle("Choose it to open it in Teqli")
+      .setCallback((d) => { if (d.action === "picked") done(!!d.docs?.some((x) => x.id === id)); else if (d.action === "cancel") done(false); }).build().setVisible(true);
+  });
+}
+
 const ME = "teqli.me";
 export const keptMe = (): Me | null => { try { return JSON.parse(localStorage.getItem(ME) ?? "null"); } catch { return null; } };
 export function keepMe(me: Me | null) { try { if (me) localStorage.setItem(ME, JSON.stringify(me)); else localStorage.removeItem(ME); } catch { /* until it closes */ } }

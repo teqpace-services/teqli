@@ -7,6 +7,7 @@ import android.os.Build
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.Base64
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.text.BreakIterator
@@ -25,6 +26,7 @@ internal class Drawing(private val scene: TeqliScene) {
     private class Kept(val key: List<Any>, val image: Bitmap?, val box: RectF)
     private val softened = HashMap<Int, Kept>()
     private val shadows = HashMap<Int, Kept>()
+    private val more = HashMap<String, Kept>()
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
     init {
@@ -134,6 +136,19 @@ internal class Drawing(private val scene: TeqliScene) {
         val blur = look.num("blur").coerceIn(0f, 200f)
         val adjust = adjustMatrix(look.optJSONObject("adjust"))
         val key = listOf<Any>(v.fill, v.stroke, v.textColor, scale, scene.form.words(i) ?: 0, v.write)
+        // The other shadows, the first of them on top. `spread` grows what casts it, or shrinks it.
+        val others = look.optJSONArray("shadows").objects().take(12)
+        for (n in others.indices.reversed()) {
+            val s = others[n]
+            if (s.opt("inner") == true) continue
+            val soft = hypot(s.num("blur").coerceIn(0f, 200f), blur)
+            val grow = if (types[i] in OUTLINED) s.num("spread") else 0f
+            val kept = more["$i $n"]?.takeIf { it.key == key } ?: filtered(i, v, scale, soft, null, key, abs(grow)) { b ->
+                node(b, i, v)
+                if (grow != 0f) b.drawPath(shape(i), fill(Color.BLACK).apply { style = Paint.Style.STROKE; strokeWidth = abs(grow) * 2; strokeJoin = Paint.Join.ROUND; if (grow < 0) xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+            }.also { more["$i $n"] = it }
+            kept.image?.let { c.drawBitmap(it, null, RectF(kept.box).apply { offset(s.num("x"), s.num("y")) }, Paint(smooth).apply { colorFilter = PorterDuffColorFilter(hex(s.opt("color"), 0x66000000), PorterDuff.Mode.SRC_IN) }) }
+        }
         look.optJSONObject("shadow")?.let { s ->
             val spread = hypot(s.num("blur").coerceIn(0f, 200f), blur)
             val kept = shadows[i]?.takeIf { it.key == key } ?: filtered(i, v, scale, spread, null, key).also { shadows[i] = it }
@@ -150,9 +165,9 @@ internal class Drawing(private val scene: TeqliScene) {
         kept.image?.let { c.drawBitmap(it, null, kept.box, smooth) }
     }
 
-    private fun filtered(i: Int, v: TeqliNode, scale: Float, sigma: Float, adjust: FloatArray?, key: List<Any>): Kept {
+    private fun filtered(i: Int, v: TeqliNode, scale: Float, sigma: Float, adjust: FloatArray?, key: List<Any>, room: Float = 0f, paint: ((Canvas) -> Unit)? = null): Kept {
         val look = looks[i]
-        val edge = sigma * 3 + look.num("strokeWidth") * 2 + look.num("textStrokeWidth") * 2 + (if (look.text("text") != null) look.num("fontSize", 16f) * 2 else 0f) + 2
+        val edge = room + sigma * 3 + max(look.num("strokeWidth"), look.optJSONArray("strokes").objects().maxOfOrNull { it.num("width") } ?: 0f) * 2 + look.num("textStrokeWidth") * 2 + (if (look.text("text") != null) look.num("fontSize", 16f) * 2 else 0f) + 2
         val b = box(look).apply { inset(-edge, -edge) }
         // Something very soft has no detail to lose, so it is drawn small.
         val k = min(min(scale, if (sigma > 0) max(6 / sigma, 0.05f) else scale), 2048 / max(1f, max(b.width(), b.height())))
@@ -164,7 +179,7 @@ internal class Drawing(private val scene: TeqliScene) {
         c.scale(k, k)
         c.translate(-b.left, -b.top)
         if (adjust != null) c.saveLayer(null, Paint().apply { colorFilter = ColorMatrixColorFilter(adjust) })
-        node(c, i, v)
+        if (paint != null) paint(c) else node(c, i, v)
         if (adjust != null) c.restore()
         if (sigma > 0) blur(image, sigma * k)
         return Kept(key, image, RectF(b.left, b.top, b.left + w / k, b.top + h / k))
@@ -242,12 +257,21 @@ internal class Drawing(private val scene: TeqliScene) {
         val h = max(0f, look.num("height")) / 2
         return RectF(-w, -h, w, h)
     }
+    /** Each corner's radius, clockwise from the top left, made to fit the way CSS does it. */
+    private fun corners(look: JSONObject, r: RectF): List<Float> {
+        val own = look.optJSONArray("corners").items().map { max(0f, number(it)) }
+        if (own.size != 4) return List(4) { look.num("cornerRadius").coerceIn(0f, min(r.width(), r.height()) / 2) }
+        fun fit(long: Float, a: Float, b: Float) = if (a + b > 0) long / (a + b) else 1f
+        val k = listOf(1f, fit(r.width(), own[0], own[1]), fit(r.height(), own[1], own[2]), fit(r.width(), own[2], own[3]), fit(r.height(), own[3], own[0])).min()
+        return own.map { it * k }
+    }
+    private fun rounded(r: RectF, c: List<Float>) = Path().apply { addRoundRect(r, c.flatMap { listOf(it, it) }.toFloatArray(), Path.Direction.CW) }
     private fun shape(i: Int): Path {
         val r = box(looks[i])
         return when (types[i]) {
             "ellipse" -> Path().apply { addOval(r, Path.Direction.CW) }
             "path" -> outline(looks[i].text("path"), looks[i].opt("evenOdd") == true)
-            else -> { val c = looks[i].num("cornerRadius").coerceIn(0f, min(r.width(), r.height()) / 2); Path().apply { addRoundRect(r, c, c, Path.Direction.CW) } }
+            else -> rounded(r, corners(looks[i], r))
         }
     }
     private fun outline(d: String?, even: Boolean = false) = outlines.getOrPut("$even${d ?: ""}") { parsePath(d ?: "").apply { fillType = if (even) Path.FillType.EVEN_ODD else Path.FillType.WINDING } }
@@ -255,11 +279,26 @@ internal class Drawing(private val scene: TeqliScene) {
     private fun node(c: Canvas, i: Int, v: TeqliNode) {
         val look = looks[i]
         val r = box(look)
-        fun pen(path: Path) {
-            val width = look.num("strokeWidth")
-            if (width <= 0 || Color.alpha(v.stroke) == 0) return
-            val p = fill(v.stroke).apply {
-                style = Paint.Style.STROKE; strokeWidth = width; strokeMiter = 4f
+        /** Half over the edge, or all of it inside or outside. Boxes and ovals move the line itself; a drawn shape is cut. */
+        fun pen(width: Float, color: Int, side: String?, plain: Boolean) {
+            if (width <= 0 || Color.alpha(color) == 0) return
+            var path = shape(i)
+            var wide = width
+            val s = c.save()
+            if (side == "inside" || side == "outside") {
+                if (types[i] == "path") {
+                    wide *= 2
+                    if (side == "inside") c.clipPath(path)
+                    else c.clipPath(Path().apply { addRect(RectF(r).apply { inset(-wide - 8, -wide - 8) }, Path.Direction.CW); op(path, Path.Op.DIFFERENCE) })
+                } else {
+                    val by = if (side == "inside") -min(width, min(r.width(), r.height())) / 2 else width / 2
+                    val to = RectF(r).apply { inset(-by, -by) }
+                    path = if (types[i] == "ellipse") Path().apply { addOval(to, Path.Direction.CW) } else rounded(to, corners(look, r).map { if (it > 0) max(0f, it + by) else 0f })
+                }
+            }
+            val p = fill(color).apply { style = Paint.Style.STROKE; strokeWidth = wide; strokeMiter = 4f }
+            if (plain) { c.drawPath(path, p); return c.restoreToCount(s) }
+            p.apply {
                 strokeCap = when (look.text("cap")) { "round" -> Paint.Cap.ROUND; "square" -> Paint.Cap.SQUARE; else -> Paint.Cap.BUTT }
                 strokeJoin = when (look.text("join")) { "round" -> Paint.Join.ROUND; "bevel" -> Paint.Join.BEVEL; else -> Paint.Join.MITER }
             }
@@ -270,6 +309,33 @@ internal class Drawing(private val scene: TeqliScene) {
                 p.pathEffect = DashPathEffect(dash.map { max(it, 0.01f) }.toFloatArray(), 0f)
             }
             c.drawPath(path, p)
+            c.restoreToCount(s)
+        }
+        /** More fills, then shadows inside, then the outlines. */
+        fun layers(path: Path) {
+            for (f in look.optJSONArray("fills").objects().take(12)) {
+                val see = (f.num("opacity", 1f).coerceIn(0f, 1f) * 255).roundToInt()
+                val ramp = gradient(JSONObject().put("width", look.num("width").toDouble()).put("height", look.num("height").toDouble()).put("gradient", f.opt("gradient")))
+                if (ramp != null) c.drawPath(path, fill(Color.BLACK).apply { shader = ramp; isDither = true; alpha = see })
+                else { val ink = hex(f.opt("color"), 0); c.drawPath(path, fill(ink).apply { alpha = Color.alpha(ink) * see / 255 }) }
+            }
+            look.optJSONArray("shadows").objects().take(12).forEachIndexed { n, s ->
+                if (s.opt("inner") != true) return@forEachIndexed
+                val soft = s.num("blur").coerceIn(0f, 200f)
+                val grow = max(0f, s.num("spread"))
+                val ink = hex(s.opt("color"), 0x66000000)
+                val key = listOf<Any>(ink)
+                val kept = more["in $i $n"]?.takeIf { it.key == key } ?: filtered(i, v, 2f, soft, null, key, grow + abs(s.num("x")) + abs(s.num("y")) + 8) { b ->
+                    b.drawColor(ink)
+                    b.translate(s.num("x"), s.num("y"))
+                    b.drawPath(path, fill(Color.BLACK).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+                    if (grow > 0) b.drawPath(path, fill(ink).apply { style = Paint.Style.STROKE; strokeWidth = grow * 2; xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) })
+                }.also { more["in $i $n"] = it }
+                // As a shader rather than a clip, so the edge stays smooth.
+                kept.image?.let { c.drawPath(path, Paint(smooth).apply { shader = BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setRectToRect(RectF(0f, 0f, it.width.toFloat(), it.height.toFloat()), kept.box, Matrix.ScaleToFit.FILL) }) } }) }
+            }
+            pen(look.num("strokeWidth"), v.stroke, look.text("strokeAlign"), false)
+            for (s in look.optJSONArray("strokes").objects().take(12)) pen(s.num("width"), hex(s.opt("color"), 0), s.text("align"), true)
         }
         when (types[i]) {
             "rect", "ellipse", "path", "frame" -> {
@@ -277,7 +343,7 @@ internal class Drawing(private val scene: TeqliScene) {
                 val ramp = gradient(look)
                 if (ramp != null) c.drawPath(path, fill(Color.BLACK).apply { shader = ramp; isDither = true })
                 else if (Color.alpha(v.fill) > 0) c.drawPath(path, fill(v.fill))
-                pen(path)
+                layers(path)
             }
             "image" -> {
                 val path = shape(i)
@@ -291,7 +357,7 @@ internal class Drawing(private val scene: TeqliScene) {
                     c.drawPath(path, Paint(smooth).apply { shader = BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(m) } })
                     c.restoreToCount(s)
                 }
-                pen(path)
+                layers(path)
             }
             "teqon" -> icon(c, look.obj("icon"), r, v)
         }
@@ -428,6 +494,49 @@ internal class Drawing(private val scene: TeqliScene) {
         }
         // Words still to be written are left out where they will be, so the lines never move.
         val cuts = if (written < 1f) Writing.cuts(lines, written, by) else null
+        // Lines in pieces with looks of their own, if they are still the words the lines hold.
+        val styled = look.optJSONArray("pieces").items().map { (it as? JSONArray).objects() }
+        if (styled.size == lines.size && lines.indices.all { i -> styled[i].joinToString("") { it.text("text") ?: "" } == lines[i] }) {
+            for (p in passes) styled.forEachIndexed { i, all ->
+                val y = (i - (lines.size - 1) / 2f) * gap + size * 0.35f
+                val rtl = Character.getDirectionality(lines[i].firstOrNull { it.isLetter() } ?: 'a').let { it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+                // A piece with `x` starts there, like the words after a bullet.
+                val chunks = mutableListOf<MutableList<JSONObject>>()
+                for (one in all) if (chunks.isEmpty() || one.has("x")) chunks += mutableListOf(one) else chunks.last() += one
+                var from = 0
+                for (chunk in chunks) {
+                    val inks = chunk.map { one ->
+                        Paint(p).apply {
+                            val own = JSONObject().put("font", one.opt("font") ?: look.opt("font")).put("fontWeight", one.opt("fontWeight") ?: look.opt("fontWeight"))
+                            textSize = max(1f, one.num("fontSize", size)); typeface = face(own); letterSpacing = look.num("letterSpacing") / textSize
+                            if (p === ink && one.text("textColor") != null) this.color = hex(one.opt("textColor"), color)
+                            isUnderlineText = one.opt("underline") == true; isStrikeThruText = one.opt("strike") == true
+                        }
+                    }
+                    val words = chunk.map { it.text("text") ?: "" }
+                    val wide = words.mapIndexed { n, t -> inks[n].measureText(t) }
+                    val width = wide.sum()
+                    val left = if (chunk[0].has("x")) r.left + chunk[0].num("x") else when (look.text("align")) { "left" -> r.left; "right" -> r.right - width; else -> -width / 2 }
+                    var x = if (rtl) left + width else left
+                    for (n in words.indices) {
+                        val t = words[n]
+                        val cut = (cuts?.get(i) ?: Int.MAX_VALUE) - from
+                        from += t.length
+                        if (rtl) x -= wide[n]
+                        if (cut >= t.length) c.drawText(t, x, y, inks[n])
+                        else if (cut > 0) {
+                            val done = inks[n].getRunAdvance(t, 0, t.length, 0, t.length, rtl, cut)
+                            val s = c.save()
+                            if (rtl) c.clipRect(x + wide[n] - done, y - size * 2, x + wide[n] + size, y + size) else c.clipRect(x - size, y - size * 2, x + done, y + size)
+                            c.drawText(t, x, y, inks[n])
+                            c.restoreToCount(s)
+                        }
+                        if (!rtl) x += wide[n]
+                    }
+                }
+            }
+            return
+        }
         for (p in passes) lines.forEachIndexed { i, line ->
             val width = ink.measureText(line)
             val x = when (look.text("align")) { "left" -> r.left; "right" -> r.right - width; else -> -width / 2 }
@@ -458,6 +567,7 @@ internal class Drawing(private val scene: TeqliScene) {
     }
 
     private companion object {
+        val OUTLINED = setOf("rect", "ellipse", "path", "frame", "image")
         val BLENDS = setOf("multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity")
     }
 }

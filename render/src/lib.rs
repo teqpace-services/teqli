@@ -81,6 +81,12 @@ impl Renderer {
         print::print(&self.read(svg)?, job, press)
     }
 
+    /// One PDF with a page for each drawing, each its own size.
+    pub fn pages(&self, svgs: &[&str]) -> Result<Vec<u8>, String> {
+        let one = |svg: &&str| self.render(svg, Format::Pdf, 1.0, 90);
+        pdf::Pdf::join(&svgs.iter().map(one).collect::<Result<Vec<_>, _>>()?)
+    }
+
     pub fn render(
         &self,
         svg: &str,
@@ -250,6 +256,22 @@ pub mod abi {
                 h.renderer
                     .render(svg, format, scale, quality.min(100) as u8)
             });
+        let ok = result.is_ok() as u32;
+        h.out = result.unwrap_or_else(String::into_bytes);
+        ok
+    }
+
+    /// One PDF from many drawings, with a zero byte between them.
+    ///
+    /// # Safety
+    /// `h` must be live and `ptr` must point to `len` readable bytes.
+    #[no_mangle]
+    pub unsafe extern "C" fn teqli_render_pages(h: *mut Handle, ptr: *const u8, len: usize) -> u32 {
+        let h = &mut *h;
+        let text = std::str::from_utf8(std::slice::from_raw_parts(ptr, len));
+        let result = text
+            .map_err(|e| e.to_string())
+            .and_then(|t| h.renderer.pages(&t.split('\0').collect::<Vec<_>>()));
         let ok = result.is_ok() as u32;
         h.out = result.unwrap_or_else(String::into_bytes);
         ok
@@ -434,6 +456,21 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    #[test]
+    fn many_drawings_make_one_file() {
+        let wide = SVG.replace(r#"width="40""#, r#"width="80""#);
+        let file = with_font().pages(&[SVG, &wide, SVG]).unwrap();
+        let p = crate::pdf::Pdf::read(&file).unwrap();
+        let of = |kind| {
+            p.items
+                .values()
+                .filter(|i| i.dict().name("Type") == Some(kind))
+                .count()
+        };
+        assert_eq!((of("Page"), of("Pages"), of("Catalog")), (3, 1, 1));
+        assert!(all(&file).contains("Count\", Raw(\"3\")"));
     }
 
     #[test]

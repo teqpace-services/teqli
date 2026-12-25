@@ -218,6 +218,54 @@ impl Pdf {
             .map(|(id, _)| *id)
     }
 
+    /// Files of one page each, as one file with a page for each.
+    pub fn join(files: &[Vec<u8>]) -> Result<Vec<u8>, String> {
+        fn shift(o: &mut Obj, by: u32) {
+            match o {
+                Obj::Ref(n) => *n += by,
+                Obj::Array(a) => a.iter_mut().for_each(|o| shift(o, by)),
+                Obj::Dict(d) => d.0.iter_mut().for_each(|(_, o)| shift(o, by)),
+                _ => {}
+            }
+        }
+        let (mut all, mut pages) = (
+            Pdf {
+                items: BTreeMap::new(),
+            },
+            Vec::new(),
+        );
+        for f in files {
+            let one = Pdf::read(f)?;
+            let by = all.items.keys().last().copied().unwrap_or(0);
+            pages.push(one.find("Page").ok_or("a page is missing")? + by);
+            for (id, mut item) in one.items {
+                shift(&mut item.obj, by);
+                all.items.insert(id + by, item);
+            }
+        }
+        let plain = |obj| Item { obj, stream: None };
+        let tree = all.add(plain(Obj::dict(vec![
+            ("Type", Obj::name("Pages")),
+            ("Count", Obj::Raw(pages.len().to_string())),
+            ("Kids", Obj::Array(pages.iter().map(|p| Obj::Ref(*p)).collect())),
+        ])));
+        for p in &pages {
+            if let Some(page) = all.items.get_mut(p) {
+                page.dict_mut().set("Parent", Obj::Ref(tree));
+            }
+        }
+        let root = all.add(plain(Obj::dict(vec![
+            ("Type", Obj::name("Catalog")),
+            ("Pages", Obj::Ref(tree)),
+        ])));
+        let info = all.add(plain(Obj::dict(vec![("Producer", Obj::text("Teqli"))])));
+        // Made from what is in it, so the same screens always make the same file.
+        let id = files.iter().flatten().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+            (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
+        });
+        Ok(all.write("1.7", root, info, &format!("{id:016X}{id:016X}")))
+    }
+
     /// Leave out what nothing leads to any more.
     fn prune(&mut self, roots: &[u32]) {
         fn refs(o: &Obj, to: &mut Vec<u32>) {

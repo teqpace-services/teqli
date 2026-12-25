@@ -2,6 +2,7 @@
 // finds anything both read from here.
 import { editor } from "./editor.svelte";
 import type { IconName } from "./Icon.svelte";
+import { alike, type Same, SAME } from "./alike";
 import { outermost } from "./compose";
 import { type Align, holds, withParts } from "./model";
 import { TOOLS } from "./tools";
@@ -15,7 +16,8 @@ export interface Command { id: string; name: string; group: string; icon?: IconN
 /** What only the app itself can do. */
 export interface App {
   fit(): void; zoomTo(): void; zoomBy(k: number): void; zoomFull(): void; copy(): void;
-  save(): void; open(): void; blank(): void; dialog(d: "video" | "print" | "merge" | "code" | "share" | "plugins"): void;
+  save(): void; open(): void; blank(): void; copyAs(kind: "png" | "svg"): void; inspect(): void; saveOut(): void;
+  dialog(d: "export" | "video" | "print" | "merge" | "code" | "share" | "plugins" | "words" | "names"): void;
   addPicture(): void; picture(type: "png" | "jpg"): void; svg(): void; pdf(): void; teq(): void; style(): void;
 }
 
@@ -29,6 +31,8 @@ function oneByOne() {
   editor.say("They come in one after the other. Press Play to see it.");
 }
 const show = (id: typeof editor.drawer) => { editor.bare = false; editor.drawer = id; panels.fold("drawer", false); };
+const pickAlike = (how: Same) => { const n = editor.one!, ids = alike(editor.doc, n, how); editor.inside = ""; editor.select(ids); editor.say(ids.length > 1 ? `${ids.length} layers have ${SAME[how][0]}.` : `Nothing else has ${SAME[how][0]}.`); };
+const fitting = () => (Object.keys(SAME) as Same[]).filter((how) => editor.one && SAME[how][1](editor.one, editor.one));
 const masked = () => withParts(editor.doc, editor.selection).some((p) => p.mask || editor.doc.nodes!.some((x) => x.mask === p.id));
 
 export function commands(app: App): Command[] {
@@ -41,6 +45,10 @@ export function commands(app: App): Command[] {
     layer("duplicate", "Duplicate", editor.duplicate, { icon: "copy", keys: "mod D", when: some, words: "repeat again" }),
     layer("copy-style", "Copy style", () => editor.copyStyle(), { icon: "style", keys: "mod alt C", when: some, words: "properties look format painter" }),
     layer("paste-style", "Paste style", () => editor.pasteStyle(), { icon: "style", keys: "mod alt V", when: some, words: "properties look format painter" }),
+    layer("copy-png", "Copy as a picture", () => app.copyAs("png"), { icon: "image", keys: "mod shift C", when: some, words: "png clipboard slack paste" }),
+    layer("inspect", "Values and code", () => app.inspect(), { icon: "code", when: () => !!editor.one, words: "inspect developer css swiftui compose flutter handoff copy as code" }),
+    layer("copy-svg", "Copy as SVG", () => app.copyAs("svg"), { icon: "path", when: some, words: "vector clipboard code" }),
+    layer("export-this", "Export what's selected", app.saveOut, { icon: "download", when: some, words: "png save layer selection picture" }),
     layer("hide", "Hide or show", () => editor.toggleHidden(), { icon: "eye", keys: "mod shift H", when: some, words: "visible visibility" }),
     layer("lock", "Lock or unlock", () => editor.toggleLock(), { icon: "lock", keys: "mod shift L", when: some }),
     layer("remove", "Delete", editor.remove, { icon: "trash", keys: "⌫", when: some, words: "remove" }),
@@ -57,6 +65,9 @@ export function commands(app: App): Command[] {
     ...(["unite", "subtract", "intersect", "exclude"] as const).map((how) => layer(how, { unite: "Unite shapes", subtract: "Subtract shapes", intersect: "Intersect shapes", exclude: "Exclude shapes" }[how], () => editor.combine(how), { icon: how, when: many, pro: true, words: "boolean combine" })),
     layer("each", "Bring them in one by one", oneByOne, { icon: "life", when: many, words: "stagger cascade enter" }),
     layer("all", "Select all", () => editor.selectAll(), { icon: "all", keys: "mod A" }),
+    layer("alike", "Select what's alike…", () => (editor.menuAt = { x: innerWidth / 2 - 130, y: innerHeight / 3, under: [], items: [fitting().map((how) => ({ name: SAME[how][0].replace("the same", "The same"), icon: "all", run: () => pickAlike(how) }))] }), { icon: "all", when: () => !!editor.one && !editor.one.part, pro: true, words: "same similar matching fill font component" }),
+    layer("names", "Rename layers…", () => app.dialog("names"), { icon: "text", when: many, pro: true, words: "batch bulk rename numbers" }),
+    layer("words", "Find and replace words…", () => app.dialog("words"), { icon: "search", keys: "mod F", words: "search text swap" }),
     layer("undo", "Undo", editor.undo, { icon: "undo", keys: "mod Z", when: () => editor.canUndo }),
     layer("redo", "Redo", editor.redo, { icon: "redo", keys: "mod shift Z", when: () => editor.canRedo }),
 
@@ -78,6 +89,9 @@ export function commands(app: App): Command[] {
     view("in", "Zoom in", () => app.zoomBy(1.25), { icon: "zoomIn", keys: "mod +" }),
     view("out", "Zoom out", () => app.zoomBy(0.8), { icon: "zoomOut", keys: "mod −" }),
     view("bare", "Hide or show the panels", () => (editor.bare = !editor.bare), { icon: "focus", keys: "mod \\", words: "focus distraction minimise ui full" }),
+    view("rulers", "Show or hide rulers", () => editor.showRulers(), { icon: "ratio", keys: "shift R", pro: true, words: "guides measure lines" }),
+    view("lines", "Show or hide guides and columns", () => { editor.aids = !editor.aids; editor.say(editor.aids ? "Guides and columns are shown." : "Guides and columns are hidden."); }, { icon: "layout", keys: "shift G", pro: true, words: "grid layout lines" }),
+    view("clear-guides", "Remove the guides", () => editor.change((d) => { delete d.board.guides; }), { icon: "trash", pro: true, when: () => !!editor.doc.board.guides, words: "clear ruler lines" }),
     view("animate", "Timeline: move things over time", () => { editor.bare = false; editor.animate(!editor.animating); panels.fold("time", false); }, { icon: "timeline", pro: true, words: "keyframes motion" }),
     view("mode", "Switch between Simple and Pro", () => editor.setSimple(!editor.simple), { icon: "sliders", words: "mode easy advanced" }),
     ...SIZES.map(([id, name]) => view(`size-${id}`, `Editor size: ${name}`, () => size.set(id), { icon: "size", when: () => size.now !== id, words: "size bigger smaller larger compact density interface ui zoom text buttons" })),
@@ -99,6 +113,7 @@ export function commands(app: App): Command[] {
     file("jpg", "Export JPG picture", () => app.picture("jpg"), { icon: "image", words: "image download" }),
     file("svg", "Export SVG", app.svg, { icon: "download", words: "vector download" }),
     file("pdf", "Export PDF", app.pdf, { icon: "pdf", words: "download document" }),
+    file("export-many", "Export many at once…", () => app.dialog("export"), { icon: "download", words: "zip all screens batch assets webp pages" }),
     file("print", "Export for a print shop…", () => app.dialog("print"), { icon: "print", words: "cmyk bleed pdf" }),
     file("video", "Export a video, GIF or Lottie…", () => app.dialog("video"), { icon: "video", words: "mp4 webm movie animation" }),
     file("merge", "Make one for each row of a list…", () => app.dialog("merge"), { icon: "list", words: "bulk mail merge csv certificates badges" }),

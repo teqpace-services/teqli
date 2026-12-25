@@ -34,6 +34,9 @@ On Windows and Linux, use Ctrl where this guide shows ⌘.
 | ⇧A | Auto-layout |
 | [ and ] | Send backward, bring forward |
 | Arrows, ⇧ with arrows | Move by 1 or 10 |
+| ⌥⌘C, ⌥⌘V | Copy a layer's style, paste it on another |
+| ⌘F | Find and replace words |
+| ⇧R, ⇧G | Rulers, and the guides and columns |
 | ⌘K | Find and do anything |
 | ⌘\ | Hide or show the panels |
 | ⌘0 | Fit the board |
@@ -52,7 +55,25 @@ A layer has a plain colour or a gradient: **Linear**, **Radial** or **Angular**,
 hex digits, such as `#BC222980`, make a colour see-through, and so does the **How solid** slider. **In this design** lists the colours already used: change
 one there and it changes everywhere.
 
+The **+** beside **Fill** adds another fill on top of the first. Outlines and shadows can have more than one too. An outline can be
+inside the edge, outside it or on it, and a shadow can fall inside the shape. **Each corner on its own** gives every corner its own
+roundness.
+
+## Lining things up
+
+Press **⇧R** for rulers, and drag a guide out of one. Layers snap to guides. Drag a guide back to the ruler to remove it. For columns,
+select a screen or a frame and turn on **Columns to line up with**. Guides and columns are only for you: they are never in a picture
+you save.
+
+## Many at once
+
+**Select what's alike…** picks every layer with the same fill, letters, outline or component. **⌘F** finds words and changes them, on one
+screen or all of them. With several layers selected, **Rename layers…** gives them new names, numbered if you like.
+
 ## Text
+
+Select some of the words to change only those: bold, a colour, a size, underlined or crossed out. A text can also be a list with
+bullets or numbers, be all capitals, or be cut off after a number of lines with "…".
 
 Yorùbá, Igbo and other languages with stacked marks work, for example Ẹ káàbọ̀. **Add a font file…** puts a font
 inside the design, so it looks the same everywhere. Check that the font's licence allows that.
@@ -71,6 +92,7 @@ state or a timeline like any other layer's.
 
 A **group** keeps layers together. A **frame** is also a box with its own colour and corners, and can hide what goes
 outside it. **Auto-layout** lines up a frame's contents in a row or a column and keeps them spaced as they change.
+The space can differ on each side, a layer can have a least and a most width, and one can be **placed by hand** inside it.
 In a frame without auto-layout, each layer can keep to a side, the centre, or stretch.
 
 A frame can **scroll**, up and down or sideways: its contents move under a finger, a flick carries on, and the wheel works too.
@@ -96,5 +118,7 @@ To share a library with a team, send the .teq file it's made in. They choose **A
 - **Soft colours** fills a shape with colours that melt into each other. Drag the dots to move them.
 - **Blend** appears with two shapes selected. It adds the steps in between: shape, size and colour.
 - **Behind** (in Effects) blurs what is behind a layer, inside its shape, like frosted glass. Give the layer a see-through fill.
-- **Cut out plain background** takes away the one even colour behind a subject, such as a product on white. It can't cut a person
-  out of a busy photo.
+- **Cut out the subject…** takes somebody or something out of a photo. It has a first try by itself. Where it's wrong, choose **Keep this**
+  or **Take away** and paint a short stroke there. A clear subject takes a stroke or two, a messy room more. Hair and fur keep a soft edge.
+  It all happens on your device: the photo isn't sent anywhere.
+- **Cut out plain background** takes away the one even colour behind a subject, such as a product on white.

@@ -97,7 +97,7 @@
       </div>
     {/each}
   {:else}{#if asking === "find" && words}<p class="hint pad">No version says that.</p>{:else if !history.since}<p class="hint pad">Change something, then pause. Versions gather here by themselves.</p>{/if}{/each}
-  <p class="foot">{names.length ? "Kept in your account." : "Teqli keeps these for you on this device."} Named ones are never cleared away.</p>
+  <p class="foot">{names.length ? "Kept in Google Drive for about a month." : "Teqli keeps these for you on this device."} Named ones are kept for good.</p>
 {/if}
 
 <style>

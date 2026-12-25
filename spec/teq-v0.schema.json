@@ -997,6 +997,193 @@
             }
           }
         },
+        "corners": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "From 0.0.8. Each corner's own radius, clockwise from the top left, instead of cornerRadius."
+        },
+        "fills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "color": {
+                "$ref": "#/$defs/color"
+              },
+              "gradient": {
+                "$ref": "#/$defs/look/properties/gradient"
+              },
+              "opacity": {
+                "$ref": "#/$defs/unit"
+              }
+            }
+          },
+          "description": "From 0.0.8. More fills on top of the first, in order."
+        },
+        "strokeAlign": {
+          "enum": [
+            "inside",
+            "outside"
+          ],
+          "description": "From 0.0.8. Which side of the edge the outline is on. Without it, half and half."
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "color",
+              "width"
+            ],
+            "properties": {
+              "color": {
+                "$ref": "#/$defs/color"
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0
+              },
+              "align": {
+                "enum": [
+                  "inside",
+                  "outside"
+                ]
+              }
+            }
+          },
+          "description": "From 0.0.8. More outlines on top of the first, in order."
+        },
+        "shadows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "blur",
+              "color"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "blur": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 200
+              },
+              "color": {
+                "$ref": "#/$defs/color"
+              },
+              "spread": {
+                "type": "number",
+                "description": "Pixels the shape grows by before it is softened. Below 0 it shrinks."
+              },
+              "inner": {
+                "type": "boolean",
+                "description": "Falls inside the shape."
+              }
+            }
+          },
+          "description": "From 0.0.8. More shadows."
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "number",
+                  "description": "How far from the line's start it begins."
+                },
+                "fontWeight": {
+                  "type": "number"
+                },
+                "textColor": {
+                  "$ref": "#/$defs/color"
+                },
+                "font": {
+                  "type": "string"
+                },
+                "fontSize": {
+                  "type": "number"
+                },
+                "underline": {
+                  "type": "boolean"
+                },
+                "strike": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "description": "From 0.0.8. The lines in pieces, each with what is different about its look. Players draw these when present."
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "to": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "description": "Editor only: parts of the text, counted in characters, that look different. The result is in pieces."
+        },
+        "underline": {
+          "type": "boolean",
+          "description": "Editor only: the result is in pieces."
+        },
+        "strike": {
+          "type": "boolean",
+          "description": "Editor only: the result is in pieces."
+        },
+        "case": {
+          "enum": [
+            "upper",
+            "lower",
+            "title"
+          ],
+          "description": "Editor only: the result is in lines and pieces."
+        },
+        "list": {
+          "enum": [
+            "bullets",
+            "numbers"
+          ],
+          "description": "Editor only: the result is in lines and pieces."
+        },
+        "maxLines": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Editor only: with wrap, cuts the text off after this many lines."
+        },
         "mesh": {
           "type": "object",
           "description": "Only in the editor: the colours a picture layer was painted from, with places from 0 to 1.",
@@ -1720,9 +1907,11 @@
         "how": {
           "enum": [
             "slide",
+            "push",
             "rise",
             "fade",
             "grow",
+            "move",
             "none"
           ],
           "default": "slide"
@@ -1741,6 +1930,31 @@
         "check": {
           "type": "boolean",
           "description": "Pressing first checks every field on the screen. It's only followed if all of them fit."
+        },
+        "over": {
+          "enum": [
+            "middle",
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ],
+          "description": "Shows the screen over this one, there, instead of in its place."
+        },
+        "dim": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.45,
+          "description": "With over: how dark the screen behind goes."
+        },
+        "swap": {
+          "type": "boolean",
+          "description": "With over: takes the place of the screen that is over already."
+        },
+        "stay": {
+          "type": "boolean",
+          "description": "With over: pressing outside doesn't close it."
         }
       }
     },

@@ -133,7 +133,7 @@ export type ScreenEdit =
   | { op: "screen_add"; name?: string; page?: string; size?: string; width?: number; height?: number; background?: string; copy?: string; screen?: string }
   | { op: "screen_set"; screen?: string; name?: string; page?: string; x?: number; y?: number; opensFirst?: boolean }
   | { op: "screen_remove"; screen: string }
-  | { op: "link"; id: string; to?: string; back?: boolean; how?: Link["how"]; time?: number; none?: boolean; screen?: string };
+  | { op: "link"; id: string; to?: string; back?: boolean; how?: Link["how"]; time?: number; over?: Link["over"]; none?: boolean; screen?: string };
 export const isScreenEdit = (e: { op: string }): e is ScreenEdit => ["screen_add", "screen_set", "screen_remove", "link"].includes(e.op);
 
 function pageFor(p: Project, name: string): Page {
@@ -192,8 +192,8 @@ export function changeScreens(p: Project, at: string, e: ScreenEdit): { at: stri
       if (e.none) { delete n.link; return { at, done: `${n.name ?? n.id} leads nowhere now` }; }
       if (!e.to && !e.back) throw new Error("Say which screen it goes to, or back: true.");
       const to = e.to ? screenId(p, e.to) : undefined;
-      n.link = { ...(to ? { to } : { back: true as const }), ...(e.how && { how: e.how }), ...(e.time !== undefined && { time: e.time }) };
-      return { at, done: `pressing ${n.name ?? n.id} ${to ? `opens ${nameOf(p, to)}` : "goes back"}` };
+      n.link = { ...(to ? { to } : { back: true as const }), ...(e.how && { how: e.how }), ...(e.time !== undefined && { time: e.time }), ...(to && e.over && { over: e.over }) };
+      return { at, done: `pressing ${n.name ?? n.id} ${to ? `opens ${nameOf(p, to)}${e.over ? " over this screen" : ""}` : "goes back"}` };
     }
   }
 }

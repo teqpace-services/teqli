@@ -7,5 +7,5 @@
   "license": "MPL-2.0",
   "bin": { "teqli-mcp": "server.js" },
   "engines": { "node": ">=20" },
-  "scripts": { "build": "cd ../editor && pnpm build:agent && pnpm build:chat", "test": "node --test test/check.mjs online/test/online.test.mjs" }
+  "scripts": { "build": "cd ../editor && pnpm build:agent && pnpm build:chat", "test": "node --test test/check.mjs online/test/online.test.mjs online/test/live.test.mjs" }
 }

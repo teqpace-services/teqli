@@ -30,6 +30,12 @@ export async function createRenderer(wasm, fonts = []) {
       if (!ok) throw new Error(new TextDecoder().decode(out));
       return out;
     },
+    /** One PDF with a page for each drawing, each its own size. */
+    pages(svgs) {
+      const ok = withBytes(new TextEncoder().encode(svgs.join("\0")), (p, n) => x.teqli_render_pages(handle, p, n)), out = result();
+      if (!ok) throw new Error(new TextDecoder().decode(out));
+      return out;
+    },
     /** Use a print shop's own colour profile, the bytes of an ICC file, or with nothing go back to coated paper. */
     setProfile(icc = new Uint8Array(0)) {
       if (!withBytes(icc, (p, n) => x.teqli_render_set_profile(handle, p, n))) throw new Error(new TextDecoder().decode(result()));

@@ -153,7 +153,7 @@ void paintTeq(Canvas canvas, TeqliScene scene) {
     }
     canvas.save();
     canvas.transform(matrixOf(v));
-    _withEffects(canvas, look, () => _paintNode(canvas, nodes[i], v, drawing, scene.form.words(i)));
+    _withEffects(canvas, look, () => _paintNode(canvas, nodes[i], v, drawing, scene.form.words(i)), _outlined.contains(nodes[i]['type']) ? _shape(nodes[i], drawing) : null);
     canvas.restore();
     // Letters have no outline to clip to, so what is outside them is taken away instead.
     for (final j in letters) {
@@ -180,8 +180,11 @@ const _blends = {
   'saturation': BlendMode.saturation, 'color': BlendMode.color, 'luminosity': BlendMode.luminosity,
 };
 
-/// Draw with the node's shadow, blur and colour adjustments.
-void _withEffects(Canvas canvas, Map<String, dynamic> look, VoidCallback draw) {
+const _outlined = {'rect', 'ellipse', 'path', 'frame', 'image'};
+List<Map> _list(Object? v) => v is List ? v.whereType<Map>().take(12).toList() : const [];
+
+/// Draw with the node's shadows, blur and colour adjustments. `outline` is what a shadow's spread grows.
+void _withEffects(Canvas canvas, Map<String, dynamic> look, VoidCallback draw, Path? outline) {
   final blur = _n(look['blur']).clamp(0.0, 200.0);
   final shadow = look['shadow'];
   final matrix = adjustMatrix(look['adjust']);
@@ -194,15 +197,35 @@ void _withEffects(Canvas canvas, Map<String, dynamic> look, VoidCallback draw) {
     canvas.restore();
   }
 
-  if (shadow is Map) {
-    final s = _n(shadow['blur']).clamp(0.0, 200.0);
+  void cast(Map shadow) {
+    final s = _n(shadow['blur']).clamp(0.0, 200.0), grow = outline == null ? 0.0 : _n(shadow['spread']);
     canvas.saveLayer(null, Paint()
       ..imageFilter = s > 0 ? ui.ImageFilter.blur(sigmaX: s, sigmaY: s, tileMode: TileMode.decal) : null
       ..colorFilter = ColorFilter.mode(hexColor(shadow['color'] as String?, const Color(0x66000000)), BlendMode.srcIn));
     canvas.translate(_n(shadow['x']), _n(shadow['y']));
-    body();
+    if (grow == 0) {
+      body();
+    } else {
+      canvas.saveLayer(null, Paint());
+      body();
+      canvas.drawPath(
+        outline!,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = grow.abs() * 2
+          ..strokeJoin = StrokeJoin.round
+          ..blendMode = grow < 0 ? BlendMode.dstOut : BlendMode.srcOver,
+      );
+      canvas.restore();
+    }
     canvas.restore();
   }
+
+  // The first is on top.
+  for (final s in _list(look['shadows']).reversed) {
+    if (s['inner'] != true) cast(s);
+  }
+  if (shadow is Map) cast({...shadow}..remove('spread'));
   body();
 }
 
@@ -266,6 +289,19 @@ Float64List matrixOf(TeqliNode v) {
 Rect _box(Map<String, dynamic> look) =>
     Rect.fromCenter(center: Offset.zero, width: math.max(0, _n(look['width'])), height: math.max(0, _n(look['height'])));
 
+/// Each corner's radius, clockwise from the top left, made to fit the way CSS does it.
+List<double> _corners(Map<String, dynamic> look, Rect r) {
+  final own = look['corners'];
+  if (own is! List || own.length != 4) return List.filled(4, _n(look['cornerRadius']).clamp(0.0, r.shortestSide / 2));
+  final c = [for (final v in own) math.max(0.0, _n(v))];
+  double fit(double long, double a, double b) => a + b > 0 ? long / (a + b) : 1;
+  final k = [1.0, fit(r.width, c[0], c[1]), fit(r.height, c[1], c[2]), fit(r.width, c[2], c[3]), fit(r.height, c[3], c[0])].reduce(math.min);
+  return [for (final v in c) v * k];
+}
+
+Path _rounded(Rect r, List<double> c) => Path()
+  ..addRRect(RRect.fromRectAndCorners(r, topLeft: Radius.circular(c[0]), topRight: Radius.circular(c[1]), bottomRight: Radius.circular(c[2]), bottomLeft: Radius.circular(c[3])));
+
 Path _shape(Map<String, dynamic> node, _Drawing drawing) {
   final look = node['look'] as Map<String, dynamic>;
   final rect = _box(look);
@@ -275,8 +311,7 @@ Path _shape(Map<String, dynamic> node, _Drawing drawing) {
     case 'path':
       return drawing.outline('${look['path'] ?? ''}', evenOdd: look['evenOdd'] == true);
     default:
-      final r = _n(look['cornerRadius']).clamp(0.0, rect.shortestSide / 2);
-      return Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(r)));
+      return _rounded(rect, _corners(look, rect));
   }
 }
 
@@ -327,18 +362,63 @@ void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing 
   final type = node['type'];
   final rect = _box(look);
 
-  void pen(Path path) {
-    final width = _n(look['strokeWidth']);
-    if (width <= 0 || v.stroke.a == 0) return;
-    canvas.drawPath(
-      _dashed(path, look),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
+  // Half over the edge, or all of it inside or outside. Boxes and ovals move the line itself; a drawn shape is cut.
+  void pen(double width, Color color, Object? side, {bool plain = false}) {
+    if (width <= 0 || color.a == 0) return;
+    var path = _shape(node, drawing), wide = width;
+    canvas.save();
+    if (side == 'inside' || side == 'outside') {
+      if (type == 'path') {
+        wide *= 2;
+        canvas.clipPath(side == 'inside' ? path : Path.combine(PathOperation.difference, Path()..addRect(rect.inflate(wide + 8)), path));
+      } else {
+        final by = side == 'inside' ? -math.min(width, rect.shortestSide) / 2 : width / 2, to = rect.inflate(by);
+        path = type == 'ellipse' ? (Path()..addOval(to)) : _rounded(to, [for (final r in _corners(look, rect)) r > 0 ? math.max(0.0, r + by) : 0.0]);
+      }
+    }
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = wide
+      ..color = color;
+    if (!plain) {
+      path = _dashed(path, look);
+      paint
         ..strokeCap = switch (look['cap']) { 'round' => StrokeCap.round, 'square' => StrokeCap.square, _ => StrokeCap.butt }
-        ..strokeJoin = switch (look['join']) { 'round' => StrokeJoin.round, 'bevel' => StrokeJoin.bevel, _ => StrokeJoin.miter }
-        ..color = v.stroke,
-    );
+        ..strokeJoin = switch (look['join']) { 'round' => StrokeJoin.round, 'bevel' => StrokeJoin.bevel, _ => StrokeJoin.miter };
+    }
+    canvas.drawPath(path, paint);
+    canvas.restore();
+  }
+
+  // More fills, then shadows inside, then the outlines.
+  void layers(Path path) {
+    for (final f in _list(look['fills'])) {
+      final see = _n(f['opacity'], 1).clamp(0.0, 1.0), shader = _gradient({...look, 'gradient': f['gradient']}), color = hexColor(f['color'] as String?, const Color(0x00000000));
+      canvas.drawPath(path, shader != null ? (Paint()..shader = shader..color = Color.fromRGBO(0, 0, 0, see)) : (Paint()..color = color.withValues(alpha: color.a * see)));
+    }
+    for (final s in _list(look['shadows'])) {
+      if (s['inner'] != true) continue;
+      final soft = _n(s['blur']).clamp(0.0, 200.0), grow = math.max(0.0, _n(s['spread'])), ink = hexColor(s['color'] as String?, const Color(0x66000000));
+      canvas.save();
+      canvas.clipPath(path);
+      canvas.saveLayer(null, Paint()..imageFilter = soft > 0 ? ui.ImageFilter.blur(sigmaX: soft, sigmaY: soft, tileMode: TileMode.decal) : null);
+      final at = path.shift(Offset(_n(s['x']), _n(s['y'])));
+      canvas.drawRect(rect.inflate(soft * 3 + grow + _n(s['x']).abs() + _n(s['y']).abs() + 8), Paint()..color = ink);
+      canvas.drawPath(at, Paint()..blendMode = BlendMode.clear);
+      if (grow > 0) {
+        canvas.drawPath(at, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = grow * 2
+          ..color = ink
+          ..blendMode = BlendMode.src);
+      }
+      canvas.restore();
+      canvas.restore();
+    }
+    pen(_n(look['strokeWidth']), v.stroke, look['strokeAlign']);
+    for (final s in _list(look['strokes'])) {
+      pen(_n(s['width']), hexColor(s['color'] as String?, const Color(0x00000000)), s['align'], plain: true);
+    }
   }
 
   switch (type) {
@@ -350,7 +430,7 @@ void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing 
       } else if (v.fill.a > 0) {
         canvas.drawPath(path, Paint()..color = v.fill);
       }
-      pen(path);
+      layers(path);
     case 'image':
       final path = _shape(node, drawing);
       final image = drawing.images[look['image']];
@@ -368,7 +448,7 @@ void _paintNode(Canvas canvas, Map<String, dynamic> node, TeqliNode v, _Drawing 
         );
         canvas.restore();
       }
-      pen(path);
+      layers(path);
     case 'teqon':
       _paintIcon(canvas, look['icon'], rect, v, drawing);
   }
@@ -517,6 +597,29 @@ void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color
     Paint()..color = color,
   ];
 
+  // Lines in pieces with looks of their own, if they are still the words the lines hold.
+  final raw = look['pieces'];
+  final styled = raw is List && raw.length == lines.length ? [for (final l in raw) _list(l)] : null;
+  final own = styled != null && [for (var i = 0; i < lines.length; i++) styled[i].map((p) => p['text'] ?? '').join() == lines[i]].every((b) => b) ? styled : null;
+  TextPainter dressed(List<Map> all, Paint paint, bool top) => TextPainter(
+        text: TextSpan(children: [
+          for (final p in all)
+            TextSpan(
+              text: '${p['text'] ?? ''}',
+              style: TextStyle(
+                fontFamily: (p['font'] ?? look['font']) as String?,
+                fontSize: math.max(1.0, _n(p['fontSize'], size)),
+                fontWeight: FontWeight.values[(_n(p['fontWeight'] ?? look['fontWeight'], 400) / 100).round().clamp(1, 9) - 1],
+                letterSpacing: _n(look['letterSpacing']),
+                foreground: top && p['textColor'] is String ? (Paint()..color = hexColor(p['textColor'] as String?, color)) : paint,
+                decoration: TextDecoration.combine([if (p['underline'] == true) TextDecoration.underline, if (p['strike'] == true) TextDecoration.lineThrough]),
+                decorationColor: top && p['textColor'] is String ? hexColor(p['textColor'] as String?, color) : paint.color,
+              ),
+            ),
+        ]),
+        textDirection: directionOf(all.map((p) => p['text'] ?? '').join()),
+      )..layout();
+
   TextPainter layout(String text, Paint paint) => TextPainter(
         text: TextSpan(
           text: text,
@@ -567,18 +670,23 @@ void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color
   // Words still to be written are left out where they will be, so the lines never move.
   final cuts = written < 1 ? writtenCuts(lines, written, look['writeBy'] as String?) : null;
   for (final paint in passes) {
-    for (var i = 0; i < lines.length; i++) {
-      final cut = cuts?[i] ?? lines[i].length;
-      if (cut <= 0) continue;
-      final painter = layout(lines[i], paint);
+    for (final (i, words, start, from) in [
+      for (var i = 0; i < lines.length; i++)
+        if (own == null) (i, <Map>[], null, 0) else ..._chunks(own[i], i),
+    ]) {
+      final long = own == null ? lines[i].length : words.fold<int>(0, (n, p) => n + '${p['text'] ?? ''}'.length);
+      final cut = (cuts?[i] ?? lines[i].length) - from;
+      if (cut <= 0 || long == 0) continue;
+      final painter = own == null ? layout(lines[i], paint) : dressed(words, paint, paint == passes.last);
       final x = switch (look['align']) {
+        _ when start != null => rect.left + start,
         'left' => rect.left,
         'right' => rect.right - painter.width,
         _ => -painter.width / 2,
       };
       final baseline = (i - (lines.length - 1) / 2) * gap + size * 0.35;
       final at = Offset(x, baseline - painter.computeDistanceToActualBaseline(TextBaseline.alphabetic));
-      if (cut >= lines[i].length) {
+      if (cut >= long) {
         painter.paint(canvas, at);
       } else {
         // Between where the line starts and where the cut falls: left to right or right to left alike.
@@ -592,6 +700,19 @@ void _paintText(Canvas canvas, Map<String, dynamic> look, Rect rect, Color color
       painter.dispose();
     }
   }
+}
+
+/// A line's pieces, split where one says where it starts, like the words after a bullet: the line, the pieces,
+/// where they start and how many letters come before them.
+List<(int, List<Map>, double?, int)> _chunks(List<Map> all, int line) {
+  final out = <(int, List<Map>, double?, int)>[];
+  var from = 0;
+  for (final p in all) {
+    if (out.isEmpty || p['x'] != null) out.add((line, [], p['x'] == null ? null : _n(p['x']), from));
+    out.last.$2.add(p);
+    from += '${p['text'] ?? ''}'.length;
+  }
+  return out;
 }
 
 /// Where each line is cut when [w] (0 to 1) of the words show: a letter at a time, or with [by] 'words' a word

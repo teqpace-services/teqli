@@ -11,12 +11,12 @@
 
   const { all, life }: { all: Command[]; life: () => void } = $props();
   const at = editor.menuAt!;
-  const ON = [["copy", "paste", "duplicate", "remove"], ["copy-style", "paste-style"], ["up", "top", "down", "bottom-most"], ["group", "ungroup", "frame", "layout", "component", "detach", "apart", "mask", "unmask", "points"], ["unite", "subtract", "intersect", "exclude"], ["spread-x", "spread-y"], ["hide", "lock", "zoom-to"]];
-  const MANY = [["copy", "paste", "duplicate", "remove"], ["group", "frame", "layout", "spread-x", "spread-y"], ["unite", "subtract", "intersect", "exclude", "mask"], ["up", "top", "down", "bottom-most"], ["hide", "lock"]];
-  const OFF = [["paste", "all"], ["picture", "template"], ["fit", "zoom-full", "bare"], ["play", "share"]];
+  const ON = [["copy", "paste", "duplicate", "remove"], ["copy-png", "copy-svg", "inspect", "export-this"], ["copy-style", "paste-style", "alike"], ["up", "top", "down", "bottom-most"], ["group", "ungroup", "frame", "layout", "component", "detach", "apart", "mask", "unmask", "points"], ["unite", "subtract", "intersect", "exclude"], ["spread-x", "spread-y"], ["names", "hide", "lock", "zoom-to"]];
+  const MANY = [["copy", "paste", "duplicate", "remove"], ["copy-png", "copy-svg", "export-this"], ["group", "frame", "layout", "spread-x", "spread-y"], ["unite", "subtract", "intersect", "exclude", "mask"], ["up", "top", "down", "bottom-most"], ["hide", "lock"]];
+  const OFF = [["paste", "all"], ["picture", "template"], ["fit", "zoom-full", "rulers", "bare"], ["play", "share"]];
   const picks = editor.selected.length;
   const name = (c: Command) => (c.id === "hide" ? (editor.selected.every((n) => n.look.opacity === 0) ? "Show" : "Hide") : c.id === "lock" ? (editor.selected.every((n) => n.lock) ? "Unlock" : "Lock") : c.id === "bare" ? (editor.bare ? "Show the panels" : "Hide the panels") : c.id === "paste" && at.on ? "Paste here" : c.name);
-  const groups: Entry[][] = $derived((at.items ?? (picks > 1 ? MANY : picks ? ON : OFF).map((g) => g.map((id) => all.find((c) => c.id === id)!).filter(usable).map((c) => ({ name: name(c), icon: c.icon, keys: c.keys, run: c.id === "paste" && at.on ? () => editor.paste(at.on) : c.run })))).filter((g) => g.length));
+  const groups: Entry[][] = $derived((at.items ?? (picks > 1 ? MANY : picks ? ON : OFF).map((g) => g.map((id) => all.find((c) => c.id === id)!).filter(usable).map((c) => ({ name: name(c), icon: c.icon, keys: c.keys, run: c.id === "paste" && at.on ? () => editor.paste(at.on) : c.id === "alike" ? () => { c.run(); Object.assign(editor.menuAt!, { x: at.x, y: at.y }); } : c.run })))).filter((g) => g.length));
   const each = $derived(!at.items && picks > 1 ? all.find((c) => c.id === "each")! : null);
   const under = at.under.map((id) => find(editor.doc, id)).filter((n) => !!n);
   let box: HTMLElement;

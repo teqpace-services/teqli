@@ -8,6 +8,7 @@ import { syncElements } from "./element-kit";
 import { OWN, ownInputs, reinput } from "./uses";
 import { curvePath } from "../../../bindings/web/player.js";
 import { bounds, scale } from "./paths";
+import { follow, isRich, layOut } from "./rich";
 import { fillIn } from "./style";
 
 const rad = (deg = 0) => (deg * Math.PI) / 180;
@@ -54,11 +55,20 @@ export function breakLines(text: string, look: Look, hard = false): string[] {
 
 export function fitText(n: TeqNode) {
   const k = n.look;
-  if (!k.text) { delete k.lines; return; }
+  if (!isRich(k) || k.textPath || k.curve) delete k.pieces;
+  if (!k.text) { delete k.lines; delete k.runs; return; }
   if (k.textPath && n.type === "text") {
     delete k.lines;
     const b = bounds(k.textPath);
     return resizeFrom(n, Math.max(1, b.width), Math.max(1, b.height), 0, 0);
+  }
+  if (isRich(k) && !k.textPath && !k.curve) {
+    if (k.list) k.align = "left";
+    const { lines, pieces, wide } = layOut(k, measure, !!n.part);
+    if (JSON.stringify(lines) !== JSON.stringify(k.lines)) k.lines = lines;
+    if (JSON.stringify(pieces) !== JSON.stringify(k.pieces)) k.pieces = pieces;
+    if (n.type === "text") resizeFrom(n, k.wrap ? k.width : Math.max(1, Math.ceil(wide)), Math.ceil(lines.length * lineGap(k)), k.wrap ? 0 : k.align === "left" ? -1 : k.align === "right" ? 1 : 0, -1);
+    return;
   }
   if (!k.wrap) {
     delete k.lines;
@@ -170,12 +180,15 @@ function place(doc: Doc, n: TeqNode, frame: TeqNode, lx: number, ly: number, wid
 }
 
 function arrange(doc: Doc, frame: TeqNode) {
-  const o = frame.layout!, parts = partsOf(doc, frame.id);
+  const o = frame.layout!, parts = partsOf(doc, frame.id).filter((n) => !n.pin?.free);
   if (!parts.length) return;
   const row = o.direction === "row", [px, py] = o.padding;
-  const main = row ? px : py, cross = row ? py : px;
+  const right = o.right ?? px, bottom = o.bottom ?? py;
+  // Both ends together, and how far uneven ends push the middle.
+  const ends = row ? px + right : py + bottom, sides = row ? py + bottom : px + right, shiftA = (row ? px - right : py - bottom) / 2, shiftB = (row ? py - bottom : px - right) / 2;
+  const within = (n: TeqNode, v: number, wide: boolean) => { const l = n.limits; return l ? Math.max((wide ? l.minW : l.minH) ?? 1, Math.min((wide ? l.maxW : l.maxH) ?? Infinity, v)) : v; };
   const along = (n: TeqNode) => (row ? n.look.width : n.look.height), across = (n: TeqNode) => (row ? n.look.height : n.look.width);
-  const room = (row ? frame.look.width : frame.look.height) - main * 2;
+  const room = (row ? frame.look.width : frame.look.height) - ends;
 
   const lines: TeqNode[][] = [[]];
   let used = 0;
@@ -188,26 +201,30 @@ function arrange(doc: Doc, frame: TeqNode) {
   const content = Math.max(...lines.map((l) => l.reduce((s, n) => s + along(n), 0) + o.gap * (l.length - 1)));
   const depth = deep.reduce((a, b) => a + b, 0) + o.gap * (lines.length - 1);
   if (o.hug) {
-    const a = content + main * 2, b = depth + cross * 2;
-    resizeFrom(frame, row ? a : b, row ? b : a, -1, -1);
+    const a = content + ends, b = depth + sides;
+    resizeFrom(frame, within(frame, row ? a : b, true), within(frame, row ? b : a, false), -1, -1);
   }
-  const A = (row ? frame.look.width : frame.look.height) - main * 2, B = (row ? frame.look.height : frame.look.width) - cross * 2;
+  const A = (row ? frame.look.width : frame.look.height) - ends, B = (row ? frame.look.height : frame.look.width) - sides;
   // One line gets the frame's whole depth; several are packed from the start.
   let at = lines.length > 1 ? -B / 2 : 0;
   lines.forEach((line, li) => {
     const size = lines.length > 1 ? deep[li] : B, middle = lines.length > 1 ? at + size / 2 : 0;
     at += size + o.gap;
-    const growing = line.filter((n) => n.pin?.grow).length;
     const spare = A - line.reduce((s, n) => s + along(n), 0) - o.gap * (line.length - 1);
-    const each = growing && !o.hug ? spare / growing : 0;
-    const left = each ? 0 : spare;
+    // Share what is left between those that grow. One that reaches its limit leaves the rest to the others.
+    const long = new Map(line.map((n) => [n, along(n)])), growing = new Set(o.hug ? [] : line.filter((n) => n.pin?.grow));
+    let left = spare;
+    for (let turn = 0; growing.size && Math.abs(left) > 0.01 && turn < 20; turn++) {
+      const each = left / growing.size;
+      for (const n of [...growing]) { const was = long.get(n)!, to = within(n, Math.max(1, was + each), row); long.set(n, to); left -= to - was; if (Math.abs(to - was - each) > 0.001) growing.delete(n); }
+    }
     const gap = o.justify === "between" && line.length > 1 && left > 0 ? o.gap + left / (line.length - 1) : o.gap;
     let p = -A / 2 + (o.justify === "center" ? left / 2 : o.justify === "end" ? left : 0);
     for (const n of line) {
-      const a = Math.max(1, along(n) + (n.pin?.grow ? each : 0)), b = n.pin?.stretch ? Math.max(1, size) : across(n);
+      const a = Math.max(1, long.get(n)!), b = n.pin?.stretch ? within(n, Math.max(1, size), !row) : across(n);
       const q = o.align === "start" ? middle - size / 2 + b / 2 : o.align === "end" ? middle + size / 2 - b / 2 : middle;
-      if (row) place(doc, n, frame, p + a / 2, q, a, b);
-      else place(doc, n, frame, q, p + a / 2, b, a);
+      if (row) place(doc, n, frame, p + a / 2 + shiftA, q + shiftB, a, b);
+      else place(doc, n, frame, q + shiftB, p + a / 2 + shiftA, b, a);
       p += a + gap;
     }
   });
@@ -362,21 +379,23 @@ export const components = (doc: Doc) => (doc.nodes ?? []).filter((n) => n.compon
 export const variantsOf = (doc: Doc, main?: TeqNode) => components(doc).filter((n) => main && n.component!.set === main.component!.set);
 
 /** The id a part of an instance has in the main component. */
-const originalId = (inst: TeqNode, id: string) => (id === inst.id ? inst.instance!.of : id.slice(inst.id.length + 1));
+export const originalId = (inst: TeqNode, id: string) => (id === inst.id ? inst.instance!.of : id.slice(inst.id.length + 1));
 
 /** Change looks. On an instance the change is also noted as its own, so updates keep it. */
 export function setLook(doc: Doc, ids: string[], patch: Partial<Look>) {
   for (const id of ids) {
     const n = find(doc, id);
     if (!n) continue;
-    const write = (to: Record<string, unknown>) => { for (const [k, v] of Object.entries(patch)) v === undefined ? delete to[k] : (to[k] = v); };
+    // Words with a look of their own keep it while the words around them change.
+    const now: Partial<Look> = "text" in patch && !("runs" in patch) && n.look.runs ? { ...patch, runs: follow(n.look.runs, n.look.text ?? "", patch.text ?? "") } : patch;
+    const write = (to: Record<string, unknown>) => { for (const [k, v] of Object.entries(now)) v === undefined ? delete to[k] : (to[k] = v); };
     write(n.look as unknown as Record<string, unknown>);
     for (const k of Object.keys(patch)) if (n.tokens) { delete n.tokens[k]; if ((LETTERS as readonly string[]).includes(k)) delete n.tokens.words; } // a value of its own from here on
     const inst = instanceOf(doc, n);
     if (!inst) continue;
     const own = ((inst.instance!.overrides ??= {})[originalId(inst, id)] ??= {}) as Record<string, unknown>;
     // null stands for "taken away": undefined would be lost when the file is saved.
-    for (const [k, v] of Object.entries(patch)) own[k] = v === undefined ? null : clone(v);
+    for (const [k, v] of Object.entries(now)) own[k] = v === undefined ? null : clone(v);
   }
 }
 

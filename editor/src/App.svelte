@@ -27,6 +27,7 @@
   import { styler } from "./lib/styler.svelte";
   import CodeDialog from "./lib/CodeDialog.svelte";
   import DesignPanel from "./lib/DesignPanel.svelte";
+  import InspectPanel from "./lib/InspectPanel.svelte";
   import VideoDialog from "./lib/VideoDialog.svelte";
   import Start from "./lib/Start.svelte";
   import TemplatesPanel from "./lib/TemplatesPanel.svelte";
@@ -40,6 +41,9 @@
   import QuickBar from "./lib/QuickBar.svelte";
   import Thumb from "./lib/Thumb.svelte";
   import { editor, SIMPLE_TOOLS, type Tool } from "./lib/editor.svelte";
+  import ExportDialog from "./lib/ExportDialog.svelte";
+  import { clear, copyPicture, copyWords, only, picture, savePieces } from "./lib/out";
+  import { documentSvg } from "../../bindings/web/player.js";
   import { desktop, exportTeq, openFile, pickFiles, savePdf, savePicture, saveSvg, saveTeq, workingOn } from "./lib/files";
   import Icon, { type IconName } from "./lib/Icon.svelte";
   import InsertPanel from "./lib/InsertPanel.svelte";
@@ -51,6 +55,8 @@
   import { isLottie, readLottie } from "./lib/lottie-in";
   import MergeDialog from "./lib/MergeDialog.svelte";
   import PluginBox from "./lib/PluginBox.svelte";
+  import CutDialog from "./lib/CutDialog.svelte";
+  import ManyDialog from "./lib/ManyDialog.svelte";
   import PluginsDialog from "./lib/PluginsDialog.svelte";
   import type { Plugin } from "./lib/plugins";
   import { unpack } from "./lib/share";
@@ -71,7 +77,7 @@
   /** On a phone, all of a page's screens are up. */
   const over = $derived(panels.phone && editor.many && editor.overview && !editor.playing && !history.shown && !history.pair);
   let menu = $state<HTMLDetailsElement>();
-  let dialog = $state<"" | "video" | "print" | "merge" | "code" | "share" | "plugins" | "account">("");
+  let dialog = $state<"" | "export" | "video" | "print" | "merge" | "code" | "share" | "plugins" | "account" | "words" | "names">("");
   // ---- accounts, links and other people ----------------------------------------------
   /** A link is being opened: nothing of ours is shown first. */
   let opening = $state(!!linkHere()), signing = $state(false), copying = $state(false);
@@ -87,7 +93,8 @@
   function notes() { if (!online.notesShown) { history.close(); editor.bare = editor.sheet = false; if (panels.phone) editor.drawer = ""; online.refreshNotes(); } online.notesShown = !online.notesShown; }
   const mayNote = $derived(online.talks && (online.project?.role ?? 0) >= 2 && !!online.me);
   async function takeCopy() { if (copying) return; copying = true; try { await online.copy(); stage?.fit(); editor.say("This copy is yours to change."); } catch (e) { editor.say(why(e)); } finally { copying = false; } }
-  const faces = $derived([...new Map(online.people.map((p) => [p.user ?? p.id, p])).values()]);
+  const faces = $derived([...new Map(online.people.filter((p) => p.user !== online.me?.id).map((p) => [p.user ?? p.id, p])).values()]);
+  const leader = $derived(online.people.find((p) => p.id === online.following));
   let plugin = $state.raw<Plugin | null>(null);
   let exportMenu = $state<HTMLDetailsElement>();
   const keys: Record<string, Tool> = { v: "select", h: "hand", r: "rect", o: "ellipse", t: "text", f: "frame", p: "pen", l: "line", y: "polygon", s: "star" };
@@ -113,7 +120,7 @@
 
   // ---- what floats, and how much of the canvas it leaves free -----------------------
   let canvas = $state<HTMLElement>();
-  const shown = $derived<PanelId[]>(editor.playing || editor.bare ? [] : editor.guest ? (online.notesShown ? ["notes"] : []) : [...(editor.drawer && !history.past ? ["drawer" as const] : []), ...(history.shown ? ["past" as const] : online.notesShown ? ["notes" as const] : !panels.phone || editor.sheet ? ["look" as const] : []), ...(editor.animating && !editor.simple && !panels.phone && !history.past ? ["time" as const] : [])]);
+  const shown = $derived<PanelId[]>(editor.playing || editor.bare ? [] : editor.guest ? (online.notesShown ? ["notes"] : editor.selection.length && !panels.phone ? ["look"] : []) : [...(editor.drawer && !history.past ? ["drawer" as const] : []), ...(history.shown ? ["past" as const] : online.notesShown ? ["notes" as const] : !panels.phone || editor.sheet ? ["look" as const] : []), ...(editor.animating && !editor.simple && !panels.phone && !history.past ? ["time" as const] : [])]);
   const on = (at: Spot) => shown.filter((id) => panels.places[id].at === at).sort((a, b) => panels.places[a].order - panels.places[b].order);
   // Panel sizes and the room around them are kept for the largest interface, and drawn smaller for the others.
   const EDGE = $derived(EDGE1 * size.scale), GAP = $derived(GAP1 * size.scale), FOOT = $derived(FOOT1 * size.scale), u = (v: number) => v * size.scale;
@@ -222,11 +229,19 @@
     }
   }
 
+  /** What is picked, or the whole screen, ready to be a picture. */
+  const cut = () => { const doc = editor.alone(); return editor.selection.length ? only(doc, editor.selection) : doc.board.clear ? clear(doc) : doc; };
+  const copyAs = (kind: "png" | "svg") => run(async () => { const doc = cut(); if (kind === "svg") await copyWords(documentSvg(doc)); else await copyPicture(() => picture(doc, { kind: "png", size: 2 })); }, kind === "svg" ? "Copied as SVG." : "Copied as a picture. Paste it in a chat or a document.");
+  const saveOut = () => run(async () => {
+    const doc = editor.alone(), tops = editor.selected.filter((n) => !n.part);
+    await savePieces(tops.flatMap((n) => { const d = only(doc, [n.id]); return (n.exports ?? [{ kind: "png" as const, size: 2, end: "@2x" }]).map((out) => ({ name: n.name ?? "layer", doc: d, out })); }), doc.name ?? "design");
+  });
+
   const all = commands({
     fit: () => stage?.fit(), zoomTo: () => stage?.zoomTo(), zoomBy: (k) => stage?.zoomBy(k), zoomFull: () => stage?.zoomBy(1 / editor.zoom),
     copy: () => { editor.copy(); navigator.clipboard?.writeText(MARK).catch(() => {}); },
     addPicture: () => run(async () => editor.addFiles(await pickFiles("image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg", true))),
-    save, open: () => run(open), blank: () => load(JSON.stringify(aBlank("Untitled", 800, 560, "animated"))), dialog: (d) => (dialog = d),
+    copyAs, inspect: () => { online.notesShown = false; if (history.shown) history.close(); if (editor.simple) editor.setSimple(false); editor.panel = "inspect"; if (panels.phone) editor.sheet = true; panels.fold("look", false); }, saveOut, save, open: () => run(open), blank: () => load(JSON.stringify(aBlank("Untitled", 800, 560, "animated"))), dialog: (d) => (dialog = d),
     picture: (type) => run(() => savePicture(editor.alone(), type)), svg: () => run(() => saveSvg(editor.alone())), pdf: () => run(() => savePdf(editor.alone())), style, teq: () => run(() => exportTeq(editor.file())),
   });
 
@@ -276,8 +291,12 @@
       return editor.select([]);
     }
     if (inField || editor.playing || editor.choosing || (editor.library && k !== "escape")) return;
+    if (cmd && e.shiftKey && !e.altKey && k === "c") return act(() => copyAs("png"));
     if (cmd && e.altKey && e.code === "KeyC") return act(() => editor.copyStyle());
     if (cmd && e.altKey && e.code === "KeyV") return act(() => editor.pasteStyle());
+    if (cmd && k === "f" && !e.altKey && !e.shiftKey) return act(() => (dialog = "words"));
+    if (e.shiftKey && !cmd && !e.altKey && k === "r" && !editor.simple) return act(() => editor.showRulers());
+    if (e.shiftKey && !cmd && !e.altKey && k === "g" && !editor.simple) return act(() => all.find((c) => c.id === "lines")!.run());
     if (cmd && e.shiftKey && k === "h") return act(() => editor.toggleHidden());
     if (cmd && e.shiftKey && k === "l") return act(() => editor.toggleLock());
     if (e.altKey && !cmd && /^Digit[1234]$/.test(e.code)) {
@@ -391,6 +410,7 @@
     {:else}
       <Stage bind:this={stage} />
       {#if online.talks && online.project && !history.past && !history.pair && !editor.styling && !editor.library && !over}<Together />{/if}
+      {#if leader}<div class="with" role="status"><Face name={leader.name} who={leader.user ?? leader.id} size={28} /><span>Following {leader.name.split(" ")[0]}</span><button onclick={() => online.follow("")}>Stop</button></div>{/if}
       {#if over}<Overview />{/if}
       {#if history.past}{#key history.past}<Past past={history.past} left={wide("left") ? wide("left") + EDGE : 0} right={panels.phone ? 0 : wide("right") ? wide("right") + EDGE : 0} foot={panels.phone ? Math.round(panels.area.height * 0.46) : 0} />{/key}{/if}
       {#if history.pair}<Compare />{/if}
@@ -452,7 +472,9 @@
     {#if !history.past && !history.pair && !editor.guest}<nav class="rail" aria-label="Menu" inert={!!editor.choosing || covered}>{@render drawers()}</nav>{/if}
   {/if}
 
-  {#if dialog === "video"}<VideoDialog close={() => (dialog = "")} />{:else if dialog === "print"}<PrintDialog close={() => (dialog = "")} />{:else if dialog === "merge"}<MergeDialog close={() => (dialog = "")} />{:else if dialog === "share"}<ShareDialog close={() => (dialog = "")} signIn={() => { dialog = ""; signing = true; }} />{:else if dialog === "plugins"}<PluginsDialog close={() => (dialog = "")} run={(p) => { dialog = ""; plugin = p; }} />{:else if dialog === "account" && online.me}<AccountDialog close={() => (dialog = "")} />{:else if dialog === "code"}<CodeDialog close={() => (dialog = "")} />{/if}
+  {#if editor.cutting}<CutDialog id={editor.cutting} close={() => (editor.cutting = "")} />{/if}
+  {#if dialog === "words" || dialog === "names"}<ManyDialog what={dialog} close={() => (dialog = "")} />{/if}
+  {#if dialog === "export"}<ExportDialog close={() => (dialog = "")} />{:else if dialog === "video"}<VideoDialog close={() => (dialog = "")} />{:else if dialog === "print"}<PrintDialog close={() => (dialog = "")} />{:else if dialog === "merge"}<MergeDialog close={() => (dialog = "")} />{:else if dialog === "share"}<ShareDialog close={() => (dialog = "")} signIn={() => { dialog = ""; signing = true; }} />{:else if dialog === "plugins"}<PluginsDialog close={() => (dialog = "")} run={(p) => { dialog = ""; plugin = p; }} />{:else if dialog === "account" && online.me}<AccountDialog close={() => (dialog = "")} />{:else if dialog === "code"}<CodeDialog close={() => (dialog = "")} />{/if}
   {#if plugin && !editor.playing}{#key plugin}<PluginBox {plugin} close={() => (plugin = null)} />{/key}{/if}
   {#if editor.picking && !editor.playing}{#key editor.picking}<ColourPicker />{/key}{/if}
   {#if editor.follower && !editor.playing}{#key editor.follower}<NamePicker />{/key}{/if}
@@ -483,11 +505,11 @@
       {#snippet art()}{#if editor.one}<Thumb doc={editor.doc} node={editor.one} size={26} />{:else}<Icon name="sliders" />{/if}{/snippet}
       <div class="tabs" data-grab>
         <div class="switch" role="tablist" aria-label="Settings">
-          {#each [["design", "Look"], ["behave", "Life"]] as const as [id, name]}<button role="tab" aria-selected={editor.panel === id} onclick={() => (editor.panel = id)}>{#if id === "behave"}<i></i>{/if}{name}</button>{/each}
+          {#each (editor.guest ? [["inspect", "Values and code"]] : [["design", "Look"], ["behave", "Life"], ...(editor.simple ? [] : [["inspect", "Code"]])]) as ["design" | "behave" | "inspect", string][] as [id, name]}<button role="tab" aria-selected={editor.guest || editor.panel === id} onclick={() => (editor.panel = id)}>{#if id === "behave"}<i></i>{/if}{name}</button>{/each}
         </div>
         {#if !panels.phone}<button class="tiny" aria-label="Fold this panel away" title="Fold this panel away" onclick={() => panels.fold("look")}><Icon name="minus" /></button>{/if}
       </div>
-      {#if editor.panel === "design"}<DesignPanel />{:else}<LifePanel />{/if}
+      {#if editor.guest || (editor.panel === "inspect" && !editor.simple)}<InspectPanel />{:else if editor.panel === "behave"}<LifePanel />{:else}<DesignPanel />{/if}
     </Panel>
   {:else if id === "notes"}
     <Panel id="notes" name="Comments" close={() => (online.notesShown = false)}>
@@ -525,7 +547,7 @@
 {#snippet whose()}
   <div class="name whose"><b>{editor.doc.name || "Untitled"}</b><span>{online.project?.owner ? `By ${online.project.owner}` : "Shared with you"}</span></div>
 {/snippet}
-{#snippet who()}{#each faces.slice(0, 4) as p (p.id)}<span class="here"><Face name={p.name} who={p.user ?? p.id} size={36} /></span>{/each}{#if faces.length > 4}<span class="here more">+{faces.length - 4}</span>{/if}{/snippet}
+{#snippet who()}{#each faces.slice(0, 4) as p (p.id)}<button class="here" class:on={leader?.user === p.user && !!leader} aria-pressed={leader?.user === p.user && !!leader} aria-label={leader?.user === p.user && leader ? `Stop following ${p.name}` : `Follow ${p.name}`} title={online.followed(p) ? `${p.name} is following you` : `Go where ${p.name} goes`} onclick={() => online.follow(leader?.user === p.user ? "" : p.id)}><Face name={p.name} who={p.user ?? p.id} size={36} />{#if online.followed(p)}<i><Icon name="eye" /></i>{/if}</button>{/each}{#if faces.length > 4}<span class="here more">+{faces.length - 4}</span>{/if}{/snippet}
 {#snippet play()}
   <button class="btn play" class:main={!editor.playing} onclick={() => { editor.message = ""; editor.playing = !editor.playing; }}>{#if !editor.playing}<Icon name="play" />{/if}{editor.playing ? "Back to editing" : "Play"}</button>
 {/snippet}
@@ -543,6 +565,7 @@
       {@render row("image", "JPG picture, 2×", () => run(() => savePicture(editor.alone(), "jpg")))}
       {@render row("path", "SVG picture", () => run(() => saveSvg(editor.alone())))}
       {@render row("pdf", "PDF", () => run(() => savePdf(editor.alone())))}
+      {@render row("download", "Many at once…", () => (dialog = "export"))}
       {@render row("print", "PDF for a print shop…", () => (dialog = "print"))}
       {@render row("video", "Video, GIF or Lottie…", () => (dialog = "video"))}
       {@render row("list", "One for each row of a list…", () => (dialog = "merge"))}
@@ -582,7 +605,9 @@
 <style>
   .saved { color: var(--muted); font-size: 0.8125rem; white-space: nowrap; }
   .opening { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: var(--ground); color: var(--muted); font-weight: 600; }
-  .faces { position: absolute; top: calc(var(--edge) + 0.5rem); right: calc(var(--edge) + 20.75rem); display: flex; z-index: 2; } .here { display: grid; place-items: center; border-radius: 50%; box-shadow: 0 0 0 2px var(--stage); } .here + .here { margin-left: -0.625rem; } .more { width: 2.25rem; height: 2.25rem; background: var(--soft); color: var(--bright); font-size: 0.75rem; font-weight: 700; }
+  .faces { position: absolute; top: calc(var(--edge) + 0.5rem); right: calc(var(--edge) + 20.75rem); display: flex; z-index: 2; } .with { position: absolute; top: calc(var(--edge) + 0.375rem); left: 50%; translate: -50% 0; z-index: 4; display: flex; align-items: center; gap: 0.625rem; background: var(--on); color: var(--on-ink); font-weight: 600; border-radius: 2rem; padding: 0.375rem 0.375rem 0.375rem 0.5rem; box-shadow: 0 0.75rem 1.5rem -0.75rem rgb(35 23 51 / 0.7); white-space: nowrap; } .with button { border: 0; border-radius: 2rem; min-height: 2rem; padding: 0 0.875rem; font-weight: 600; color: inherit; background: color-mix(in srgb, currentColor 18%, transparent); } .with button:hover { background: color-mix(in srgb, currentColor 28%, transparent); }
+  button.here { position: relative; border: 0; padding: 0; background: none; } button.here:hover { z-index: 1; } button.here.on { z-index: 1; box-shadow: 0 0 0 2px var(--stage), 0 0 0 5px var(--accent); } .here i { position: absolute; right: -0.25rem; bottom: -0.25rem; width: 1.125rem; height: 1.125rem; border-radius: 50%; display: grid; place-items: center; background: var(--on); color: var(--on-ink); } .here i :global(svg) { width: 0.75rem; height: 0.75rem; }
+  .here { display: grid; place-items: center; border-radius: 50%; box-shadow: 0 0 0 2px var(--stage); } .here + .here { margin-left: -0.625rem; } .more { width: 2.25rem; height: 2.25rem; background: var(--soft); color: var(--bright); font-size: 0.75rem; font-weight: 700; }
   .again { white-space: nowrap; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: 0.8125rem; font-weight: 700; color: var(--link); } .again:hover { text-decoration: underline; }
   .isle.visiting.visiting { width: auto; max-width: 30rem; gap: 0.625rem; } .mark { border: 0; background: none; padding: 0 0.25rem; } .mark :global(svg) { height: 2.25rem; width: auto; display: block; } .role { display: inline-flex; align-items: center; gap: 0.375rem; background: var(--soft); border-radius: 2rem; padding: 0.3125rem 0.75rem; font-size: 0.8125rem; font-weight: 600; color: var(--bright); white-space: nowrap; } .role :global(svg) { width: 1rem; height: 1rem; }
   .whose.whose { flex: none; max-width: 14rem; } .whose b { font: 700 1.0625rem/1.25 var(--head); color: var(--bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .whose.whose span { padding: 0; }

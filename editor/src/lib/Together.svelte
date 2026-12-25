@@ -3,6 +3,7 @@
   import Face from "./Face.svelte";
   import { boxOf, find, type TeqNode } from "./model";
   import NoteThread from "./NoteThread.svelte";
+  import { untrack } from "svelte";
   import { colourOf, online } from "./online.svelte";
   import { panels } from "./panels.svelte";
   import { rectOf } from "./project";
@@ -17,18 +18,50 @@
     return onScreen(s.x + x * s.width, s.y + y * s.height);
   }
   const pins = $derived(online.notes.filter((n) => !n.parent && !n.done).flatMap((n) => { const at = placed(n.screen || editor.at, n.node, n.x, n.y); return at ? [{ n, at }] : []; }));
-  const others = $derived(online.people.filter((p) => p.at?.screen).flatMap((p) => { const s = spot(p.at!.screen!); return s ? [{ p, s, colour: colourOf(p.user ?? p.id) }] : []; }));
+  const others = $derived(online.people.filter((p) => p.at?.screen && p.user !== online.me?.id).flatMap((p) => { const s = spot(p.at!.screen!); return s ? [{ p, s, colour: colourOf(p.user ?? p.id) }] : []; }));
   const open = $derived(online.note ? ("id" in online.note ? online.notes.find((n) => n.id === (online.note as { id: string }).id) : null) : null);
   const at = $derived(!online.note ? null : open ? placed(open.screen || editor.at, open.node, open.x, open.y) : "id" in online.note ? null : placed(online.note.screen, online.note.node, online.note.x, online.note.y));
   const box = (n: TeqNode) => { const b = boxOf(n); return b; };
 
   let host = $state<HTMLElement>();
   function moved(e: PointerEvent) {
+    if (e.buttons) online.touch();
     if (!online.people.length || !host) return;
     const r = host.getBoundingClientRect(), x = (e.clientX - r.left - editor.pan.x) / editor.zoom, y = (e.clientY - r.top - editor.pan.y) / editor.zoom;
     online.at({ x: Math.round(x), y: Math.round(y), screen: editor.at, picked: editor.guest ? [] : editor.selection.slice(0, 20) });
   }
   $effect(() => { const picked = editor.selection.join(); void picked; if (online.people.length) online.at({ screen: editor.at, picked: editor.guest ? [] : editor.selection.slice(0, 20) }); });
+
+  // What part of which screen I see, for whoever goes along with me.
+  let wide = $state(0), high = $state(0);
+  $effect(() => { void editor.zoom; void editor.pan.x; void editor.pan.y; const screen = editor.at; if (online.people.length && wide) { const v = editor.seen(wide, high); untrack(() => online.at({ screen, view: v })); } });
+
+  // Going along with somebody: my screen glides to where theirs is, until I move it myself.
+  const leader = $derived(online.people.find((p) => p.id === online.following));
+  $effect(() => {
+    if (!online.following) return;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf = 0, set: string | null = null;
+    const now = () => `${editor.at} ${editor.zoom} ${editor.pan.x} ${editor.pan.y}`;
+    const go = () => {
+      if (set !== null && set !== now()) return online.follow("");
+      const at = untrack(() => online.people.find((p) => p.id === online.following)?.at);
+      if (at?.view && at.screen && editor.still) {
+        let jump = calm || set === null;
+        if (at.screen !== editor.at && editor.part(at.screen)) { editor.go(at.screen); jump = true; }
+        const from = { zoom: editor.zoom, ...editor.pan };
+        if (at.screen === editor.at) {
+          editor.frame(at.view, wide, high, 16);
+          const k = 0.3, far = Math.abs(editor.pan.x - from.x) + Math.abs(editor.pan.y - from.y) + Math.abs(editor.zoom - from.zoom) * 500;
+          if (!jump && far > 0.5) { const z = from.zoom * (editor.zoom / from.zoom) ** k; editor.pan = { x: from.x + (editor.pan.x - from.x) * k, y: from.y + (editor.pan.y - from.y) * k }; editor.zoom = z; }
+        }
+      }
+      set = now();
+      raf = requestAnimationFrame(go);
+    };
+    raf = requestAnimationFrame(go);
+    return () => cancelAnimationFrame(raf);
+  });
 
   /** A comment belongs to the layer under it, so it moves along with it. */
   function put(e: PointerEvent) {
@@ -43,9 +76,10 @@
   }
 </script>
 
-<svelte:window onpointermove={moved} onkeydown={(e) => { if (e.key === "Escape" && (online.noting || online.note)) { e.stopPropagation(); online.noting = false; online.note = null; } }} />
+<svelte:window onpointermove={moved} onpointerup={online.touch} oninput={online.touch} onclick={online.touch} onkeydown={(e) => { online.touch(); if (e.key === "Escape" && online.following && !online.noting && !online.note) { e.stopPropagation(); online.follow(""); } if (e.key === "Escape" && (online.noting || online.note)) { e.stopPropagation(); online.noting = false; online.note = null; } }} />
 
-<div class="together" class:up={!!online.note || online.noting} bind:this={host}>
+<div class="together" class:up={!!online.note || online.noting} bind:this={host} bind:clientWidth={wide} bind:clientHeight={high}>
+  {#if leader}<div class="along" style:--c={colourOf(leader.user ?? leader.id)}></div>{/if}
   {#each others as { p, s, colour } (p.id)}
     {#each p.at!.picked ?? [] as id}{@const n = editor.part(p.at!.screen!)?.nodes?.find((o) => o.id === id)}{#if n}{@const b = boxOf(n)}{@const [x, y] = onScreen(s.x + b.x, s.y + b.y)}<i class="picked" style:left="{x}px" style:top="{y}px" style:width="{b.width * editor.zoom}px" style:height="{b.height * editor.zoom}px" style:border-color={colour}></i>{/if}{/each}
     {#if p.at!.x !== undefined && p.at!.y !== undefined}{@const [x, y] = onScreen(s.x + p.at!.x, s.y + p.at!.y)}<span class="pointer" style:translate="{x}px {y}px" style:--c={colour}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2.5 16.5 8 10.3 10.3 8 16.5Z" fill={colour} stroke="#1c1524" stroke-width="1.4" stroke-linejoin="round" /></svg><b>{p.name}</b></span>{/if}
@@ -56,6 +90,7 @@
 </div>
 
 <style>
+  .along { position: absolute; inset: 0; border: 4px solid var(--c); border-radius: inherit; }
   .together { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; } .up { z-index: 3; }
   .pointer { position: absolute; left: 0; top: 0; transition: translate 0.09s linear; } .pointer svg { width: 1.25rem; height: 1.25rem; display: block; } .pointer b { position: absolute; left: 0.875rem; top: 1rem; background: var(--c); color: #1c1524; font-size: 0.75rem; padding: 0.125rem 0.5rem; border-radius: 0.25rem 0.75rem 0.75rem; white-space: nowrap; }
   .picked { position: absolute; border: 2px solid; border-radius: 2px; }

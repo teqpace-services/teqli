@@ -8,6 +8,7 @@
   import FollowField from "./FollowField.svelte";
   import Icon from "./Icon.svelte";
   import Section from "./Section.svelte";
+  import LookLists from "./LookLists.svelte";
 
   let { look, colours = false, full = true }: { look: Look; colours?: boolean; full?: boolean } = $props();
   const set = (patch: Partial<Look>) => editor.set(patch);
@@ -53,8 +54,8 @@
 </Section>
 
 {#if full}
-  <Section title="Shadow" empty={!look.shadow}>
-    {#snippet actions()}{#if !look.shadow}<button class="tiny" aria-label="Add shadow" title="Add shadow" onclick={() => set({ shadow: { x: 0, y: 6, blur: 8, color: "#01152959" } })}><Icon name="plus" /></button>{/if}{/snippet}
+  <Section title="Shadow" empty={!look.shadow && !look.shadows}>
+    {#snippet actions()}{#if (look.shadows?.length ?? 0) < 12}<button class="tiny" aria-label="Add shadow" title={look.shadow ? "Add another shadow" : "Add shadow"} onclick={() => set(look.shadow ? { shadows: [...(look.shadows ?? []), { x: 0, y: 16, blur: 16, color: "#01152940" }] } : { shadow: { x: 0, y: 6, blur: 8, color: "#01152959" } })}><Icon name="plus" /></button>{/if}{/snippet}
     {#if editor.selected.length && (!editor.simple || editor.following("shadow"))}<FollowField label="Name" prop="shadow" value={look.shadow} />{/if}
     {#if look.shadow}
       <ColorField label="Shadow" bare optional value={look.shadow.color} set={(c) => (c ? shadow({ color: c }) : set({ shadow: undefined }))} />
@@ -64,6 +65,7 @@
         <NumberField label="Soft" name="Shadow softness" min={0} max={200} value={look.shadow.blur} set={(blur) => shadow({ blur })} />
       </div>
     {/if}
+    {#if look.shadows}<LookLists {look} of="shadows" />{/if}
   </Section>
 {/if}
 

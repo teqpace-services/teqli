@@ -31,6 +31,16 @@ final class TeqliTests: XCTestCase {
             }
         }
     }
+    /// Every way to fill, outline, shade and dress words: spec/samples/looks.teq.json, looked at in a few places.
+    func testEveryLookIsDrawn() throws {
+        let s = try TeqliScene(json: Data(contentsOf: Self.examples.appendingPathComponent("../spec/samples/looks.teq.json"))), c = picture(s), p = c.data!.assumingMemoryBound(to: UInt8.self)
+        if let shots = ProcessInfo.processInfo.environment["SHOTS"], let out = CGImageDestinationCreateWithURL(URL(fileURLWithPath: shots).appendingPathComponent("looks-swift.png") as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(out, c.makeImage()!, nil); CGImageDestinationFinalize(out) }
+        func at(_ x: Int, _ y: Int) -> [Int] { let i = (y * 2 * c.width + x * 2) * 4; return [Int(p[i]), Int(p[i + 1]), Int(p[i + 2])] }
+        func near(_ x: Int, _ y: Int, _ want: [Int], _ what: String) { XCTAssertTrue(zip(at(x, y), want).allSatisfy { abs($0 - $1) < 12 }, "\(what): \(at(x, y)), not \(want)") }
+        let orange = [255, 138, 101], dark = [35, 23, 51], white = [255, 255, 255]
+        near(24, 24, white, "a round corner"); near(117, 23, orange, "a sharp corner"); near(385, 55, dark, "an outline inside"); near(376, 55, white, "nothing outside it"); near(505, 55, dark, "an outline outside"); near(515, 55, orange, "nothing inside it")
+        near(380, 155, [255, 213, 79], "a second outline"); near(143, 265, [60, 36, 57], "a shadow inside"); near(190, 265, orange, "none in the middle"); near(385, 265, [123, 63, 196], "a shadow made bigger")
+    }
     func testAPressIsHeardAndChangesTheState() throws {
         let s = try load("like-button"), i = s.nodeIndex("heart")!
         XCTAssertEqual(s.press(CGPoint(x: 200, y: 150)), ["heart:liked"])

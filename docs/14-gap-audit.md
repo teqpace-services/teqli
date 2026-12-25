@@ -3,7 +3,17 @@
 21 December 2026. Two designers said Teqli is still missing many tools they use in Figma and Canva, and that there is no
 way to export or copy an element as a picture. This compares what Teqli has today, read from the editor's code, with
 Figma Design and Dev Mode, Canva, and Framer, Penpot, Sketch, Rive, ProtoPie, Lottie Creator, Spline, Jitter and Lunacy.
-Nothing here is drawn or built yet.
+
+**Built since, by 25 December 2026:** section 1 except AVIF, slices and a limit on a file's size; the inspect panel, code for one layer,
+distances and assets from section 2; rulers, guides, columns, each corner, several fills, outlines and shadows, outlines inside or
+outside, padding on each side, least and most sizes, layers placed freely, selecting what's alike, find and replace, and renaming many
+from section 3; styles inside a text, underline, case, lists and cutting off from section 4; moving layers between screens, overlays and
+push from section 5; comments, working at the same time, following and share levels from section 6; cutting out a subject from section 7.
+The tables below are as they were on 21 December.
+
+**Still missing, most used first:** a "ready for developers" mark and notes for them, smooth corners, blend for one fill, grid layout, the
+scale tool, tiled pictures, several start points, phone frames in Play, @mentions, erasing from a photo, and anything that makes pictures
+or words with AI.
 
 Marks: **daily** = product designers use it every day, **often**, **rare**. Where a competitor detail could not be
 confirmed from its own pages it says so.

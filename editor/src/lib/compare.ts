@@ -55,7 +55,7 @@ const edge = (n: TeqNode, way: "x" | "y") => n.look[way] + (way === "x" ? holdsB
 
 /** What differs about a layer, without what only follows from something else. */
 function differs(a: Side, b: Side, x: TeqNode, y: TeqNode): string[] {
-  let props = [...keysOf(x, y).filter((k) => k !== "id" && k !== "look"), ...keysOf(x.look, y.look, "look.")].filter((p) => p !== "look.lines" && !same(get(x, p), get(y, p)));
+  let props = [...keysOf(x, y).filter((k) => k !== "id" && k !== "look"), ...keysOf(x.look, y.look, "look.")].filter((p) => p !== "look.lines" && p !== "look.pieces" && !same(get(x, p), get(y, p)));
   if (x.look.image && x.look.image === y.look.image && a.doc.shared.assets?.[x.look.image]?.data !== b.doc.shared.assets?.[y.look.image]?.data) props.push("look.image");
   // An element is as high as what it says, and its parts say nothing for themselves.
   if (x.element && y.element) props = props.filter((p) => p !== "look.height" && p !== "access" && p !== "behavior");
@@ -115,14 +115,20 @@ function tell(s: Side, n: TeqNode, props: string[], before?: TeqNode): string {
   if (on("look.opacity", "shown")) out.push(k.opacity === 0 ? "hidden" : (k.opacity ?? 1) < 1 ? `${Math.round(k.opacity! * 100)}% solid` : "fully shown");
   if (on("look.icon")) out.push(k.icon ? `${k.icon.name.replace(/-/g, " ")} icon` : "no icon");
   if (on("look.image") && !on("look.icon")) out.push(k.image ? "this picture" : "no picture");
-  if (on("look.gradient", "look.mesh", "look.fill", "tokens") && (on("look.fill", "look.gradient", "look.mesh") || n.tokens?.fill)) out.push(k.gradient ? "a gradient" : k.mesh ? "soft colours" : colour("fill"));
+  if (on("look.gradient", "look.mesh", "look.fill", "look.fills", "tokens") && (on("look.fill", "look.gradient", "look.mesh") || n.tokens?.fill)) out.push(k.gradient ? "a gradient" : k.mesh ? "soft colours" : colour("fill"));
+  if (on("look.fills")) out.push(k.fills?.length ? `${k.fills.length + 1} fills` : "one fill");
   if (on("look.textColor")) out.push(`${colour("textColor")} words`);
-  if (on("look.stroke", "look.strokeWidth", "look.dash")) out.push(k.stroke && k.strokeWidth !== 0 ? `${colour("stroke")} outline` : "no outline");
-  if (on("look.cornerRadius")) out.push(corners(k));
+  if (on("look.stroke", "look.strokeWidth", "look.dash", "look.strokeAlign", "look.strokes")) out.push(k.stroke && k.strokeWidth !== 0 ? `${colour("stroke")} outline` : "no outline");
+  if (on("look.cornerRadius", "look.corners")) out.push(corners(k));
   if (on("look.font")) out.push(k.font?.split(",")[0].replace(/["']/g, "") ?? "the usual letters");
   if (on("look.fontWeight")) out.push((k.fontWeight ?? 400) >= 600 ? "bold" : "not bold");
   if (on("look.fontSize")) out.push(`size ${Math.round(k.fontSize ?? 16)}`);
-  if (on("look.shadow")) out.push(k.shadow ? "a shadow" : "no shadow");
+  if (on("look.shadow", "look.shadows")) { const many = (k.shadow ? 1 : 0) + (k.shadows?.length ?? 0); out.push(many > 1 ? `${many} shadows` : many ? "a shadow" : "no shadow"); }
+  if (on("look.runs")) out.push(k.runs?.length ? "words in more than one style" : "words in one style");
+  if (on("look.underline", "look.strike")) out.push(k.underline ? "underlined" : k.strike ? "crossed out" : "no line on the words");
+  if (on("look.case")) out.push(k.case ? { upper: "all capitals", lower: "small letters", title: "Capital Each Word" }[k.case] : "capitals as typed");
+  if (on("look.list")) out.push(k.list ? `a list with ${k.list}` : "no list");
+  if (on("look.maxLines")) out.push(k.maxLines ? `${k.maxLines} line${k.maxLines === 1 ? "" : "s"} at most` : "as many lines as it needs");
   if (on("look.width", "look.height")) out.push(`${Math.round(k.width)} × ${Math.round(k.height)}`);
   if (on("look.x", "look.y") && before) {
     const dx = props.includes("look.x") ? Math.round(edge(n, "x") - edge(before, "x")) : 0, dy = props.includes("look.y") ? Math.round(edge(n, "y") - edge(before, "y")) : 0;

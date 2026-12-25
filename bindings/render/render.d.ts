@@ -1,6 +1,7 @@
 export interface Renderer {
   addFont(bytes: Uint8Array): boolean;
   render(svg: string, format: "png" | "jpg" | "pdf", options?: { scale?: number; quality?: number }): Uint8Array;
+  pages(svgs: string[]): Uint8Array;
   setProfile(icc?: Uint8Array): void;
   print(sheet: { job: object; svg: string }): { file: Uint8Array; dots: number | null };
   outline(svg: string): string;

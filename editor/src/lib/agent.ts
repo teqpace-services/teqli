@@ -88,7 +88,7 @@ export function outline(file: Doc, which?: string) {
       box: { left: r1(b.x), top: r1(b.y), width: r1(b.width), height: r1(b.height) },
       ...(k.text !== undefined && { text: k.text, fontSize: r1(k.fontSize), ...(k.fontWeight && { fontWeight: k.fontWeight }), ...(k.textColor && { textColor: k.textColor }), ...(k.align && { align: k.align }) }),
       ...(k.fill && { fill: k.fill }), ...(k.gradient && { gradient: k.gradient }), ...(k.stroke && { stroke: k.stroke, strokeWidth: r1(k.strokeWidth) }),
-      ...(k.cornerRadius && { cornerRadius: k.cornerRadius }), ...(k.rotation && { rotation: k.rotation }), ...(k.opacity !== undefined && k.opacity !== 1 && { opacity: k.opacity }),
+      ...(k.cornerRadius && { cornerRadius: k.cornerRadius }), ...Object.fromEntries((["corners", "fills", "strokeAlign", "strokes", "shadow", "shadows", "runs", "underline", "strike", "case", "list", "maxLines"] as const).filter((p) => k[p] !== undefined).map((p) => [p, k[p]])), ...(k.rotation && { rotation: k.rotation }), ...(k.opacity !== undefined && k.opacity !== 1 && { opacity: k.opacity }),
       ...(k.icon && { icon: k.icon.name, iconStyle: k.icon.style }), ...(k.image && { image: doc.assets?.[k.image]?.name ?? k.image }),
       ...(n.tokens && Object.keys(n.tokens).length && { follows: n.tokens }),
       ...(n.link && { link: n.link }),

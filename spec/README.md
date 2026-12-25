@@ -14,7 +14,7 @@ inputs, and embedded images and fonts. The zip container is still to come.
 ```json
 {
   "format": "teq",
-  "formatVersion": "0.0.7",
+  "formatVersion": "0.0.8",
   "board": { "id": "b_modal", "type": "app", "width": 800, "height": 560 },
   "inputs": [ { "id": "confirmed", "type": "boolean", "default": false } ],
   "nodes": [
@@ -54,8 +54,8 @@ box, where `[0, 1]` is the middle of its bottom edge. Swinging parts hung from e
 A `group` draws nothing and a `frame` draws like a `rect`. Their contents are ordinary nodes whose
 `rig.parent` is the group or frame. `clip: true` hides what its parts draw outside its shape.
 
-Auto-layout (`layout`), resizing rules (`pin`) and components (`component`, `instance`) are worked out by the
-editor, which writes the result into plain nodes. Players ignore those four fields.
+Auto-layout (`layout`), the lines on a board to arrange things by (`guides` and `grid`), resizing rules (`pin`) and components (`component`, `instance`) are worked out by the
+editor, which writes the result into plain nodes. Players ignore those fields.
 
 ## Drawing
 
@@ -66,6 +66,19 @@ editor, which writes the result into plain nodes. Players ignore those four fiel
 - A `teqon` carries its own drawing in `icon`. Its two colours are `fill` and `stroke`.
 - `backBlur` (0.0.7) blurs what is drawn behind the node, inside its shape, like frosted glass. It is a Gaussian's standard
   deviation in pixels. Give the node a see-through `fill` so the blur shows through.
+
+From 0.0.8, a node can have more than one of these. Older players draw the first of each.
+
+- `corners` is each corner's own radius, clockwise from the top left, instead of `cornerRadius`. Corners that don't fit shrink
+  together, as in CSS.
+- `fills` are drawn over the first fill, in order. Each has a `color` or a `gradient`, and may have an `opacity`.
+- `strokeAlign` puts the outline `inside` or `outside` the edge. Without it, half of it is on each side. `strokes` are drawn over the
+  first outline, in order, each with a `color`, a `width` and its own `align`.
+- `shadows` are more shadows, each like `shadow`. `spread` grows the shape before it is softened, and `inner: true` makes the shadow fall
+  inside the shape.
+- `pieces` are the `lines` again, each cut into pieces that say what is different about them: `fontWeight`, `textColor`, `font`,
+  `fontSize`, `underline` or `strike`. `x` says how far from the line's start a piece begins. Players draw these when present. The
+  editor makes them from `runs`, `underline`, `strike`, `case`, `list` and `maxLines`, which players leave out.
 
 ## Timelines
 
@@ -259,8 +272,15 @@ A board can also have a `name`, its place on the page (`x`, `y`), and `scroll`: 
 taller than the phone.
 
 A node's `link` says what pressing it does: `{ "to": "<board id>" }` opens a screen, `{ "back": true }` returns to the one before.
-`how` is `slide` (the default), `rise`, `fade`, `grow` or `none`, `time` is in seconds (default 0.3), and going back plays it
-in reverse unless `reverse` is `false`. The web player follows links. Other runtimes ignore them.
+`how` is `slide` (the default), `push`, `rise`, `fade`, `grow`, `move` or `none`, `time` is in seconds (default 0.3), and going back
+plays it in reverse unless `reverse` is `false`. The web player follows links. Other runtimes ignore them.
+
+With `move` (from 0.0.8), a layer that has the same type and name on both screens, inside the same named layers, goes from where it
+was to where it is now, with its size, corners and colours. Everything else fades.
+
+With `over` (from 0.0.8), the screen is shown over this one, which waits as it is: `middle`, `top`, `bottom`, `left` or `right` says
+where it sits and which side it comes from, unless `how` says otherwise. `dim` is how dark the screen behind goes (default 0.45). Going
+back closes it, and so does pressing outside, unless `stay` is `true`. `swap` takes the place of the one that is over already.
 
 ## Determinism
 

@@ -61,8 +61,9 @@ export class TeqliPlayer extends HTMLElement {
   speed: number;
   /** A project opens on its first screen, or on the one with the id `at`, and follows its links. */
   load(doc: string | object, at?: string): Promise<void>;
-  /** Go to another screen of the project. Each arrival sends a "screen" event: { id, name, width, height, first }. */
-  open(id: string, link?: { how?: "slide" | "rise" | "fade" | "grow" | "none"; time?: number; reverse?: false }): Promise<boolean>;
+  /** Go to another screen of the project. Each arrival sends a "screen" event: { id, name, width, height, first, over }.
+   *  With `over`, it is shown over this one, from that side; `back()` closes it. */
+  open(id: string, link?: { how?: "slide" | "push" | "rise" | "fade" | "grow" | "move" | "none"; time?: number; reverse?: false; over?: "middle" | "top" | "bottom" | "left" | "right"; dim?: number; swap?: boolean; stay?: boolean }): Promise<boolean>;
   back(): Promise<boolean>;
   setInput(id: string, value: boolean | number): boolean;
   /** An input's value now, whether the app or the design set it. Booleans are 0 or 1. */

@@ -24,6 +24,22 @@ class TeqliTest {
     private fun load(name: String) = TeqliScene(read(name), cache = app.cacheDir)
     private fun picture(s: TeqliScene, k: Float = 2f) = Bitmap.createBitmap((s.width * k).toInt(), (s.height * k).toInt(), Bitmap.Config.ARGB_8888).also { b -> Canvas(b).let { it.scale(k, k); s.draw(it, k) } }
 
+    /** Every way to fill, outline, shade and dress words: spec/samples/looks.teq.json, looked at in a few places. */
+    @Test fun everyLookIsDrawn() = load("looks").use { s ->
+        val b = picture(s)
+        File(app.filesDir, "looks-android.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        fun near(x: Int, y: Int, want: List<Int>, what: String) {
+            val p = b.getPixel(x * 2, y * 2)
+            val got = listOf(p shr 16 and 255, p shr 8 and 255, p and 255)
+            assertTrue("$what: $got, not $want", got.zip(want).all { (g, w) -> kotlin.math.abs(g - w) < 14 })
+        }
+        val orange = listOf(255, 138, 101)
+        val dark = listOf(35, 23, 51)
+        val white = listOf(255, 255, 255)
+        near(24, 24, white, "a round corner"); near(117, 23, orange, "a sharp corner"); near(385, 55, dark, "an outline inside"); near(376, 55, white, "nothing outside it"); near(505, 55, dark, "an outline outside"); near(515, 55, orange, "nothing inside it")
+        near(380, 155, listOf(255, 213, 79), "a second outline"); near(143, 265, listOf(60, 36, 57), "a shadow inside"); near(190, 265, orange, "none in the middle"); near(385, 265, listOf(123, 63, 196), "a shadow made bigger")
+    }
+
     @Test fun everyExampleIsDrawn() {
         val files = tests.assets.list("")!!.filter { it.endsWith(".teq.json") }
         assertTrue(files.size > 10)

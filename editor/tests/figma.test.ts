@@ -67,3 +67,23 @@ it("a Figma file's variables go out as tokens Teqli brings in", async () => {
     { name: "Space/Small", type: "number", value: 8 },
   ].map((t) => Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined))));
 });
+
+it("a Figma layer keeps every fill, shadow, corner and style of words", async () => {
+  const seg = (start: number, end: number, more: object = {}) => ({ start, end, fontName: { family: "Inter", style: "Regular" }, fontSize: 16, fills: [solid(0, 0, 0)], lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: "NONE", textCase: "ORIGINAL", listOptions: { type: "NONE" }, ...more });
+  const root = layer("FRAME", 0, 0, 300, 300, { children: [
+    layer("RECTANGLE", 10, 10, 100, 60, { name: "Box", topLeftRadius: 20, topRightRadius: 0, bottomRightRadius: 8, bottomLeftRadius: 4, cornerRadius: Symbol("mixed"), fills: [solid(1, 0, 0), solid(0, 0, 1, 0.5)], strokes: [solid(0, 0, 0)], strokeWeight: 4, strokeAlign: "INSIDE",
+      effects: [{ type: "DROP_SHADOW", offset: { x: 0, y: 2 }, radius: 8, color: { r: 0, g: 0, b: 0, a: 0.5 } }, { type: "INNER_SHADOW", offset: { x: 0, y: 1 }, radius: 4, spread: 2, color: { r: 0, g: 0, b: 0, a: 1 } }, { type: "BACKGROUND_BLUR", radius: 20 }] }),
+    layer("FRAME", 10, 100, 200, 40, { name: "Row", layoutMode: "HORIZONTAL", paddingLeft: 10, paddingRight: 30, paddingTop: 5, paddingBottom: 5, itemSpacing: 4, primaryAxisAlignItems: "MIN", counterAxisAlignItems: "MIN", primaryAxisSizingMode: "FIXED", children: [layer("RECTANGLE", 20, 105, 20, 20, { name: "In", fills: [solid(0, 0, 0)] }), layer("RECTANGLE", 180, 95, 10, 10, { name: "Badge", layoutPositioning: "ABSOLUTE", fills: [solid(1, 0, 0)] })] }),
+    layer("TEXT", 10, 200, 200, 20, { name: "Words", characters: "Buy green tea", textAlignHorizontal: "LEFT", textAutoResize: "HEIGHT", textTruncation: "ENDING", maxLines: 2, getStyledTextSegments: () => [seg(0, 4), seg(4, 9, { fontName: { family: "Inter", style: "Bold" }, textDecoration: "UNDERLINE" }), seg(9, 13)] }),
+  ] });
+  const convert = new Function("figma", `${readFileSync("../plugins/figma/code.js", "utf8").replace(/if \(typeof figma[\s\S]*$/, "")}; return convert;`)({});
+  const { doc, lost } = await convert(root), by = (name: string) => doc.nodes.find((n: { name: string }) => n.name === name);
+  expect(lost).toEqual([]);
+  expect(by("Box").look).toMatchObject({ width: 100, corners: [20, 0, 8, 4], fill: "#FF0000", fills: [{ color: "#0000FF80" }], strokeWidth: 4, strokeAlign: "inside", backBlur: 10, shadow: { blur: 4 }, shadows: [{ y: 1, blur: 2, spread: 2, inner: true }] });
+  expect(by("Row").layout).toMatchObject({ padding: [10, 5], right: 30 });
+  expect(by("Badge").pin).toEqual({ free: true });
+  expect(by("Words").look).toMatchObject({ fontWeight: 400, runs: [{ from: 4, to: 9, fontWeight: 700, underline: true }], maxLines: 2 });
+  settle(doc);
+  expect(by("Badge").look.x).toBe(185);
+  expect(by("Words").look.pieces[0].map((p: { text: string }) => p.text)).toEqual(["Buy ", "green", " tea"]);
+});

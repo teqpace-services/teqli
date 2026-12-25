@@ -10,9 +10,14 @@ export function scaleNode(n: TeqNode, k: number) {
   times(l, "width", "height", "cornerRadius", "strokeWidth", "fontSize", "letterSpacing", "textStrokeWidth", "blur");
   if (l.path) l.path = scale(l.path, k, k);
   if (l.textPath) l.textPath = scale(l.textPath, k, k);
+  if (l.corners) l.corners = l.corners.map((v) => +(v * k).toFixed(2)) as typeof l.corners;
+  if (l.strokes) { l.strokes = clone(l.strokes); for (const s of l.strokes) times(s, "width"); }
+  if (l.shadows) { l.shadows = clone(l.shadows); for (const s of l.shadows) times(s, "x", "y", "blur", "spread"); }
+  if (l.runs) { l.runs = clone(l.runs); for (const r of l.runs) times(r, "fontSize"); }
   if (l.shadow) { l.shadow = { ...l.shadow }; times(l.shadow, "x", "y", "blur"); }
   if (l.dash) l.dash = l.dash.map((d) => +(d * k).toFixed(2));
-  if (n.layout) { times(n.layout, "gap"); n.layout.padding = n.layout.padding.map((p) => +(p * k).toFixed(2)) as [number, number]; }
+  if (n.limits) times(n.limits, "minW", "maxW", "minH", "maxH");
+  if (n.layout) { times(n.layout, "gap", "right", "bottom"); n.layout.padding = n.layout.padding.map((p) => +(p * k).toFixed(2)) as [number, number]; }
   if (n.rig) times(n.rig, "look");
   for (const b of n.behavior?.behaviors ?? []) times(b, "wander", "radius", "gap");
   for (const s of Object.values(n.states ?? {})) times(s, "x", "y");
@@ -68,6 +73,7 @@ function lay(doc: Doc, width: number, height: number, most: number): boolean {
     Object.assign(l, { x: +x.toFixed(2), y: +y.toFixed(2), width: +w.toFixed(2), height: +h.toFixed(2) });
     if (l.path) l.path = scale(l.path, sx, sy);
     if (l.cornerRadius) l.cornerRadius = +(l.cornerRadius * k).toFixed(2);
+    if (l.corners) l.corners = l.corners.map((v) => +(v * k).toFixed(2)) as typeof l.corners;
     if (l.strokeWidth) l.strokeWidth = +(l.strokeWidth * k).toFixed(2);
     return { from: box, to: { x: x - w / 2, y: y - h / 2, width: w, height: h } };
   };

@@ -27,6 +27,12 @@ Select a button and drag the dot beside it onto a screen. Pressing the button no
 does the same for any screen on any page, and says how the next one arrives: **Slides in**, **Rises up**, **Fades**,
 **Grows from it** or **Just there**. For a back button, choose **Go back**.
 
+**Things move** carries layers across: give a layer the same name on both screens, and it moves from its old place to its new one, with
+its size and colours. Everything else fades.
+
+A screen can also open **over** this one, for a menu, a question or a sheet from the bottom. Choose where it opens under **Where it opens**,
+and how dark the screen behind goes. Pressing outside closes it, unless you turn that off.
+
 ## Walk through it
 
 Press **Play**. The list on the left shows the way you came, and pressing a step returns to it. You can watch it in

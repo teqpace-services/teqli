@@ -7,12 +7,16 @@
   import ColorField from "./ColorField.svelte";
   import ElementSection from "./ElementSection.svelte";
   import EffectsSection from "./EffectsSection.svelte";
+  import ExportSection from "./ExportSection.svelte";
   import { contrast } from "./looks";
   import { editor } from "./editor.svelte";
   import LayerHead from "./LayerHead.svelte";
   import { rectOf } from "./project";
   import ScreenSection from "./ScreenSection.svelte";
   import Section from "./Section.svelte";
+  import LookLists from "./LookLists.svelte";
+  import GridFields from "./GridFields.svelte";
+  import { dress, type Dress, dressOf, tidy } from "./rich";
   import UsedColours from "./UsedColours.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import { instanceOf, mainOf, resizeTo, rotateTo, snapshot, variantsOf } from "./compose";
@@ -22,6 +26,7 @@
   import { type Size, SIZES } from "./templates";
   import { STYLES } from "./teqons";
   import NumberField from "./NumberField.svelte";
+  import { keyText } from "./tools";
 
   const ALIGN: [Align, string][] = [
     ["left", "Align left"], ["center", "Align centre"], ["right", "Align right"],
@@ -70,7 +75,7 @@
     back ??= editor.doc.board.background ?? "#FFFFFF";
     // Something else lies behind loose text: no telling what it is read against.
     if (n.type === "text" && editor.doc.nodes!.some((o) => o !== n && !holds(o) && o.id !== n.id && o.type !== "text" && Math.abs(o.look.x - k.x) < (o.look.width + k.width) / 2 && Math.abs(o.look.y - k.y) < (o.look.height + k.height) / 2)) return null;
-    const ratio = contrast(k.textColor ?? "#1D1B29", back), need = (k.fontSize ?? 16) >= 24 || ((k.fontSize ?? 16) >= 18.6 && (k.fontWeight ?? 400) >= 700) ? 3 : 4.5;
+    const ratio = contrast(worn.textColor || "#1D1B29", back), need = (k.fontSize ?? 16) >= 24 || ((k.fontSize ?? 16) >= 18.6 && (k.fontWeight ?? 400) >= 700) ? 3 : 4.5;
     return { ratio, need, ok: ratio >= need };
   });
 
@@ -89,6 +94,29 @@
     editor.change((d) => Object.assign(d.board, patch), "board " + Object.keys(patch).join());
     editor.makeRoom(was);
   };
+
+  // Some of the words picked in the box: letters, size and colour then change only them.
+  let chosen = $state<{ id: string; from: number; to: number } | null>(null);
+  const some = $derived(chosen && n && chosen.id === n.id && chosen.to <= (n.look.text?.length ?? 0) && !n.part && !n.look.curve && !n.look.textPath ? chosen : null);
+  const worn = $derived<Look>(some ? { ...n!.look, ...dressOf(n!.look, some.from, some.to) } : n?.look ?? editor.selected[0]?.look);
+  function choose(e: Event & { currentTarget: HTMLTextAreaElement }) { const { selectionStart: from, selectionEnd: to } = e.currentTarget; chosen = to > from ? { id: n!.id, from, to } : null; }
+  /** Dress the picked words, or all of them. */
+  function wear(p: Dress) {
+    if (some) return set({ runs: dress(n!.look, some.from, some.to, Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? ""]))) });
+    const own = n?.look.runs?.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !(k in p)))) as Look["runs"];
+    set({ ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v || undefined])), ...(own && { runs: tidy(own, n!.look.text!.length) }) });
+  }
+  const heavy = $derived((worn?.fontWeight ?? 400) >= 600);
+  const DRESSED: [string, string, () => boolean, () => void][] = [
+    ["b", "Bold", () => heavy, () => wear({ fontWeight: heavy ? 400 : 700 })], ["u", "Underline", () => !!worn.underline, () => wear({ underline: !worn.underline })], ["s", "Strike through", () => !!worn.strike, () => wear({ strike: !worn.strike })],
+  ];
+  function dressKeys(e: KeyboardEvent) {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !n?.look.text) return;
+    const d = DRESSED.find(([k]) => k !== "s" && k === e.key.toLowerCase());
+    if (d) { e.preventDefault(); d[3](); }
+  }
+  const limits = (p: NonNullable<NonNullable<typeof n>["limits"]>) => own((x) => { const next = Object.fromEntries(Object.entries({ ...x.limits, ...p }).filter(([, v]) => v)); if (Object.keys(next).length) x.limits = next; else delete x.limits; }, "limits " + Object.keys(p));
+  let limiting = $state(false);
 
   /** The first letter typed on a shape also picks a colour that can be read on it. */
   function label(text: string) {
@@ -119,7 +147,7 @@
 {/snippet}
 
 {#snippet ink(look: Look)}
-  <ColorField label="Words" prop="textColor" value={look.textColor ?? "#1D1B29"} set={(textColor) => set({ textColor })} />
+  <ColorField label="Words" prop={some ? undefined : "textColor"} value={(n ? worn : look).textColor || "#1D1B29"} set={(textColor) => (n ? wear({ textColor }) : set({ textColor }))} />
   {#if readable}<p class="hint read" class:poor={!readable.ok}><i></i>{readable.ok ? "Easy to read here" : "Hard to read here"}: {readable.ratio.toFixed(1).replace(".0", "")} to 1{readable.ok ? "" : `, aim for ${readable.need}`}</p>{/if}
   <ColorField label="Letter edge" optional value={look.textStroke} set={(textStroke) => set({ textStroke, textStrokeWidth: textStroke ? look.textStrokeWidth ?? 2 : undefined })} />
   {#if look.textStroke}<div class="row gap"><NumberField label="Edge width" min={0} max={100} value={look.textStrokeWidth ?? 1} set={(textStrokeWidth) => set({ textStrokeWidth })} /></div>{/if}
@@ -165,15 +193,23 @@
         <NumberField label="W" name="Width" min={1} value={n.look.width} set={(width) => size({ width })} />
         {#if !n.element}<NumberField label="H" name="Height" min={1} value={n.look.height} set={(height) => size({ height })} />{/if}
         <NumberField label="Turn" name="Rotation in degrees" usual={0} value={n.look.rotation ?? 0} set={(v) => editor.rotate(n.id, v)} />
-        {#if n.type === "rect" || (n.type === "frame" && !n.element) || n.type === "image"}<NumberField label="Corner" name="Corner radius" prop="cornerRadius" usual={0} min={0} value={n.look.cornerRadius ?? 0} set={(cornerRadius) => set({ cornerRadius })} />{/if}
+        {#if n.type === "rect" || (n.type === "frame" && !n.element) || n.type === "image"}
+          {#if n.look.corners}{#each [[0, "↖", "Top left corner"], [1, "↗", "Top right corner"], [3, "↙", "Bottom left corner"], [2, "↘", "Bottom right corner"]] as const as [i, sign, name]}<NumberField label={sign} {name} usual={0} min={0} value={n.look.corners[i]} set={(v) => set({ corners: n.look.corners!.map((c, j) => (i === j ? v : c)) as Look["corners"] })} />{/each}
+          {:else}<NumberField label="Corner" name="Corner radius" prop="cornerRadius" usual={0} min={0} value={n.look.cornerRadius ?? 0} set={(cornerRadius) => set({ cornerRadius })} />{/if}
+          <label class="row check pair2"><input type="checkbox" checked={!!n.look.corners} onchange={(e) => { const r = n.look.cornerRadius ?? 0; set(e.currentTarget.checked ? { corners: [r, r, r, r] } : { corners: undefined, cornerRadius: n.look.corners![0] || undefined }); }} /> Each corner on its own</label>
+        {/if}
       </div>
     {/if}
     {#if n && holder?.type === "frame" && !part && !editor.simple}
       <p class="label">Inside {holder.name}</p>
       {#if holder.layout}
         {@const row = holder.layout.direction === "row"}
+        <label class="row"><input type="checkbox" checked={n.pin?.free ?? false} onchange={(e) => pin({ free: e.currentTarget.checked || undefined })} /> Placed by hand, not in line</label>
+        {#if !n.pin?.free}
         <label class="row"><input type="checkbox" disabled={holder.layout.hug} checked={n.pin?.grow ?? false} onchange={(e) => pin({ grow: e.currentTarget.checked || undefined })} /> Fills the space left {row ? "across" : "down"}</label>
         <label class="row"><input type="checkbox" checked={n.pin?.stretch ?? false} onchange={(e) => pin({ stretch: e.currentTarget.checked || undefined })} /> As {row ? "tall" : "wide"} as the frame</label>
+        {@render range()}
+        {/if}
       {:else}
         <div class="pins">
           <div class="grid1">
@@ -202,16 +238,25 @@
         <div class="grid2 gap">
           <NumberField label="Gap" prop="gap" value={l.gap} set={(gap) => layout({ gap })} />
           <label class="field"><span>Line up</span><select aria-label="Line up" value={l.align} onchange={(e) => layout({ align: e.currentTarget.value as "start" })}><option value="start">Start</option><option value="center">Centre</option><option value="end">End</option></select></label>
-          <NumberField label="Sides" prop="sides" name="Padding left and right" min={0} value={l.padding[0]} set={(v) => layout({ padding: [v, l.padding[1]] })} />
-          <NumberField label="Top" prop="ends" name="Padding top and bottom" min={0} value={l.padding[1]} set={(v) => layout({ padding: [l.padding[0], v] })} />
+          {#if l.right === undefined && l.bottom === undefined}
+            <NumberField label="Sides" prop="sides" name="Padding left and right" min={0} value={l.padding[0]} set={(v) => layout({ padding: [v, l.padding[1]] })} />
+            <NumberField label="Top" prop="ends" name="Padding top and bottom" min={0} value={l.padding[1]} set={(v) => layout({ padding: [l.padding[0], v] })} />
+          {:else}
+            <NumberField label="Left" name="Padding on the left" min={0} value={l.padding[0]} set={(v) => layout({ padding: [v, l.padding[1]] })} />
+            <NumberField label="Right" name="Padding on the right" min={0} value={l.right ?? l.padding[0]} set={(right) => layout({ right })} />
+            <NumberField label="Top" name="Padding at the top" min={0} value={l.padding[1]} set={(v) => layout({ padding: [l.padding[0], v] })} />
+            <NumberField label="Bottom" name="Padding at the bottom" min={0} value={l.bottom ?? l.padding[1]} set={(bottom) => layout({ bottom })} />
+          {/if}
           {#if !l.hug}<label class="field"><span>Pack</span><select aria-label="Pack" value={l.justify} onchange={(e) => layout({ justify: e.currentTarget.value as "start" })}><option value="start">Start</option><option value="center">Centre</option><option value="end">End</option><option value="between">Spread out</option></select></label>{/if}
         </div>
-        <label class="row gap"><input type="checkbox" checked={l.hug ?? false} onchange={(e) => layout({ hug: e.currentTarget.checked })} /> Grows and shrinks with its contents</label>
-        {#if !l.hug}<label class="row"><input type="checkbox" checked={l.wrap ?? false} onchange={(e) => layout({ wrap: e.currentTarget.checked })} /> New line when full</label>{/if}
+        <label class="row gap"><input type="checkbox" checked={l.right !== undefined || l.bottom !== undefined} onchange={(e) => { const on = e.currentTarget.checked; own((x) => { if (on) Object.assign(x.layout!, { right: l.padding[0], bottom: l.padding[1] }); else { delete x.layout!.right; delete x.layout!.bottom; } }); }} /> Space on each side on its own</label>
+        <label class="row"><input type="checkbox" checked={l.hug ?? false} onchange={(e) => layout({ hug: e.currentTarget.checked })} /> Grows and shrinks with its contents</label>
+        {#if !l.hug}<label class="row"><input type="checkbox" checked={l.wrap ?? false} onchange={(e) => layout({ wrap: e.currentTarget.checked })} /> New line when full</label>{:else if !holder?.layout}{@render range()}{/if}
       {/if}
       <label class="row gap"><input type="checkbox" checked={n.clip ?? false} disabled={!!n.scroll} onchange={(e) => { const clip = e.currentTarget.checked; own((x) => { if (clip) x.clip = true; else delete x.clip; }); }} /> Hide what goes outside it</label>
       <label class="field"><span>Scrolls</span><select aria-label="Scrolls" value={n.scroll ?? ""} onchange={(e) => { const to = e.currentTarget.value as "" | "x" | "y"; own((x) => { if (to) { x.scroll = to; x.clip = true; } else delete x.scroll; }); }}><option value="">No</option><option value="y">Up and down</option><option value="x">Sideways</option></select></label>
       {#if n.scroll}<p class="hint">What goes past its {n.scroll === "y" ? "bottom" : "right"} edge scrolls into view. Its layers are in the Layers panel.</p>{/if}
+      <GridFields grid={n.grid} set={(grid) => own((x) => { if (grid) x.grid = grid; else delete x.grid; }, "grid")} />
     </Section>
   {/if}
   {#if n && !holder && editor.doc.board.scroll && !inst}
@@ -276,7 +321,7 @@
       {/if}
       <div class="row"><label class="row check"><input type="checkbox" checked={n.look.flipX ?? false} onchange={(e) => set({ flipX: e.currentTarget.checked || undefined })} /> Flip sideways</label>
         <label class="row check"><input type="checkbox" checked={n.look.flipY ?? false} onchange={(e) => set({ flipY: e.currentTarget.checked || undefined })} /> Upside down</label></div>
-      <div class="cut"><button class="btn" title="For a subject on one even colour" onclick={() => editor.cutOut(n.id, reach)}>Cut out plain background</button>
+      <div class="cut"><button class="btn" title="For somebody or something in a photo" onclick={() => (editor.cutting = n.id)}>Cut out the subject…</button><button class="btn" title="For a subject on one even colour" onclick={() => editor.cutOut(n.id, reach)}>Cut out plain background</button>
         <label class="row"><span class="name">How much</span><input type="range" min="0" max="0.8" step="0.05" aria-label="How much background to cut out" bind:value={reach} /></label></div>
     </Section>
   {/if}
@@ -292,7 +337,7 @@
     {:else}
       {#if n?.type !== "image"}
         <Section title="Fill" empty={!look.fill && !look.gradient}>
-          {#snippet actions()}{#if !look.fill && !look.gradient}{@render act("Add fill", "plus", () => set({ fill: "#BC2229" }))}{/if}{/snippet}
+          {#snippet actions()}{#if !look.fill && !look.gradient}{@render act("Add fill", "plus", () => set({ fill: "#BC2229" }))}{:else if drawn && !editor.simple && (look.fills?.length ?? 0) < 12}{@render act("Add another fill", "plus", () => set({ fills: [...(look.fills ?? []), { color: "#FFFFFF", opacity: 0.3 }] }), "Add another fill on top")}{/if}{/snippet}
           {#if drawn}
             <div class="seg kinds" role="group" aria-label="Kind of fill">
               <button aria-pressed={!look.gradient} aria-label="Plain colour" title="One colour" onclick={() => { if (look.gradient) set({ gradient: undefined, fill: look.fill ?? look.gradient.stops[0].color.slice(0, 7) }); }}><Icon name="rect" />Plain</button>
@@ -314,14 +359,17 @@
         {/each}
         <div class="row"><button class="btn" onclick={() => gradient({ stops: [...g.stops, { at: 1, color: g.stops.at(-1)!.color }] })}>Add colour</button></div>
           {:else}<ColorField label="Fill" bare prop="fill" optional value={look.fill} set={(fill) => set({ fill })} />{/if}
+          {#if look.fills}<LookLists {look} of="fills" />{/if}
         </Section>
       {/if}
       <Section title="Outline" empty={!look.stroke}>
-        {#snippet actions()}{#if !look.stroke}{@render act("Add outline", "plus", () => set({ stroke: "#011B33", strokeWidth: look.strokeWidth || 2 }))}{/if}{/snippet}
+        {#snippet actions()}{#if !look.stroke}{@render act("Add outline", "plus", () => set({ stroke: "#011B33", strokeWidth: look.strokeWidth || 2 }))}{:else if !editor.simple && (look.strokes?.length ?? 0) < 12}{@render act("Add another outline", "plus", () => set({ strokes: [...(look.strokes ?? []), { color: "#FFFFFF", width: Math.max(1, Math.round((look.strokeWidth ?? 2) / 3)) }] }), "Add another outline on top")}{/if}{/snippet}
         <ColorField label="Outline" bare prop="stroke" optional value={look.stroke} set={(stroke) => set({ stroke, strokeWidth: stroke ? look.strokeWidth || 2 : undefined })} />
         <div class="grid2 gap"><NumberField label="Width" prop="strokeWidth" name="Outline width" min={0} value={look.strokeWidth ?? 0} set={(strokeWidth) => set({ strokeWidth })} />
           <label class="field"><select aria-label="Line style" value={dashOf(look)} onchange={(e) => { const w = look.strokeWidth || 2, v = e.currentTarget.value; set(v === "dots" ? { dash: [0, w * 2], cap: "round" } : { dash: v === "dashes" ? [w * 3, w * 2] : undefined, ...(look.cap === "round" && look.dash?.[0] === 0 ? { cap: undefined } : {}) }); }}><option value="">Solid line</option><option value="dashes">Dashes</option><option value="dots">Dots</option></select></label>
-          {#if n?.type === "path"}<label class="field"><select aria-label="Line ends" value={look.cap ?? "butt"} onchange={(e) => set({ cap: e.currentTarget.value as "round", join: e.currentTarget.value === "round" ? "round" : undefined })}><option value="butt">Flat ends</option><option value="round">Round ends</option><option value="square">Square ends</option></select></label>{/if}</div>
+          {#if n?.type === "path"}<label class="field"><select aria-label="Line ends" value={look.cap ?? "butt"} onchange={(e) => set({ cap: e.currentTarget.value as "round", join: e.currentTarget.value === "round" ? "round" : undefined })}><option value="butt">Flat ends</option><option value="round">Round ends</option><option value="square">Square ends</option></select></label>{/if}
+          {#if !editor.simple}<label class="field"><select aria-label="Outline is drawn" value={look.strokeAlign ?? ""} onchange={(e) => set({ strokeAlign: (e.currentTarget.value || undefined) as Look["strokeAlign"] })}><option value="">On the edge</option><option value="inside">Inside</option><option value="outside">Outside</option></select></label>{/if}</div>
+        {#if look.strokes}<LookLists {look} of="strokes" />{/if}
       </Section>
     {/if}
   {/if}
@@ -331,33 +379,51 @@
 
   <EffectsSection {look} full={n?.type !== "group" && !n?.element && !editor.simple} colours={editor.selected.some((s) => s.type === "image")} />
   {#if !editor.simple && (!n || holds(n))}<UsedColours />{/if}
+  {#if !part}<ExportSection />{/if}
 {/if}
+
+{#snippet range()}{#if n}
+  {#if limiting || n.limits}
+    <div class="grid2 gap">
+      <NumberField label="Min W" name="Smallest width" min={0} usual={0} value={n.limits?.minW ?? 0} set={(minW) => limits({ minW })} /><NumberField label="Max W" name="Largest width" min={0} usual={0} value={n.limits?.maxW ?? 0} set={(maxW) => limits({ maxW })} />
+      <NumberField label="Min H" name="Smallest height" min={0} usual={0} value={n.limits?.minH ?? 0} set={(minH) => limits({ minH })} /><NumberField label="Max H" name="Largest height" min={0} usual={0} value={n.limits?.maxH ?? 0} set={(maxH) => limits({ maxH })} />
+    </div>
+    <p class="hint">0 is no limit.</p>
+  {:else}<button class="btn gap" onclick={() => (limiting = true)}>Smallest and largest size…</button>{/if}
+{/if}{/snippet}
 
 {#snippet words()}{#if n}
   <Section title="Words">
     <textarea id="node-text" rows={n.type === "text" || n.look.text ? 2 : 1} aria-label="Words" placeholder={n.type === "text" ? "Type the words" : "Add words to it"} value={n.look.text ?? ""}
-      oninput={(e) => label(e.currentTarget.value)}></textarea>
+      oninput={(e) => { label(e.currentTarget.value); choose(e); }} onselect={choose} onkeyup={choose} onpointerup={choose} onfocus={choose} onkeydown={dressKeys}></textarea>
     {#if n.look.text}
-      {#if !editor.simple || n.tokens?.words}<div class="gap"><FollowField label="Letters" prop="words" value={{ ...(n.look.font && { font: n.look.font }), fontSize: n.look.fontSize ?? 16, lineHeight: n.look.lineHeight ?? 1.25, fontWeight: n.look.fontWeight ?? 400, ...(n.look.letterSpacing && { letterSpacing: n.look.letterSpacing }) }} /></div>{/if}
-      <label class="field gap"><select aria-label="Font" value={n.look.font ?? ""} onchange={(e) => { const v = e.currentTarget.value; if (v === "+") { e.currentTarget.value = n.look.font ?? ""; addFont(); } else set({ font: v || undefined }); }}>
+      {#if some}<p class="picked" role="status"><span>Changing <b>{n.look.text.slice(some.from, some.to).trim() || "a space"}</b></span><button class="tiny" aria-label="Change all the words instead" title="Change all the words instead" onclick={() => (chosen = null)}><Icon name="minus" /></button></p>{/if}
+      {#if !some && (!editor.simple || n.tokens?.words)}<div class="gap"><FollowField label="Letters" prop="words" value={{ ...(n.look.font && { font: n.look.font }), fontSize: n.look.fontSize ?? 16, lineHeight: n.look.lineHeight ?? 1.25, fontWeight: n.look.fontWeight ?? 400, ...(n.look.letterSpacing && { letterSpacing: n.look.letterSpacing }) }} /></div>{/if}
+      <label class="field gap"><select aria-label="Font" value={worn.font ?? ""} onchange={(e) => { const v = e.currentTarget.value; if (v === "+") { e.currentTarget.value = worn.font ?? ""; addFont(); } else wear({ font: v || undefined }); }}>
         <option value="">System font</option>
         {#each [...new Set([...(editor.doc.fonts ?? []).map((f) => f.family), ...Object.keys(OURS), ...(n.look.font ? [n.look.font] : [])])] as f}<option value={f}>{f}</option>{/each}
         <option value="+">Add a font file…</option>
       </select></label>
       <div class="grid2 gap">
         <label class="field">
-          <select aria-label="Text weight" value={String(n.look.fontWeight ?? 400)} onchange={(e) => set({ fontWeight: +e.currentTarget.value })}>
+          <select aria-label="Text weight" value={String(worn.fontWeight ?? 400)} onchange={(e) => wear({ fontWeight: +e.currentTarget.value })}>
             <option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="900">Black</option>
           </select>
         </label>
-        <NumberField label="Size" name="Text size" prop="fontSize" usual={16} min={1} value={n.look.fontSize ?? 16} set={(fontSize) => set({ fontSize })} />
-        {#if !editor.simple}<NumberField label="Line" name="Line height" usual={1.25} min={0.5} max={5} step={0.05} value={n.look.lineHeight ?? 1.25} set={(v) => set({ lineHeight: v === 1.25 ? undefined : v })} />
+        <NumberField label="Size" name="Text size" prop={some ? undefined : "fontSize"} usual={16} min={1} value={worn.fontSize ?? 16} set={(fontSize) => wear({ fontSize })} />
+        {#if !editor.simple && !some}<NumberField label="Line" name="Line height" usual={1.25} min={0.5} max={5} step={0.05} value={n.look.lineHeight ?? 1.25} set={(v) => set({ lineHeight: v === 1.25 ? undefined : v })} />
         <NumberField label="Spacing" name="Letter spacing" usual={0} step={0.5} value={n.look.letterSpacing ?? 0} set={(v) => set({ letterSpacing: v || undefined })} />{/if}
       </div>
       <div class="row gap">
-        <div class="seg wide" role="group" aria-label="Text side">{#each [["left", "Left", "textLeft"], ["center", "Centre", "textCenter"], ["right", "Right", "textRight"]] as const as [v, name, icon]}<button aria-pressed={(n.look.align ?? "center") === v} aria-label="Text to the {name.toLowerCase()}" title={name} onclick={() => set({ align: v === "center" ? undefined : v })}><Icon name={icon} /></button>{/each}</div>
-        {#if !editor.simple}<label class="row check"><input type="checkbox" checked={n.look.wrap ?? false} onchange={(e) => set({ wrap: e.currentTarget.checked || undefined })} /> New line at edge</label>{/if}
+        <div class="seg" role="group" aria-label="Bold, underline, strike">{#each DRESSED as [tag, name, on, run]}<button aria-pressed={on()} aria-label={name} title={tag === "s" ? name : `${name} (${keyText(`mod ${tag.toUpperCase()}`)})`} onclick={run}><svelte:element this={tag}>{tag.toUpperCase()}</svelte:element></button>{/each}</div>
+        {#if n.type === "text" && !n.look.curve && !n.look.textPath}<div class="seg" role="group" aria-label="List">{#each [["bullets", "Bullet list", "•"], ["numbers", "Numbered list", "1."]] as const as [v, name, sign]}<button aria-pressed={n.look.list === v} aria-label={name} title={name} onclick={() => set({ list: n.look.list === v ? undefined : v })}>{sign}</button>{/each}</div>{/if}
+        {#if !editor.simple}<label class="field wide"><select aria-label="Capitals" value={n.look.case ?? ""} onchange={(e) => set({ case: (e.currentTarget.value || undefined) as Look["case"] })}><option value="">As typed</option><option value="upper">ALL CAPITALS</option><option value="lower">all small</option><option value="title">Each Word</option></select></label>{/if}
       </div>
+      <div class="row gap">
+        <div class="seg wide" role="group" aria-label="Text side">{#each [["left", "Left", "textLeft"], ["center", "Centre", "textCenter"], ["right", "Right", "textRight"]] as const as [v, name, icon]}<button aria-pressed={(n.look.align ?? "center") === v} aria-label="Text to the {name.toLowerCase()}" title={name} onclick={() => set({ align: v === "center" ? undefined : v })}><Icon name={icon} /></button>{/each}</div>
+        {#if !editor.simple}<label class="row check"><input type="checkbox" checked={n.look.wrap ?? false} onchange={(e) => set({ wrap: e.currentTarget.checked || undefined, ...(!e.currentTarget.checked && { maxLines: undefined }) })} /> New line at edge</label>{/if}
+      </div>
+      {#if !editor.simple && n.look.wrap}<div class="grid2 gap"><NumberField label="Lines" name="Most lines, then …" min={0} max={99} usual={0} value={n.look.maxLines ?? 0} set={(v) => set({ maxLines: Math.round(v) || undefined })} /><p class="hint side">{n.look.maxLines ? "Longer words end in …" : "0 shows every line"}</p></div>{/if}
       {#if n.type === "text"}
         {#if n.look.textPath}<div class="row gap"><button class="btn" onclick={() => set({ textPath: undefined })}>Take it off the path</button></div>
         {:else if !n.look.wrap}<label class="row gap"><span class="name">Curve</span><input type="range" min="-360" max="360" step="5" aria-label="Curve" value={n.look.curve ?? 0} oninput={(e) => set({ curve: +e.currentTarget.value || undefined })} ondblclick={() => set({ curve: undefined })} /><span class="num">{n.look.curve ?? 0}°</span></label>{/if}
@@ -414,6 +480,7 @@
       </select></label>
     {#if editor.doc.board.type === "print"}<p class="hint">{pageMm(editor.doc).map((v) => +v.toFixed(1)).join(" × ")} mm when printed. The outer line is the bleed, the inner one the safe area for words. Save it with Share, PDF for a print shop.</p>{/if}
     <div class="gap"><ColorField label="Background" prop="background" value={editor.doc.board.background ?? "#FFFFFF"} set={(background) => board({ background })} /></div>
+    {#if !editor.simple}<GridFields grid={editor.doc.board.grid} set={(grid) => editor.change((d) => { if (grid) d.board.grid = grid; else delete d.board.grid; }, "grid")} />{/if}
   </Section>
   <UsedColours />
   <Section title="Style">
@@ -421,9 +488,14 @@
     <p class="hint">Change one colour there and everything that follows it changes.</p>
   </Section>
   <section class="section"><p class="hint">Select something to change it, or right-click it for everything it can do.</p></section>
+  <ExportSection />
 {/if}
 
 <style>
+  .pair2 { grid-column: 1 / -1; }
+  .side { margin: 0; align-self: center; }
+  .picked { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.5rem 0 0; padding: 0.25rem 0.375rem 0.25rem 0.75rem; border-radius: 0.8125rem; background: var(--soft); font-size: 0.8125rem; color: var(--muted); }
+  .picked span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .picked b { color: var(--bright); }
   .give { display: inline-flex; align-items: center; gap: 0.5rem; }
   .styled { display: flex; align-items: center; gap: 0.625rem; width: 100%; border: 0; border-radius: 0.8125rem; background: var(--soft); padding: 0.5625rem 0.6875rem; } .styled:hover { background: var(--softer); } .styled span { display: flex; } .styled i { width: 1.375rem; height: 1.375rem; border-radius: 50%; margin-right: -0.4375rem; box-shadow: 0 0 0 2px var(--dialog), inset 0 0 0 1px rgb(128 128 128 / 0.4); } .styled b { flex: 1; text-align: left; margin-left: 0.5rem; font-weight: 600; } .styled :global(svg) { width: 1rem; }
   .acts { display: flex; flex-wrap: wrap; gap: 2px; margin: 0.5rem 0 0 -0.375rem; }
@@ -448,7 +520,7 @@
   .kinds { margin-bottom: 0.5rem; }
   .kinds button { flex: 1 1 auto; padding-inline: 0.4375rem; font-size: 0.8125rem; gap: 0.3125rem; }
   .kinds :global(svg) { width: 0.9375rem; height: 0.9375rem; }
-  .cut { margin-top: 0.625rem; }
+  .cut { margin-top: 0.625rem; display: grid; gap: 0.5rem; justify-items: start; } .cut .row { width: 100%; }
   .gap { margin-top: 0.5rem; }
   .read { display: flex; align-items: center; gap: 0.5rem; margin: 0.375rem 0 0.5rem !important; }
   .read i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); flex: none; }
