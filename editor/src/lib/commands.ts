@@ -1,5 +1,7 @@
 // Everything the editor can do, by name. The right-click menu and the box that
 // finds anything both read from here.
+import { asks } from "./asks.svelte";
+import { claude } from "./claude";
 import { editor } from "./editor.svelte";
 import type { IconName } from "./Icon.svelte";
 import { alike, type Same, SAME } from "./alike";
@@ -40,6 +42,7 @@ export function commands(app: App): Command[] {
   const layer = c("Layer"), arrange = c("Arrange"), view = c("View"), file = c("File"), draw = c("Draw");
   const line = (how: Align, name: string) => arrange(how, name, () => editor.align(how), { icon: how, when: some });
   return [
+    layer("ask", "Comment for Claude", () => (editor.selection.length ? asks.picked() : asks.on || asks.turn()), { icon: "comment", keys: "C", when: () => claude, words: "ask tell feedback fix change note chat" }),
     layer("copy", "Copy", app.copy, { icon: "copy", keys: "mod C", when: some }),
     layer("paste", "Paste", () => editor.paste(), { icon: "paste", keys: "mod V" }),
     layer("duplicate", "Duplicate", editor.duplicate, { icon: "copy", keys: "mod D", when: some, words: "repeat again" }),

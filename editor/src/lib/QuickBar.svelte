@@ -1,5 +1,7 @@
 <script lang="ts">
   import { ALIVE, enliven, lifeName } from "./alive";
+  import { asks } from "./asks.svelte";
+  import { claude } from "./claude";
   import { instanceOf, outermost } from "./compose";
   import { editor } from "./editor.svelte";
   import { kindOf, KINDS } from "./elements";
@@ -17,7 +19,7 @@
   const look = $derived(editor.selected[0]?.look);
   const copy = $derived(!!n && !!instanceOf(editor.doc, n) && instanceOf(editor.doc, n) !== n);
   const kind = $derived(!n ? "many" : n.element ? "element" : n.look.icon ? "icon" : n.look.mesh ? "soft" : n.type === "text" ? "words" : n.type === "image" ? "picture" : n.type === "frame" ? "frame" : n.type === "group" ? "group" : "shape");
-  const shown = $derived(editor.selected.length > 0 && !editor.busy && editor.tool === "select" && !editor.points);
+  const shown = $derived(editor.selected.length > 0 && !editor.busy && editor.tool === "select" && !editor.points && !asks.on && !asks.open);
   const set = (patch: Partial<Look>) => editor.set(patch);
   $effect(() => { void editor.selection.join(); open = ""; });
   $effect(() => { if (editor.writing) open = "words"; });
@@ -134,6 +136,7 @@
       {#if n!.type === "rect"}{@render drop("round", roundName, "Corners")}{/if}{@render alive()}
     {/if}
     {#if kind !== "many" && !copy}{@render act("copy", "Make another", editor.duplicate)}{/if}
+    {#if claude}{@render act("comment", "Comment for Claude", () => asks.picked())}{/if}
     {@render act("more", "More", more as () => void)}
 
     {#if open === "words" && n}

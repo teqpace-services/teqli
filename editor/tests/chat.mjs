@@ -59,6 +59,37 @@ try {
     await f.getByRole("button", { name: "Undo" }).first().click();
     await until("undone in the file", () => look("title").text !== "Both of us" && look("title").fontSize === 72 && doc().nodes.some((n) => n.look.text === "From Claude"));
 
+    step = "a comment goes to Claude";
+    const said = () => page.evaluate(() => (window.said ?? []).map((m) => m.content[0].text)), box = f.getByRole("textbox", { name: "What should change" }), press = async () => { const [x, y] = await middle(); await page.mouse.click(x, y + 12); }; // clear of the line across it
+    const done = f.getByRole("button", { name: "Done", exact: true }); if (await done.isVisible()) await done.click();
+    const button = f.getByRole("button", { name: "Comment for Claude" });
+    await button.first().click(); await box.waitFor(); // about what is picked
+    if (shots) { await page.waitForTimeout(250); await page.screenshot({ path: join(shots, `${name}-ask-picked.png`) }); }
+    await page.keyboard.press("Escape"); await box.waitFor({ state: "detached" });
+    await page.mouse.click(...(await f.locator(".stage").evaluate((el) => { const r = el.getBoundingClientRect(); return [r.x + 14, r.y + r.height * 0.6]; }).then(async ([x, y]) => { const v = await page.locator("#view").boundingBox(); return [v.x + x, v.y + y]; })));
+    await f.locator(".tools").getByRole("button", { name: "Comment for Claude" }).click();
+    const still = JSON.stringify(look("title"));
+    await press(); await box.waitFor(); await page.waitForTimeout(150);
+    assert.ok(await box.evaluate((el) => el === document.activeElement), "one can type at once");
+    await page.keyboard.type("Make this gold");
+    if (shots) await page.screenshot({ path: join(shots, `${name}-ask.png`) });
+    await page.keyboard.press("Enter");
+    const [first] = await until("the message is in the chat", async () => { const s = await said(); return s.length && s; });
+    assert.match(first, /\(id title\).*: Make this gold$/); assert.ok(first.includes(file), "it says which design");
+    assert.equal(JSON.stringify(look("title")), still, "commenting must not change or move anything");
+
+    step = "several comments at once";
+    await page.waitForTimeout(300);
+    await f.getByRole("button", { name: "Comment for Claude" }).last().click();
+    await press(); await box.fill("First thing"); await f.getByRole("button", { name: "Add another" }).click();
+    await page.mouse.click((await middle())[0], (await middle())[1] + 90); await box.waitFor(); await box.fill("Second thing");
+    await until("comments not sent are told apart", () => page.evaluate(() => /haven't sent[\s\S]*First thing/.test(window.told)));
+    if (shots) await page.screenshot({ path: join(shots, `${name}-ask-two.png`) });
+    await f.getByRole("button", { name: "Send all 2" }).click();
+    const both = await until("both are in one message", async () => (await said())[1]);
+    assert.match(both, /1\. .*First thing\n2\. .*Second thing/);
+    await until("nothing waits any more", async () => !(await f.locator(".asks .pin").count()) && page.evaluate(() => !/haven't sent/.test(window.told)));
+
     step = "export";
     const share = f.locator(".share summary").first();
     for (const [kind, starts] of [["PNG", "iVBOR"], ["PDF", "JVBER"]]) {
@@ -78,6 +109,15 @@ try {
   const edit = page.frameLocator("#view").getByRole("button", { name: "Edit" }); await edit.waitFor();
   if (shots) { await page.waitForTimeout(800); await page.screenshot({ path: join(shots, "card.png") }); }
   await edit.click(); await page.frameLocator("#view").locator(".stage [data-id]").first().waitFor();
+  // A chat that takes no messages: the comment is kept, and Claude can still be told to look at it.
+  await page.goto(`http://localhost:${PORT}/?wide&mute`);
+  const q = page.frameLocator("#view"); await q.locator('.stage [data-id="title"]').first().waitFor(); await page.waitForTimeout(500);
+  const t = await q.locator('.stage [data-id="title"]').first().boundingBox();
+  await page.keyboard.press("Tab"); await q.locator("body").press("c"); await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2);
+  await q.getByRole("textbox", { name: "What should change" }).fill("Kept words"); await q.getByRole("button", { name: "Send to Claude" }).click();
+  await q.getByText("do my comments").waitFor(); assert.equal(await q.locator(".asks button.pin").count(), 1);
+  await until("Claude can see it", () => page.evaluate(() => /Kept words/.test(window.told)));
+  if (shots) await page.screenshot({ path: join(shots, "mute.png") });
   assert.deepEqual(errors, []);
   console.log("The editor beside the chat: all good.");
 } catch (e) {

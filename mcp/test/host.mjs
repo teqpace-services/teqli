@@ -44,6 +44,7 @@ addEventListener("message", async (e) => {
   if (m.method === "ui/notifications/size-changed" && mode === "inline") frame.style.height = m.params.height + "px";
   if (m.method === "ui/request-display-mode") { set(m.params.mode); return to({ id: m.id, result: { mode } }); }
   if (m.method === "ui/update-model-context") { window.told = m.params.content[0].text; to({ id: m.id, result: {} }); }
+  if (m.method === "ui/message") { if (q.has("mute")) return to({ id: m.id, error: { code: -32601, message: "not here" } }); window.said = [...(window.said ?? []), m.params]; to({ id: m.id, result: {} }); }
   if (m.method === "ui/download-file") { window.gave = m.params.contents[0].resource; to({ id: m.id, result: {} }); }
   if (m.method === "ui/open-link") { window.went = m.params.url; to({ id: m.id, result: {} }); }
   if (m.method === "resources/read") { const r = await rpc(m.method, m.params); to({ id: m.id, result: r.result, error: r.error }); }

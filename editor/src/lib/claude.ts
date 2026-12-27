@@ -38,6 +38,12 @@ export const height = (px: number) => post({ method: "ui/notifications/size-chan
 export async function widen() { const r = await ask<{ mode: string }>("ui/request-display-mode", { mode: "fullscreen" }); context({ displayMode: r.mode }); return r.mode === "fullscreen"; }
 export const tellClaude = (text: string) => allows("updateModelContext") ? ask("ui/update-model-context", { content: [{ type: "text", text }] }).catch(() => {}) : Promise.resolve();
 
+/** Says something in the chat for the person, which Claude then answers. Not every chat tells beforehand whether it can. */
+export async function sayInChat(text: string) {
+  const r = await ask<{ isError?: boolean }>("ui/message", { role: "user", content: [{ type: "text", text }] }, allows("message") ? 60_000 : 20_000);
+  if (r?.isError) throw new Error("The chat didn't take it.");
+}
+
 const base64 = (blob: Blob) => new Promise<string>((done, fail) => { const r = new FileReader(); r.onload = () => done(String(r.result).split(",")[1] ?? ""); r.onerror = () => fail(r.error); r.readAsDataURL(blob); });
 /** A page in a chat can't download by itself: Claude asks the person, then saves it. */
 export async function give(name: string, blob: Blob): Promise<string | null> {

@@ -28,6 +28,10 @@ Claude picks a template, writes your words into it and looks at the result. When
 it is shown in the chat. Then click, drag and type on the design itself. Say "make this bigger" and Claude knows which
 layer you have picked.
 
+To have something fixed, press **C** or the speech bubble below the design, press the thing, say what should change, and
+press **Send to Claude**. It goes into the chat with exactly what you pressed, and Claude's changes show up on the design.
+Choose **Add another** to comment on several things and send them together.
+
 To use a photo from your computer, add it in the editor beside the chat.
 
 ## Where designs are kept

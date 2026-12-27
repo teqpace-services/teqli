@@ -3,14 +3,12 @@
   import Face from "./Face.svelte";
   import { boxOf, find, type TeqNode } from "./model";
   import NoteThread from "./NoteThread.svelte";
+  import { onScreen, spot } from "./on-screen";
   import { untrack } from "svelte";
   import { colourOf, online } from "./online.svelte";
   import { panels } from "./panels.svelte";
-  import { rectOf } from "./project";
 
   /** Over the canvas: where the others are, what they picked, and the comments. */
-  const spot = (screen: string) => { const p = editor.part(screen), here = rectOf(editor.doc); if (!p || (panels.phone && screen !== editor.at)) return null; const r = rectOf(p); return !editor.many ? { ...r, x: 0, y: 0 } : editor.screens.some((s) => s.board.id === screen) ? { ...r, x: r.x - here.x, y: r.y - here.y } : null; };
-  const onScreen = (x: number, y: number): [number, number] => [x * editor.zoom + editor.pan.x, y * editor.zoom + editor.pan.y];
   function placed(screen = editor.at, node: string | undefined, x: number, y: number): [number, number] | null {
     const s = spot(screen), n = node && editor.part(screen)?.nodes?.find((o) => o.id === node);
     if (!s) return null;

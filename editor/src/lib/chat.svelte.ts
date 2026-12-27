@@ -1,7 +1,8 @@
 // A design open beside a chat with Claude. It lives in a file on the person's computer, which Claude changes too: what is
 // done here is put in that file, and what Claude did there comes in here, value by value, the way two people's work joins.
+import { asks } from "./asks.svelte";
 import { type Cells, diff, type Patch, patched, quiet, rebase, toCells } from "./cells";
-import { allows, beforeLeaving, claude, type Host, meet, onHost, tellClaude, tool } from "./claude";
+import { allows, beforeLeaving, claude, type Host, meet, onHost, sayInChat, tellClaude, tool } from "./claude";
 import { around, editor } from "./editor.svelte";
 import { dress } from "./look";
 import { find, type Doc } from "./model";
@@ -49,7 +50,8 @@ class Chat {
       this.#version = got.version; this.#base = toCells(got.doc); this.#last = toCells(editor.file());
       around.saved = () => { this.#dirty = true; this.#later(SOON); };
       around.opened = undefined;
-      beforeLeaving(() => this.now());
+      beforeLeaving(() => { asks.keep(); return this.now(); });
+      asks.start(this.link || this.file);
       this.ready = true;
       $effect.root(() => { $effect(() => { const text = this.#picked(); const t = setTimeout(() => this.#tell(text), 500); return () => clearTimeout(t); }); });
       document.addEventListener("visibilitychange", () => { if (!document.hidden) this.#later(0); });
@@ -59,6 +61,28 @@ class Chat {
 
   /** Put everything done here in the file. */
   async now() { editor.flush(); this.#dirty = true; await this.#busy; await this.#sync(); }
+
+  /** Everything done here is in the file, so Claude starts from what the person sees. */
+  async #settled() {
+    for (let tries = 0; tries < 20; tries++) { await this.now(); if (!this.#dirty && this.state === "Saved") return true; await new Promise((r) => setTimeout(r, 250)); }
+    return false;
+  }
+  /** Sends the comments that are waiting into the chat. They stay here until the chat has them. */
+  async send() {
+    const list = [...asks.waiting];
+    if (!list.length || asks.sending) return;
+    asks.sending = true;
+    const text = asks.message(this.link || this.file, list);
+    try {
+      if (!(await this.#settled())) return editor.say("Not sent yet: your last changes aren't saved. Try again in a moment.");
+      this.#tell(this.#picked()); // so they aren't given to Claude twice
+      await sayInChat(text);
+      asks.drop(list.map((a) => a.id));
+      editor.say("Sent to Claude. The changes will show here.");
+    } catch {
+      editor.say(`This chat didn't take ${list.length > 1 ? "them" : "it"}. ${allows("updateModelContext") ? "Write “do my comments” to Claude instead." : "Copy it into the chat instead."}`, { name: "Copy", run: () => { navigator.clipboard?.writeText(text).catch(() => {}); } });
+    } finally { asks.sending = false; }
+  }
 
   #later(ms: number) { clearTimeout(this.#timer); this.#timer = window.setTimeout(() => this.#sync(), ms); }
   #mine(): Patch { return quiet(diff(this.#last, toCells(editor.file())), this.#last); }
@@ -126,7 +150,7 @@ class Chat {
   #picked() {
     const names = editor.selection.slice(0, 8).map((id) => { const n = find(editor.doc, id); return `${JSON.stringify(n?.name ?? id)} (id ${id})`; });
     void this.state;
-    return `The design ${this.link || this.file} is open in the Teqli editor beside this chat${editor.many ? `, at the screen ${JSON.stringify(editor.nameOf(editor.at))} (id ${editor.at})` : ""}. ${names.length ? `The person has picked: ${names.join(", ")}.` : "Nothing is picked."}${this.#byHand ? " They have changed it by hand, so read it with teqli_read before changing it." : ""} Changes made with teqli_edit show there within seconds.`;
+    return `The design ${this.link || this.file} is open in the Teqli editor beside this chat${editor.many ? `, at the screen ${JSON.stringify(editor.nameOf(editor.at))} (id ${editor.at})` : ""}. ${names.length ? `The person has picked: ${names.join(", ")}.` : "Nothing is picked."}${this.#byHand ? " They have changed it by hand, so read it with teqli_read before changing it." : ""} Changes made with teqli_edit show there within seconds.${asks.waiting.length && !asks.sending ? `\n\nThe person has written comments they haven't sent. Leave them alone unless they ask for them to be done. ${asks.message(this.link || this.file, asks.waiting)}` : ""}`;
   }
   #tell(text: string) { if (text !== this.#told && allows("updateModelContext")) { this.#told = text; tellClaude(text); } }
 }

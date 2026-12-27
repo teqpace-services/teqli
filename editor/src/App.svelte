@@ -13,6 +13,8 @@
   import { online } from "./lib/online.svelte";
   import { chat } from "./lib/chat.svelte";
   import { claude } from "./lib/claude";
+  import AskClaude from "./lib/AskClaude.svelte";
+  import { asks } from "./lib/asks.svelte";
   import { linkHere, why } from "./lib/server";
   import { recent } from "./lib/recent";
   import Shut from "./lib/Shut.svelte";
@@ -284,6 +286,7 @@
       if (menu?.open || exportMenu?.open) return closeMenus();
       if (editor.playing) return void (editor.playing = false);
       if (inField) return el.blur();
+      if (asks.on || asks.open) return asks.stop();
       if (stage?.drawing()) return stage.endPen();
       if (editor.tool !== "select") return void (editor.tool = "select");
       if (editor.points) return void (editor.points = "");
@@ -325,6 +328,7 @@
     if (k === "l" && e.shiftKey && !editor.simple) return void (editor.tool = "arrow");
     const far = e.shiftKey ? 10 : 1;
     if (k === "c" && !e.shiftKey && !e.altKey && mayNote) return act(() => { online.note = null; online.noting = !online.noting; });
+    if (claude && k === "c" && !e.shiftKey && !e.altKey) return act(() => (asks.on || !editor.selection.length ? asks.turn() : asks.picked()));
     const arrows: Record<string, [number, number]> = { arrowleft: [-far, 0], arrowright: [far, 0], arrowup: [0, -far], arrowdown: [0, far] };
     if (arrows[k] && !el.closest("input")) return act(() => editor.nudge(...arrows[k]));
     if (e.code === "BracketRight") return editor.order(e.shiftKey ? "top" : "up");
@@ -410,6 +414,7 @@
     {:else}
       <Stage bind:this={stage} />
       {#if online.talks && online.project && !history.past && !history.pair && !editor.styling && !editor.library && !over}<Together />{/if}
+      {#if claude && !history.past && !history.pair && !editor.styling && !editor.library && !over}<AskClaude />{/if}
       {#if leader}<div class="with" role="status"><Face name={leader.name} who={leader.user ?? leader.id} size={28} /><span>Following {leader.name.split(" ")[0]}</span><button onclick={() => online.follow("")}>Stop</button></div>{/if}
       {#if over}<Overview />{/if}
       {#if history.past}{#key history.past}<Past past={history.past} left={wide("left") ? wide("left") + EDGE : 0} right={panels.phone ? 0 : wide("right") ? wide("right") + EDGE : 0} foot={panels.phone ? Math.round(panels.area.height * 0.46) : 0} />{/key}{/if}

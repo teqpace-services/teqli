@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { asks } from "./asks.svelte";
+  import { claude } from "./claude";
   import { editor, SIMPLE_TOOLS, type Tool } from "./editor.svelte";
   import { pickFiles } from "./files";
   import Icon from "./Icon.svelte";
@@ -10,7 +12,7 @@
   // A group's button keeps the tool last used from it.
   $effect(() => { const g = GROUPS.find(([, t]) => t.includes(editor.tool)); if (g) last[g[0]] = editor.tool; });
   const shown = (name: string, tools: readonly Tool[]) => (tools.includes(editor.tool) ? editor.tool : name !== "Select" && tools.includes(last[name]) ? last[name] : tools[0]);
-  function use(t: Tool) { editor.tool = t; editor.points = ""; open = ""; }
+  function use(t: Tool) { asks.stop(); editor.tool = t; editor.points = ""; open = ""; }
   async function picture() {
     try { await editor.addFiles(await pickFiles("image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg", true)); }
     catch (e) { editor.say(e instanceof Error ? e.message : String(e)); }
@@ -21,7 +23,7 @@
 
 <div class="tools" role="toolbar" aria-label="Tools">
   {#each groups as [name, tools]}
-    {@const t = shown(name, tools)}{@const on = editor.tool === t}
+    {@const t = shown(name, tools)}{@const on = editor.tool === t && !asks.on}
     <div class:many={tools.length > 1}>
       <button class="tool" class:on aria-pressed={on} aria-label={TOOLS[t][0]} title="{TOOLS[t][0]} ({TOOLS[t][1]})" onclick={() => use(t)}><Icon name={TOOLS[t][2]} /></button>
       {#if tools.length > 1}
@@ -35,6 +37,7 @@
     </div>
   {/each}
   <button class="tool" aria-label="Picture" title="Add a picture or SVG" onclick={picture}><Icon name="image" /></button>
+  {#if claude}<button class="tool" class:on={asks.on} aria-pressed={asks.on} aria-label="Comment for Claude" title="Comment for Claude: press anything and say what should change (C)" onclick={() => asks.turn()}><Icon name="comment" /></button>{/if}
   <hr />
   <button class="tool find" aria-label="Find anything" title="Find and do anything" onclick={() => (editor.finding = true)}><Icon name="search" /></button>
 </div>

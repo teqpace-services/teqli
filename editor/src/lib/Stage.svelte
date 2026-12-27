@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { asks } from "./asks.svelte";
   import { claude } from "./claude";
   import { bleedMm, unitMm } from "../../../bindings/render/print.js";
   import { flushSync, onMount, untrack } from "svelte";
@@ -219,6 +220,20 @@
   });
   const last = $derived(panels.phone ? null : editor.screens.map(spot).reduce((a, b) => (b.x + b.width > a.x + a.width ? b : a)));
 
+  /** The very layer at a point, inside groups and elements too. */
+  function under(e: { clientX: number; clientY: number }): string | undefined {
+    const [x, y] = point(e), all = document.elementsFromPoint(e.clientX, e.clientY).flatMap((x) => x.closest<SVGElement>(".stage [data-id]")?.dataset.id ?? []);
+    // The empty middle of an outline, like a border round the page, is not what somebody means.
+    const id = all.find((id) => {
+      const n = find(editor.doc, id);
+      if (!n || (n.type !== "rect" && n.type !== "ellipse") || n.element || n.look.gradient || n.look.text || (n.look.fill && !/^(none|transparent)$/.test(n.look.fill))) return true;
+      const [lx, ly] = pointToNode(n.look, x, y), near = (n.look.strokeWidth ?? 1) + 6 / editor.zoom, w = n.look.width / 2 - near, h = n.look.height / 2 - near;
+      return w <= 0 || h <= 0 || (n.type === "ellipse" ? Math.hypot(lx / w, ly / h) > 1 : Math.abs(lx) > w || Math.abs(ly) > h);
+    });
+    if (!id || !find(editor.doc, id)?.element) return id;
+    return nodes.findLast((n) => { const [lx, ly] = pointToNode(n.look, x, y); return n.part === id && n.type !== "group" && Math.abs(lx) <= n.look.width / 2 && Math.abs(ly) <= n.look.height / 2 && !isHidden(editor.doc, n); })?.id ?? id;
+  }
+
   function down(e: PointerEvent) {
     if (e.button > 1 || drag) return;
     (document.activeElement as HTMLElement | null)?.blur?.(); // commit any field being typed in
@@ -230,6 +245,14 @@
       startPan(e);
       const end = finish!;
       finish = () => { end(); if (Math.hypot(lastAt[0] - from[0], lastAt[1] - from[1]) < 4) editor.select(hit ? [e.metaKey || e.ctrlKey ? hit : editor.pick(hit)] : []); };
+      return;
+    }
+    if (asks.on && !e.button && !spaceHeld) { // a press comments on what is there; dragging moves the view
+      const from = [e.clientX, e.clientY];
+      cross(e);
+      startPan(e);
+      const end = finish!;
+      finish = () => { end(); if (Math.hypot(lastAt[0] - from[0], lastAt[1] - from[1]) < 4) asks.put(under(e), ...point(e)); };
       return;
     }
     if (e.button === 1 || spaceHeld || editor.tool === "hand") return startPan(e);
@@ -609,6 +632,7 @@
     if (editor.tool === "pen" && pen.length && !drag) penAt = [x, y];
     if (drag) { drag(x, y, e); if (!panning) editor.busy = true; }
     if (drag || e.pointerType === "touch") return;
+    if (asks.on) { const id = under(e) ?? "", n = find(editor.doc, id); return void (editor.hover = n?.part ?? id); }
     const hit = (editor.tool === "select" || editor.guest) && !editor.points ? (e.target as Element).closest<SVGElement>("[data-id]")?.dataset.id : "";
     const over = !hit ? "" : e.metaKey || e.ctrlKey ? hit : editor.pick(hit);
     if (over !== editor.hover) editor.hover = over;
@@ -645,7 +669,7 @@
   }
 
   function doubleClick(e: MouseEvent) {
-    if (editor.guest) return;
+    if (editor.guest || asks.on) return;
     const el = document.elementFromPoint(e.clientX, e.clientY), name = el?.closest<HTMLElement>("[data-screen]")?.dataset.screen;
     if (name) return void (editor.naming = name);
     const anchor = el?.closest<SVGElement>("[data-anchor]")?.dataset.anchor?.split(" ");
@@ -684,7 +708,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class="stage" class:drawing={editor.tool !== "select"} class:hand={spaceHeld || editor.tool === "hand"} class:panning class:dropping
+  class="stage" class:drawing={editor.tool !== "select"} class:asking={asks.on} class:hand={spaceHeld || editor.tool === "hand"} class:panning class:dropping
   bind:this={host} bind:clientWidth={wide} bind:clientHeight={high} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} ondblclick={doubleClick} oncontextmenu={menu} onpointerleave={() => (editor.hover = "")}
   ondragover={(e) => { e.preventDefault(); dropping = true; }} ondragleave={() => (dropping = false)} ondrop={drop}
 >
@@ -715,7 +739,7 @@
             </g></g></g>
           {/if}
           <g id="layer{i}" style={blendStyle(n.look).slice(8, -1) || undefined} clip-path={clip === undefined ? undefined : `url(#clip${clip})`}>
-            <g data-id={n.part ?? n.id} class:through={isLocked(editor.doc, n) || !alpha(n, i)} transform={place(n, i)} opacity={alpha(n, i)}>
+            <g data-id={n.part ?? n.id} class:through={isLocked(editor.doc, n) || !alpha(n, i)} class:locked={isLocked(editor.doc, n) && !!alpha(n, i)} transform={place(n, i)} opacity={alpha(n, i)}>
               {#if n.type !== "path"}<rect x={-n.look.width / 2} y={-n.look.height / 2} width={n.look.width} height={n.look.height} fill="transparent" />
               {:else if n.look.stroke}<path d={n.look.path} fill="none" stroke="transparent" stroke-width={Math.max(n.look.strokeWidth ?? 1, 12 / editor.zoom)} />{/if}
               {#if !hidden.has(n.id)}{@html shapeSvg(wordsOf(shown.nodes![i]), shown, live?.[i] && !editor.dark ? livePaint(live[i]) : paintOf(n, shown.nodes![i]))}{/if}
@@ -860,6 +884,7 @@
   .box { pointer-events: none; }
   .through, .behind { pointer-events: none; }
   .hovered { fill: none; stroke: var(--mark); pointer-events: none; }
+  .asking { cursor: crosshair; } .asking.panning { cursor: grabbing; } .asking .locked { pointer-events: auto; }
   .label { font-size: 0.75rem; font-weight: 600; fill: var(--muted); }
   .label.on { fill: var(--mark); }
   .size { position: absolute; transform: translateX(-50%); background: var(--mark); color: #fff; font-size: 0.8125rem; font-weight: 600; line-height: 1; padding: 0.375rem 0.625rem; border-radius: 0.5625rem; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
