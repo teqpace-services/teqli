@@ -11,7 +11,7 @@ import { inflateRawSync } from "node:zlib";
 const home = mkdtempSync(join(tmpdir(), "teqli-mcp-"));
 // Stands in for the browser: keeps the address it was given.
 mkdirSync(join(home, "bin")); for (const n of ["open", "xdg-open"]) writeFileSync(join(home, "bin", n), `#!/bin/sh\nprintf %s "$1" > "${home}/opened"\n`, { mode: 0o755 });
-let server, asked = 0, buffer = "";
+let server, hello, asked = 0, buffer = "";
 const waiting = new Map();
 
 function start(views) {
@@ -27,7 +27,7 @@ const call = async (name, args) => (await ask("tools/call", { name, arguments: a
 const words = (r) => r.content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
 const ok = (r) => { assert.ok(!r.isError, words(r)); return r; };
 
-before(() => start(true));
+before(async () => { hello = (await start(true)).result; });
 after(() => server.stdin.end());
 
 test("it says what it offers", async () => {
@@ -43,6 +43,14 @@ test("it says what it offers", async () => {
 test("no description talks about another tool", async () => {
   const { tools } = (await ask("tools/list", {})).result;
   for (const { name, ...rest } of tools) assert.doesNotMatch(JSON.stringify(rest), /teqli_[a-z]/, name);
+});
+
+test("Claude is told to show designs in the editor, not on a page that only plays them", async () => {
+  assert.match(hello.instructions, /look at the picture → teqli_edit to adjust → teqli_panel/);
+  assert.match(hello.instructions, /To show a design, always use teqli_panel/);
+  ok(await call("teqli_create", { kind: "app", name: "Played" }));
+  assert.match(words(ok(await call("teqli_export", { path: "played.teq.json", format: "page" }))), /only plays the design.*teqli_panel/);
+  assert.doesNotMatch(words(ok(await call("teqli_export", { path: "played.teq.json", format: "png" }))), /teqli_panel/);
 });
 
 test("it finds templates, elements, presets and icons", async () => {

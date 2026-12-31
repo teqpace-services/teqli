@@ -78,7 +78,9 @@ const { DO, writeDoc } = jobs(store);
 Object.assign(DO, {
   async teqli_export({ path, to, ...a }) {
     const done = await writeOut({ ...(await store.read(path)), ...a, to: to && where(to) });
-    return done.map(({ said, out }) => text(`${said}\nWritten: ${out}${existsSync(out) && statSync(out).isFile() ? ` (${(statSync(out).size / 1024).toFixed(0)} KB)` : ""}`));
+    // Claude has shown this page to people who wanted to change the design.
+    const plays = a.format === "page" && showsViews ? "\nThis page only plays the design: nothing can be changed in it. To show the person the design, open it with teqli_panel." : "";
+    return done.map(({ said, out }) => text(`${said}\nWritten: ${out}${existsSync(out) && statSync(out).isFile() ? ` (${(statSync(out).size / 1024).toFixed(0)} KB)` : ""}${plays}`));
   },
 
   async teqli_open({ path, in: page = "editor", linkOnly }) {
